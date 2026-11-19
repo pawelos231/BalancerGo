@@ -6,6 +6,7 @@ import uniformInvalidUnitsSource from './examples/sources/uniform-invalid-units.
 import uniformMissingBoundSource from './examples/sources/uniform-missing-bound.lb?raw';
 import uniformProfileSource from './examples/sources/uniform-profile-definitions.lb?raw';
 import randomCpuSource from './examples/sources/random-cpu-cost.lb?raw';
+import arrivalsSource from './examples/sources/random-arrivals.lb?raw';
 import { randomFamilyExamples } from './randomness/examples.ts';
 
 // Editable sources demonstrate distributions, runtime bindings and diagnostics.
@@ -23,6 +24,13 @@ export interface ScenarioSourceExample {
 
 export const sourceExamples: readonly ScenarioSourceExample[] = [
   ...randomFamilyExamples,
+  ...([
+    ['random-arrivals', 'Sampled client arrivals', 'workload', arrivalsSource,
+      'Client birth gaps are sampled; a timeline edit restores fixed arrival spacing.'],
+  ] as const).map(([id, title, runtimeBinding, source, description]) => ({
+    kind: 'sourceExample' as const, category: 'distributions' as const,
+    id, title, runtimeBinding, source, description,
+  })),
   {
     kind: 'sourceExample', id: 'random-cpu-cost', category: 'distributions',
     title: 'Random CPU processing costs',

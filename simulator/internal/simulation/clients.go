@@ -24,6 +24,10 @@ type runtimeClientGroup struct {
 	LastBornAt     time.Duration
 	ArrivalEventID engine.EventID
 	ClientIndices  []int // Positions in World.clients, in this group's birth order.
+
+	// Retained across timeline edits until this pending arrival is born.
+	pendingArrivalGap    time.Duration
+	hasPendingArrivalGap bool
 }
 
 type clientGroupReservation struct {
@@ -34,13 +38,14 @@ type clientGroupReservation struct {
 // runtimeClient ties a created TCP client to its scenario and topology identity.
 // Closed clients remain here so their links retain historical counters.
 type runtimeClient struct {
-	ID      string
-	GroupID string
-	Index   int
-	Config  scenario.ClientConfig
-	Client  *client.Client
-	ToInput *network.Link
-	Output  *network.Output
+	SelectedNetworkProfile string
+	ID                     string
+	GroupID                string
+	Index                  int
+	Config                 scenario.ClientConfig
+	Client                 *client.Client
+	ToInput                *network.Link
+	Output                 *network.Output
 }
 
 // initializeClients reserves address ranges and schedules one arrival per group.
@@ -109,13 +114,22 @@ func (s *World) planClientArrival(group *runtimeClientGroup, at time.Duration) {
 	}
 	nextAt := max(at, group.Config.StartAt)
 	if group.Born > 0 {
-		if group.Config.ClientGap > s.EndTime()-group.LastBornAt {
+		gap := group.Config.ClientGap
+		if group.Config.ClientGapProfile != "" || group.hasPendingArrivalGap {
+			if !group.hasPendingArrivalGap {
+				group.pendingArrivalGap = s.sampleArrivalGap(group)
+				group.hasPendingArrivalGap = true
+			}
+			gap = group.pendingArrivalGap
+		}
+		if gap > s.EndTime()-group.LastBornAt {
 			return
 		}
-		nextAt = max(at, group.LastBornAt+group.Config.ClientGap)
+		nextAt = max(at, group.LastBornAt+gap)
 	}
 	group.ArrivalEventID = s.engine.ScheduleAt(nextAt, func() {
 		group.ArrivalEventID = 0
+		group.hasPendingArrivalGap = false
 		index := group.NextIndex
 		group.NextIndex++
 		s.birthClient(group, index, group.AddressBase+index)
