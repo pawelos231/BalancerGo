@@ -7,6 +7,7 @@ import uniformMissingBoundSource from './examples/sources/uniform-missing-bound.
 import uniformProfileSource from './examples/sources/uniform-profile-definitions.lb?raw';
 import randomCpuSource from './examples/sources/random-cpu-cost.lb?raw';
 import arrivalsSource from './examples/sources/random-arrivals.lb?raw';
+import transferSizesSource from './examples/sources/random-transfer-sizes.lb?raw';
 import { randomFamilyExamples } from './randomness/examples.ts';
 
 // Editable sources demonstrate distributions, runtime bindings and diagnostics.
@@ -27,6 +28,8 @@ export const sourceExamples: readonly ScenarioSourceExample[] = [
   ...([
     ['random-arrivals', 'Sampled client arrivals', 'workload', arrivalsSource,
       'Client birth gaps are sampled; a timeline edit restores fixed arrival spacing.'],
+    ['random-transfer-sizes', 'Sampled transfer sizes', 'workload', transferSizesSource,
+      'Each new client samples one payload budget; TCP still controls segmentation.'],
   ] as const).map(([id, title, runtimeBinding, source, description]) => ({
     kind: 'sourceExample' as const, category: 'distributions' as const,
     id, title, runtimeBinding, source, description,

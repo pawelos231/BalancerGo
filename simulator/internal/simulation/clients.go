@@ -165,6 +165,7 @@ func (s *World) startClient(
 	groupID string,
 	index, address int,
 ) {
+	s.sampleClientWorkload(&config)
 	sourceIP := fmt.Sprintf(
 		"192.%d.%d.%d",    // 1st octet: always 192.
 		byte(address>>16), // 2nd octet.
