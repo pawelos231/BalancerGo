@@ -35,6 +35,7 @@ func networkRandomDefinition() scenario.Scenario {
 				GoodDuration: 20 * time.Millisecond, BadDuration: 10 * time.Millisecond,
 				GoodLossRate: 0, BadLossRate: 0.1,
 			},
+			Duplication: &scenario.DuplicationConfig{Probability: 0.25, DelayProfile: "jitter"},
 		}
 	})
 	return definition

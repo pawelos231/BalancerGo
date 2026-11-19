@@ -192,7 +192,74 @@ the observed result. [How CPU processing works](concept:cpu).
 
 ## Random network conditions
 
-Runtime support is introduced in E5.27.
+These settings work on endpoint links, directional overrides and the shared LB
+ingress. Each bound profile must have the right unit and valid outcomes before Start.
+Planned topology shows definitions; live topology shows realized counters and rates.
+
+**Travel time:** `travel` accepts a named or inline time profile. This replaces
+the scalar travel time and is sampled once when transmission begins. Packets
+already travelling retain their sampled deadline; variable travel can reorder arrivals.
+
+```lb-fragment context=clients
+count 4
+payload 128KB
+travel uniform {
+    min 100us
+    max 2ms
+}
+```
+
+**Available bandwidth:** sample one available rate per period. Bitrate profiles
+use explicit `bps`, `Kbps`, `Mbps`, `Gbps`, `Tbps`, `Pbps` or `Ebps` units.
+Ordinary scalar `link 1MB` still means bytes per second. Every sampled available
+rate must be positive and at most the physical scalar link rate. An active
+transmission keeps its rate when the next period begins.
+
+```lb-fragment context=clients
+link 100MB
+to-lb {
+    bandwidth-process {
+        value uniform {
+            min 10Mbps
+            max 50Mbps
+        }
+        every 20ms
+    }
+}
+```
+
+**Correlated loss:** good and bad periods alternate, starting in good. Each
+phase has its own loss rate and positive scalar or sampled duration. This process
+replaces the scalar `loss` setting while enabled. Queue overflows still cause
+separate drops. Periods keep advancing even while the link is idle.
+
+```lb-fragment context=clients
+to-lb {
+    loss-process {
+        good-loss 0%
+        bad-loss 25%
+        good-duration 100ms
+        bad-duration 20ms
+    }
+}
+```
+
+**Duplication:** a selected original creates at most one copy on the same hop.
+After its extra delay the copy enters the same FIFO, so it consumes physical
+bandwidth, queue slots and any shared LB forwarding budget. It cannot create
+another copy recursively on that hop. TCP still counts unique payload once.
+
+```lb-fragment context=clients
+to-lb {
+    duplication {
+        probability 20%
+        delay uniform {
+            min 100us
+            max 1ms
+        }
+    }
+}
+```
 
 ## Initial endpoint classes
 

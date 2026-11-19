@@ -21,12 +21,15 @@ func (s *World) networkRandomBindings(id string, config network.Config) network.
 		SampleBandwidthInterval: s.durationProfileSampler(id, "bandwidth-period", config.BandwidthProcess.IntervalProfile),
 		SampleGoodDuration:      s.durationProfileSampler(id, "loss-period-good", config.LossProcess.GoodDurationProfile),
 		SampleBadDuration:       s.durationProfileSampler(id, "loss-period-bad", config.LossProcess.BadDurationProfile),
+		SampleDuplicationDelay:  s.durationProfileSampler(id, "duplication-delay", config.Duplication.DelayProfile),
 	}
 	if name := config.BandwidthProcess.ValueProfile; name != "" {
 		sampler := s.timeline.plan.RandomSampler(name)
 		rng := s.randomGenerators.Stream(id, "bandwidth-value")
 		bindings.SampleBandwidth = func() int64 { return sampler.Sample(rng) }
 	}
-
+	if config.Duplication.Probability > 0 && config.Duplication.Probability < 1 {
+		bindings.DuplicationRNG = s.randomGenerators.Stream(id, "packet-duplication")
+	}
 	return bindings
 }

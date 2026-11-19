@@ -158,6 +158,10 @@ func (l *Link) Transmit(sizeBytes int, onArrival func()) bool {
 // TransmitECN applies congestion signaling once, when a packet must wait.
 // The callback reports its final CE state, including a mark received earlier.
 func (l *Link) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
+	return l.transmitECN(sizeBytes, state, onArrival, true)
+}
+
+func (l *Link) transmitECN(sizeBytes int, state ECNState, onArrival func(marked bool), duplicate bool) bool {
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
 	}
@@ -205,7 +209,9 @@ func (l *Link) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked 
 	} else {
 		l.start(packet)
 	}
-
+	if duplicate {
+		l.scheduleDuplicate(sizeBytes, func() { l.transmitECN(sizeBytes, state, onArrival, false) })
+	}
 	return true
 }
 

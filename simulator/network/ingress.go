@@ -76,6 +76,10 @@ func (input *Input) Transmit(sizeBytes int, onArrival func()) bool {
 
 // TransmitECN signals congestion at this input's own waiting FIFO.
 func (input *Input) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
+	return input.transmitECN(sizeBytes, state, onArrival, true)
+}
+
+func (input *Input) transmitECN(sizeBytes int, state ECNState, onArrival func(marked bool), duplicate bool) bool {
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
 	}
@@ -135,7 +139,13 @@ func (input *Input) TransmitECN(sizeBytes int, state ECNState, onArrival func(ma
 
 	// Immediate dispatch keeps zero-capacity admission and link event order intact.
 	ingress.dispatch()
-
+	if duplicate {
+		ingress.link.scheduleDuplicate(sizeBytes, func() {
+			input.stats.DuplicatedPackets++
+			input.stats.DuplicatedBytes += uint64(sizeBytes)
+			input.transmitECN(sizeBytes, state, onArrival, false)
+		})
+	}
 	return true
 }
 

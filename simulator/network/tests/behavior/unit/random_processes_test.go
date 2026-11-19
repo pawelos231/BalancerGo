@@ -180,11 +180,92 @@ func TestLossBoundaryPrecedesQueuedPacketStart(t *testing.T) {
 }
 
 // Duplication creates one queueing copy, with two transmissions and no recursive copies.
+func TestDuplicateConsumesTheAutonomousLink(t *testing.T) {
+	e := engine.New(4 * time.Millisecond)
+	link := network.NewLink(e, network.Config{
+		BandwidthBitsPerSecond: 8_000, QueueCapacity: 1,
+		Duplication: network.DuplicationConfig{Probability: 1},
+	}, nil)
+	link.ConfigureRandomness(network.RandomBindings{})
+	var arrivals []time.Duration
+	link.Transmit(1, func() { arrivals = append(arrivals, e.Now()) })
+	runNetworkUntil(t, e, e.EndTime())
+	stats := link.Stats()
+	if !slices.Equal(arrivals, []time.Duration{time.Millisecond, 2 * time.Millisecond}) ||
+		stats.DuplicatedPackets != 1 || stats.TransmittedBytes != 2 || stats.OfferedPackets != 2 {
+		t.Fatalf("arrivals=%v stats=%+v", arrivals, stats)
+	}
+}
 
 // A generated copy can overflow the same zero-slot queue as any other packet.
+func TestDuplicateCanOverflowItsQueue(t *testing.T) {
+	e := engine.New(4 * time.Millisecond)
+	link := network.NewLink(e, network.Config{
+		BandwidthBitsPerSecond: 8_000,
+		Duplication:            network.DuplicationConfig{Probability: 1},
+	}, nil)
+	link.ConfigureRandomness(network.RandomBindings{})
+	link.Transmit(1, func() {})
+	runNetworkUntil(t, e, e.EndTime())
+	stats := link.Stats()
+	if stats.DuplicatedPackets != 1 || stats.QueueDroppedPackets != 1 || stats.DeliveredPackets != 1 {
+		t.Fatalf("copy bypassed ordinary admission: %+v", stats)
+	}
+}
 
 // The copy waits for a second shared grant, even though the physical link is faster.
+func TestDuplicateConsumesTheSharedEgressBudget(t *testing.T) {
+	e := engine.New(4 * time.Millisecond)
+	link := network.NewLink(e, network.Config{
+		BandwidthBitsPerSecond: 16_000, QueueCapacity: 2,
+		Duplication: network.DuplicationConfig{Probability: 1},
+	}, nil)
+	link.ConfigureRandomness(network.RandomBindings{})
+	egress := network.NewEgress(e, 8_000)
+	output := egress.AddOutput(link)
+	var arrivals []time.Duration
+	output.Transmit(1, func() { arrivals = append(arrivals, e.Now()) })
+	runNetworkUntil(t, e, e.EndTime())
+	if !slices.Equal(arrivals, []time.Duration{500 * time.Microsecond, 1500 * time.Microsecond}) ||
+		egress.Stats().ForwardedPackets != 2 {
+		t.Fatalf("copy escaped the shared budget: arrivals=%v stats=%+v", arrivals, egress.Stats())
+	}
+}
 
 // The shared incoming receiver also serializes both the original and its copy.
+func TestDuplicateConsumesTheSharedIngressLink(t *testing.T) {
+	e := engine.New(4 * time.Millisecond)
+	link := network.NewLink(e, network.Config{
+		BandwidthBitsPerSecond: 8_000, QueueCapacity: 2,
+		Duplication: network.DuplicationConfig{Probability: 1},
+	}, nil)
+	link.ConfigureRandomness(network.RandomBindings{})
+	ingress := network.NewIngress(link)
+	input := ingress.AddInput()
+	input.Transmit(1, func() {})
+	runNetworkUntil(t, e, e.EndTime())
+	if ingress.Stats().DeliveredPackets != 2 || input.Stats().DuplicatedPackets != 1 ||
+		ingress.Stats().TransmittedBytes != 2 {
+		t.Fatalf("input=%+v shared=%+v", input.Stats(), ingress.Stats())
+	}
+}
 
 // Removing a path cancels its periods and any copy not yet admitted.
+func TestRetireCancelsRandomWork(t *testing.T) {
+	e := engine.New(time.Second)
+	link := network.NewLink(e, network.Config{
+		BandwidthBitsPerSecond: 8_000,
+		BandwidthProcess:       network.BandwidthProcessConfig{ValueProfile: "rate", Interval: time.Millisecond},
+		Duplication:            network.DuplicationConfig{Probability: 1, Delay: time.Millisecond},
+	}, nil)
+	link.ConfigureRandomness(network.RandomBindings{SampleBandwidth: func() int64 { return 8_000 }})
+	link.Transmit(1, func() { t.Error("a retired path delivered a packet") })
+	link.Retire()
+	if e.Pending() != 0 {
+		t.Fatalf("retired path retained %d events", e.Pending())
+	}
+	runNetworkUntil(t, e, e.EndTime())
+	if link.Stats().DuplicatedPackets != 0 {
+		t.Fatal("retirement generated a new copy")
+	}
+}

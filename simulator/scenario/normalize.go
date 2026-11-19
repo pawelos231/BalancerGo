@@ -66,9 +66,6 @@ func normalize(input Scenario) (Normalized, map[string]source.IntegerSampler, er
 		result.States = append(result.States, state)
 	}
 
-	if err := validateImplementedRuntimeBindings(input); err != nil {
-		return Normalized{}, nil, err
-	}
 	result.TotalClients = identities.reservedClients
 	return result, preparedSamplers, nil
 }

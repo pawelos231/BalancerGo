@@ -147,6 +147,10 @@ func (output *Output) Transmit(sizeBytes int, onArrival func()) bool {
 
 // TransmitECN signals congestion when this output must wait for its link or budget.
 func (output *Output) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
+	return output.transmitECN(sizeBytes, state, onArrival, true)
+}
+
+func (output *Output) transmitECN(sizeBytes int, state ECNState, onArrival func(marked bool), duplicate bool) bool {
 	// Validate before changing counters, including the serialization range.
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
@@ -211,7 +215,11 @@ func (output *Output) TransmitECN(sizeBytes int, state ECNState, onArrival func(
 	// Starting synchronously preserves the existing link event order.
 	output.egress.markReady(output)
 	output.egress.dispatch()
-
+	if duplicate {
+		output.link.scheduleDuplicate(sizeBytes, func() {
+			output.transmitECN(sizeBytes, state, onArrival, false)
+		})
+	}
 	return true
 }
 

@@ -19,14 +19,13 @@ import {
 import { validateTCP } from './tcp.ts';
 import { endpointKey, INT64_MAX } from './values.ts';
 import { validateRandomProfile } from './randomness.ts';
-import { validateBackendAvailability, validateRandomBinding, validateImplementedRuntimeBindings } from './runtimeRandomness.ts';
+import { validateBackendAvailability, validateRandomBinding } from './runtimeRandomness.ts';
 
 const maxBackends = 10_000;
 
 // Check all states before Start; an invalid final state rejects the whole document.
 // Shape and exact integer checks run first in the document decoder.
 export function checkScenario(input: Scenario): void {
-  validateImplementedRuntimeBindings(input);
   if (BigInt(input.scenarioVersion) !== 2n) {
     throw new Error('scenario.scenarioVersion: expected 2');
   }

@@ -22,9 +22,10 @@ func transmitPacket(link packetTransmitter, packet model.Packet, arrive func(mod
 		state = network.AlreadyMarked
 	}
 	return link.TransmitECN(packet.WireSize(), state, func(marked bool) {
+		delivered := packet
 		if marked {
-			packet.ECN.Codepoint = model.CE
+			delivered.ECN.Codepoint = model.CE
 		}
-		arrive(packet)
+		arrive(delivered)
 	})
 }
