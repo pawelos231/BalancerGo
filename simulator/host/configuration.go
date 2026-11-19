@@ -22,6 +22,8 @@ func (update PreparedConfig) Apply() {
 	}
 	update.host.accountBusyTime()
 	update.host.config = update.config
+	update.host.availableCores = update.config.Cores
+	update.host.availabilityEnabled = update.config.AvailabilityEnabled
 }
 
 // Resume queues ordinary packet work after the current configuration/resource phase.

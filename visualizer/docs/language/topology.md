@@ -236,7 +236,30 @@ validation, and previewing topology never draws a class.
 
 ## Outside CPU work
 
-Runtime support is introduced in E5.21.
+A host can alternate normal CPU capacity and a limited phase representing outside
+work. It starts with its configured core count. A packet already in service finishes
+at its original deadline; waiting packets use the currently available cores.
+
+```lb-fragment context=backend
+host {
+    cores 2
+    packet-time 10us
+    queue 32
+    availability {
+        available-for uniform {
+            min 5ms
+            max 10ms
+        }
+        limited-for 5ms
+        cores 0
+    }
+}
+```
+
+Both phase durations must be positive. Limited cores can be zero through the base
+core count. Zero available cores pauses service even when packet cost is zero;
+the finite waiting FIFO can fill. An unrelated timeline edit does not restart the
+phase. Changing the availability process starts a fresh normal-capacity phase.
 
 ## Backend availability
 

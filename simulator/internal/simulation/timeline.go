@@ -95,6 +95,7 @@ func NewTimeline(plan *scenario.Compiled) (*World, error) {
 		})
 	}
 	world.prepareResourceCommits(commits)
+	world.syncAvailability(initial)
 
 	// Register all configuration events before any packet or arrival is executed.
 	for index := range commits {
@@ -290,6 +291,7 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 		s.applyBackendState(change)
 	}
 	s.commitClientGroups(commit.groups, commit.at)
+	s.syncAvailability(commit.configuration)
 	s.configuration = commit.configuration
 	s.timeline.committedAt = commit.at
 	s.timeline.revision++

@@ -13,6 +13,9 @@ type Host struct {
 	config Config
 	stats  Stats
 
+	availableCores      int
+	availabilityEnabled bool
+
 	queue     []packetWork
 	queueHead int
 	active    map[*packetWork]struct{}
@@ -40,11 +43,13 @@ func New(e *engine.Engine, config Config) *Host {
 		panic("host: " + err.Error())
 	}
 	return &Host{
-		engine:      e,
-		config:      config,
-		active:      make(map[*packetWork]struct{}),
-		createdAt:   e.Now(),
-		accountedAt: e.Now(),
+		engine:              e,
+		config:              config,
+		availableCores:      config.Cores,
+		availabilityEnabled: config.AvailabilityEnabled,
+		active:              make(map[*packetWork]struct{}),
+		createdAt:           e.Now(),
+		accountedAt:         e.Now(),
 	}
 }
 
@@ -66,19 +71,19 @@ func (h *Host) Submit(onProcessed func()) bool {
 	h.stats.OfferedPackets++
 
 	// Bypass avoids adding zero-time events or changing existing packet ordering.
-	if !h.config.cpuEnabled() && !h.pumping {
+	if !h.config.cpuEnabled() && h.availableCores > 0 && !h.pumping {
 		h.stats.AcceptedPackets++
 		h.bypass(packetWork{queuedAt: h.engine.Now(), onProcessed: onProcessed})
 		return true
 	}
 
 	work := packetWork{queuedAt: h.engine.Now(), onProcessed: onProcessed}
-	if h.queued() == 0 && len(h.active) < h.config.Cores && !h.pumping {
+	if h.queued() == 0 && len(h.active) < h.availableCores && !h.pumping {
 		h.stats.AcceptedPackets++
 		h.start(work)
 		return true
 	}
-	if h.config.cpuEnabled() && h.queued() >= h.config.QueueCapacity {
+	if (h.config.cpuEnabled() || h.availableCores == 0) && h.queued() >= h.config.QueueCapacity {
 		h.stats.QueueDroppedPackets++
 		return false
 	}
@@ -144,11 +149,11 @@ func (h *Host) pump() {
 	h.pumping = true
 	defer func() { h.pumping = false }()
 	for !h.stopped && h.queued() > 0 {
-		if !h.config.cpuEnabled() {
+		if !h.config.cpuEnabled() && h.availableCores > 0 {
 			h.bypass(h.pop())
 			continue
 		}
-		if len(h.active) >= h.config.Cores {
+		if len(h.active) >= h.availableCores {
 			return
 		}
 		h.start(h.pop())
@@ -190,7 +195,7 @@ func (h *Host) accountBusyTime() {
 	now := h.engine.Now()
 	elapsed := now - h.accountedAt
 	h.stats.BusyTime += elapsed * time.Duration(len(h.active))
-	h.stats.AvailableCoreTime += elapsed * time.Duration(max(h.config.Cores, len(h.active)))
+	h.stats.AvailableCoreTime += elapsed * time.Duration(max(h.availableCores, len(h.active)))
 	h.accountedAt = now
 }
 
@@ -201,8 +206,9 @@ func (h *Host) Stats() Stats {
 	if h.stopped {
 		now = h.stoppedAt
 	}
-	stats.Enabled = h.config.cpuEnabled()
-	stats.AvailableCores = h.config.Cores
+	stats.Enabled = h.config.cpuEnabled() || h.availabilityEnabled
+	stats.AvailabilityEnabled = h.availabilityEnabled
+	stats.AvailableCores = h.availableCores
 	stats.Stopped = h.stopped
 	stats.Cores = h.config.Cores
 	stats.PacketProcessingTime = h.config.PacketProcessingTime
@@ -212,7 +218,7 @@ func (h *Host) Stats() Stats {
 	stats.QueuedPackets = h.queued()
 	stats.ObservedTime = now - h.createdAt
 	stats.BusyTime += (now - h.accountedAt) * time.Duration(stats.BusyCores)
-	stats.AvailableCoreTime += (now - h.accountedAt) * time.Duration(max(h.config.Cores, stats.BusyCores))
+	stats.AvailableCoreTime += (now - h.accountedAt) * time.Duration(max(h.availableCores, stats.BusyCores))
 	if stats.QueuedPackets > 0 {
 		stats.MaxQueueWait = max(stats.MaxQueueWait, now-h.queue[h.queueHead].queuedAt)
 	}

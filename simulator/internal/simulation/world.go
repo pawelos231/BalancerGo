@@ -48,6 +48,7 @@ type World struct {
 	completedPayloadBytes uint64
 	payload               PayloadProgress
 	stopped               bool
+	cpuAvailability       map[string]*cpuAvailabilityRuntime
 }
 
 // namedLink identifies a physical path and its optional LB output.
@@ -196,6 +197,7 @@ func configuredHost(config scenario.NormalizedHostConfig) host.Config {
 		return host.DefaultConfig()
 	}
 	return host.Config{
+		AvailabilityEnabled:         config.Availability.Enabled(),
 		Cores:                       config.Cores,
 		PacketProcessingTime:        config.PacketProcessingTime,
 		PacketProcessingTimeProfile: config.PacketProcessingTimeProfile,

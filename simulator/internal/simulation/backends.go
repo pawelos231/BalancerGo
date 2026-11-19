@@ -101,6 +101,10 @@ func (s *World) addBackend(config scenario.NormalizedBackend) {
 // removeBackend discards local work while independent clients and mappings age normally.
 func (s *World) removeBackend(id string) {
 	backend := s.backends[id]
+	if cycle := s.cpuAvailability[BackendNodeID(id)]; cycle != nil {
+		s.engine.Cancel(cycle.event)
+		delete(s.cpuAvailability, BackendNodeID(id))
+	}
 	backend.present = false
 	backend.output.Retire()
 	backend.returnLink.Retire()

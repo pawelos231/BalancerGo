@@ -45,7 +45,7 @@ func (config Config) Validate(duration time.Duration) error {
 	}
 	// Configured capacity accrues even while packet processing is bypassed.
 	maximumParallelWork := config.Cores
-	if config.cpuEnabled() || config.PacketProcessingTimeProfile != "" {
+	if config.cpuEnabled() || config.PacketProcessingTimeProfile != "" || config.AvailabilityEnabled {
 		maximumParallelWork = max(maximumParallelWork, config.QueueCapacity)
 	}
 	if int64(maximumParallelWork) > math.MaxInt64/int64(duration) {

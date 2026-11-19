@@ -103,6 +103,11 @@ func NewServer(
 
 func (s *Server) SetSender(sender func(model.Packet)) { s.sender = sender }
 
+// SetAvailableCores represents outside CPU work without modifying TCP connections.
+func (s *Server) SetAvailableCores(cores int, enabled bool) {
+	s.processor.SetAvailableCores(cores, enabled)
+}
+
 // Start finishes backend configuration; CPU work is scheduled only on arrival.
 func (s *Server) Start() {
 	if s.started || s.Killed {
