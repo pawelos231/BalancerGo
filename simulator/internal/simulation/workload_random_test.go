@@ -2,11 +2,13 @@ package simulation
 
 import (
 	"context"
-	"load-balancer/randomness"
-	"load-balancer/scenario"
 	"reflect"
 	"testing"
 	"time"
+
+	"load-balancer/model"
+	"load-balancer/randomness"
+	"load-balancer/scenario"
 )
 
 func workloadConstant(unit randomness.Unit, value string) randomness.Profile {
@@ -116,5 +118,35 @@ func TestRandomWorkloadIsSeededAndIndependentOfObservations(t *testing.T) {
 	}
 	if reflect.DeepEqual(baseline, run(42, false)) {
 		t.Fatal("a changed seed did not change the payload population")
+	}
+}
+
+// The local endpoint disappears after handshake, but its peers retain their own state.
+func TestRandomClientCrashDoesNotDeleteRemoteConnections(t *testing.T) {
+	definition := baseScenario()
+	definition.Fixed.RandomProfiles = map[string]randomness.Profile{
+		"crash": workloadConstant(randomness.UnitNanoseconds, "10000000"),
+	}
+	profile := "crash"
+	gap := 100 * time.Millisecond
+	editInitialState(&definition, func(state *scenario.StateConfig) {
+		state.Workload.ClientGroups[0].Count = 1
+		state.Workload.ClientGroups[0].Stream.DisconnectAfterProfile = &profile
+		state.Workload.ClientGroups[0].Stream.PacketGap = &gap
+	})
+	world := newTimelineWorld(t, definition)
+	if err := world.Advance(context.Background(), 11*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	local := world.clients[0].Client
+	if !local.IsTerminated() || local.GetState().Transfer.FailureReason != model.TransferInterrupted {
+		t.Fatalf("client did not fail locally: %+v", local.GetState())
+	}
+	routes := 0
+	world.VisitRoutes(func(RouteObservation) { routes++ })
+	connections := 0
+	world.VisitBackends(func(backend BackendObservation) { connections += int(backend.State.ActiveConnections) })
+	if routes != 1 || connections != 1 {
+		t.Fatalf("client crash directly deleted peer state: routes=%d, established=%d", routes, connections)
 	}
 }

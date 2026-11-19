@@ -197,5 +197,30 @@ This describes a byte source, without modeling application requests.
 
 ## Hold-open and local disconnect
 
-Runtime support is introduced in E5.26.
+`hold-open` delays the client's automatic FIN after its final payload ACK.
+It does not postpone an explicit Close or disable TCP idle timeouts.
 
+```lb-fragment context=clients
+count 4
+payload 8KB
+hold-open uniform {
+    min 100ms
+    max 200ms
+}
+```
+
+`disconnect-after` measures time from client creation. It models a local crash:
+the endpoint stops without FIN/RST, and remote TCP/LB state expires independently.
+Scalar zero disables it; a sampled duration must be positive. For long deliberate
+holds, configure an appropriate fixed TCP client idle timeout, or zero to disable it.
+
+```lb-fragment context=clients
+count 4
+payload 4MB
+disconnect-after uniform {
+    min 20ms
+    max 60ms
+}
+```
+
+Library examples: **Keep TCP open after transfer** and **Client disappears without FIN**.

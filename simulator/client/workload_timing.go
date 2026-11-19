@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/model"
 )
 
 // StreamTiming describes when the workload has new bytes for TCP.
@@ -40,6 +41,18 @@ func (c *Client) SendCompleteStreamWithTiming(bytes int, gap time.Duration, timi
 // Explicit Close still starts closing immediately.
 func (c *Client) SetHoldOpen(delay time.Duration) {
 	c.transport.SetHoldOpen(delay)
+}
+
+// DisconnectAfter models a local crash: no FIN/RST and no peer cleanup callback.
+func (c *Client) DisconnectAfter(delay time.Duration) {
+	if delay <= 0 || delay > c.engine.EndTime()-c.engine.Now() {
+		return
+	}
+	c.engine.Cancel(c.disconnectEvent)
+	c.disconnectEvent = c.engine.ScheduleAfter(delay, func() {
+		c.disconnectEvent = 0
+		c.ShutdownWithReason(model.TransferInterrupted)
+	})
 }
 
 func (c *Client) stopWorkloadEvents() {

@@ -1,10 +1,11 @@
 package client_test
 
 import (
-	"load-balancer/client"
-	"load-balancer/model"
 	"testing"
 	"time"
+
+	"load-balancer/client"
+	"load-balancer/model"
 )
 
 // The final ACK completes the transfer immediately, but FIN waits another 100 ms.
@@ -25,6 +26,25 @@ func TestTCPHoldOpenDefersFINAfterSuccessfulPayload(t *testing.T) {
 	h.runUntil(100 * time.Millisecond)
 	if h.count(model.FlagFIN) != 1 {
 		t.Fatal("the hold did not end with one FIN")
+	}
+}
+
+// A local crash at 5 ms cancels the source without sending a close notification.
+func TestClientDisconnectIsQuietAndMarksUnfinishedTransfer(t *testing.T) {
+	h := newTransferHarness(t)
+	h.client.SendCompleteStream(1024, 10*time.Millisecond)
+	h.client.DisconnectAfter(5 * time.Millisecond)
+	h.client.EstablishConnection()
+	h.runUntil(0)
+	h.receive(model.FlagSYN|model.FlagACK, 1)
+	h.runUntil(20 * time.Millisecond)
+
+	state := h.client.GetState()
+	if !h.client.IsTerminated() || state.Transfer.FailureReason != model.TransferInterrupted {
+		t.Fatalf("local crash did not retain the interrupted outcome: %+v", state)
+	}
+	if h.count(model.FlagFIN) != 0 || h.count(model.FlagRST) != 0 || len(sentClientData(h.sent)) != 0 {
+		t.Fatalf("local crash emitted unexpected packets: %+v", h.sent)
 	}
 }
 

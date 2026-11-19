@@ -16,6 +16,7 @@ import bandwidthSource from './examples/sources/random-bandwidth.lb?raw';
 import burstLossSource from './examples/sources/bursty-packet-loss.lb?raw';
 import backendAvailabilitySource from './examples/sources/random-backend-availability.lb?raw';
 import idleHoldSource from './examples/sources/connection-idle-hold.lb?raw';
+import disconnectSource from './examples/sources/random-client-disconnect.lb?raw';
 import { randomFamilyExamples } from './randomness/examples.ts';
 
 // Editable sources demonstrate distributions, runtime bindings and diagnostics.
@@ -54,6 +55,8 @@ export const sourceExamples: readonly ScenarioSourceExample[] = [
       'Backend availability cycles respect administrative settings and shared incident groups.'],
     ['connection-idle-hold', 'Keep TCP open after transfer', 'workload', idleHoldSource,
       'The client keeps the connection open after its payload is acknowledged.'],
+    ['random-client-disconnect', 'Client disappears without FIN', 'workload', disconnectSource,
+      'A local client crash leaves the backend and balancer to their independent timeouts.'],
   ] as const).map(([id, title, runtimeBinding, source, description]) => ({
     kind: 'sourceExample' as const, category: 'distributions' as const,
     id, title, runtimeBinding, source, description,

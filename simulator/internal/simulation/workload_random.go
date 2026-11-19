@@ -1,9 +1,10 @@
 package simulation
 
 import (
+	"time"
+
 	"load-balancer/client"
 	"load-balancer/scenario"
-	"time"
 )
 
 // Arrival gaps belong to the generator; stream properties belong to each client.
@@ -21,6 +22,9 @@ func (s *World) sampleClientWorkload(config *scenario.ClientConfig) {
 	}
 	if stream.HoldOpenProfile != "" {
 		stream.HoldOpen = time.Duration(s.sampleWorkloadValue(config.ID, "hold-open", stream.HoldOpenProfile))
+	}
+	if stream.DisconnectAfterProfile != "" {
+		stream.DisconnectAfter = time.Duration(s.sampleWorkloadValue(config.ID, "client-disconnect", stream.DisconnectAfterProfile))
 	}
 }
 
