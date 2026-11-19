@@ -1,6 +1,7 @@
 package simulation
 
 import (
+	"load-balancer/client"
 	"load-balancer/scenario"
 	"time"
 )
@@ -23,4 +24,16 @@ func (s *World) sampleClientWorkload(config *scenario.ClientConfig) {
 func (s *World) sampleWorkloadValue(id, phenomenon, profile string) int64 {
 	sampler := s.timeline.plan.RandomSampler(profile)
 	return sampler.Sample(s.randomGenerators.Stream(id, phenomenon))
+}
+
+// Preparing these callbacks does not draw; only new source work consumes a sample.
+func (s *World) clientStreamTiming(id string, config scenario.StreamConfig) client.StreamTiming {
+	timing := client.StreamTiming{
+		ActiveTime: config.Activity.ActiveTime,
+		IdleTime:   config.Activity.IdleTime,
+	}
+	timing.SampleGap = s.durationProfileSampler(id, "segment-gap", config.PacketGapProfile)
+	timing.SampleActiveTime = s.durationProfileSampler(id, "source-active", config.Activity.ActiveTimeProfile)
+	timing.SampleIdleTime = s.durationProfileSampler(id, "source-idle", config.Activity.IdleTimeProfile)
+	return timing
 }

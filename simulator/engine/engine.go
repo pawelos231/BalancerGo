@@ -17,8 +17,8 @@ var (
 	ErrReentrantRun = errors.New("engine: RunUntil cannot be called from a running callback")
 )
 
-// Engine owns the future-event queue. Configuration runs before ordinary work at
-// the same time; events within either kind follow scheduling order (EventID).
+// Engine owns the future-event queue. At one time, configuration runs first,
+// resource phase changes next, and packet work last; ties within a kind use EventID.
 type Engine struct {
 	// MaxEvents bounds the total number of callbacks executed over all RunUntil
 	MaxEvents      uint64
@@ -89,6 +89,18 @@ func (e *Engine) ScheduleConfigurationAt(at time.Duration, callback func()) Even
 	return e.scheduleAt(at, configurationEvent, callback)
 }
 
+// ScheduleResourceAfter changes a timed resource before packet work at its boundary.
+// For example, bandwidth for [2 ms, 3 ms) is installed before a packet starts at 2 ms.
+func (e *Engine) ScheduleResourceAfter(delay time.Duration, callback func()) EventID {
+	if callback == nil || delay < 0 {
+		panic("engine: resource event requires a callback and nonnegative delay")
+	}
+	if delay > e.endTime-e.now {
+		return 0
+	}
+	return e.scheduleAt(e.now+delay, resourceEvent, callback)
+}
+
 // scheduleAt shares queue limits and cancellation bookkeeping for both event kinds.
 func (e *Engine) scheduleAt(at time.Duration, priority eventPriority, callback func()) EventID {
 	if callback == nil {
@@ -104,6 +116,9 @@ func (e *Engine) scheduleAt(at time.Duration, priority eventPriority, callback f
 	}
 	if priority == configurationEvent && at == e.lastOrdinaryAt {
 		panic("engine: configuration must be scheduled before ordinary work at its timestamp starts")
+	}
+	if priority == resourceEvent && at == e.lastOrdinaryAt {
+		panic("engine: resource boundary must be scheduled before packet work at its timestamp starts")
 	}
 
 	if e.nextID == ^EventID(0) {
@@ -207,6 +222,7 @@ type eventPriority uint8
 
 const (
 	configurationEvent eventPriority = iota
+	resourceEvent
 	ordinaryEvent
 )
 
@@ -224,7 +240,7 @@ func (q eventQueue) Len() int {
 	return len(q)
 }
 
-// Earlier times run first; equal times use configuration priority, then scheduling order.
+// Earlier times run first; equal times use event priority, then scheduling order.
 func (q eventQueue) Less(i, j int) bool {
 	if q[i].at == q[j].at {
 		if q[i].priority != q[j].priority {

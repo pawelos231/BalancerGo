@@ -2,6 +2,11 @@ package sender
 
 import "load-balancer/model"
 
+// SourceReady wakes a sender when an idle workload becomes active again.
+func (c *Sender) SourceReady() {
+	c.queueSegment()
+}
+
 // SetSource accepts one finite source, before or after handshake.
 // It reads workload timing without creating a separate generation event for each byte range.
 func (c *Sender) SetSource(source PayloadSource) bool {
@@ -67,7 +72,10 @@ func (c *Sender) queueSegment() {
 		// An ACK may move the policy deadline after this callback was scheduled.
 		// Requeue instead of sending early, without restarting the workload's gap.
 		policyDeadline := c.congestion.policy.State().NextSendAt
-		nextPayloadAt, _ := c.source.NextSendAt()
+		nextPayloadAt, withinRun := c.source.NextSendAt()
+		if !withinRun {
+			return
+		}
 		if max(nextPayloadAt, policyDeadline, c.ecn.holdUntil) > c.engine.Now() {
 			c.queueSegment()
 			return

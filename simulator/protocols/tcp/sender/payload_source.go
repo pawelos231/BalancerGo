@@ -11,7 +11,8 @@ type PayloadSource interface {
 	// RemainingBytes excludes bytes already handed to TCP for transmission.
 	RemainingBytes() int
 
-	// NextSendAt returns the workload deadline and whether it fits in this run.
+	// NextSendAt returns a usable workload deadline. False waits for a source wakeup
+	// or the run's end, for example while a same-time active/idle transition is pending.
 	NextSendAt() (time.Duration, bool)
 
 	// Sent consumes new payload and advances the deadline from the actual send time.

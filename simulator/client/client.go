@@ -11,9 +11,10 @@ import (
 // Client owns one workload and delegates its connection to the TCP transport.
 // It schedules traffic generation, while TCP owns packets, windows and retries.
 type Client struct {
-	engine     *engine.Engine
-	transport  *sender.Sender
-	floodEvent engine.EventID
+	engine       *engine.Engine
+	transport    *sender.Sender
+	floodEvent   engine.EventID
+	stopWorkload func()
 
 	OnClose               func()
 	OnStreamComplete      func()
@@ -32,11 +33,13 @@ func NewClient(
 	c := &Client{engine: e, transport: sender.NewSender(e, key)}
 	c.transport.OnClose = func() {
 		c.stopFlood()
+		c.stopWorkloadEvents()
 		if c.OnClose != nil {
 			c.OnClose()
 		}
 	}
 	c.transport.OnStreamComplete = func() {
+		c.stopWorkloadEvents()
 		if c.OnStreamComplete != nil {
 			c.OnStreamComplete()
 		}

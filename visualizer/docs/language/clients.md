@@ -138,11 +138,62 @@ Continue with [defaults and profiles](/docs/language/defaults) or [timeline rule
 
 ## Random traffic
 
-Runtime support is introduced in E5.18.
+`every`, `payload` and `segment-gap` accept named definitions with `use NAME`,
+or an inline distribution with the matching unit. Time fields use nanoseconds;
+payloads use bytes. This valid client fragment samples all three:
+
+```lb-fragment context=clients
+count 8
+every uniform {
+    min 10ms
+    max 30ms
+}
+payload uniform {
+    min 8KB
+    max 128KB
+}
+segment-gap uniform {
+    min 500us
+    max 2ms
+}
+```
+
+The first client still starts at `start`. Each next arrival samples one gap.
+An already scheduled sampled arrival keeps its deadline across timeline edits;
+the following gap uses the new settings. Stopping arrivals cancels the pending
+birth without deleting clients already created.
+
+A client's total payload is sampled once at birth. A segment gap is sampled
+once for each new data segment; ACKs, retransmissions and UI refreshes do not
+draw another value. The profile names remain in Results and exports. Network,
+CPU and traffic use separate seeded streams.
+
+Library examples: **Sampled client arrivals**, **Sampled transfer sizes** and
+**Source active and idle periods**.
 
 ## Source activity
 
-Runtime support is introduced in E5.18.
+Source activity controls when new bytes are available. TCP still controls
+whether those bytes can be sent through its windows and the network.
+
+```lb-fragment context=clients
+count 4
+payload 128KB
+activity {
+    active-for 5ms
+    idle-for uniform {
+        min 10ms
+        max 20ms
+    }
+}
+```
+
+The source starts active after it is opened by TCP. Each active/idle duration
+is sampled once when that phase starts. Active periods exclude their end:
+with 5ms active and 5ms idle, new data is available in `[0ms,5ms)` and
+`[10ms,15ms)`. Retransmitting old data remains possible during source silence.
+The active duration must always be positive; the idle duration can be zero.
+This describes a byte source, without modeling application requests.
 
 ## Hold-open and local disconnect
 
