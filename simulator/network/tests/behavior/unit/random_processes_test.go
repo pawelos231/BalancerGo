@@ -131,9 +131,53 @@ func TestBandwidthBoundaryPrecedesQueuedPacketStart(t *testing.T) {
 }
 
 // The middle byte starts in a bad period and is lost; good-period bytes arrive.
+func TestLossPeriodsProduceCorrelatedLosses(t *testing.T) {
+	e := engine.New(4 * time.Millisecond)
+	link := network.NewLink(e, network.Config{
+		BandwidthBitsPerSecond: 16_000,
+		LossProcess: network.LossProcessConfig{
+			GoodLossRate: 0, BadLossRate: 1,
+			GoodDuration: time.Millisecond, BadDuration: time.Millisecond,
+		},
+	}, nil)
+	link.ConfigureRandomness(network.RandomBindings{})
+	var arrived []int
+	for index, at := range []time.Duration{0, 1100 * time.Microsecond, 2100 * time.Microsecond} {
+		packet := index
+		e.ScheduleAt(at, func() {
+			link.Transmit(1, func() { arrived = append(arrived, packet) })
+		})
+	}
+	runNetworkUntil(t, e, 3*time.Millisecond)
+	if !slices.Equal(arrived, []int{0, 2}) || link.Stats().LostPackets != 1 {
+		t.Fatalf("arrivals=%v stats=%+v", arrived, link.Stats())
+	}
+}
 
 // A queued byte starting at 3 ms belongs to the good period [3 ms, 5 ms).
 // Its predecessor's earlier-scheduled completion must not make it capture the bad rate.
+func TestLossBoundaryPrecedesQueuedPacketStart(t *testing.T) {
+	e := engine.New(6 * time.Millisecond)
+	link := network.NewLink(e, network.Config{
+		BandwidthBitsPerSecond: 8_000,
+		QueueCapacity:          1,
+		LossProcess: network.LossProcessConfig{
+			GoodLossRate: 0, BadLossRate: 1,
+			GoodDuration: 2 * time.Millisecond, BadDuration: time.Millisecond,
+		},
+	}, nil)
+	link.ConfigureRandomness(network.RandomBindings{})
+	var arrivals []time.Duration
+	link.Transmit(3, func() { arrivals = append(arrivals, e.Now()) })
+	link.Transmit(1, func() { arrivals = append(arrivals, e.Now()) })
+
+	runNetworkUntil(t, e, 4*time.Millisecond)
+	want := []time.Duration{3 * time.Millisecond, 4 * time.Millisecond}
+	if !slices.Equal(arrivals, want) || link.Stats().LostPackets != 0 {
+		t.Fatalf("arrivals=%v losses=%d; queued work captured the preceding bad period",
+			arrivals, link.Stats().LostPackets)
+	}
+}
 
 // Duplication creates one queueing copy, with two transmissions and no recursive copies.
 

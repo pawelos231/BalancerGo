@@ -61,7 +61,7 @@ func validateImplementedRuntimeBindings(input Scenario) error {
 						required = 21
 					}
 				}
-				if required > 22 && active(child) {
+				if required > 23 && active(child) {
 					return fmt.Errorf("%s.%s: runtime binding is not available until E5.%d", location, key, required)
 				}
 				if err := visit(child, location+"."+key, key); err != nil {

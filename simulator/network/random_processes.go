@@ -75,7 +75,15 @@ func (l *Link) ConfigureRandomness(bindings RandomBindings) {
 			l.changeBandwidthPeriod()
 		}
 	}
-
+	if l.random.lossSpec != l.config.LossProcess {
+		l.engine.Cancel(l.random.lossEvent)
+		l.random.lossEvent = 0
+		l.random.lossSpec = l.config.LossProcess
+		l.random.badPeriod = false
+		if l.config.LossProcess != (LossProcessConfig{}) {
+			l.scheduleLossPeriod()
+		}
+	}
 }
 
 // A period changes the rate for future transmissions, not active serialization.
@@ -99,6 +107,30 @@ func (l *Link) changeBandwidthPeriod() {
 }
 
 // Each good or bad duration is sampled once, when that period begins.
+func (l *Link) scheduleLossPeriod() {
+	config := l.config.LossProcess
+	duration := config.GoodDuration
+	sample := l.random.bindings.SampleGoodDuration
+	if l.random.badPeriod {
+		duration = config.BadDuration
+		sample = l.random.bindings.SampleBadDuration
+	}
+	if sample != nil {
+		duration = sample()
+	}
+	if duration <= 0 {
+		panic("network: prepared loss period returned a nonpositive duration")
+	}
+	// Switch before a packet starts at the exact end of the previous period.
+	l.random.lossEvent = l.engine.ScheduleResourceAfter(duration, func() {
+		l.random.lossEvent = 0
+		if l.retired {
+			return
+		}
+		l.random.badPeriod = !l.random.badPeriod
+		l.scheduleLossPeriod()
+	})
+}
 
 func (l *Link) availableBandwidth() int64 {
 	if l.config.BandwidthProcess.ValueProfile != "" && l.random.bandwidth > 0 {
@@ -108,7 +140,14 @@ func (l *Link) availableBandwidth() int64 {
 }
 
 func (l *Link) effectiveLossRate() float64 {
-	return l.config.LossRate
+	config := l.config.LossProcess
+	if config == (LossProcessConfig{}) {
+		return l.config.LossRate
+	}
+	if l.random.badPeriod {
+		return config.BadLossRate
+	}
+	return config.GoodLossRate
 }
 
 // Plain scalar limits are checked before the world installs sampler callbacks.

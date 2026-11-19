@@ -31,6 +31,10 @@ func networkRandomDefinition() scenario.Scenario {
 		state.Workload.ClientGroups[0].Network.ToLoadBalancer = scenario.LinkPatch{
 			PacketTravelTimeProfile: scenarioRuntimeValue("jitter"),
 			BandwidthProcess:        &scenario.BandwidthProcessConfig{ValueProfile: "rate", Interval: 20 * time.Millisecond},
+			LossProcess: &scenario.LossProcessConfig{
+				GoodDuration: 20 * time.Millisecond, BadDuration: 10 * time.Millisecond,
+				GoodLossRate: 0, BadLossRate: 0.1,
+			},
 		}
 	})
 	return definition

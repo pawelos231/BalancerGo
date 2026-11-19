@@ -1,0 +1,42 @@
+# Good and bad periods create correlated loss while queue drops remain independent.
+language 1
+
+run 2s {
+    seed 2333
+    speed 0
+    snapshots 100ms
+    max-events 1000000
+}
+
+defaults {
+    link 100MB
+    travel 500us
+    queue 128
+}
+
+tcp {
+    congestion reno
+    SACK true
+}
+
+distribution good-time uniform {
+    min 50ms
+    max 100ms
+}
+
+balancer lb {}
+backend api-0 {}
+
+clients regular {
+    count 8
+    payload 4MB
+    to-lb {
+        loss-process {
+            good-loss 0%
+            bad-loss 25%
+            good-duration use good-time
+            bad-duration 20ms
+        }
+    }
+}
+

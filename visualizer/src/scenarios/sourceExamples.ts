@@ -13,6 +13,7 @@ import travelSource from './examples/sources/random-travel-time.lb?raw';
 import endpointClassesSource from './examples/sources/random-endpoint-classes.lb?raw';
 import cpuAvailabilitySource from './examples/sources/random-cpu-availability.lb?raw';
 import bandwidthSource from './examples/sources/random-bandwidth.lb?raw';
+import burstLossSource from './examples/sources/bursty-packet-loss.lb?raw';
 import { randomFamilyExamples } from './randomness/examples.ts';
 
 // Editable sources demonstrate distributions, runtime bindings and diagnostics.
@@ -45,6 +46,8 @@ export const sourceExamples: readonly ScenarioSourceExample[] = [
       'CPU alternates normal and limited capacity while started packets finish.'],
     ['random-bandwidth', 'Changing available bandwidth', 'network', bandwidthSource,
       'A sampled bitrate stays active for one period, below the physical link limit.'],
+    ['bursty-packet-loss', 'Correlated packet loss', 'network', burstLossSource,
+      'Good and bad link periods create bursts of losses instead of independent loss alone.'],
   ] as const).map(([id, title, runtimeBinding, source, description]) => ({
     kind: 'sourceExample' as const, category: 'distributions' as const,
     id, title, runtimeBinding, source, description,

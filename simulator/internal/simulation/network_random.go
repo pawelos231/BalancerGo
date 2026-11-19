@@ -19,6 +19,8 @@ func (s *World) networkRandomBindings(id string, config network.Config) network.
 	bindings := network.RandomBindings{
 		SampleTravelTime:        s.durationProfileSampler(id, "travel-time", config.PacketTravelTimeProfile),
 		SampleBandwidthInterval: s.durationProfileSampler(id, "bandwidth-period", config.BandwidthProcess.IntervalProfile),
+		SampleGoodDuration:      s.durationProfileSampler(id, "loss-period-good", config.LossProcess.GoodDurationProfile),
+		SampleBadDuration:       s.durationProfileSampler(id, "loss-period-bad", config.LossProcess.BadDurationProfile),
 	}
 	if name := config.BandwidthProcess.ValueProfile; name != "" {
 		sampler := s.timeline.plan.RandomSampler(name)
