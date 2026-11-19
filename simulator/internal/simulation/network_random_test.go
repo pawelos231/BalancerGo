@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"testing"
+	"time"
 
 	"load-balancer/randomness"
 	"load-balancer/scenario"
@@ -22,6 +23,9 @@ func networkRandomDefinition() scenario.Scenario {
 		{ID: "fast", Config: scenario.LinkPatch{BandwidthBitsPerSecond: &fast}},
 	}
 	editInitialState(&definition, func(state *scenario.StateConfig) {
+		state.Resources.Backends[0].Network.InitialProfileSelection = &scenario.NetworkProfileSelection{
+			Distribution: "class", Profiles: []string{"slow", "fast"},
+		}
 		state.Workload.ClientGroups[0].Network.ToLoadBalancer = scenario.LinkPatch{
 			PacketTravelTimeProfile: scenarioRuntimeValue("jitter"),
 		}
@@ -42,7 +46,10 @@ func TestNetworkProfilesAreBoundAndRepeatable(t *testing.T) {
 	if !reflect.DeepEqual(readWorld(first), readWorld(second)) {
 		t.Fatal("the same scenario and seed changed network outcomes")
 	}
-
+	if first.backends["srv-00"].selectedNetworkProfile != "fast" ||
+		first.backends["srv-00"].returnLink.Config().BandwidthBitsPerSecond != 80_000_000 {
+		t.Fatal("the initial class was not resolved before backend links were created")
+	}
 	link := first.clients[0].ToInput
 	if link.Config().PacketTravelTimeProfile != "jitter" {
 		t.Fatal("prepared link settings were not installed")
@@ -59,3 +66,26 @@ func TestNetworkProfilesAreBoundAndRepeatable(t *testing.T) {
 }
 
 // Removing the winning class from future choices does not reroll an existing backend.
+func TestInitialNetworkClassSurvivesTimelineChoiceEdit(t *testing.T) {
+	definition := networkRandomDefinition()
+	initial := definition.States["0"]
+	initial.Workload.ClientGroups = nil
+	definition.States["0"] = initial
+	later := initial
+	later.Resources.Backends = append([]scenario.BackendStateConfig(nil), initial.Resources.Backends...)
+	later.Resources.Backends[0].Network.InitialProfileSelection = &scenario.NetworkProfileSelection{
+		Distribution: "only-slow", Profiles: []string{"slow"},
+	}
+	definition.Fixed.RandomProfiles["only-slow"] = randomness.Profile{
+		Kind: randomness.KindConstant, Unit: randomness.UnitNumber, Value: scenarioRuntimeValue("0"),
+	}
+	definition.States["100000000"] = later
+	world := newTimelineWorld(t, definition)
+	if err := world.Advance(context.Background(), 200*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	backend := world.backends["srv-00"]
+	if backend.selectedNetworkProfile != "fast" || backend.returnLink.Config().BandwidthBitsPerSecond != 80_000_000 {
+		t.Fatal("a timeline choice edit rerolled a born backend's class")
+	}
+}

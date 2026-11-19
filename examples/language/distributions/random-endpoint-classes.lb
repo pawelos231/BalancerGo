@@ -1,0 +1,50 @@
+# Choose a named link class once per endpoint; observations never reroll it.
+language 1
+
+run 2s {
+    seed 2333
+    speed 0
+    snapshots 100ms
+    max-events 1000000
+}
+
+defaults {
+    link 100MB
+    travel 500us
+    queue 128
+}
+
+tcp {
+    congestion reno
+    SACK true
+}
+
+distribution class-index empirical {
+    observations {
+        observation 0
+        observation 1
+    }
+}
+
+profile slow {
+    link 4MB
+    travel 2ms
+}
+
+profile fast {
+    link 40MB
+    travel 500us
+}
+
+balancer lb {}
+backend api-0 {}
+
+clients regular {
+    count 12
+    payload 128KB
+    initial-profile {
+        distribution class-index
+        choices "slow,fast"
+    }
+}
+

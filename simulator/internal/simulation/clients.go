@@ -166,6 +166,8 @@ func (s *World) startClient(
 	index, address int,
 ) {
 	s.sampleClientWorkload(&config)
+	selectedNetwork, selectedNetworkProfile := s.selectInitialNetwork(config.ID, config.Network)
+	config.Network = selectedNetwork
 	sourceIP := fmt.Sprintf(
 		"192.%d.%d.%d",    // 1st octet: always 192.
 		byte(address>>16), // 2nd octet.
@@ -242,13 +244,14 @@ func (s *World) startClient(
 	}
 
 	s.clients = append(s.clients, runtimeClient{
-		ID:      config.ID,
-		GroupID: groupID,
-		Index:   index,
-		Config:  config,
-		Client:  cl,
-		ToInput: toInput,
-		Output:  toClient,
+		SelectedNetworkProfile: selectedNetworkProfile,
+		ID:                     config.ID,
+		GroupID:                groupID,
+		Index:                  index,
+		Config:                 config,
+		Client:                 cl,
+		ToInput:                toInput,
+		Output:                 toClient,
 	})
 	s.createdClients++
 	cl.SendCompleteStreamWithTiming(config.Stream.Bytes, config.Stream.PacketGap,

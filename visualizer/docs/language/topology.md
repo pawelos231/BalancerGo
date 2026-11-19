@@ -196,7 +196,43 @@ Runtime support is introduced in E5.27.
 
 ## Initial endpoint classes
 
-Runtime support is introduced in E5.20.
+Select a named link profile once when a client or backend is created. A plain-number
+distribution returns an index into the ordered `choices` list; index zero below
+means `slow`. Both directions use that class before directional overrides.
+
+```lb
+run 2s {
+    speed 0
+}
+distribution class-index empirical {
+    observations {
+        observation 0
+        observation 1
+    }
+}
+profile slow {
+    link 4MB
+}
+profile fast {
+    link 40MB
+}
+balancer lb {}
+backend api-0 {}
+clients users {
+    count 8
+    payload 128KB
+    initial-profile {
+        distribution class-index
+        choices "slow,fast"
+    }
+}
+```
+
+All possible indices must fit the list. A timeline edit never rerolls an existing
+endpoint: its selected name is retained. If that name remains in the new list,
+updated directional settings apply; if it disappears, existing links retain their
+last settings. New endpoints use the new list. Unselected classes still undergo
+validation, and previewing topology never draws a class.
 
 ## Outside CPU work
 

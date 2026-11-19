@@ -10,6 +10,7 @@ import arrivalsSource from './examples/sources/random-arrivals.lb?raw';
 import transferSizesSource from './examples/sources/random-transfer-sizes.lb?raw';
 import sourcePausesSource from './examples/sources/random-source-pauses.lb?raw';
 import travelSource from './examples/sources/random-travel-time.lb?raw';
+import endpointClassesSource from './examples/sources/random-endpoint-classes.lb?raw';
 import { randomFamilyExamples } from './randomness/examples.ts';
 
 // Editable sources demonstrate distributions, runtime bindings and diagnostics.
@@ -36,6 +37,8 @@ export const sourceExamples: readonly ScenarioSourceExample[] = [
       'The source alternates active and idle periods independently of TCP windows.'],
     ['random-travel-time', 'Sampled packet travel time', 'network', travelSource,
       'Each transmission samples travel time; different delays can change arrival order.'],
+    ['random-endpoint-classes', 'Endpoint link classes', 'network', endpointClassesSource,
+      'Each endpoint selects one declared link profile once at birth.'],
   ] as const).map(([id, title, runtimeBinding, source, description]) => ({
     kind: 'sourceExample' as const, category: 'distributions' as const,
     id, title, runtimeBinding, source, description,

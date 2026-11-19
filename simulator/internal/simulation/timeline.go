@@ -258,7 +258,12 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 			continue
 		}
 		backend := s.backends[change.backendID]
-		config, congestionRNG := change.config, change.congestionRNG
+		resolved := retainedNetwork(change.endpointNetwork, backend.network, backend.selectedNetworkProfile)
+		linkConfig := resolved.ToLoadBalancer
+		if change.toBackend {
+			linkConfig = resolved.FromLoadBalancer
+		}
+		config, congestionRNG := s.clientLinkSettings(change.id, linkConfig)
 		if change.toBackend {
 			backend.output.PrepareConfig(config, congestionRNG).Apply()
 			s.configureRandomOutput(backend.output, change.id, config)
@@ -266,6 +271,7 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 			backend.returnLink.PrepareConfig(config, congestionRNG).Apply()
 			s.configureRandomNetworkLink(backend.returnLink, change.id, config)
 		}
+		backend.network = resolved
 	}
 	if commit.forwardingChanged {
 		commit.forwarding.Apply()

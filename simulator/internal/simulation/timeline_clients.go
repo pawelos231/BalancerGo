@@ -65,6 +65,7 @@ func (s *World) updateClientNetworks(group *runtimeClientGroup) {
 		if position < len(overrides) && overrides[position].Index == runtime.Index {
 			config = overrides[position].Network
 		}
+		config = retainedNetwork(config, runtime.Config.Network, runtime.SelectedNetworkProfile)
 		if scenario.NetworkEqual(runtime.Config.Network, config) {
 			continue
 		}
