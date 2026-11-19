@@ -9,6 +9,7 @@ import randomCpuSource from './examples/sources/random-cpu-cost.lb?raw';
 import arrivalsSource from './examples/sources/random-arrivals.lb?raw';
 import transferSizesSource from './examples/sources/random-transfer-sizes.lb?raw';
 import sourcePausesSource from './examples/sources/random-source-pauses.lb?raw';
+import travelSource from './examples/sources/random-travel-time.lb?raw';
 import { randomFamilyExamples } from './randomness/examples.ts';
 
 // Editable sources demonstrate distributions, runtime bindings and diagnostics.
@@ -33,6 +34,8 @@ export const sourceExamples: readonly ScenarioSourceExample[] = [
       'Each new client samples one payload budget; TCP still controls segmentation.'],
     ['random-source-pauses', 'Source active and idle periods', 'workload', sourcePausesSource,
       'The source alternates active and idle periods independently of TCP windows.'],
+    ['random-travel-time', 'Sampled packet travel time', 'network', travelSource,
+      'Each transmission samples travel time; different delays can change arrival order.'],
   ] as const).map(([id, title, runtimeBinding, source, description]) => ({
     kind: 'sourceExample' as const, category: 'distributions' as const,
     id, title, runtimeBinding, source, description,
@@ -68,7 +71,7 @@ export const sourceExamples: readonly ScenarioSourceExample[] = [
     title: 'Uniform travel with mixed units',
     description: 'Samples packet travel time from 500us to 1ms after each transmission.',
     source: uniformTravelSource,
-    expectedDiagnostic: 'fixed.network.defaults.packetTravelTimeProfile: runtime binding is not available until E5.19.',
+    runtimeBinding: 'network',
   },
   {
     kind: 'sourceExample',

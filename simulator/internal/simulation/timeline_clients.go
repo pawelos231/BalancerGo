@@ -72,6 +72,8 @@ func (s *World) updateClientNetworks(group *runtimeClientGroup) {
 		fromConfig, fromRNG := s.clientLinkSettings("link/"+runtime.ID+"/from-lb", config.FromLoadBalancer)
 		runtime.ToInput.PrepareConfig(toConfig, toRNG).Apply()
 		runtime.Output.PrepareConfig(fromConfig, fromRNG).Apply()
+		s.configureRandomNetworkLink(runtime.ToInput, "link/"+runtime.ID+"/to-lb", toConfig)
+		s.configureRandomOutput(runtime.Output, "link/"+runtime.ID+"/from-lb", fromConfig)
 		runtime.Config.Network = config
 	}
 }

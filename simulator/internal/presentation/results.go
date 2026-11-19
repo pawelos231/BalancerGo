@@ -193,7 +193,10 @@ func MeasurePerformance(elapsed time.Duration, events, packets uint64) *contract
 }
 
 func reportConfig(config network.Config) contract.LinkConfig {
+	bandwidth, loss, duplication := randomLinkSettings(config)
 	return contract.LinkConfig{
+		PacketTravelTimeProfile: config.PacketTravelTimeProfile,
+		BandwidthProcess:        bandwidth, LossProcess: loss, Duplication: duplication,
 		BandwidthBitsPerSecond:      config.BandwidthBitsPerSecond,
 		PacketTravelTime:            config.PacketTravelTime,
 		QueueCapacity:               config.QueueCapacity,
@@ -206,6 +209,10 @@ func reportConfig(config network.Config) contract.LinkConfig {
 
 func reportStats(stats network.Stats) contract.LinkStats {
 	return contract.LinkStats{
+		DuplicatedPackets:               stats.DuplicatedPackets,
+		DuplicatedBytes:                 stats.DuplicatedBytes,
+		AvailableBandwidthBitsPerSecond: stats.AvailableBandwidthBitsPerSecond,
+		EffectiveLossRate:               stats.EffectiveLossRate, BadLossPeriod: stats.BadLossPeriod,
 		OfferedPackets:           stats.OfferedPackets,
 		OfferedBytes:             stats.OfferedBytes,
 		AcceptedPackets:          stats.AcceptedPackets,

@@ -6,13 +6,19 @@ import { checkLanguageSource } from '../../../src/scenario-language/diagnostics.
 const base = 'run 10s\nbalancer lb {}\nbackend api-0 {}\n';
 const distribution = 'uniform { min 5us max 15us }';
 
-// Travel declarations remain explicit diagnostics until their runtime stage is available.
-test('travel bindings reject admission before E5.19', () => {
-  for (const source of [
+// Defaults and unused profiles retain their inline definitions even before clients exist.
+test('uniform travel bindings remain present in defaults and unused link profiles', () => {
+  const sources = [
     `${base}defaults travel ${distribution}`,
     `${base}profile unused { travel ${distribution} }`,
-  ]) {
-    assert.throws(() => compileScenario(source), /runtime binding is not available until E5\.19/);
+  ];
+
+  for (const source of sources) {
+    const scenario = compileScenario(source);
+    const config = source.includes('profile unused')
+      ? scenario.fixed.network.profiles[0].config : scenario.fixed.network.defaults;
+    assert.ok(config.packetTravelTimeProfile);
+    assert.equal(scenario.fixed.randomProfiles?.[config.packetTravelTimeProfile].unit, 'nanoseconds');
   }
 });
 

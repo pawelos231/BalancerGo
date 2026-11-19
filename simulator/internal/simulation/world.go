@@ -170,6 +170,7 @@ func (s *World) addLink(
 		s.randomGenerators.Stream(id, randomness.PacketLoss),
 	)
 	s.configureCongestionRNG(link, id, config)
+	s.configureRandomNetworkLink(link, id, link.Config())
 
 	s.links = append(s.links, namedLink{
 		ID:     id,
@@ -227,6 +228,10 @@ func configuredClose(config scenario.NormalizedCloseConfig) model.CloseConfig {
 // configuredLink copies the scenario's link settings into the network model.
 func configuredLink(config scenario.LinkConfig) network.Config {
 	return network.Config{
+		PacketTravelTimeProfile:     config.PacketTravelTimeProfile,
+		BandwidthProcess:            network.BandwidthProcessConfig(config.BandwidthProcess),
+		LossProcess:                 network.LossProcessConfig(config.LossProcess),
+		Duplication:                 network.DuplicationConfig(config.Duplication),
 		BandwidthBitsPerSecond:      config.BandwidthBitsPerSecond,
 		PacketTravelTime:            config.PacketTravelTime,
 		QueueCapacity:               config.QueueCapacity,
@@ -245,6 +250,7 @@ func (s *World) connectIngress(config scenario.LinkConfig) {
 		s.randomGenerators.Stream("link/infrastructure/ingress", randomness.PacketLoss),
 	)
 	s.configureCongestionRNG(link, "link/infrastructure/ingress", config)
+	s.configureRandomNetworkLink(link, "link/infrastructure/ingress", link.Config())
 	s.ingress = network.NewIngress(link)
 	s.clientIngress = s.ingress.AddInput()
 	s.backendIngress = s.ingress.AddInput()

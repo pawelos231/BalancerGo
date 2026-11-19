@@ -1,0 +1,24 @@
+package simulation
+
+import "load-balancer/network"
+
+// Timeline edits already hold the checked network configuration for their target.
+func (s *World) configureRandomNetworkLink(link *network.Link, id string, config network.Config) {
+	link.ConfigureRandomness(s.networkRandomBindings(id, config))
+}
+
+func (s *World) configureRandomIngress(config network.Config) {
+	s.ingress.ConfigureRandomness(s.networkRandomBindings("link/infrastructure/ingress", config))
+}
+
+func (s *World) configureRandomOutput(output *network.Output, id string, config network.Config) {
+	output.ConfigureRandomness(s.networkRandomBindings(id, config))
+}
+
+func (s *World) networkRandomBindings(id string, config network.Config) network.RandomBindings {
+	bindings := network.RandomBindings{
+		SampleTravelTime: s.durationProfileSampler(id, "travel-time", config.PacketTravelTimeProfile),
+	}
+
+	return bindings
+}

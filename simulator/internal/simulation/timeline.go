@@ -254,14 +254,17 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 	for _, change := range commit.links {
 		if change.backendID == "" {
 			s.ingress.PrepareConfig(change.config, change.congestionRNG).Apply()
+			s.configureRandomIngress(change.config)
 			continue
 		}
 		backend := s.backends[change.backendID]
 		config, congestionRNG := change.config, change.congestionRNG
 		if change.toBackend {
 			backend.output.PrepareConfig(config, congestionRNG).Apply()
+			s.configureRandomOutput(backend.output, change.id, config)
 		} else {
 			backend.returnLink.PrepareConfig(config, congestionRNG).Apply()
+			s.configureRandomNetworkLink(backend.returnLink, change.id, config)
 		}
 	}
 	if commit.forwardingChanged {

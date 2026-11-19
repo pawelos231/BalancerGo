@@ -16,6 +16,10 @@ import (
 type Config struct {
 	BandwidthBitsPerSecond      int64
 	PacketTravelTime            time.Duration // Virtual travel time after transmission.
+	PacketTravelTimeProfile     string
+	BandwidthProcess            BandwidthProcessConfig
+	LossProcess                 LossProcessConfig
+	Duplication                 DuplicationConfig
 	QueueCapacity               int
 	LossRate                    float64
 	QueuePolicy                 string // Empty or tailDrop preserves ordinary FIFO tail drop.
@@ -38,13 +42,18 @@ type Stats struct {
 	// Completed serialization includes packets later lost or still travelling.
 	TransmittedBytes uint64
 	// Randomly lost packets still consumed link bandwidth.
-	LostPackets       uint64
-	LostBytes         uint64
-	DeliveredPackets  uint64
-	DeliveredBytes    uint64
-	QueuedPackets     int
-	Transmitting      bool
-	TravellingPackets int
+	LostPackets                     uint64
+	LostBytes                       uint64
+	DeliveredPackets                uint64
+	DeliveredBytes                  uint64
+	QueuedPackets                   int
+	Transmitting                    bool
+	TravellingPackets               int
+	DuplicatedPackets               uint64 // Additional physical copies, including copies later rejected by a full queue.
+	DuplicatedBytes                 uint64
+	AvailableBandwidthBitsPerSecond int64
+	EffectiveLossRate               float64
+	BadLossPeriod                   bool
 }
 
 // Link models a one-way network path, e.g. client -> balancer or balancer -> server.
@@ -63,6 +72,7 @@ type Link struct {
 	retired       bool
 	transmitEvent engine.EventID
 	arrivalEvents map[engine.EventID]struct{}
+	random        randomLinkState
 }
 
 // NewLink creates an idle link and panics on invalid configuration.
@@ -95,7 +105,13 @@ func validateLinkConfig(config Config, rng *rand.Rand) {
 	if config.LossRate > 0 && config.LossRate < 1 && rng == nil {
 		panic("network: probabilistic loss requires a link-owned random source")
 	}
+	for _, rate := range []float64{config.LossProcess.GoodLossRate, config.LossProcess.BadLossRate} {
+		if rate > 0 && rate < 1 && rng == nil {
+			panic("network: probabilistic loss periods require a link-owned random source")
+		}
+	}
 	validateCongestionConfig(config)
+	validateRandomLinkConfig(config)
 }
 
 // PreparedConfig holds a checked edit for one existing link.
@@ -189,6 +205,7 @@ func (l *Link) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked 
 	} else {
 		l.start(packet)
 	}
+
 	return true
 }
 
@@ -265,6 +282,13 @@ func (l *Link) Stats() Stats {
 	stats.QueuedPackets = l.queued()
 	stats.Transmitting = l.transmitting
 	stats.TravellingPackets = l.travelling
+	if l.config.BandwidthProcess.ValueProfile != "" {
+		stats.AvailableBandwidthBitsPerSecond = l.availableBandwidth()
+	}
+	if l.config.LossProcess != (LossProcessConfig{}) {
+		stats.EffectiveLossRate = l.effectiveLossRate()
+		stats.BadLossPeriod = l.random.badPeriod
+	}
 	return stats
 }
 
@@ -276,6 +300,9 @@ func (l *Link) DiscardPending() {
 	l.travelling = 0
 	l.transmitEvent = 0
 	l.arrivalEvents = nil
+	l.random.bandwidthEvent = 0
+	l.random.lossEvent = 0
+	l.random.copyEvents = nil
 }
 
 // Retire permanently closes this path and cancels its unfinished physical work.
@@ -286,6 +313,11 @@ func (l *Link) Retire() {
 	}
 	l.retired = true
 	l.engine.Cancel(l.transmitEvent)
+	l.engine.Cancel(l.random.bandwidthEvent)
+	l.engine.Cancel(l.random.lossEvent)
+	for eventID := range l.random.copyEvents {
+		l.engine.Cancel(eventID)
+	}
 	for eventID := range l.arrivalEvents {
 		l.engine.Cancel(eventID)
 	}
@@ -302,8 +334,22 @@ func (l *Link) queued() int {
 func (l *Link) start(packet transmission) {
 	// Waiting packets use current settings; active transmission and travel freeze them.
 	config := l.config
+	needsBindings := config.PacketTravelTimeProfile != "" ||
+		config.BandwidthProcess != (BandwidthProcessConfig{}) ||
+		config.LossProcess != (LossProcessConfig{}) || config.Duplication != (DuplicationConfig{})
+	if needsBindings && !l.random.configured {
+		panic("network: stochastic settings require prepared bindings before traffic starts")
+	}
 	l.transmitting = true
-	duration, representable := trySerializationDuration(packet.sizeBytes, config.BandwidthBitsPerSecond)
+	travel := config.PacketTravelTime
+	if l.random.bindings.SampleTravelTime != nil && config.PacketTravelTimeProfile != "" {
+		travel = l.random.bindings.SampleTravelTime()
+	}
+	if travel < 0 {
+		panic("network: prepared travel profile returned a negative duration")
+	}
+	lossRate := l.effectiveLossRate()
+	duration, representable := trySerializationDuration(packet.sizeBytes, l.availableBandwidth())
 	if !representable || duration > l.engine.EndTime()-l.engine.Now() {
 		// A slower link may leave an admitted packet transmitting beyond the entire run.
 		return
@@ -317,7 +363,6 @@ func (l *Link) start(packet transmission) {
 		l.transmitting = false
 		l.stats.TransmittedBytes += uint64(packet.sizeBytes)
 
-		lossRate := config.LossRate
 		packetLost := lossRate == 1
 		if lossRate > 0 && lossRate < 1 {
 			packetLost = l.rng.Float64() < lossRate
@@ -330,7 +375,7 @@ func (l *Link) start(packet transmission) {
 		} else {
 			l.travelling++
 			var arrivalEvent engine.EventID
-			arrivalEvent = l.engine.ScheduleAfter(config.PacketTravelTime, func() {
+			arrivalEvent = l.engine.ScheduleAfter(travel, func() {
 				delete(l.arrivalEvents, arrivalEvent)
 				if l.retired {
 					return

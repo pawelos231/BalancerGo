@@ -233,7 +233,10 @@ func nodeTraffic(world *simulation.World, id string) *contract.TopologyTraffic {
 }
 
 func topologyConfig(config network.Config) contract.TopologyLinkConfig {
+	bandwidth, loss, duplication := randomLinkSettings(config)
 	return contract.TopologyLinkConfig{
+		PacketTravelTimeProfile: config.PacketTravelTimeProfile,
+		BandwidthProcess:        bandwidth, LossProcess: loss, Duplication: duplication,
 		BandwidthBitsPerSecond: config.BandwidthBitsPerSecond,
 		PacketTravelTimeMs:     float64(config.PacketTravelTime) / float64(time.Millisecond),
 		QueueCapacity:          config.QueueCapacity, LossRate: config.LossRate,
@@ -245,6 +248,10 @@ func topologyConfig(config network.Config) contract.TopologyLinkConfig {
 
 func topologyStats(stats network.Stats) contract.TopologyLinkStats {
 	return contract.TopologyLinkStats{
+		DuplicatedPackets:               stats.DuplicatedPackets,
+		DuplicatedBytes:                 stats.DuplicatedBytes,
+		AvailableBandwidthBitsPerSecond: stats.AvailableBandwidthBitsPerSecond,
+		EffectiveLossRate:               stats.EffectiveLossRate, BadLossPeriod: stats.BadLossPeriod,
 		QueuedPackets: stats.QueuedPackets, Transmitting: stats.Transmitting,
 		TravellingPackets: stats.TravellingPackets, OfferedPackets: stats.OfferedPackets,
 		OfferedBytes: stats.OfferedBytes, AcceptedPackets: stats.AcceptedPackets,

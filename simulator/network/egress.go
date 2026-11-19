@@ -131,6 +131,11 @@ func (output *Output) PrepareConfig(config Config, congestionRNG *rand.Rand) Pre
 	return output.link.PrepareConfig(config, congestionRNG)
 }
 
+// ConfigureRandomness updates this output's physical link without replacing its FIFO.
+func (output *Output) ConfigureRandomness(bindings RandomBindings) {
+	output.link.ConfigureRandomness(bindings)
+}
+
 // Transmit admits a packet or drops it when this output's waiting queue is full.
 // Admission does not promise delivery before the experiment's end time.
 func (output *Output) Transmit(sizeBytes int, onArrival func()) bool {
@@ -206,6 +211,7 @@ func (output *Output) TransmitECN(sizeBytes int, state ECNState, onArrival func(
 	// Starting synchronously preserves the existing link event order.
 	output.egress.markReady(output)
 	output.egress.dispatch()
+
 	return true
 }
 

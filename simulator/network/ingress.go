@@ -60,6 +60,11 @@ func (ingress *Ingress) PrepareConfig(config Config, congestionRNG *rand.Rand) P
 	return ingress.link.PrepareConfig(config, congestionRNG)
 }
 
+// ConfigureRandomness installs the shared physical receiver's prepared callbacks.
+func (ingress *Ingress) ConfigureRandomness(bindings RandomBindings) {
+	ingress.link.ConfigureRandomness(bindings)
+}
+
 // Transmit admits a packet or drops it when this input's waiting FIFO is full.
 // The callback may run later or remain pending when the experiment ends.
 func (input *Input) Transmit(sizeBytes int, onArrival func()) bool {
@@ -130,6 +135,7 @@ func (input *Input) TransmitECN(sizeBytes int, state ECNState, onArrival func(ma
 
 	// Immediate dispatch keeps zero-capacity admission and link event order intact.
 	ingress.dispatch()
+
 	return true
 }
 
