@@ -17,7 +17,13 @@ func (s *World) configureRandomOutput(output *network.Output, id string, config 
 
 func (s *World) networkRandomBindings(id string, config network.Config) network.RandomBindings {
 	bindings := network.RandomBindings{
-		SampleTravelTime: s.durationProfileSampler(id, "travel-time", config.PacketTravelTimeProfile),
+		SampleTravelTime:        s.durationProfileSampler(id, "travel-time", config.PacketTravelTimeProfile),
+		SampleBandwidthInterval: s.durationProfileSampler(id, "bandwidth-period", config.BandwidthProcess.IntervalProfile),
+	}
+	if name := config.BandwidthProcess.ValueProfile; name != "" {
+		sampler := s.timeline.plan.RandomSampler(name)
+		rng := s.randomGenerators.Stream(id, "bandwidth-value")
+		bindings.SampleBandwidth = func() int64 { return sampler.Sample(rng) }
 	}
 
 	return bindings

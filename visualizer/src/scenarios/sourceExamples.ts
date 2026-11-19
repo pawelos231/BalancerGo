@@ -12,6 +12,7 @@ import sourcePausesSource from './examples/sources/random-source-pauses.lb?raw';
 import travelSource from './examples/sources/random-travel-time.lb?raw';
 import endpointClassesSource from './examples/sources/random-endpoint-classes.lb?raw';
 import cpuAvailabilitySource from './examples/sources/random-cpu-availability.lb?raw';
+import bandwidthSource from './examples/sources/random-bandwidth.lb?raw';
 import { randomFamilyExamples } from './randomness/examples.ts';
 
 // Editable sources demonstrate distributions, runtime bindings and diagnostics.
@@ -42,6 +43,8 @@ export const sourceExamples: readonly ScenarioSourceExample[] = [
       'Each endpoint selects one declared link profile once at birth.'],
     ['random-cpu-availability', 'External CPU contention', 'host', cpuAvailabilitySource,
       'CPU alternates normal and limited capacity while started packets finish.'],
+    ['random-bandwidth', 'Changing available bandwidth', 'network', bandwidthSource,
+      'A sampled bitrate stays active for one period, below the physical link limit.'],
   ] as const).map(([id, title, runtimeBinding, source, description]) => ({
     kind: 'sourceExample' as const, category: 'distributions' as const,
     id, title, runtimeBinding, source, description,

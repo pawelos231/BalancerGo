@@ -15,6 +15,8 @@ func networkRandomDefinition() scenario.Scenario {
 	definition.Fixed.RandomProfiles = map[string]randomness.Profile{
 		"jitter": {Kind: randomness.KindUniform, Unit: randomness.UnitNanoseconds,
 			Min: scenarioRuntimeValue("1000"), Max: scenarioRuntimeValue("100000")},
+		"rate": {Kind: randomness.KindUniform, Unit: randomness.UnitBitsPerSecond,
+			Min: scenarioRuntimeValue("8000000"), Max: scenarioRuntimeValue("16000000")},
 		"class": {Kind: randomness.KindConstant, Unit: randomness.UnitNumber, Value: scenarioRuntimeValue("1")},
 	}
 	slow, fast := int64(8_000_000), int64(80_000_000)
@@ -28,6 +30,7 @@ func networkRandomDefinition() scenario.Scenario {
 		}
 		state.Workload.ClientGroups[0].Network.ToLoadBalancer = scenario.LinkPatch{
 			PacketTravelTimeProfile: scenarioRuntimeValue("jitter"),
+			BandwidthProcess:        &scenario.BandwidthProcessConfig{ValueProfile: "rate", Interval: 20 * time.Millisecond},
 		}
 	})
 	return definition
@@ -51,7 +54,9 @@ func TestNetworkProfilesAreBoundAndRepeatable(t *testing.T) {
 		t.Fatal("the initial class was not resolved before backend links were created")
 	}
 	link := first.clients[0].ToInput
-	if link.Config().PacketTravelTimeProfile != "jitter" {
+	if link.Config().PacketTravelTimeProfile != "jitter" ||
+		link.Stats().AvailableBandwidthBitsPerSecond < 8_000_000 ||
+		link.Stats().AvailableBandwidthBitsPerSecond >= 16_000_000 {
 		t.Fatal("prepared link settings were not installed")
 	}
 

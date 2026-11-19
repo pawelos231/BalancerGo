@@ -66,13 +66,44 @@ func (l *Link) ConfigureRandomness(bindings RandomBindings) {
 	l.random.configured = true
 	l.random.bindings = bindings
 
+	if l.random.bandwidthSpec != l.config.BandwidthProcess {
+		l.engine.Cancel(l.random.bandwidthEvent)
+		l.random.bandwidthEvent = 0
+		l.random.bandwidthSpec = l.config.BandwidthProcess
+		l.random.bandwidth = 0
+		if l.config.BandwidthProcess.ValueProfile != "" {
+			l.changeBandwidthPeriod()
+		}
+	}
+
 }
 
 // A period changes the rate for future transmissions, not active serialization.
+func (l *Link) changeBandwidthPeriod() {
+	if l.retired {
+		return
+	}
+	l.random.bandwidth = l.random.bindings.SampleBandwidth()
+	interval := l.config.BandwidthProcess.Interval
+	if l.random.bindings.SampleBandwidthInterval != nil {
+		interval = l.random.bindings.SampleBandwidthInterval()
+	}
+	if interval <= 0 || l.random.bandwidth <= 0 || l.random.bandwidth > l.config.BandwidthBitsPerSecond {
+		panic("network: prepared bandwidth process returned an invalid period or exceeded physical capacity")
+	}
+	// A queued packet starting at this boundary must see the new rate.
+	l.random.bandwidthEvent = l.engine.ScheduleResourceAfter(interval, func() {
+		l.random.bandwidthEvent = 0
+		l.changeBandwidthPeriod()
+	})
+}
 
 // Each good or bad duration is sampled once, when that period begins.
 
 func (l *Link) availableBandwidth() int64 {
+	if l.config.BandwidthProcess.ValueProfile != "" && l.random.bandwidth > 0 {
+		return l.random.bandwidth
+	}
 	return l.config.BandwidthBitsPerSecond
 }
 

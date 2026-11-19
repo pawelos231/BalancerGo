@@ -1,0 +1,48 @@
+# Available bandwidth changes once per period, below the physical link rate.
+language 1
+
+run 2s {
+    seed 2333
+    speed 0
+    snapshots 100ms
+    max-events 1000000
+}
+
+defaults {
+    link 100MB
+    travel 500us
+    queue 128
+}
+
+tcp {
+    congestion reno
+    SACK true
+}
+
+distribution capacity uniform {
+    min 10Mbps
+    max 50Mbps
+}
+
+balancer lb {}
+backend api-0 {}
+
+clients regular {
+    count 8
+    payload 128KB
+    to-lb {
+        bandwidth-process {
+            value use capacity
+            every 20ms
+        }
+    }
+}
+
+at 1s {
+    set clients regular {
+        to-lb {
+            bandwidth-process null
+        }
+    }
+}
+

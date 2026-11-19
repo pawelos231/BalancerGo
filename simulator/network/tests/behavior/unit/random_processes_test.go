@@ -56,9 +56,79 @@ func TestTravelProfileSamplesAtTransmissionStart(t *testing.T) {
 }
 
 // A rate change at 1 ms affects queued work, while the active byte keeps its duration.
+func TestBandwidthPeriodsPreserveActiveSerialization(t *testing.T) {
+	e := engine.New(4 * time.Millisecond)
+	config := network.Config{
+		BandwidthBitsPerSecond: 1_000_000,
+		QueueCapacity:          2,
+		BandwidthProcess: network.BandwidthProcessConfig{
+			ValueProfile: "rate", Interval: time.Millisecond,
+		},
+	}
+	link := network.NewLink(e, config, nil)
+	draws := 0
+	bindings := network.RandomBindings{
+		SampleBandwidth: func() int64 {
+			draws++
+			if draws == 1 {
+				return 8_000
+			}
+			return 16_000
+		},
+	}
+	link.ConfigureRandomness(bindings)
+	var arrivals []time.Duration
+	link.Transmit(2, func() { arrivals = append(arrivals, e.Now()) })
+	link.Transmit(1, func() { arrivals = append(arrivals, e.Now()) })
+	runNetworkUntil(t, e, time.Millisecond)
+	if link.Stats().AvailableBandwidthBitsPerSecond != 16_000 {
+		t.Fatal("the next virtual period did not change available bandwidth")
+	}
+
+	// An unrelated queue edit must not restart the period or draw a new rate.
+	config.QueueCapacity = 3
+	link.PrepareConfig(config, nil).Apply()
+	link.ConfigureRandomness(bindings)
+	if draws != 2 {
+		t.Fatal("an unchanged bandwidth process was restarted")
+	}
+	runNetworkUntil(t, e, 3*time.Millisecond)
+	want := []time.Duration{2 * time.Millisecond, 2500 * time.Microsecond}
+	if !slices.Equal(arrivals, want) {
+		t.Fatalf("arrivals=%v, want %v", arrivals, want)
+	}
+}
 
 // At 2 ms, the new 32-kbit/s period must begin before a queued byte starts.
 // The two-byte packet already in flight still finishes at its original 2-ms deadline.
+func TestBandwidthBoundaryPrecedesQueuedPacketStart(t *testing.T) {
+	e := engine.New(4 * time.Millisecond)
+	link := network.NewLink(e, network.Config{
+		BandwidthBitsPerSecond: 32_000,
+		QueueCapacity:          1,
+		BandwidthProcess: network.BandwidthProcessConfig{
+			ValueProfile: "rates", Interval: time.Millisecond,
+		},
+	}, nil)
+	rates := []int64{8_000, 16_000, 32_000}
+	nextRate := 0
+	link.ConfigureRandomness(network.RandomBindings{
+		SampleBandwidth: func() int64 {
+			rate := rates[min(nextRate, len(rates)-1)]
+			nextRate++
+			return rate
+		},
+	})
+	var arrivals []time.Duration
+	link.Transmit(2, func() { arrivals = append(arrivals, e.Now()) })
+	link.Transmit(1, func() { arrivals = append(arrivals, e.Now()) })
+
+	runNetworkUntil(t, e, 3*time.Millisecond)
+	want := []time.Duration{2 * time.Millisecond, 2250 * time.Microsecond}
+	if !slices.Equal(arrivals, want) {
+		t.Fatalf("arrivals=%v, want %v; queued work used the previous period's rate", arrivals, want)
+	}
+}
 
 // The middle byte starts in a bad period and is lost; good-period bytes arrive.
 
