@@ -19,6 +19,9 @@ func (s *World) sampleClientWorkload(config *scenario.ClientConfig) {
 	if stream.BytesProfile != "" {
 		stream.Bytes = int(s.sampleWorkloadValue(config.ID, "payload-size", stream.BytesProfile))
 	}
+	if stream.HoldOpenProfile != "" {
+		stream.HoldOpen = time.Duration(s.sampleWorkloadValue(config.ID, "hold-open", stream.HoldOpenProfile))
+	}
 }
 
 func (s *World) sampleWorkloadValue(id, phenomenon, profile string) int64 {

@@ -195,7 +195,7 @@ function emptyProcess(value: object): boolean {
 // Admit each binding only after its runtime integration is present.
 // This temporary gate disappears after the last integration in E5.27.
 export function validateImplementedRuntimeBindings(input: unknown): void {
-  const implementedStage = 24;
+  const implementedStage = 25;
   const fields: Record<string, number> = {
     clientGapProfile: 16,
     bytesProfile: 17,

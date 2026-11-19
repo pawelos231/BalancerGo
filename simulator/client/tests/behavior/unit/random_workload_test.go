@@ -7,6 +7,27 @@ import (
 	"time"
 )
 
+// The final ACK completes the transfer immediately, but FIN waits another 100 ms.
+func TestTCPHoldOpenDefersFINAfterSuccessfulPayload(t *testing.T) {
+	h := newTransferHarness(t)
+	h.client.SetHoldOpen(100 * time.Millisecond)
+	h.client.SendCompleteStream(1, 0)
+	h.client.EstablishConnection()
+	h.runUntil(0)
+	h.receive(model.FlagSYN|model.FlagACK, 1)
+	h.runUntil(0)
+	h.receive(model.FlagACK, 2)
+	h.runUntil(99 * time.Millisecond)
+
+	if !h.client.StreamCompleted() || h.count(model.FlagFIN) != 0 {
+		t.Fatal("the hold lost transfer success or sent FIN early")
+	}
+	h.runUntil(100 * time.Millisecond)
+	if h.count(model.FlagFIN) != 1 {
+		t.Fatal("the hold did not end with one FIN")
+	}
+}
+
 // A retry at about one second reuses the original packet and never samples a new source gap.
 func TestRandomSegmentGapDoesNotResampleForRetransmission(t *testing.T) {
 	h := newTransferHarness(t)

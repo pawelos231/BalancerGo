@@ -15,6 +15,7 @@ import cpuAvailabilitySource from './examples/sources/random-cpu-availability.lb
 import bandwidthSource from './examples/sources/random-bandwidth.lb?raw';
 import burstLossSource from './examples/sources/bursty-packet-loss.lb?raw';
 import backendAvailabilitySource from './examples/sources/random-backend-availability.lb?raw';
+import idleHoldSource from './examples/sources/connection-idle-hold.lb?raw';
 import { randomFamilyExamples } from './randomness/examples.ts';
 
 // Editable sources demonstrate distributions, runtime bindings and diagnostics.
@@ -51,6 +52,8 @@ export const sourceExamples: readonly ScenarioSourceExample[] = [
       'Good and bad link periods create bursts of losses instead of independent loss alone.'],
     ['random-backend-availability', 'Shared backend outage periods', 'network', backendAvailabilitySource,
       'Backend availability cycles respect administrative settings and shared incident groups.'],
+    ['connection-idle-hold', 'Keep TCP open after transfer', 'workload', idleHoldSource,
+      'The client keeps the connection open after its payload is acknowledged.'],
   ] as const).map(([id, title, runtimeBinding, source, description]) => ({
     kind: 'sourceExample' as const, category: 'distributions' as const,
     id, title, runtimeBinding, source, description,

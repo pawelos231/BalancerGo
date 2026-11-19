@@ -36,6 +36,12 @@ func (c *Client) SendCompleteStreamWithTiming(bytes int, gap time.Duration, timi
 	}
 }
 
+// SetHoldOpen delays automatic FIN after all payload has been acknowledged.
+// Explicit Close still starts closing immediately.
+func (c *Client) SetHoldOpen(delay time.Duration) {
+	c.transport.SetHoldOpen(delay)
+}
+
 func (c *Client) stopWorkloadEvents() {
 	if c.stopWorkload != nil {
 		c.stopWorkload()

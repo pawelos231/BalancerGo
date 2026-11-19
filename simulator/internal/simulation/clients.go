@@ -254,6 +254,7 @@ func (s *World) startClient(
 		Output:                 toClient,
 	})
 	s.createdClients++
+	cl.SetHoldOpen(config.Stream.HoldOpen)
 	cl.SendCompleteStreamWithTiming(config.Stream.Bytes, config.Stream.PacketGap,
 		s.clientStreamTiming(config.ID, config.Stream))
 	cl.EstablishConnection()

@@ -61,6 +61,8 @@ type Sender struct {
 	readTimer    engine.EventID
 	sendEvent    engine.EventID
 	sendEventAt  time.Duration
+	holdOpen     time.Duration
+	holdEvent    engine.EventID
 
 	OnClose          func()
 	OnStreamComplete func()
@@ -160,6 +162,18 @@ func (c *Sender) finishStream() {
 	if c.OnStreamComplete != nil {
 		c.OnStreamComplete()
 	}
+	if c.terminated {
+		return
+	}
+	if c.holdOpen > 0 && !c.connection.requested {
+		if c.holdOpen <= c.engine.EndTime()-c.engine.Now() {
+			c.holdEvent = c.engine.ScheduleAfter(c.holdOpen, func() {
+				c.holdEvent = 0
+				c.Close()
+			})
+		}
+		return
+	}
 	c.Close()
 }
 
@@ -177,6 +191,7 @@ func (c *Sender) Close() {
 	if c.terminated {
 		return
 	}
+	c.cancelEvent(&c.holdEvent)
 	if !c.handshakeCompleted {
 		c.ShutdownWithReason(model.TransferClosedEarly)
 		return
@@ -213,6 +228,7 @@ func (c *Sender) ShutdownWithReason(reason model.TransferFailureReason) {
 	c.cancelEvent(&c.dataTimer)
 	c.cancelEvent(&c.readTimer)
 	c.cancelEvent(&c.sendEvent)
+	c.cancelEvent(&c.holdEvent)
 	c.cancelEvent(&c.ecn.holdEvent)
 	c.pendingSegments.reset()
 	c.sack.board.Reset()
