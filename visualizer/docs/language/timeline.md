@@ -140,5 +140,25 @@ starts at that same timestamp. Named definitions stay fixed for the run.
 
 ## Backend availability
 
-Runtime support is introduced in E5.24.
+Physical availability and administrative admission are separate controls. This fragment shows a failure, return while draining and explicit readmission:
 
+```lb-fragment context=timeline
+at 5s {
+    drain backend api-0
+    down backend api-0
+}
+at 10s {
+    up backend api-0
+}
+at 15s {
+    set backend api-0 admin active
+}
+```
+
+At 10s the backend is physically up but remains in drain: `up` does not undrain it. At 15s `admin active` admits new mappings again, subject to the LB's runtime view of backend health. Drain keeps existing mappings; it is not a request to move their TCP connections.
+
+A backend going down does not instantly update the LB's observed health, notify clients or reroute established TCP. Recovery follows the simulator's health and transport behavior. Clients may retransmit TCP packets, but the simulator does not add application retries or replay failed requests on another backend.
+
+[How backend lifecycle works](concept:backend-lifecycle) · [How TCP retransmission timing works](concept:rto)
+
+Continue with [complete experiments](/docs/language/examples) or [errors and fixes](/docs/language/errors).

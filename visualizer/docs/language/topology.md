@@ -263,5 +263,25 @@ phase. Changing the availability process starts a fresh normal-capacity phase.
 
 ## Backend availability
 
-Runtime support is introduced in E5.24.
+This optional process alternates reachable and failed periods, starting reachable.
+Durations accept positive scalar times or time profiles. A configured `available false`
+still keeps a host down during a randomly reachable phase. Drain and observed LB
+health stay independent, and no failure instantly removes remote clients/mappings.
 
+```lb-fragment context=backend
+availability {
+    up-for uniform {
+        min 20ms
+        max 40ms
+    }
+    down-for 20ms
+}
+```
+
+An optional `group rack` inside the block makes backends share the same incident.
+Members must declare identical phase settings in each state. New members join the
+current shared phase; the process stops when no members remain. Ungrouped hosts
+have independent seeded availability streams.
+
+Library examples cover every mechanism: **Sampled packet travel time**, **Endpoint link classes**, **External CPU contention**, **Changing available bandwidth**, **Correlated packet loss**,
+**Shared backend outage periods** and **Physical packet duplication**.

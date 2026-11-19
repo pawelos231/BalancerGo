@@ -298,9 +298,10 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 }
 
 func (s *World) applyBackendState(change backendStateChange) {
-	backend := s.backends[change.id].server
-	backend.SetPhysicalAvailable(change.available)
-	s.lb.SetBackendDraining(backend, change.draining)
+	backend := s.backends[change.id]
+	backend.configuredAvailable = change.available
+	s.applyPhysicalAvailability(backend)
+	s.lb.SetBackendDraining(backend.server, change.draining)
 }
 
 // CurrentConfiguration returns the last committed scenario state, never a future declaration.

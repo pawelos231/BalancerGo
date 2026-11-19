@@ -49,6 +49,7 @@ type World struct {
 	payload               PayloadProgress
 	stopped               bool
 	cpuAvailability       map[string]*cpuAvailabilityRuntime
+	backendAvailability   map[string]*backendAvailabilityRuntime
 }
 
 // namedLink identifies a physical path and its optional LB output.
@@ -299,6 +300,11 @@ func (s *World) StopBackend(id string) error {
 }
 
 func (s *World) MarkBackendFailed(id string) error {
+	if backend := s.backends[id]; backend != nil && backend.present {
+		backend.forcedUnavailable = true
+		s.applyPhysicalAvailability(backend)
+		return nil
+	}
 	for _, srv := range s.lb.GetServers() {
 		if srv.ID == id {
 			srv.MarkFailed()

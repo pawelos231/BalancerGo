@@ -1,6 +1,7 @@
 package simulation
 
 import (
+	"sort"
 	"time"
 
 	"load-balancer/engine"
@@ -43,6 +44,7 @@ func (s *World) syncAvailability(state scenario.NormalizedState) {
 		backend := s.backends[config.ID]
 		s.syncCPUAvailability(BackendNodeID(config.ID), config.Host, backend.server.SetAvailableCores)
 	}
+	s.syncBackendAvailability(state.Backends)
 }
 
 func (s *World) syncCPUAvailability(id string, host scenario.NormalizedHostConfig, setCores func(int, bool)) {
@@ -105,7 +107,92 @@ func (s *World) planCPUPhase(id string, current *cpuAvailabilityRuntime) {
 	})
 }
 
+func backendCycleKey(config scenario.NormalizedBackendState) string {
+	if config.Availability.Group != "" {
+		return "availability/group/" + config.Availability.Group
+	}
+	return "availability/backend/" + config.ID
+}
+
 // Group membership is refreshed atomically; new members join the current shared phase.
+func (s *World) syncBackendAvailability(backends []scenario.NormalizedBackendState) {
+	configs := make(map[string]scenario.BackendAvailabilityConfig)
+	members := make(map[string][]string)
+	for _, config := range backends {
+		backend := s.backends[config.ID]
+		if config.Availability.Enabled() {
+			key := backendCycleKey(config)
+			configs[key] = config.Availability
+			members[key] = append(members[key], config.ID)
+		} else {
+			backend.randomlyUnavailable = false
+			s.applyPhysicalAvailability(backend)
+		}
+	}
+	for key, current := range s.backendAvailability {
+		if _, exists := configs[key]; !exists {
+			s.engine.Cancel(current.event)
+			delete(s.backendAvailability, key)
+		}
+	}
+	keys := make([]string, 0, len(configs))
+	for key := range configs {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		config := configs[key]
+		sort.Strings(members[key])
+		current := s.backendAvailability[key]
+		if current != nil && current.config == config {
+			current.members = members[key]
+			s.applyBackendPhase(current)
+			continue
+		}
+		if current != nil {
+			s.engine.Cancel(current.event)
+		}
+		current = &backendAvailabilityRuntime{
+			config: config, members: members[key],
+			upFor:   s.availabilityDuration(key, "backend-up-period", config.UpFor, config.UpForProfile),
+			downFor: s.availabilityDuration(key, "backend-down-period", config.DownFor, config.DownForProfile),
+		}
+		if s.backendAvailability == nil {
+			s.backendAvailability = make(map[string]*backendAvailabilityRuntime)
+		}
+		s.backendAvailability[key] = current
+		s.applyBackendPhase(current)
+		s.planBackendPhase(key, current)
+	}
+}
+
+func (s *World) applyBackendPhase(current *backendAvailabilityRuntime) {
+	for _, id := range current.members {
+		backend := s.backends[id]
+		if backend != nil && backend.present {
+			backend.randomlyUnavailable = current.down
+			s.applyPhysicalAvailability(backend)
+		}
+	}
+}
+
+func (s *World) planBackendPhase(key string, current *backendAvailabilityRuntime) {
+	var delay time.Duration
+	if current.down {
+		delay = current.downFor()
+	} else {
+		delay = current.upFor()
+	}
+	current.event = s.engine.ScheduleResourceAfter(delay, func() {
+		if s.stopped || s.backendAvailability[key] != current {
+			return
+		}
+		current.event = 0
+		current.down = !current.down
+		s.applyBackendPhase(current)
+		s.planBackendPhase(key, current)
+	})
+}
 
 func (s *World) applyPhysicalAvailability(backend *runtimeBackend) {
 	backend.server.SetPhysicalAvailable(

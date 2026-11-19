@@ -1,0 +1,42 @@
+# Two hosts share a rack outage; client connections retain independent lifecycles.
+language 1
+
+run 2s {
+    seed 2333
+    speed 0
+    snapshots 100ms
+    max-events 1000000
+}
+
+defaults {
+    link 100MB
+    travel 500us
+    queue 128
+}
+
+tcp {
+    congestion reno
+    SACK true
+}
+
+distribution up-time uniform {
+    min 20ms
+    max 40ms
+}
+
+balancer lb {}
+
+backends api {
+    count 2
+    availability {
+        group rack
+        up-for use up-time
+        down-for 20ms
+    }
+}
+
+clients regular {
+    count 8
+    payload 4MB
+}
+
