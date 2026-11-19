@@ -83,7 +83,7 @@ test('uniform rejects incompatible units and out-of-range quantities', () => {
   const cases = [
     ['min 1ms max 2KB', /compatible units/],
     ['min 1 max 2%', /compatible units/],
-    ['min 1Mbps max 2Mbps', /Unsupported distribution unit/],
+    ['min 1MiBps max 2MiBps', /Unsupported distribution unit/],
     ['min -1ms max 2ms', /Distribution values must be between/],
     ['min 0% max 100.00000000000000001%', /Distribution values must be between/],
     ['min 0ns max 9223372036854775808ns', /Distribution values must be between/],
@@ -95,7 +95,7 @@ test('uniform rejects incompatible units and out-of-range quantities', () => {
 });
 
 // Direct field writers cannot accidentally treat uniform parameters as an ordinary block.
-test('field writing refuses a checked distribution until runtime binding is supported', () => {
+test('field writing refuses a checked distribution on unsupported link fields', () => {
   const properties = parse('defaults travel uniform { min 1ms max 2ms }').declarations[0].properties;
   const target = {};
 
@@ -103,7 +103,7 @@ test('field writing refuses a checked distribution until runtime binding is supp
     () => new FieldWriter().apply(properties, { travel: { path: 'travel', read: timeValue } }, target, ''),
     error => {
       assert.ok(error instanceof LanguageError);
-      assert.match(error.message, /runtime field sampling is not available yet/);
+      assert.match(error.message, /runtime sampling is not supported for this setting/);
       assert.equal(error.range.start.column, 17);
       return true;
     },

@@ -1,7 +1,9 @@
 import { Box, Button, Divider, LinearProgress, Stack, Typography } from '@mui/material';
 import { formatBandwidth, formatBytes, formatNumber } from './format';
 import { Fact, QueuePolicyFacts, TrafficTotals } from './TopologyFacts';
-import { describeLink, linkRole, linkValueRange, roleDetails, totalLinks } from './telemetry';
+import {
+  availableLinkBandwidth, describeLink, effectiveLinkLoss, linkRole, linkValueRange, roleDetails, totalLinks,
+} from './telemetry';
 import type { TopologyBundle, TopologyGroup } from './grouping';
 import { sumAcknowledgedPayloadBytes } from './grouping';
 import type { TopologyGraph, TopologyNode, TopologySelection } from './types';
@@ -110,10 +112,11 @@ export function BundleDetails({ bundle, nodeById, nodeLabels, onSelect }: Bundle
   const displayedLinks = links.slice(0, MEMBER_LIMIT);
   const bandwidth = linkValueRange(
     links,
-    (link) => link.config.bandwidthBitsPerSecond,
+    (link) => availableLinkBandwidth(link.config, link.stats),
     formatBandwidth,
   );
-  const travel = linkValueRange(
+  const sampledTravel = links.some(link => link.config.packetTravelTimeProfile);
+  const travel = sampledTravel ? 'Sampled profiles; inspect a member link' : linkValueRange(
     links,
     (link) => link.config.packetTravelTimeMs,
     (value) => `${formatNumber(value, 6)} ms`,
@@ -125,7 +128,7 @@ export function BundleDetails({ bundle, nodeById, nodeLabels, onSelect }: Bundle
   );
   const loss = linkValueRange(
     links,
-    (link) => link.config.lossRate,
+    (link) => effectiveLinkLoss(link.config, link.stats),
     (value) => `${formatNumber(value * 100, 4)}%`,
   );
   const roles = new Set(links.map((link) => linkRole(link, nodeById)));
@@ -191,10 +194,12 @@ export function BundleDetails({ bundle, nodeById, nodeLabels, onSelect }: Bundle
           const source = nodeLabels.get(member.source) ?? member.source;
           const target = nodeLabels.get(member.target) ?? member.target;
           const settings = [
-            formatBandwidth(member.config.bandwidthBitsPerSecond),
-            `${formatNumber(member.config.packetTravelTimeMs, 6)} ms`,
+            formatBandwidth(availableLinkBandwidth(member.config, member.stats)),
+            member.config.packetTravelTimeProfile
+              ? `Profile: ${member.config.packetTravelTimeProfile}`
+              : `${formatNumber(member.config.packetTravelTimeMs, 6)} ms`,
             `Q ${formatNumber(member.config.queueCapacity)}`,
-            `${formatNumber(member.config.lossRate * 100, 4)}% loss`,
+            `${formatNumber(effectiveLinkLoss(member.config, member.stats) * 100, 4)}% loss`,
           ].join(' · ');
 
           return (

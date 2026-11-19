@@ -65,7 +65,9 @@ function TopologyLinkView({
   const labelX = (sourceX + targetX) / 2;
   const labelY = (sourceY + targetY) / 2 + laneOffset * 0.75;
   const showLabel = data.showLabel || selected;
-  const bandwidth = formatBandwidth(data.link.config.bandwidthBitsPerSecond);
+  const currentBandwidth = stats?.availableBandwidthBitsPerSecond;
+  const bandwidth = formatBandwidth(currentBandwidth && currentBandwidth > 0
+    ? currentBandwidth : data.link.config.bandwidthBitsPerSecond);
   const memberCount = data.link.memberCount ?? 1;
   const bandwidthLabel = memberCount > 1
     ? `${formatNumber(memberCount)} × ${bandwidth}`

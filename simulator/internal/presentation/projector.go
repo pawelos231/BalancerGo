@@ -269,7 +269,8 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 		}
 		ensureLinks(len(topology.Links))
 		document.Nodes[0] = contract.TopologyNodeDefinition{
-			ID: simulation.LoadBalancerNodeID, Kind: contract.TopologyNodeLoadBalancer,
+			PacketProcessingTimeProfile: info.LoadBalancerHost.PacketProcessingTimeProfile,
+			ID:                          simulation.LoadBalancerNodeID, Kind: contract.TopologyNodeLoadBalancer,
 			Label: "Load balancer", ResourceID: info.LoadBalancerID,
 			Description: "Client and backend input queues share one receiver. All outputs share one forwarding budget.",
 			Metrics:     metricDefinitions(metrics),

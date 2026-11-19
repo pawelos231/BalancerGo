@@ -11,9 +11,13 @@ import (
 // Config sets how many packets can be processed at once and how long each takes.
 // QueueCapacity counts waiting packets only; zero still permits work on an idle core.
 type Config struct {
-	Cores                int
-	PacketProcessingTime time.Duration
-	QueueCapacity        int
+	AvailabilityEnabled         bool
+	Cores                       int
+	PacketProcessingTime        time.Duration
+	PacketProcessingTimeProfile string
+	// SamplePacketProcessingTime is called once when an admitted packet starts service.
+	SamplePacketProcessingTime func() time.Duration
+	QueueCapacity              int
 }
 
 // DefaultConfig preserves immediate packet handling until a positive CPU cost is chosen.
@@ -41,7 +45,7 @@ func (config Config) Validate(duration time.Duration) error {
 	}
 	// Configured capacity accrues even while packet processing is bypassed.
 	maximumParallelWork := config.Cores
-	if config.PacketProcessingTime > 0 {
+	if config.cpuEnabled() || config.PacketProcessingTimeProfile != "" {
 		maximumParallelWork = max(maximumParallelWork, config.QueueCapacity)
 	}
 	if int64(maximumParallelWork) > math.MaxInt64/int64(duration) {
@@ -50,17 +54,24 @@ func (config Config) Validate(duration time.Duration) error {
 	return nil
 }
 
+func (config Config) cpuEnabled() bool {
+	return config.SamplePacketProcessingTime != nil || config.PacketProcessingTime > 0
+}
+
 // Stats describes virtual host work, separately from link losses and real simulator CPU use.
 // QueueWaitTotal counts waits that ended when service started; divide by StartedPackets.
 type Stats struct {
-	Enabled              bool
-	Stopped              bool
-	Cores                int
-	PacketProcessingTime time.Duration
-	BusyCores            int
-	QueueCapacity        int
-	QueuedPackets        int
-	MaxQueuedPackets     int
+	AvailabilityEnabled         bool
+	AvailableCores              int
+	Enabled                     bool
+	Stopped                     bool
+	Cores                       int
+	PacketProcessingTime        time.Duration
+	PacketProcessingTimeProfile string
+	BusyCores                   int
+	QueueCapacity               int
+	QueuedPackets               int
+	MaxQueuedPackets            int
 
 	OfferedPackets      uint64
 	AcceptedPackets     uint64
@@ -71,7 +82,7 @@ type Stats struct {
 
 	ObservedTime      time.Duration
 	BusyTime          time.Duration // Sum across busy cores, including unfinished packets.
-	AvailableCoreTime time.Duration // Integral of max(configured cores, retiring active jobs).
+	AvailableCoreTime time.Duration // Integral of max(available cores, retiring active jobs).
 	QueueWaitTotal    time.Duration
 	MaxQueueWait      time.Duration // Includes the oldest packet still waiting in the FIFO.
 }

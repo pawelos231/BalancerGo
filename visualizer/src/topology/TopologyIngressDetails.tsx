@@ -1,6 +1,7 @@
 import { Box, Divider, LinearProgress, Stack, Typography } from '@mui/material';
 import { formatBandwidth, formatBytes, formatNumber } from './format';
 import { Fact, QueuePolicyFacts } from './TopologyFacts';
+import { availableLinkBandwidth, effectiveLinkLoss } from './telemetry';
 import type { TopologyIngress } from './types';
 
 // The shared receiver is one resource; its two waiting queues keep their own slots.
@@ -15,14 +16,15 @@ function TopologyIngressDetails({ ingress }: { ingress: TopologyIngress }) {
     <Stack spacing={1.25}>
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         <QueuePolicyFacts config={config} />
-        <Fact label="Common RX limit" value={formatBandwidth(config.bandwidthBitsPerSecond)} />
+        <Fact label="Common RX limit" value={formatBandwidth(availableLinkBandwidth(config, stats))} />
         <Fact
           label="Travel after RX transmission"
-          value={`${formatNumber(config.packetTravelTimeMs, 6)} ms`}
+          value={config.packetTravelTimeProfile
+            ? `Profile: ${config.packetTravelTimeProfile}` : `${formatNumber(config.packetTravelTimeMs, 6)} ms`}
         />
         <Fact
           label="Loss after RX transmission"
-          value={`${formatNumber(config.lossRate * 100, 4)}%`}
+          value={`${formatNumber(effectiveLinkLoss(config, stats) * 100, 4)}%`}
         />
       </Stack>
       <Divider />

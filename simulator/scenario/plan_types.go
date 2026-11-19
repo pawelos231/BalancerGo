@@ -1,12 +1,19 @@
 package scenario
 
-import "time"
+import (
+	"time"
+
+	"load-balancer/randomness/source"
+)
 
 // Compiled holds checked states and the changes to apply after the initial state.
-// Its accessors return copies, so inspecting a plan cannot change later execution.
+// Configuration accessors return copies; prepared random samplers are immutable.
 type Compiled struct {
 	scenario    Normalized
 	transitions []Transition
+
+	// One sampler per used profile, reusable by resources and later timeline states.
+	preparedSamplers map[string]source.IntegerSampler
 }
 
 // Transition groups all changes at one virtual timestamp into one atomic update.

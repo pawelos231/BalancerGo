@@ -1,3 +1,5 @@
+import type { ScenarioBandwidthProcess, ScenarioLossProcess, ScenarioDuplication } from '../scenarios/types';
+
 // Snapshot DTOs describe the physical graph; grouping adds explicit view metadata.
 export interface TopologyMetric {
   key: string;
@@ -14,6 +16,7 @@ export interface TopologyNode {
   groupId?: string;
   description?: string;
   address?: string;
+  packetProcessingTimeProfile?: string;
   active?: boolean;
   tcpPhase?: string;
   tcpState?: string;
@@ -37,6 +40,10 @@ export interface TopologyLinkConfig {
   queuePolicy?: '' | 'tailDrop' | 'threshold';
   congestionThresholdPercent?: number;
   congestionSignalProbability?: number;
+  packetTravelTimeProfile?: string;
+  bandwidthProcess?: ScenarioBandwidthProcess;
+  lossProcess?: ScenarioLossProcess;
+  duplication?: ScenarioDuplication;
 }
 
 export interface TopologyLinkStats {
@@ -57,6 +64,11 @@ export interface TopologyLinkStats {
   lostBytes: number;
   deliveredPackets: number;
   deliveredBytes: number;
+  duplicatedPackets?: number;
+  duplicatedBytes?: number;
+  availableBandwidthBitsPerSecond?: number;
+  effectiveLossRate?: number;
+  badLossPeriod?: boolean;
 }
 
 export interface TopologyLink {

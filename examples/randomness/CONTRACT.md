@@ -8,9 +8,10 @@ factory selects a family; profile validation, RNG interfaces and shared numerica
 helpers remain separate from the implementations.
 
 The profile format is shared by Go and TypeScript. Since E5.1.3, Scenario v2 can
-retain named definitions in optional `fixed.randomProfiles`. Definitions are
-unbound: storing one does not assign it to a host, link or client setting.
-Existing scalar fields and runnable presets keep their runtime meaning.
+retain named definitions in optional `fixed.randomProfiles`. Storing a definition
+does not assign it to a field. Since E5.15, LB and backend hosts can explicitly
+bind time-valued profiles to packet processing. Link and client settings remain
+scalar, and existing scalar fields keep their runtime meaning.
 
 ```json
 {"kind":"constant","unit":"nanoseconds","value":"5"}
@@ -125,9 +126,8 @@ The uniform-only floating constructor still rejects constants. The generic
 factory below accepts a constant only when its value is exactly representable
 as binary64; neither constant path draws randomness.
 
-These backend APIs are prepared for field integration in E5.15+. Scenario v2
-retains scalar runtime settings. Preparing or storing a sampler definition does
-not integrate it with a field or alter current simulation results.
+Scenario v2 CPU packet time uses the integer sampler APIs. Preparing or storing
+a definition alone does not bind it to a field or alter simulation results.
 
 ## Family samplers (E5.2–E5.14)
 
@@ -201,8 +201,12 @@ they are neither sampled histograms nor predictions of future packets.
 Every family has a chapter under
 [`visualizer/docs/language`](../../visualizer/docs/language/), canonical sources
 in the frontend library, shared raw validation cases, and a native CLI fixture.
-Their definitions are unbound until E5.15+; all existing runtime fields remain
-scalar.
+Time-valued definitions can bind to LB and backend CPU packet time. Bernoulli
+and Poisson require unit `number`, so neither can bind to a CPU time field.
+Supported runtime fields also include arrivals, payload sizes, source gaps/activity,
+link travel, available bandwidth, correlated loss, duplication, initial endpoint
+classes, CPU availability, backend availability, hold-open and local disconnect.
+The sampling moments and units are documented in the runtime integration section below.
 
 
 ## Named definitions in a scenario
@@ -217,13 +221,14 @@ distribution cpu-time uniform {
 This compiles to `fixed.randomProfiles["cpu-time"]` with `kind: "uniform"`,
 `unit: "nanoseconds"`, `min: "5000"` and `max: "15000"`. Named definitions must
 precede every `at` block and have unique lowercase letter/hyphen names. They
-occupy a separate namespace from endpoint network `profile` declarations. There
-is no `use` binding or named reference syntax for random profiles yet.
+occupy a separate namespace from endpoint network `profile` declarations. A host
+selects a time-valued definition with `packet-time use cpu-time`.
 
 Source units infer nanoseconds, bytes, plain numbers or percentage units.
 In an unbound definition, `1GB` is a byte quantity. Native JSON additionally
-supports explicit `bitsPerSecond`; the compiler does not infer a bit rate from
-a definition's name. Bounds convert to canonical decimal strings with exact
+supports explicit `bitsPerSecond`; source rate definitions use explicit units such
+as `10Mbps`. The compiler does not infer a bit rate from a definition's name.
+Bounds convert to canonical decimal strings with exact
 bigint arithmetic; no sampling or whole-unit rounding occurs during compilation.
 
 Go and TypeScript validate every definition, including unused ones, before Start.
@@ -234,28 +239,55 @@ and omitted from old documents. Definitions remain in the original admitted
 scenario, CLI manifest and exported results; normalized runtime settings omit
 unbound definitions deliberately.
 
-The canonical Uniform library source is
+The canonical Uniform definition-only library source is
 [`uniform-profile-definitions.lb`](../../visualizer/src/scenarios/examples/sources/uniform-profile-definitions.lb),
 with its shared compiled fixture [`uniform-scenario.json`](uniform-scenario.json).
 It can be compiled and validated; its baseline simulation still uses scalar
-settings. The other six uniform source examples remain runtime drafts or error
-examples. Inline `packet-time uniform { ... }` and `travel uniform { ... }` are
-explicitly rejected until their respective field integrations are implemented.
+settings. Inline CPU and timeline source examples now run their bound CPU costs;
+travel and invalid-parameter examples still report diagnostics. The dedicated
+[`random-cpu-cost.lb`](../../visualizer/src/scenarios/examples/sources/random-cpu-cost.lb)
+example demonstrates named CPU binding and timeline changes.
 
-## Future scenario and runtime use
+## CPU packet-time binding
 
-Definitions in `fixed` will be immutable for a run. A state change will select an
-updated definition for future operations; each complete state resolves its own
-settings rather than inheriting omitted settings from the previous state.
-Configuration events at a virtual timestamp precede work events at that same
-timestamp, following the engine's existing configuration priority.
+Native `host.packetProcessingTimeProfile` is an optional nullable string naming
+an entry in `fixed.randomProfiles`. The definition must use `nanoseconds`, admit
+an integer sampler, and fit the CPU target domain before Start. A host cannot
+set both a nonnull reference and nonnull `packetProcessingTimeNanoseconds`.
+An absent or null reference leaves the scalar/default cost in control. The
+registry is fixed for the run and may be reused by any number of hosts.
 
-A sample belongs to the operation that requested it. Started processing or a
-packet already travelling retains its realized value until that operation ends;
-a profile update cannot resample work in progress. Field integration stages
-E5.15+ choose the exact sampling moment and correlation scope for each phenomenon.
-Reusing a definition does not by itself introduce correlated samples. No new
-correlation mechanism is part of this initial contract.
+The source language supports named and inline forms inside LB/backend hosts:
+
+```text
+host {
+    cores 2
+    packet-time use cpu-time
+    queue 8
+}
+```
+
+An inline `packet-time uniform { min 5us max 15us }`, or another supported
+time-valued family block, compiles to a generated entry in the same fixed
+registry. Link travel, arrival timing, payload and other runtime fields do not
+gain distribution binding.
+
+Each packet samples when it starts CPU service, after leaving the FIFO queue.
+Its realized time is floored once to whole nanoseconds. Active work occupies one
+virtual core; the finite queue counts only waiting packets. A zero sample keeps
+CPU admission, ordering and core limits. Scalar zero retains the immediate
+bypass path and consumes no random draws.
+
+A timeline host update changes future service starts, including packets already
+waiting. Active jobs keep their realized completion deadline without resampling.
+Configuration events at a timestamp precede work events at that same timestamp.
+Each complete native state resolves its own settings; source timeline setters
+carry unchanged settings forward while replacing the selected cost form.
+
+Each host draws from its stable `(resourceID, "cpu-processing")` stream. Sharing
+a profile does not share a sequence or add correlated sampling. CPU draws do not
+advance routing, loss or another host's stream. No new correlation mechanism is
+part of this contract.
 
 Samplers receive their runtime RNG explicitly. Source compilation,
 validation, metrics and UI previews must not consume that RNG. A preview shows
@@ -268,8 +300,9 @@ E5.0.2 supplies `randomness.NewRandomGenerators(seed)`. Each run owns advancing 
 keyed by `(resourceID, phenomenon)`. Repeating a lookup continues the same stream;
 creating or drawing from another pair does not advance it. The DES goroutine owns
 the registry and its generators, so they do not add locks or concurrent access.
-Future CPU times, travel times, arrivals and payload sizes can use separate
-phenomena. Reusing a profile does not mean sharing its random sequence.
+CPU packet times use `cpu-processing`; future travel times, arrivals and payload
+sizes can use separate phenomena. Reusing a profile does not mean sharing its
+random sequence.
 
 `resource-phenomenon-v1` uses Go's legacy `math/rand` source. Existing algorithm
 selection, balancer loss and `link/` loss/congestion bindings retain their prior
@@ -293,7 +326,8 @@ seed does not promise the same packet losses across different algorithms.
 The source AST continues to preserve original units and exact fractional bounds.
 Its current declaration checks remain separate from target-field conversion.
 Named definitions use the complete source-to-native validation path. Inline
-runtime fields keep a guard until field use is handled in E5.15+.
+definitions for CPU, traffic and links use that same registry and admission path.
+Unsupported fields retain an explicit binding diagnostic instead of ignoring a profile.
 
 ## Shared validation evidence
 
@@ -308,3 +342,55 @@ The additional families use matching `families/*-cases.json` files and native
 Each raw case contains a name, a `valid` boolean and a JSON `document` string,
 so duplicate keys and other ambiguous JSON cannot disappear through fixture
 parsing. Both implementations check the same exact bounds and rejection cases.
+
+## Runtime integrations
+
+Each binding is checked before Start, including every later state, unselected
+network class and client override. One immutable sampler is prepared per used
+definition; every resource and phenomenon supplies its own RNG. A sampler cache
+hit never skips the bound field's unit or outcome-range checks.
+
+| Setting | Unit | Sampling moment |
+| --- | --- | --- |
+| CPU packet time | nanoseconds, nonnegative | Once when an admitted packet starts service |
+| Client arrival gap | nanoseconds, nonnegative | Once for each next birth; the first birth uses startAt |
+| Payload size | bytes, within the transport's integer range | Once at client birth |
+| Source segment gap | nanoseconds, nonnegative | Once per new segment, never for retries |
+| Source active/idle phase | nanoseconds; active positive, idle nonnegative | At phase start |
+| Link travel time | nanoseconds, nonnegative | At transmission start |
+| Initial network class | number, valid class index | Once at endpoint birth |
+| Available bandwidth | bitsPerSecond, positive and at most physical rate | At period start |
+| Bandwidth/loss periods | nanoseconds, positive | At period start |
+| CPU availability periods | nanoseconds, positive | At phase start |
+| Backend up/down periods | nanoseconds, positive | At phase start |
+| Hold-open / local crash | nanoseconds; hold nonnegative, crash positive | Once at client birth |
+| Duplication delay | nanoseconds, nonnegative | Once for a selected physical copy |
+
+Configuration runs before resource phase boundaries, which run before ordinary
+packet work at an equal virtual timestamp. This ensures a queued packet starting
+exactly when a new bandwidth/loss/availability phase begins sees the new phase.
+Packets already processing, transmitting or travelling retain their captured
+cost/rate/loss/travel deadlines. A sampled pending arrival also keeps its deadline.
+
+Available bandwidth cannot exceed the scalar physical link capacity. Correlated
+loss alternates good/bad rates and replaces scalar random loss while enabled;
+queue overflow and ECN remain separate mechanisms. Duplication creates at most
+one copy per original at one hop, re-admitted to the same queue, and consumes
+physical capacity and the corresponding shared LB budget.
+
+CPU availability limits new service starts without preempting running work.
+Zero available cores pauses even zero-cost work; the finite CPU queue can fill.
+Backend random recovery cannot override a configured physical outage or change
+administrative drain/observed health. Matching availability groups share one
+incident and new members join its current phase.
+
+Complete zero process objects disable a process. Null patches inherit settings.
+An explicit scalar selection in the language clears the alternative profile.
+Plain optional profile strings can be empty to represent omission; pointer-based
+patch references reject an explicitly empty name. Required process references
+and selector names remain nonempty.
+
+The canonical sources, their compiled native JSON and frontend copies are listed
+in [runtime examples](../language/distributions/README.md#runtime-integrations).
+Traffic and network language guides describe each field and its timeline semantics.
+These are functional examples; performance regression work stays in Epic 9.

@@ -31,7 +31,7 @@ type packetWork struct {
 	completion  engine.EventID
 }
 
-// New creates an idle host. Cost zero keeps the old immediate callback path.
+// New creates an idle host. Scalar cost zero keeps the immediate callback path.
 func New(e *engine.Engine, config Config) *Host {
 	if e == nil {
 		panic("host: engine must not be nil")
@@ -66,7 +66,7 @@ func (h *Host) Submit(onProcessed func()) bool {
 	h.stats.OfferedPackets++
 
 	// Bypass avoids adding zero-time events or changing existing packet ordering.
-	if h.config.PacketProcessingTime == 0 && !h.pumping {
+	if !h.config.cpuEnabled() && !h.pumping {
 		h.stats.AcceptedPackets++
 		h.bypass(packetWork{queuedAt: h.engine.Now(), onProcessed: onProcessed})
 		return true
@@ -78,7 +78,7 @@ func (h *Host) Submit(onProcessed func()) bool {
 		h.start(work)
 		return true
 	}
-	if h.config.PacketProcessingTime > 0 && h.queued() >= h.config.QueueCapacity {
+	if h.config.cpuEnabled() && h.queued() >= h.config.QueueCapacity {
 		h.stats.QueueDroppedPackets++
 		return false
 	}
@@ -94,9 +94,13 @@ func (h *Host) start(work packetWork) {
 	h.accountBusyTime()
 	h.accountStart(work)
 	h.active[&work] = struct{}{}
+	cost := h.config.PacketProcessingTime
+	if h.config.SamplePacketProcessingTime != nil {
+		cost = h.config.SamplePacketProcessingTime()
+	}
 
 	// A zero event ID means this work remains in service beyond the experiment end.
-	work.completion = h.engine.ScheduleAfter(h.config.PacketProcessingTime, func() {
+	work.completion = h.engine.ScheduleAfter(cost, func() {
 		h.complete(&work)
 	})
 }
@@ -140,7 +144,7 @@ func (h *Host) pump() {
 	h.pumping = true
 	defer func() { h.pumping = false }()
 	for !h.stopped && h.queued() > 0 {
-		if h.config.PacketProcessingTime == 0 {
+		if !h.config.cpuEnabled() {
 			h.bypass(h.pop())
 			continue
 		}
@@ -197,16 +201,18 @@ func (h *Host) Stats() Stats {
 	if h.stopped {
 		now = h.stoppedAt
 	}
-	stats.Enabled = h.config.PacketProcessingTime > 0
+	stats.Enabled = h.config.cpuEnabled()
+	stats.AvailableCores = h.config.Cores
 	stats.Stopped = h.stopped
 	stats.Cores = h.config.Cores
 	stats.PacketProcessingTime = h.config.PacketProcessingTime
+	stats.PacketProcessingTimeProfile = h.config.PacketProcessingTimeProfile
 	stats.BusyCores = len(h.active)
 	stats.QueueCapacity = h.config.QueueCapacity
 	stats.QueuedPackets = h.queued()
 	stats.ObservedTime = now - h.createdAt
 	stats.BusyTime += (now - h.accountedAt) * time.Duration(stats.BusyCores)
-	stats.AvailableCoreTime += (now - h.accountedAt) * time.Duration(max(stats.Cores, stats.BusyCores))
+	stats.AvailableCoreTime += (now - h.accountedAt) * time.Duration(max(h.config.Cores, stats.BusyCores))
 	if stats.QueuedPackets > 0 {
 		stats.MaxQueueWait = max(stats.MaxQueueWait, now-h.queue[h.queueHead].queuedAt)
 	}

@@ -19,12 +19,14 @@ import {
 import { validateTCP } from './tcp.ts';
 import { endpointKey, INT64_MAX } from './values.ts';
 import { validateRandomProfile } from './randomness.ts';
+import { validateBackendAvailability, validateRandomBinding, validateImplementedRuntimeBindings } from './runtimeRandomness.ts';
 
 const maxBackends = 10_000;
 
 // Check all states before Start; an invalid final state rejects the whole document.
 // Shape and exact integer checks run first in the document decoder.
 export function checkScenario(input: Scenario): void {
+  validateImplementedRuntimeBindings(input);
   if (BigInt(input.scenarioVersion) !== 2n) {
     throw new Error('scenario.scenarioVersion: expected 2');
   }
@@ -35,9 +37,9 @@ export function checkScenario(input: Scenario): void {
   const duration = BigInt(fixed.execution.durationNanoseconds);
   validateID(fixed.loadBalancer.id, 'fixed.loadBalancer.id');
   validateTCP(fixed.tcp, 'fixed.tcp');
-  validateLink(fixed.network.defaults, 'fixed.network.defaults');
-  const profiles = validateProfiles(fixed.network, 'fixed.network');
-  validateStream(fixed.workload.defaults, 'fixed.workload.defaults');
+  validateLink(fixed.network.defaults, 'fixed.network.defaults', fixed.randomProfiles);
+  const profiles = validateProfiles(fixed.network, 'fixed.network', fixed.randomProfiles);
+  validateStream(fixed.workload.defaults, 'fixed.workload.defaults', fixed.randomProfiles);
   // Definitions are validated even while no runtime field refers to them.
   if (fixed.randomProfiles !== undefined) {
     for (const [id, profile] of Object.entries(fixed.randomProfiles)) {
@@ -103,8 +105,8 @@ function validateState(
   if (BigInt(loadBalancer.forwardingBitsPerSecond) <= 0n) {
     throw new Error(`${lbPath}.forwardingBitsPerSecond: must be positive`);
   }
-  validateLink(loadBalancer.ingress, `${lbPath}.ingress`);
-  validateHost(loadBalancer.host, duration, `${lbPath}.host`);
+  validateLink(loadBalancer.ingress, `${lbPath}.ingress`, fixed.randomProfiles);
+  validateHost(loadBalancer.host, duration, `${lbPath}.host`, fixed.randomProfiles);
   for (const [name, timeout] of Object.entries(loadBalancer.mappingTimeouts)) {
     if (timeout != null && BigInt(timeout) < 0n) {
       throw new Error(`${lbPath}.mappingTimeouts.${name}: must be nonnegative; zero disables idle cleanup`);
@@ -116,6 +118,7 @@ function validateState(
   }
   const usedIDs = new Map([[fixed.loadBalancer.id, 'fixed.loadBalancer.id']]);
   const addresses = new Map<string, string>();
+  const availabilityGroups = new Map<string, string>();
   const defaultLinks: ResolvedLinks = {
     toLoadBalancer: fixed.network.defaults,
     fromLoadBalancer: fixed.network.defaults,
@@ -127,8 +130,21 @@ function validateState(
     registerID(usedIDs, backend.id, `${backendPath}.id`);
     validateAddress(backend, addresses, backendPath);
     identities.backend(backend, backendPath, stateIndex);
-    resolveNetwork(defaultLinks, backend.network, profiles, `${backendPath}.network`);
-    validateHost(backend.host, duration, `${backendPath}.host`);
+    resolveNetwork(defaultLinks, backend.network, profiles, `${backendPath}.network`, fixed.randomProfiles);
+    validateHost(backend.host, duration, `${backendPath}.host`, fixed.randomProfiles);
+    validateBackendAvailability(backend.availability, fixed.randomProfiles ?? {}, `${backendPath}.availability`);
+    if (backend.availability?.group) {
+      const availability = backend.availability;
+      const settings = JSON.stringify([
+        String(availability.upForNanoseconds ?? 0), availability.upForProfile ?? '',
+        String(availability.downForNanoseconds ?? 0), availability.downForProfile ?? '',
+      ]);
+      const previous = availabilityGroups.get(availability.group!);
+      if (previous !== undefined && previous !== settings) {
+        throw new Error(`${backendPath}.availability.group: shared group must use identical availability settings`);
+      }
+      availabilityGroups.set(availability.group!, settings);
+    }
 
     const administrativeState = backend.administrativeState ?? 'active';
     if (administrativeState !== 'active' && administrativeState !== 'drain') {
@@ -159,10 +175,16 @@ function validateGroup(
   if (BigInt(group.clientGapNanoseconds) < 0n) {
     throw new Error(`${path}.clientGapNanoseconds: must be nonnegative`);
   }
+  if (group.clientGapProfile != null && BigInt(group.clientGapNanoseconds) !== 0n) {
+    throw new Error(`${path}.clientGapProfile: cannot be combined with a nonzero client gap`);
+  }
+  if (group.clientGapProfile != null) validateID(group.clientGapProfile, `${path}.clientGapProfile`);
+  validateRandomBinding(group.clientGapProfile, 'nanoseconds', 0n, INT64_MAX,
+    fixed.randomProfiles ?? {}, `${path}.clientGapProfile`);
 
-  const links = resolveNetwork(defaultLinks, group.network, profiles, `${path}.network`);
-  const rawStream = applyStreamPatch(fixed.workload.defaults, group.stream);
-  validateStream(rawStream, `${path}.stream`);
+  const links = resolveNetwork(defaultLinks, group.network, profiles, `${path}.network`, fixed.randomProfiles);
+  const rawStream = applyStreamPatch(fixed.workload.defaults, group.stream, `${path}.stream`);
+  validateStream(rawStream, `${path}.stream`, fixed.randomProfiles);
 
   const usedIndices = new Set<bigint>();
   for (const [index, override] of (group.overrides ?? []).entries()) {
@@ -176,11 +198,11 @@ function validateGroup(
     }
     usedIndices.add(clientIndex);
 
-    resolveNetwork(links, override.network, profiles, `${overridePath}.network`);
+    resolveNetwork(links, override.network, profiles, `${overridePath}.network`, fixed.randomProfiles);
 
     // Keep bytes=-1 until this client's packets override is applied: 3 packets -> 3 KiB.
-    const clientStream = applyStreamPatch(rawStream, override.stream);
-    validateStream(clientStream, `${overridePath}.stream`);
+    const clientStream = applyStreamPatch(rawStream, override.stream, `${overridePath}.stream`);
+    validateStream(clientStream, `${overridePath}.stream`, fixed.randomProfiles);
   }
 }
 

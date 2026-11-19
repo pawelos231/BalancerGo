@@ -6,13 +6,17 @@ import type {
   ScenarioLinkConfig,
   ScenarioMappingTimeouts,
   ScenarioStream,
+  ScenarioHostAvailability,
+  ScenarioBackendAvailability,
 } from './types.ts';
 import { applyStreamPatch, resolveNetwork } from './settings.ts';
 
 export interface PlannedHost {
   cores: ExactInteger;
   packetProcessingTimeNanoseconds: ExactInteger;
+  packetProcessingTimeProfile?: string;
   queueCapacity: ExactInteger;
+  availability?: ScenarioHostAvailability;
 }
 
 export interface PlannedClientOverride {
@@ -28,6 +32,7 @@ export interface PlannedClientGroup {
   count: ExactInteger;
   startAtNanoseconds: ExactInteger;
   clientGapNanoseconds: ExactInteger;
+  clientGapProfile?: string | null;
   network: ResolvedLinks;
   stream: ScenarioStream;
   overrides: PlannedClientOverride[];
@@ -42,6 +47,7 @@ export interface PlannedBackend {
   host: PlannedHost;
   physicalAvailable: boolean;
   administrativeState: 'active' | 'drain';
+  availability?: ScenarioBackendAvailability | null;
 }
 
 // Configuration only: no clients, connections, packets or measurements are simulated.
@@ -119,13 +125,14 @@ export function projectPlannedTopology(scenario: Scenario, atNanoseconds: bigint
       name: backend.name,
       address: backend.address,
       port: backend.port,
-      network: resolveNetwork(defaults, backend.network, profiles, `backend ${backend.id}`),
+      network: resolveNetwork(defaults, backend.network, profiles, `backend ${backend.id}`, fixed.randomProfiles),
       host: resolveHost(backend.host),
       physicalAvailable: backend.physicalAvailable ?? true,
       administrativeState: backend.administrativeState ?? 'active',
+      ...(backend.availability ? { availability: { ...backend.availability } } : {}),
     })),
     clientGroups: state.workload.clientGroups.map(group => {
-      const network = resolveNetwork(defaults, group.network, profiles, `group ${group.id}`);
+      const network = resolveNetwork(defaults, group.network, profiles, `group ${group.id}`, fixed.randomProfiles);
       // Preserve bytes=-1 until the individual packet count has also been applied.
       const stream = applyStreamPatch(fixed.workload.defaults, group.stream);
       return {
@@ -133,12 +140,14 @@ export function projectPlannedTopology(scenario: Scenario, atNanoseconds: bigint
         count: group.count,
         startAtNanoseconds: group.startAtNanoseconds,
         clientGapNanoseconds: group.clientGapNanoseconds,
+        ...(group.clientGapProfile != null ? { clientGapProfile: group.clientGapProfile } : {}),
         network,
         stream: resolveStream(stream),
         overrides: (group.overrides ?? []).map(override => ({
           index: override.index,
           reserved: BigInt(override.index) >= BigInt(group.count),
-          network: resolveNetwork(network, override.network, profiles, `group ${group.id} slot ${override.index}`),
+          network: resolveNetwork(network, override.network, profiles,
+            `group ${group.id} slot ${override.index}`, fixed.randomProfiles),
           stream: resolveStream(applyStreamPatch(stream, override.stream)),
         })),
       };
@@ -150,7 +159,11 @@ function resolveHost(host: ScenarioHostPatch | undefined): PlannedHost {
   return {
     cores: host?.cores ?? 1,
     packetProcessingTimeNanoseconds: host?.packetProcessingTimeNanoseconds ?? 0,
+    ...(host?.packetProcessingTimeProfile != null
+      ? { packetProcessingTimeProfile: host.packetProcessingTimeProfile }
+      : {}),
     queueCapacity: host?.queueCapacity ?? 1024,
+    ...(host?.availability ? { availability: { ...host.availability } } : {}),
   };
 }
 

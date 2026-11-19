@@ -12,6 +12,12 @@ import type {
 } from './types.ts';
 import { validateID } from './identity.ts';
 import { INT64_MAX } from './values.ts';
+import type { RandomProfile } from './randomness.ts';
+import {
+  validateHostAvailability, validateLinkRandomness, validateStreamRandomness,
+  validateInitialProfileSelection,
+  type RandomDefinitions,
+} from './runtimeRandomness.ts';
 
 // Check virtual run limits separately from real-time playback and UI refreshes.
 export function validateExecution(config: ScenarioExecution, path: string): void {
@@ -36,7 +42,7 @@ export function validateExecution(config: ScenarioExecution, path: string): void
 }
 
 // A link's limits apply to one direction; zero queue slots still permit active transmission.
-export function validateLink(config: ScenarioLinkConfig, path: string): void {
+export function validateLink(config: ScenarioLinkConfig, path: string, definitions: RandomDefinitions = {}): void {
   if (BigInt(config.bandwidthBitsPerSecond) <= 0n) {
     throw new Error(`${path}.bandwidthBitsPerSecond: must be positive`);
   }
@@ -54,13 +60,33 @@ export function validateLink(config: ScenarioLinkConfig, path: string): void {
   }
   validateFraction(config.congestionThresholdPercent ?? 0, 100, `${path}.congestionThresholdPercent`);
   validateFraction(config.congestionSignalProbability ?? 0, 1, `${path}.congestionSignalProbability`);
+  validateLinkRandomness(config, definitions, path);
 }
 
 // Configured capacity accrues at zero cost; positive cost also bounds waiting time.
-export function validateHost(config: ScenarioHostPatch | undefined, duration: bigint, path: string): void {
+export function validateHost(
+  config: ScenarioHostPatch | undefined,
+  duration: bigint,
+  path: string,
+  profiles: Record<string, RandomProfile> = {},
+): void {
   const cores = BigInt(config?.cores ?? 1);
   const cost = BigInt(config?.packetProcessingTimeNanoseconds ?? 0);
   const queue = BigInt(config?.queueCapacity ?? 1024);
+  const reference = config?.packetProcessingTimeProfile;
+
+  if (reference != null) {
+    const referencePath = `${path}.packetProcessingTimeProfile`;
+    if (config?.packetProcessingTimeNanoseconds != null) {
+      throw new Error(`${referencePath}: choose either a scalar processing time or a profile`);
+    }
+    if (!Object.prototype.hasOwnProperty.call(profiles, reference)) {
+      throw new Error(`${referencePath}: unknown random profile ${JSON.stringify(reference)}`);
+    }
+    if (profiles[reference].unit !== 'nanoseconds') {
+      throw new Error(`${referencePath}: CPU processing profile must use nanoseconds`);
+    }
+  }
 
   if (cores < 1n || cores > 1024n) {
     throw new Error(`${path}.cores: must be in 1..1024`);
@@ -72,14 +98,21 @@ export function validateHost(config: ScenarioHostPatch | undefined, duration: bi
     throw new Error(`${path}.queueCapacity: must be in 0..1000000`);
   }
 
-  const maximumParallelWork = cost > 0n && queue > cores ? queue : cores;
+  // Availability limits can queue packets even when processing itself takes 0ns.
+  const hasQueue = cost > 0n || reference != null || config?.availability != null;
+  const maximumParallelWork = hasQueue && queue > cores ? queue : cores;
   if (duration > 0n && maximumParallelWork > INT64_MAX / duration) {
     throw new Error(`${path}: cores or queue capacity are too large for this duration`);
   }
+  validateHostAvailability(config ?? {}, profiles, path);
 }
 
 // Validate named patches even when no endpoint currently selects them.
-export function validateProfiles(config: ScenarioNetworkConfig, path: string): Map<string, ScenarioLinkPatch> {
+export function validateProfiles(
+  config: ScenarioNetworkConfig,
+  path: string,
+  definitions: RandomDefinitions = {},
+): Map<string, ScenarioLinkPatch> {
   const profiles = new Map<string, ScenarioLinkPatch>();
 
   config.profiles.forEach((profile, index) => {
@@ -89,7 +122,7 @@ export function validateProfiles(config: ScenarioNetworkConfig, path: string): M
       throw new Error(`${profilePath}.id: duplicate profile ${JSON.stringify(profile.id)}`);
     }
 
-    validateLink(applyLinkPatch(config.defaults, profile.config), `${profilePath}.config`);
+    validateLink(applyLinkPatch(config.defaults, profile.config), `${profilePath}.config`, definitions);
     profiles.set(profile.id, profile.config);
   });
   return profiles;
@@ -101,6 +134,7 @@ export function resolveNetwork(
   input: ScenarioEndpointNetwork,
   profiles: Map<string, ScenarioLinkPatch>,
   path: string,
+  definitions: RandomDefinitions = {},
 ): ResolvedLinks {
   let toLoadBalancer = { ...base.toLoadBalancer };
   let fromLoadBalancer = { ...base.fromLoadBalancer };
@@ -114,25 +148,82 @@ export function resolveNetwork(
     fromLoadBalancer = applyLinkPatch(fromLoadBalancer, profile);
   }
 
+  const selection = input.profile ? undefined : input.initialProfileSelection ?? base.initialProfileSelection;
+  let candidates: ResolvedLinks['initialProfileCandidates'];
+
+  // An override must validate inherited classes too, preserving the group's patches.
+  if (selection) {
+    validateInitialProfileSelection({ ...input, initialProfileSelection: selection },
+      [...profiles].map(([id, config]) => ({ id, config })), definitions, path);
+    const inherited = !input.initialProfileSelection && base.initialProfileCandidates;
+    candidates = selection.profiles.map((name, index) => {
+      const selected = profiles.get(name)!;
+      const prior = inherited ? inherited[index] : {
+        toLoadBalancer: applyLinkPatch(toLoadBalancer, selected),
+        fromLoadBalancer: applyLinkPatch(fromLoadBalancer, selected),
+      };
+      const candidate = {
+        toLoadBalancer: applyLinkPatch(prior.toLoadBalancer, input.toLoadBalancer),
+        fromLoadBalancer: applyLinkPatch(prior.fromLoadBalancer, input.fromLoadBalancer),
+      };
+      validateLink(candidate.toLoadBalancer,
+        `${path}.initialProfileSelection.${name}.toLoadBalancer`, definitions);
+      validateLink(candidate.fromLoadBalancer,
+        `${path}.initialProfileSelection.${name}.fromLoadBalancer`, definitions);
+      return candidate;
+    });
+  }
+
   toLoadBalancer = applyLinkPatch(toLoadBalancer, input.toLoadBalancer);
   fromLoadBalancer = applyLinkPatch(fromLoadBalancer, input.fromLoadBalancer);
-  validateLink(toLoadBalancer, `${path}.toLoadBalancer`);
-  validateLink(fromLoadBalancer, `${path}.fromLoadBalancer`);
-  return { toLoadBalancer, fromLoadBalancer };
+  validateLink(toLoadBalancer, `${path}.toLoadBalancer`, definitions);
+  validateLink(fromLoadBalancer, `${path}.fromLoadBalancer`, definitions);
+  return {
+    toLoadBalancer, fromLoadBalancer,
+    ...(selection ? {
+      initialProfileSelection: { ...selection, profiles: [...selection.profiles] },
+      initialProfileCandidates: candidates,
+    } : {}),
+  };
 }
 
 // Null and omitted fields inherit; an explicit zero replaces the inherited value.
 export function applyLinkPatch(base: ScenarioLinkConfig, patch: ScenarioLinkPatch): ScenarioLinkConfig {
-  return { ...base, ...suppliedValues(patch) };
+  if (patch.packetTravelTimeProfile != null) {
+    validateID(patch.packetTravelTimeProfile, 'packetTravelTimeProfile');
+    if (patch.packetTravelTimeNanoseconds != null) {
+      throw new Error('packetTravelTimeProfile: cannot be combined with a scalar travel time');
+    }
+  }
+  const result = { ...base, ...suppliedValues(patch) };
+  if (patch.packetTravelTimeProfile != null) result.packetTravelTimeNanoseconds = 0;
+  else if (patch.packetTravelTimeNanoseconds != null) delete result.packetTravelTimeProfile;
+  return result;
 }
 
 // Keep bytes=-1 until the final client patch, so its packet count still determines its payload.
-export function applyStreamPatch(base: ScenarioStream, patch: ScenarioStreamPatch): ScenarioStream {
-  return { ...base, ...suppliedValues(patch) };
+export function applyStreamPatch(base: ScenarioStream, patch: ScenarioStreamPatch, path = 'stream'): ScenarioStream {
+  const result = { ...base, ...suppliedValues(patch) };
+  // A newly selected scalar/profile replaces the inherited form, not just its value.
+  const pairs = [
+    ['bytes', 'bytesProfile'],
+    ['packetGapNanoseconds', 'packetGapProfile'],
+    ['holdOpenNanoseconds', 'holdOpenProfile'],
+    ['disconnectAfterNanoseconds', 'disconnectAfterProfile'],
+  ] as const;
+  for (const [scalar, profile] of pairs) {
+    if (patch[profile] != null) validateID(patch[profile], `${path}.${profile}`);
+    if (patch[scalar] != null && patch[profile] != null) {
+      throw new Error(`${path}.${profile}: cannot be combined with ${scalar}`);
+    }
+    if (patch[profile] != null) result[scalar] = 0;
+    else if (patch[scalar] != null) delete result[profile];
+  }
+  return result;
 }
 
 // Packet count is a 1024-byte payload unit, independent of the configured MSS.
-export function validateStream(config: ScenarioStream, path: string): void {
+export function validateStream(config: ScenarioStream, path: string, profiles: RandomDefinitions = {}): void {
   const packets = BigInt(config.packets);
   let bytes = BigInt(config.bytes);
 
@@ -155,6 +246,7 @@ export function validateStream(config: ScenarioStream, path: string): void {
   if (bytes > INT64_MAX - 40n) {
     throw new Error(`${path}.bytes: stream exceeds the simplified transport's range`);
   }
+  validateStreamRandomness(config, profiles, path);
 }
 
 // Dropping nulls matches Go pointer patches without changing the supplied object.

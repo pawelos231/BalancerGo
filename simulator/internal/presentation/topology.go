@@ -202,7 +202,8 @@ func backendDefinition(server model.ServerState, metrics []nodeMetric) contract.
 	}
 	return contract.TopologyNodeDefinition{
 		ID: simulation.BackendNodeID(server.ID), Kind: contract.TopologyNodeBackend,
-		Label: label, ResourceID: server.ID,
+		PacketProcessingTimeProfile: server.Host.PacketProcessingTimeProfile,
+		Label:                       label, ResourceID: server.ID,
 		Description: "Receives packets for connections assigned by the load balancer.",
 		Address:     address, Metrics: metricDefinitions(metrics),
 	}
@@ -281,7 +282,8 @@ func BuildTopology(world *simulation.World) contract.Topology {
 			})
 		}
 		graph.Nodes = append(graph.Nodes, contract.TopologyNode{
-			ID: definition.ID, Kind: definition.Kind, Label: definition.Label, ResourceID: definition.ResourceID,
+			PacketProcessingTimeProfile: definition.PacketProcessingTimeProfile,
+			ID:                          definition.ID, Kind: definition.Kind, Label: definition.Label, ResourceID: definition.ResourceID,
 			GroupID: definition.GroupID, Description: definition.Description, Address: definition.Address,
 			Active: live.Active, Metrics: metrics, Traffic: live.Traffic,
 			TCPPhase: live.TCPPhase,

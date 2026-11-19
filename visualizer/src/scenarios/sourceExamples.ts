@@ -5,9 +5,10 @@ import uniformInvalidRangeSource from './examples/sources/uniform-invalid-range.
 import uniformInvalidUnitsSource from './examples/sources/uniform-invalid-units.lb?raw';
 import uniformMissingBoundSource from './examples/sources/uniform-missing-bound.lb?raw';
 import uniformProfileSource from './examples/sources/uniform-profile-definitions.lb?raw';
+import randomCpuSource from './examples/sources/random-cpu-cost.lb?raw';
 import { randomFamilyExamples } from './randomness/examples.ts';
 
-// These editable sources demonstrate declarations and diagnostics before runtime integration.
+// Editable sources demonstrate distributions, runtime bindings and diagnostics.
 export interface ScenarioSourceExample {
   readonly kind: 'sourceExample';
   readonly id: string;
@@ -15,15 +16,20 @@ export interface ScenarioSourceExample {
   readonly title: string;
   readonly description: string;
   readonly source: string;
+  readonly runtimeBinding?: 'cpu' | 'host' | 'network' | 'workload';
   // The compiler adds source locations when checking the loaded draft.
   readonly expectedDiagnostic?: string;
 }
 
-const declarationDiagnostic =
-  'Uniform definitions compile as named distributions; runtime field sampling is not available yet.';
-
 export const sourceExamples: readonly ScenarioSourceExample[] = [
   ...randomFamilyExamples,
+  {
+    kind: 'sourceExample', id: 'random-cpu-cost', category: 'distributions',
+    title: 'Random CPU processing costs',
+    description: 'Binds named CPU profiles to the balancer and backend, then switches to a fixed baseline at 1s.',
+    source: randomCpuSource,
+    runtimeBinding: 'cpu',
+  },
   {
     kind: 'sourceExample',
     id: 'uniform-profile-definitions',
@@ -37,29 +43,27 @@ export const sourceExamples: readonly ScenarioSourceExample[] = [
     id: 'uniform-cpu-declaration',
     category: 'distributions',
     title: 'Uniform backend CPU declaration',
-    description: 'Declares CPU time from 5us to 15us. Bounds are valid; '
-      + 'binding the definition to CPU processing is pending.',
+    description: 'Samples backend CPU time from 5us to 15us when each packet starts service.',
     source: uniformCpuSource,
-    expectedDiagnostic: declarationDiagnostic,
+    runtimeBinding: 'cpu',
   },
   {
     kind: 'sourceExample',
     id: 'uniform-travel-declaration',
     category: 'distributions',
     title: 'Uniform travel with mixed units',
-    description: 'Declares travel from 500us to 1ms with compatible units. '
-      + 'Binding the definition to a link is pending.',
+    description: 'Samples packet travel time from 500us to 1ms after each transmission.',
     source: uniformTravelSource,
-    expectedDiagnostic: declarationDiagnostic,
+    expectedDiagnostic: 'fixed.network.defaults.packetTravelTimeProfile: runtime binding is not available until E5.19.',
   },
   {
     kind: 'sourceExample',
     id: 'uniform-timeline-declaration',
     category: 'distributions',
     title: 'Uniform timeline declaration',
-    description: 'Starts with fixed CPU time and declares uniform bounds at 1s. Runtime field binding is pending.',
+    description: 'Starts with fixed CPU time and switches to a uniform CPU profile at 1s.',
     source: uniformTimelineSource,
-    expectedDiagnostic: declarationDiagnostic,
+    runtimeBinding: 'cpu',
   },
   {
     kind: 'sourceExample',

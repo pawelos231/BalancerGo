@@ -85,5 +85,8 @@ func (c configuration) publicConfig() contract.SimulationConfig {
 		Algorithm: c.algorithm,
 		Speed:     c.speed,
 		MaxEvents: c.maxEvents,
+
+		LBPacketProcessingTimeProfile:      lbHost.PacketProcessingTimeProfile,
+		BackendPacketProcessingTimeProfile: backendHost.PacketProcessingTimeProfile,
 	}
 }

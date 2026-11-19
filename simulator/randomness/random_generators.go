@@ -13,9 +13,10 @@ import (
 const StreamModel = "resource-phenomenon-v1"
 
 const (
-	Selection  = "selection"
-	PacketLoss = "packet-loss"
-	Congestion = "congestion"
+	Selection     = "selection"
+	PacketLoss    = "packet-loss"
+	Congestion    = "congestion"
+	CPUProcessing = "cpu-processing"
 )
 
 type streamKey struct {

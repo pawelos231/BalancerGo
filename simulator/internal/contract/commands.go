@@ -106,6 +106,9 @@ type SimulationConfig struct {
 	Algorithm string  `json:"algorithm"`
 	Speed     float64 `json:"speed"`
 	MaxEvents uint64  `json:"maxEvents"`
+
+	LBPacketProcessingTimeProfile      string `json:"lbPacketProcessingTimeProfile,omitempty"`
+	BackendPacketProcessingTimeProfile string `json:"backendPacketProcessingTimeProfile,omitempty"`
 }
 
 // RunReceipt identifies an accepted request before its model starts running.

@@ -5,19 +5,22 @@ import (
 	"slices"
 	"sort"
 	"time"
+
+	"load-balancer/randomness/source"
 )
 
 // Compile validates the whole document, then prepares changes between full states.
 // It does not create clients, schedule events or modify a running simulation.
 func Compile(input Scenario) (*Compiled, error) {
-	resolved, err := Normalize(input)
+	resolved, preparedSamplers, err := normalize(input)
 	if err != nil {
 		return nil, err
 	}
 
 	plan := &Compiled{
-		scenario:    resolved,
-		transitions: make([]Transition, 0, len(resolved.States)-1),
+		scenario:         resolved,
+		transitions:      make([]Transition, 0, len(resolved.States)-1),
+		preparedSamplers: preparedSamplers,
 	}
 	for index := 1; index < len(resolved.States); index++ {
 		previous := resolved.States[index-1]
@@ -28,6 +31,18 @@ func Compile(input Scenario) (*Compiled, error) {
 		}
 	}
 	return plan, nil
+}
+
+// CPUProcessingSampler returns an immutable sampler, or nil for an unbound name.
+// Worlds share prepared settings while each supplies its own random stream.
+func (plan *Compiled) CPUProcessingSampler(name string) source.IntegerSampler {
+	return plan.preparedSamplers[name]
+}
+
+// RandomSampler returns a checked, immutable sampler for a bound runtime setting.
+// Each resource supplies its own RNG, so sharing the sampler does not share draws.
+func (plan *Compiled) RandomSampler(name string) source.IntegerSampler {
+	return plan.preparedSamplers[name]
 }
 
 // Fixed returns run-wide settings, such as TCP and execution limits, by value.

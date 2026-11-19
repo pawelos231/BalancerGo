@@ -66,6 +66,9 @@ function HostProcessing({ node }: { node: TopologyNode }) {
       <Typography variant="caption" fontWeight={600}>
         CPU: {formatNumber(host.busyCores)} / {formatNumber(host.cores)} cores busy
       </Typography>
+      {host.packetProcessingTimeProfile && (
+        <Typography variant="caption" color="text.secondary">CPU profile: {host.packetProcessingTimeProfile}</Typography>
+      )}
       <Typography variant="caption" title="Utilization averages virtual core time over this run, including idle time.">
         Run mean: {formatNumber(host.utilization * 100)}%
         {' · '}Queue: {formatNumber(host.queuedPackets)} / {formatNumber(host.queueCapacity)}
@@ -235,6 +238,11 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
           </Box>
         ))}
       </Stack>
+      {planned && node.packetProcessingTimeProfile && (
+        <Typography variant="caption" color="text.secondary" display="block" noWrap title={node.packetProcessingTimeProfile}>
+          CPU profile: {node.packetProcessingTimeProfile}
+        </Typography>
+      )}
       {!planned && (
         <>
           <TopologyTrafficRates traffic={node.traffic} grouped={node.kind === 'clientGroup'} />

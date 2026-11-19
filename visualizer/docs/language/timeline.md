@@ -120,38 +120,25 @@ The same conflict rule covers aliases: `down` and `set available` write one fiel
 | --- | --- |
 | Run duration, seed, speed, snapshots and event limit | LB algorithm, ingress, egress and mapping idle timeouts |
 | TCP settings | LB/backend host cores, packet time and CPU queue |
-| Global defaults, network profiles and named distributions | Endpoint network fields and selection of an existing network profile |
+| Global defaults, network profiles and named distributions | Endpoint network fields, network profile selection and host CPU distribution selection |
 | LB ID and resource roles | Backend display name, physical availability and administrative state |
 | Backend ID, address and port | Group count, `every`, stream settings and sparse client overrides |
 | Retained group ID and `start`; historical identity reservations | New backends and client groups through `add` |
 
 Profiles are fixed, but endpoints may switch to an already declared profile. A new resource's initializer can set its identity and start settings. Backend removal, mutable TCP, client CPU and direct observed-health setters are unsupported.
 
-Declare [uniform distributions](/docs/language/uniform) before the first `at`
-block. They remain unbound definitions; a timeline setter cannot attach one to
-CPU, link or workload settings. Scalar timeline changes continue to work.
+Declare named [distributions](/docs/language/uniform) before the first `at`
+block. A host setter can select an existing time distribution with
+`set backend api-0 host { packet-time use cpu-time }`, or use an inline time
+distribution. Replacing the cost clears the previous scalar or profile selection.
+Link and workload distribution binding is unavailable.
+
+CPU cost is sampled when a packet starts service. Active work keeps its realized
+completion time through a host update; packets already waiting use the current
+profile when they start. Configuration at a timestamp is installed before work
+starts at that same timestamp. Named definitions stay fixed for the run.
 
 ## Backend availability
 
-Physical availability and administrative admission are separate controls. This fragment shows a failure, return while draining and explicit readmission:
+Runtime support is introduced in E5.24.
 
-```lb-fragment context=timeline
-at 5s {
-    drain backend api-0
-    down backend api-0
-}
-at 10s {
-    up backend api-0
-}
-at 15s {
-    set backend api-0 admin active
-}
-```
-
-At 10s the backend is physically up but remains in drain: `up` does not undrain it. At 15s `admin active` admits new mappings again, subject to the LB's runtime view of backend health. Drain keeps existing mappings; it is not a request to move their TCP connections.
-
-A backend going down does not instantly update the LB's observed health, notify clients or reroute established TCP. Recovery follows the simulator's health and transport behavior. Clients may retransmit TCP packets, but the simulator does not add application retries or replay failed requests on another backend.
-
-[How backend lifecycle works](concept:backend-lifecycle) · [How TCP retransmission timing works](concept:rto)
-
-Continue with [complete experiments](/docs/language/examples) or [errors and fixes](/docs/language/errors).

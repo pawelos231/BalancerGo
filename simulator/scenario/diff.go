@@ -62,12 +62,13 @@ func compareBackends(previous, next []NormalizedBackendState) BackendChanges {
 
 		// Canonical endpoint spelling is identity, not a mutable backend setting.
 		update := BackendUpdate{
-			Config:              backend,
-			LinksChanged:        old.Network != backend.Network,
-			HostChanged:         old.Host != backend.Host,
-			NameChanged:         old.Name != backend.Name,
-			AvailabilityChanged: old.PhysicalAvailable != backend.PhysicalAvailable,
-			AdmissionChanged:    old.AdministrativeState != backend.AdministrativeState,
+			Config:       backend,
+			LinksChanged: !NetworkEqual(old.Network, backend.Network),
+			HostChanged:  old.Host != backend.Host,
+			NameChanged:  old.Name != backend.Name,
+			AvailabilityChanged: old.PhysicalAvailable != backend.PhysicalAvailable ||
+				old.Availability != backend.Availability,
+			AdmissionChanged: old.AdministrativeState != backend.AdministrativeState,
 		}
 		changed := update.LinksChanged || update.HostChanged || update.NameChanged ||
 			update.AvailabilityChanged || update.AdmissionChanged
@@ -129,10 +130,11 @@ func compareClientGroups(previous, next []NormalizedClientGroup) ClientGroupChan
 // Sparse overrides are merged by index; millions of ordinary clients need no entries here.
 func compareClientGroup(previous, next NormalizedClientGroup) ClientGroupUpdate {
 	update := ClientGroupUpdate{
-		Config:         next,
-		ReplanArrivals: previous.Count != next.Count || previous.ClientGap != next.ClientGap,
-		LinksChanged:   previous.Network != next.Network,
-		StreamChanged:  previous.Stream != next.Stream,
+		Config: next,
+		ReplanArrivals: previous.Count != next.Count || previous.ClientGap != next.ClientGap ||
+			previous.ClientGapProfile != next.ClientGapProfile,
+		LinksChanged:  !NetworkEqual(previous.Network, next.Network),
+		StreamChanged: previous.Stream != next.Stream,
 	}
 
 	previousIndex, nextIndex := 0, 0
@@ -167,7 +169,7 @@ func compareClientGroup(previous, next NormalizedClientGroup) ClientGroupUpdate 
 			nextIndex++
 		}
 
-		update.LinksChanged = update.LinksChanged || previousNetwork != nextNetwork
+		update.LinksChanged = update.LinksChanged || !NetworkEqual(previousNetwork, nextNetwork)
 		update.StreamChanged = update.StreamChanged || previousStream != nextStream
 	}
 	return update

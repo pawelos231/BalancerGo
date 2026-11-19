@@ -21,6 +21,40 @@ const profileShape: Shape = { kind: 'randomProfile' };
 const object = (fields: Record<string, Shape>): Shape => ({ kind: 'object', fields });
 const array = (item: Shape): Shape => ({ kind: 'array', item });
 const pointer = (item: Shape): Shape => ({ kind: 'pointer', item });
+const optional = (item: Shape): Shape => ({ kind: 'optional', item });
+
+// New settings stay absent in old documents instead of adding synthetic zero fields.
+const durationChoice = (scalar: string, profile: string): Record<string, Shape> => ({
+  [scalar]: optional(int64), [profile]: optional(text),
+});
+const bandwidthProcess = object({
+  valueProfile: text,
+  ...durationChoice('intervalNanoseconds', 'intervalProfile'),
+});
+const lossProcess = object({
+  goodLossRate: float,
+  badLossRate: float,
+  ...durationChoice('goodDurationNanoseconds', 'goodDurationProfile'),
+  ...durationChoice('badDurationNanoseconds', 'badDurationProfile'),
+});
+const duplication = object({
+  probability: float,
+  ...durationChoice('delayNanoseconds', 'delayProfile'),
+});
+const hostAvailability = object({
+  limitedCores: int64,
+  ...durationChoice('availableForNanoseconds', 'availableForProfile'),
+  ...durationChoice('limitedForNanoseconds', 'limitedForProfile'),
+});
+const backendAvailability = object({
+  group: optional(text),
+  ...durationChoice('upForNanoseconds', 'upForProfile'),
+  ...durationChoice('downForNanoseconds', 'downForProfile'),
+});
+const activity = object({
+  ...durationChoice('activeTimeNanoseconds', 'activeTimeProfile'),
+  ...durationChoice('idleTimeNanoseconds', 'idleTimeProfile'),
+});
 
 // The shape follows Go's DTOs: pointers allow null, ordinary missing fields get zero values.
 // Domain limits and relationships are checked after this structural pass.
@@ -32,18 +66,34 @@ const linkFields = {
   queuePolicy: text,
   congestionThresholdPercent: float,
   congestionSignalProbability: float,
+  packetTravelTimeProfile: optional(text),
+  bandwidthProcess: optional(bandwidthProcess),
+  lossProcess: optional(lossProcess),
+  duplication: optional(duplication),
 };
 const link = object(linkFields);
 const linkPatch = object(Object.fromEntries(
   Object.entries(linkFields).map(([name, field]) => [name, pointer(field)]),
 ));
-const network = object({ profile: text, toLoadBalancer: linkPatch, fromLoadBalancer: linkPatch });
+const network = object({
+  profile: text, toLoadBalancer: linkPatch, fromLoadBalancer: linkPatch,
+  initialProfileSelection: pointer(object({ distribution: text, profiles: array(text) })),
+});
 const host = object({
   cores: pointer(int64),
   packetProcessingTimeNanoseconds: pointer(int64),
+  packetProcessingTimeProfile: pointer(text),
   queueCapacity: pointer(int64),
+  availability: pointer(hostAvailability),
 });
-const streamFields = { packets: int64, bytes: int64, packetGapNanoseconds: int64 };
+const streamFields = {
+  packets: int64, bytes: int64, packetGapNanoseconds: int64,
+  bytesProfile: optional(text),
+  packetGapProfile: optional(text),
+  ...durationChoice('holdOpenNanoseconds', 'holdOpenProfile'),
+  ...durationChoice('disconnectAfterNanoseconds', 'disconnectAfterProfile'),
+  activity: optional(activity),
+};
 const stream = object(streamFields);
 const streamPatch = object(Object.fromEntries(
   Object.entries(streamFields).map(([name, field]) => [name, pointer(field)]),
@@ -97,12 +147,14 @@ const backend = object({
   host,
   physicalAvailable: pointer(boolean),
   administrativeState: pointer(text),
+  availability: pointer(backendAvailability),
 });
 const group = object({
   id: text,
   count: int64,
   startAtNanoseconds: int64,
   clientGapNanoseconds: int64,
+  clientGapProfile: pointer(text),
   network,
   stream: streamPatch,
   overrides: array(object({ index: int64, network, stream: streamPatch })),

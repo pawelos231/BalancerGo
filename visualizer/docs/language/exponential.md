@@ -4,7 +4,7 @@
 
 A decreasing density for nonnegative values, parameterized by its underlying mean. Bounds select a finite interval of that density.
 
-Named declarations are stored definitions. They do not change CPU, links, traffic, or other scalar runtime settings. The mathematical preview does not draw random values.
+Named declarations store definitions. Bind a time-valued definition to LB or backend CPU with `packet-time use NAME`, or keep it unbound. Supported time, byte and rate profiles also bind to [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/topology#random-network-conditions). The mathematical preview does not draw random values.
 
 ## On this page
 
@@ -69,8 +69,8 @@ The scenario library uses these canonical sources. Each source has a complete sc
 
 ## Errors
 
-The exponential mean must be positive. Supply all parameters in the table, keep units compatible, and check the support relation before compiling. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. Inline or named runtime binding remains unavailable; keep scalar runtime settings.
+The exponential mean must be positive. Supply all parameters in the table, keep units compatible, and check the support relation before compiling. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. LB and backend hosts accept named or inline time distributions for `packet-time`; the selected profile must use nanoseconds and pass CPU sampler preparation. See [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/topology#random-network-conditions) for other runtime bindings. See [CPU binding](/docs/language/uniform#bind-cpu-packet-time).
 
 ## References
 
-[NIST: Exponential distribution](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3667.htm) describes the underlying mathematical parameterization. The source syntax, exact decimal rules, finite support, and unbound runtime status on this page are this project's contract.
+[NIST: Exponential distribution](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3667.htm) describes the underlying mathematical parameterization. The source syntax, exact decimal rules, finite support, and CPU binding rules on this page are this project's contract.

@@ -2,7 +2,7 @@ import { Divider, Grid, Stack, Typography } from '@mui/material';
 import { formatVirtualSeconds } from '../scenarios/plannedTopology';
 import type { PlannedClientGroup, PlannedHost, PlannedTopology } from '../scenarios/plannedTopology';
 import type { ExactInteger, ResolvedLinks, ScenarioLinkConfig, ScenarioStream } from '../scenarios/types';
-import { formatNumber } from './format';
+import { formatNumber, plannedLinkProcesses } from './format';
 import { Fact, QueuePolicyFacts } from './TopologyFacts';
 
 // Keep exact configured integers visible, including values above Number's safe range.
@@ -31,6 +31,11 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
           <Fact label="Address / port" value={`${backend.address} / ${backend.port}`} />
           <Fact label="Physical availability" value={backend.physicalAvailable ? 'Available' : 'Unavailable'} />
           <Fact label="Administrative state" value={backend.administrativeState} />
+          {backend.availability && <Fact label="Availability process" value={
+            `Up ${durationSetting(backend.availability.upForNanoseconds, backend.availability.upForProfile)} · `
+            + `down ${durationSetting(backend.availability.downForNanoseconds, backend.availability.downForProfile)}`
+            + (backend.availability.group ? ` · incident group ${backend.availability.group}` : '')
+          } />}
         </Stack>
         <Typography variant="caption" color="text.secondary">
           Availability is declared configuration. Observed health and existing mappings require runtime state.
@@ -75,7 +80,7 @@ function GeneratorDetails({ group, slotIndex }: {
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         <Fact label="Lifetime birth budget (count)" value={integer(group.count)} />
         <Fact label="Declared start time" value={seconds(group.startAtNanoseconds)} />
-        <Fact label="Gap between client births" value={seconds(group.clientGapNanoseconds)} />
+        <Fact label="Gap between client births" value={durationSetting(group.clientGapNanoseconds, group.clientGapProfile)} />
         <Fact label="Explicit configured overrides" value={group.overrides.length.toLocaleString('en-US')} />
       </Stack>
       <Typography variant="caption" color="text.secondary">
@@ -103,10 +108,27 @@ function HostDetails({ host }: { host: PlannedHost }) {
       <Typography variant="subtitle2">CPU configuration</Typography>
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         <Fact label="Virtual cores" value={integer(host.cores)} />
-        <Fact label="Packet processing time" value={seconds(host.packetProcessingTimeNanoseconds)} />
+        <Fact
+          label={host.packetProcessingTimeProfile ? 'CPU time profile' : 'Packet processing time'}
+          value={host.packetProcessingTimeProfile ?? seconds(host.packetProcessingTimeNanoseconds)}
+        />
         <Fact label="CPU waiting capacity" value={`${integer(host.queueCapacity)} packets`} />
+        {host.availability && <>
+          <Fact label="CPU available period" value={durationSetting(
+            host.availability.availableForNanoseconds, host.availability.availableForProfile,
+          )} />
+          <Fact label="CPU limited period" value={durationSetting(
+            host.availability.limitedForNanoseconds, host.availability.limitedForProfile,
+          )} />
+          <Fact label="Cores during limited period" value={integer(host.availability.limitedCores)} />
+        </>}
       </Stack>
-      {BigInt(host.packetProcessingTimeNanoseconds) === 0n && (
+      {host.packetProcessingTimeProfile && (
+        <Typography variant="caption" color="text.secondary">
+          Each packet samples CPU time when service starts. Running work keeps its deadline after a configuration change.
+        </Typography>
+      )}
+      {!host.packetProcessingTimeProfile && BigInt(host.packetProcessingTimeNanoseconds) === 0n && (
         <Typography variant="caption" color="text.secondary">
           Zero processing time uses the ideal host model.
         </Typography>
@@ -120,12 +142,27 @@ function StreamDetails({ stream }: { stream: ScenarioStream }) {
     <Stack spacing={1}>
       <Typography variant="subtitle2">Configured stream per generated client</Typography>
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
-        <Fact label="Payload budget" value={`${integer(stream.bytes)} bytes`} />
+        <Fact label="Payload budget" value={stream.bytesProfile
+          ? `Profile: ${stream.bytesProfile} (once per client)` : `${integer(stream.bytes)} bytes`} />
         <Fact
           label="Packet-count fallback setting"
           value={`${integer(stream.packets)} × 1024 bytes (when bytes = -1)`}
         />
-        <Fact label="Packet generation gap" value={seconds(stream.packetGapNanoseconds)} />
+        <Fact label="Packet generation gap" value={durationSetting(stream.packetGapNanoseconds, stream.packetGapProfile)} />
+        {(stream.holdOpenProfile || BigInt(stream.holdOpenNanoseconds ?? 0) > 0n) && <Fact
+          label="Keep open after transfer" value={durationSetting(stream.holdOpenNanoseconds, stream.holdOpenProfile)}
+        />}
+        {(stream.disconnectAfterProfile || BigInt(stream.disconnectAfterNanoseconds ?? 0) > 0n) && <Fact
+          label="Client disappears after birth" value={durationSetting(stream.disconnectAfterNanoseconds, stream.disconnectAfterProfile)}
+        />}
+        {stream.activity && <>
+          <Fact label="Source active period" value={durationSetting(
+            stream.activity.activeTimeNanoseconds, stream.activity.activeTimeProfile,
+          )} />
+          <Fact label="Source idle period" value={durationSetting(
+            stream.activity.idleTimeNanoseconds, stream.activity.idleTimeProfile,
+          )} />
+        </>}
       </Stack>
     </Stack>
   );
@@ -135,6 +172,11 @@ function NetworkDetails({ network, endpoint }: { network: ResolvedLinks; endpoin
   return (
     <>
       <Divider />
+      {network.initialProfileSelection && <Typography variant="body2" color="text.secondary">
+        One profile is selected at endpoint birth using {network.initialProfileSelection.distribution}:
+        {' '}{network.initialProfileSelection.profiles.join(', ')}. The links below show baseline settings;
+        the realized class is determined only by simulation.
+      </Typography>}
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 6 }}>
           <PlannedLinkDetails title={`${endpoint} → LB`} link={network.toLoadBalancer} />
@@ -152,18 +194,37 @@ function NetworkDetails({ network, endpoint }: { network: ResolvedLinks; endpoin
 }
 
 export function PlannedLinkDetails({ title, link }: { title: string; link: ScenarioLinkConfig }) {
+  const { bandwidth, loss, duplication } = plannedLinkProcesses(link);
+
   return (
     <Stack spacing={1}>
       <Typography variant="subtitle2">{title}</Typography>
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
-        <Fact label="Bandwidth limit" value={`${integer(link.bandwidthBitsPerSecond)} bit/s`} />
-        <Fact label="Travel time" value={seconds(link.packetTravelTimeNanoseconds)} />
+        <Fact label={bandwidth ? 'Bandwidth profile' : 'Bandwidth limit'} value={bandwidth
+          ? `${bandwidth.valueProfile} · every ${durationSetting(
+            bandwidth.intervalNanoseconds, bandwidth.intervalProfile,
+          )}` : `${integer(link.bandwidthBitsPerSecond)} bit/s`} />
+        <Fact label="Travel time" value={durationSetting(link.packetTravelTimeNanoseconds, link.packetTravelTimeProfile)} />
         <Fact label="Waiting capacity" value={`${integer(link.queueCapacity)} packets`} />
         <Fact label="Configured random loss" value={`${formatNumber(link.lossRate * 100, 4)}%`} />
+        {loss && <Fact label="Correlated loss periods" value={
+          `Good: ${formatNumber(loss.goodLossRate * 100, 4)}% for `
+          + durationSetting(loss.goodDurationNanoseconds, loss.goodDurationProfile)
+          + ` · bad: ${formatNumber(loss.badLossRate * 100, 4)}% for `
+          + durationSetting(loss.badDurationNanoseconds, loss.badDurationProfile)
+        } />}
+        {duplication && <Fact label="Packet duplication" value={
+          `${formatNumber(duplication.probability * 100, 4)}% · copy admission delay `
+          + durationSetting(duplication.delayNanoseconds, duplication.delayProfile)
+        } />}
         <QueuePolicyFacts config={link} />
       </Stack>
     </Stack>
   );
+}
+
+function durationSetting(value: ExactInteger | undefined, profile: string | null | undefined): string {
+  return profile ? `Profile: ${profile}` : seconds(value ?? 0);
 }
 
 export default PlannedResourceDetails;

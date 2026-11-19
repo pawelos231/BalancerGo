@@ -24,8 +24,8 @@ func (update PreparedConfig) Apply() {
 	update.host.config = update.config
 }
 
-// Resume requests ordinary work after the complete configuration cohort is installed.
-// Call it from an ordinary engine event, after Apply has run for every resource.
+// Resume queues ordinary packet work after the current configuration/resource phase.
+// It never executes waiting callbacks inside the atomic settings update.
 func (update PreparedConfig) Resume() {
 	h := update.host
 	if h.stopped || h.pumpEvent != 0 || h.queued() == 0 {

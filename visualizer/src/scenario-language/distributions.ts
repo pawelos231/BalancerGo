@@ -4,7 +4,7 @@ import type { RandomProfile, RandomUnit } from '../scenarios/randomness.ts';
 import { prefixName } from './identity.ts';
 import type { Token } from './lexer.ts';
 import { LanguageError } from './source.ts';
-import type { Declaration, DistributionExpression, Program, Property } from './syntax.ts';
+import type { DistributionExpression, Program, Property } from './syntax.ts';
 import type { SourceRange } from './source.ts';
 import { familyBySource } from '../scenarios/randomness/registry.ts';
 import { compileFamilyDefinition, requireFamilyCompilation } from './distributionFamilies.ts';
@@ -60,47 +60,26 @@ function checkedUniformBounds(expression: DistributionExpression): { minimum: Bo
   return { minimum: lower, maximum: upper };
 }
 
-// Named definitions are stored, but binding one to a runtime field is a later stage.
+// Validate the expression before explaining that the selected field has no sampler.
 export function rejectInlineDistribution(expression: DistributionExpression): never {
   if (expression.family.text === 'uniform') validateUniformDistribution(expression);
   else compileFamilyDefinition(expression);
   throw new LanguageError(
-    `${familyBySource(expression.family.text)?.title ?? 'Distribution'} definitions compile as named distributions; runtime field sampling is not available yet.`,
+    `${familyBySource(expression.family.text)?.title ?? 'Distribution'} runtime sampling is not supported for this setting.`,
     expression.family.range,
   );
 }
 
-// Include unused profiles and timeline additions, so no declaration is silently discarded.
-export function rejectInlineDistributions(program: Program): void {
-  const visit = (properties: Property[]) => {
-    for (const property of properties) {
-      if (Array.isArray(property.value)) visit(property.value);
-      else if (property.value.kind === 'distribution') rejectInlineDistribution(property.value);
-    }
-  };
-
-  for (const declaration of program.declarations) visit(declaration.properties);
-  for (const block of program.timeline) {
-    for (const command of block.commands) {
-      if (command.kind === 'set') visit(command.properties);
-      else if (command.kind === 'add') visit(command.declaration.properties);
-    }
-  }
-}
-
-// Store unbound definitions in fixed.randomProfiles, for example 5us becomes "5000" ns.
-// Names and source locations are retained; runtime fields keep their scalar contract.
+// Store definitions without sampling. Inline blocks become named definitions and references.
 export function compileRandomProfiles(
-  declarations: Declaration[],
+  program: Program,
   locations: Map<string, SourceRange>,
 ): Record<string, RandomProfile> | undefined {
   const result: Record<string, RandomProfile> = Object.create(null);
-  for (const declaration of declarations.filter(item => item.keyword.text === 'distribution')) {
-    const id = prefixName(declaration.argument!);
+  const store = (id: string, expression: DistributionExpression, range: SourceRange) => {
     if (Object.prototype.hasOwnProperty.call(result, id)) {
-      throw new LanguageError(`Duplicate distribution ${id}.`, declaration.argument!.range);
+      throw new LanguageError(`Duplicate distribution ${id}.`, range);
     }
-    const expression = declaration.distribution!;
     const path = `fixed.randomProfiles[${JSON.stringify(id)}]`;
     locations.set(path, expression.range);
     for (const parameter of expression.parameters) {
@@ -111,6 +90,40 @@ export function compileRandomProfiles(
       result[id] = compileFamilyDefinition(expression);
       requireFamilyCompilation(familyBySource(expression.family.text)!, expression);
     }
+  };
+  for (const declaration of program.declarations.filter(item => item.keyword.text === 'distribution')) {
+    const id = prefixName(declaration.argument!);
+    store(id, declaration.distribution!, declaration.argument!.range);
+  }
+  const visit = (properties: Property[], parent = '') => {
+    for (const property of properties) {
+      if (Array.isArray(property.value)) visit(property.value, property.key.text);
+      else if (property.value.kind === 'distribution') {
+        const supported = [
+          'packet-time', 'every', 'payload', 'segment-gap', 'hold-open', 'disconnect-after', 'travel',
+          'active-for', 'idle-for', 'available-for', 'limited-for', 'up-for', 'down-for',
+          'good-duration', 'bad-duration', 'delay',
+        ].includes(property.key.text) || (parent === 'bandwidth-process' && property.key.text === 'value');
+        if (!supported) rejectInlineDistribution(property.value);
+        const expression = property.value;
+        // Decimal digits map to a..j so generated IDs follow the DSL's letters-only names.
+        const suffix = String(expression.range.start.offset)
+          .replace(/[0-9]/g, digit => String.fromCharCode(97 + Number(digit)));
+        const prefix = parent === 'host' && property.key.text === 'packet-time' ? 'inline-cpu' : 'inline-random';
+        const id = `${prefix}-${suffix}`;
+        store(id, expression, expression.range);
+        const reference: Token = { kind: 'word', text: id, range: expression.range };
+        property.reference = reference;
+        property.value = reference;
+      }
+    }
+  };
+  for (const declaration of program.declarations) visit(declaration.properties);
+  for (const block of program.timeline) {
+    for (const command of block.commands) {
+      if (command.kind === 'set') visit(command.properties);
+      else if (command.kind === 'add') visit(command.declaration.properties);
+    }
   }
   return Object.keys(result).length ? result : undefined;
 }
@@ -119,7 +132,7 @@ export function compileRandomProfiles(
 export function compileUniformDistribution(expression: DistributionExpression): RandomProfile {
   const { minimum, maximum } = checkedUniformBounds(expression);
   const units: Record<Bound['dimension'], RandomUnit> = {
-    time: 'nanoseconds', bytes: 'bytes', number: 'number', percentage: 'percentage',
+    time: 'nanoseconds', bytes: 'bytes', number: 'number', percentage: 'percentage', bitrate: 'bitsPerSecond',
   };
   try {
     return validateRandomProfile({

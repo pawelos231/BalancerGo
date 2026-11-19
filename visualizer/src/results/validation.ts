@@ -112,6 +112,7 @@ const INTEGER_METRICS = new Set([
   'ecnReceivedCEPacketCount', 'ecnSentECECount', 'ecnReceivedECECount', 'ecnSentCWRCount',
   'ecnResponseCount', 'hostCores', 'hostQueueCapacity', 'hostBusyCores', 'hostQueuedPackets',
   'hostMaxQueuedPackets', 'hostQueueDroppedPackets', 'hostProcessedPackets',
+  'hostAvailableCores',
 ]);
 const INTEGER_METRIC_UNITS = new Set(['bytes', 'packets', 'streams', 'backends', 'connections', 'clients', 'transfers', 'retries', 'ACKs', 'responses', 'cores', 'ns']);
 
@@ -168,6 +169,32 @@ function linkConfig(value: unknown, path: string, native = false, patch = false)
   for (const key of ['congestionThresholdPercent', 'congestionSignalProbability']) {
     if (config[key] !== undefined && config[key] !== null) nonnegative(config[key], `${path}.${key}`);
   }
+  if (config.packetTravelTimeProfile != null) text(config.packetTravelTimeProfile, `${path}.packetTravelTimeProfile`);
+  if (config.bandwidthProcess != null) {
+    const process = object(config.bandwidthProcess, `${path}.bandwidthProcess`);
+    if (process.valueProfile != null) text(process.valueProfile, `${path}.bandwidthProcess.valueProfile`);
+    const active = process.valueProfile || Number(process.intervalNanoseconds ?? 0) !== 0 || process.intervalProfile;
+    if (active) id(process.valueProfile, `${path}.bandwidthProcess.valueProfile`);
+    durationSettings(process, `${path}.bandwidthProcess`, ['interval']);
+  }
+  if (config.lossProcess != null) {
+    const process = object(config.lossProcess, `${path}.lossProcess`);
+    for (const key of ['goodLossRate', 'badLossRate']) optional(process[key], `${path}.lossProcess.${key}`, nonnegative);
+    durationSettings(process, `${path}.lossProcess`, ['goodDuration', 'badDuration']);
+  }
+  if (config.duplication != null) {
+    const process = object(config.duplication, `${path}.duplication`);
+    optional(process.probability, `${path}.duplication.probability`, nonnegative);
+    durationSettings(process, `${path}.duplication`, ['delay']);
+  }
+}
+
+// Archive validation preserves source strings; it does not re-run admission policy.
+function durationSettings(entry: ObjectValue, path: string, names: readonly string[]): void {
+  for (const name of names) {
+    if (entry[`${name}Nanoseconds`] != null) counter(entry[`${name}Nanoseconds`], `${path}.${name}Nanoseconds`);
+    if (entry[`${name}Profile`] != null) text(entry[`${name}Profile`], `${path}.${name}Profile`);
+  }
 }
 
 function stream(value: unknown, path: string, patch = false): void {
@@ -175,12 +202,23 @@ function stream(value: unknown, path: string, patch = false): void {
   for (const key of ['packets', 'bytes', 'packetGapNanoseconds']) {
     if (!patch || entry[key] !== undefined && entry[key] !== null) integer(entry[key], `${path}.${key}`);
   }
+  if (entry.bytesProfile != null) text(entry.bytesProfile, `${path}.bytesProfile`);
+  durationSettings(entry, path, ['packetGap', 'holdOpen', 'disconnectAfter']);
+  if (entry.activity != null) {
+    durationSettings(object(entry.activity, `${path}.activity`), `${path}.activity`, ['activeTime', 'idleTime']);
+  }
 }
 
 function host(value: unknown, path: string): void {
   const entry = object(value, path);
+  if (entry.packetProcessingTimeProfile != null) text(entry.packetProcessingTimeProfile, `${path}.packetProcessingTimeProfile`);
   for (const key of ['cores', 'packetProcessingTimeNanoseconds', 'queueCapacity']) {
     if (entry[key] !== undefined && entry[key] !== null) counter(entry[key], `${path}.${key}`);
+  }
+  if (entry.availability != null) {
+    const availability = object(entry.availability, `${path}.availability`);
+    counter(availability.limitedCores, `${path}.availability.limitedCores`);
+    durationSettings(availability, `${path}.availability`, ['availableFor', 'limitedFor']);
   }
 }
 
@@ -189,6 +227,11 @@ function endpoint(value: unknown, path: string): void {
   optional(entry.profile, `${path}.profile`, text);
   linkConfig(entry.toLoadBalancer, `${path}.toLoadBalancer`, true, true);
   linkConfig(entry.fromLoadBalancer, `${path}.fromLoadBalancer`, true, true);
+  if (entry.initialProfileSelection != null) {
+    const selection = object(entry.initialProfileSelection, `${path}.initialProfileSelection`);
+    text(selection.distribution, `${path}.initialProfileSelection.distribution`);
+    list(selection.profiles, `${path}.initialProfileSelection.profiles`, text);
+  }
 }
 
 function scenario(value: unknown, path: string): void {
@@ -241,12 +284,18 @@ function scenario(value: unknown, path: string): void {
       optional(backend.host, `${where}.host`, host);
       if (backend.physicalAvailable !== undefined) nullable(backend.physicalAvailable, `${where}.physicalAvailable`, boolean);
       if (backend.administrativeState !== undefined && backend.administrativeState !== null) oneOf(backend.administrativeState, `${where}.administrativeState`, ['active', 'drain']);
+      if (backend.availability != null) {
+        const availability = object(backend.availability, `${where}.availability`);
+        if (availability.group != null) text(availability.group, `${where}.availability.group`);
+        durationSettings(availability, `${where}.availability`, ['upFor', 'downFor']);
+      }
       endpoint(backend.network, `${where}.network`);
     });
     list(object(state.workload, `${path}.states.${at}.workload`).clientGroups, `${path}.states.${at}.workload.clientGroups`, (value, where) => {
       const group = object(value, where);
       id(group.id, `${where}.id`);
       fields(group, ['count', 'startAtNanoseconds', 'clientGapNanoseconds'], counter, where);
+      if (group.clientGapProfile != null) text(group.clientGapProfile, `${where}.clientGapProfile`);
       endpoint(group.network, `${where}.network`);
       stream(group.stream, `${where}.stream`, true);
       if (group.overrides !== undefined) list(group.overrides, `${where}.overrides`, (value, where) => {
@@ -264,6 +313,11 @@ function stats(value: unknown, path: string): void {
   boolean(entry.transmitting, `${path}.transmitting`);
   fields(entry, ['queuedPackets', 'travellingPackets', 'offeredPackets', 'offeredBytes', 'acceptedPackets', 'acceptedBytes', 'queueDroppedPackets', 'queueDroppedBytes', 'lostPackets', 'lostBytes', 'deliveredPackets', 'deliveredBytes'], counter, path);
   for (const key of ['ecnMarkedPackets', 'ecnMarkedBytes', 'congestionDroppedPackets', 'congestionDroppedBytes']) optional(entry[key], `${path}.${key}`, counter);
+  for (const key of ['duplicatedPackets', 'duplicatedBytes', 'availableBandwidthBitsPerSecond']) {
+    optional(entry[key], `${path}.${key}`, counter);
+  }
+  optional(entry.effectiveLossRate, `${path}.effectiveLossRate`, nonnegative);
+  optional(entry.badLossPeriod, `${path}.badLossPeriod`, boolean);
 }
 
 function client(value: unknown, path: string): void {
@@ -370,7 +424,7 @@ function definition(value: unknown, path: string, runId: unknown): void {
   list(entry.nodes, `${path}.nodes`, (value, where) => {
     const node = object(value, where);
     fields(node, ['id', 'kind', 'label'], text, where);
-    for (const key of ['resourceId', 'groupId', 'description', 'address']) optional(node[key], `${where}.${key}`, text);
+    for (const key of ['resourceId', 'groupId', 'description', 'address', 'packetProcessingTimeProfile']) optional(node[key], `${where}.${key}`, text);
     list(node.metrics, `${where}.metrics`, (value, where) => {
       const metric = object(value, where);
       fields(metric, ['key', 'label'], text, where);

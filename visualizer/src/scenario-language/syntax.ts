@@ -5,6 +5,8 @@ import type { SourceRange } from './source.ts';
 export interface Property {
   key: Token;
   value: Token | Property[] | DistributionExpression;
+  // `packet-time use cpu-time` selects a named distribution rather than a scalar.
+  reference?: Token;
 }
 
 // Keep distribution parameters as source syntax; later passes check units and domains.

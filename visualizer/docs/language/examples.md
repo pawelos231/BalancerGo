@@ -21,8 +21,8 @@ configuration, while a running simulation produces observations.
 
 For named range definitions, a density preview and the seven distribution
 examples in the Scenario library, see
-[Uniform distributions](/docs/language/uniform). Those definitions remain
-unbound; the experiments below use scalar settings.
+[Uniform distributions](/docs/language/uniform). The **Random CPU cost** library
+example binds named CPU profiles and then switches to fixed costs. The experiments below use scalar settings.
 
 ## One transfer
 

@@ -97,7 +97,9 @@ class Parser {
         throw new LanguageError(`Expected a value for ${key.text}.`, value.range);
       }
       this.take();
-      if (value.kind === 'word' && this.peek().kind === '{') {
+      if (value.kind === 'word' && value.text === 'use') {
+        properties.push({ key, value, reference: this.expect('word', 'Expected a distribution name after use.') });
+      } else if (value.kind === 'word' && this.peek().kind === '{') {
         properties.push({ key, value: this.distributionExpression(value) });
       } else {
         properties.push({ key, value });

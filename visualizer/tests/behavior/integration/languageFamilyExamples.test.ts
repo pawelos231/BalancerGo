@@ -13,7 +13,7 @@ test('family quantity diagnostics describe distribution units and ranges', () =>
   const definition = (mean: string) => parse(`distribution cost normal {
     mean ${mean} stddev 1us min 0us max 2us
   }`).declarations[0].distribution!;
-  assert.throws(() => compileFamilyDefinition(definition('1Mbps')), /Unsupported distribution unit "Mbps"/);
+  assert.throws(() => compileFamilyDefinition(definition('1Mbps')), /must use compatible units/);
   assert.throws(() => compileFamilyDefinition(definition('-1us')), /Distribution values must be between 0/);
 });
 

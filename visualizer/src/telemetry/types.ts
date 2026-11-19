@@ -23,6 +23,7 @@ export interface NodeDefinition {
   groupId?: string;
   description?: string;
   address?: string;
+  packetProcessingTimeProfile?: string;
   metrics: MetricDefinition[];
   clientKey?: ClientKey;
 }

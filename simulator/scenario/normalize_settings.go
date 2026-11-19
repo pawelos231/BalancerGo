@@ -60,6 +60,9 @@ func validateLoadBalancer(config LoadBalancerStateConfig, path string) error {
 
 // validateLink checks one direction's speed, travel time, queue size and loss.
 func validateLink(config LinkConfig, path string) error {
+	if err := validateLinkProcesses(config, path); err != nil {
+		return err
+	}
 	if config.BandwidthBitsPerSecond <= 0 {
 		return fmt.Errorf("%s.bandwidthBitsPerSecond: must be positive", path)
 	}
@@ -101,6 +104,9 @@ func normalizeProfiles(config NetworkConfig) (map[string]LinkPatch, error) {
 
 	for index, profile := range config.Profiles {
 		path := fmt.Sprintf("network.profiles[%d]", index)
+		if err := validateLinkPatch(profile.Config, path+".config"); err != nil {
+			return nil, err
+		}
 
 		if err := validateID(profile.ID, path+".id"); err != nil {
 			return nil, err
@@ -130,8 +136,19 @@ func resolveNetwork(
 	profiles map[string]LinkPatch,
 	path string,
 ) (DirectionalLinks, error) {
+	if err := validateLinkPatch(config.ToLoadBalancer, path+".toLoadBalancer"); err != nil {
+		return DirectionalLinks{}, err
+	}
+	if err := validateLinkPatch(config.FromLoadBalancer, path+".fromLoadBalancer"); err != nil {
+		return DirectionalLinks{}, err
+	}
+	if config.InitialProfileSelection != nil {
+		return resolveInitialNetworkProfiles(base, config, profiles, path)
+	}
+
 	// A selected profile applies to both directions.
 	if config.Profile != "" {
+		base.initialProfiles = nil
 		profile, exists := profiles[config.Profile]
 		if !exists {
 			return DirectionalLinks{}, fmt.Errorf(
@@ -148,6 +165,22 @@ func resolveNetwork(
 	// Direction-specific settings take precedence over the selected profile.
 	base.ToLoadBalancer = applyLinkPatch(base.ToLoadBalancer, config.ToLoadBalancer)
 	base.FromLoadBalancer = applyLinkPatch(base.FromLoadBalancer, config.FromLoadBalancer)
+	if base.initialProfiles != nil {
+		inherited := base.initialProfiles
+		selection := &initialNetworkProfiles{
+			distribution: inherited.distribution,
+			names:        inherited.names,
+			choices:      make([]DirectionalLinks, len(inherited.choices)),
+		}
+		for index, choice := range inherited.choices {
+			resolved, err := resolveNetwork(choice, config, profiles, path)
+			if err != nil {
+				return DirectionalLinks{}, err
+			}
+			selection.choices[index] = resolved
+		}
+		base.initialProfiles = selection
+	}
 
 	if err := validateLink(base.ToLoadBalancer, path+".toLoadBalancer"); err != nil {
 		return DirectionalLinks{}, err
@@ -163,6 +196,19 @@ func resolveNetwork(
 // applyLinkPatch copies provided settings onto an existing link configuration.
 // Nil fields leave inherited values in place.
 func applyLinkPatch(config LinkConfig, patch LinkPatch) LinkConfig {
+	if patch.PacketTravelTimeProfile != nil {
+		config.PacketTravelTimeProfile = *patch.PacketTravelTimeProfile
+		config.PacketTravelTime = 0
+	}
+	if patch.BandwidthProcess != nil {
+		config.BandwidthProcess = *patch.BandwidthProcess
+	}
+	if patch.LossProcess != nil {
+		config.LossProcess = *patch.LossProcess
+	}
+	if patch.Duplication != nil {
+		config.Duplication = *patch.Duplication
+	}
 	if patch.QueuePolicy != nil {
 		config.QueuePolicy = *patch.QueuePolicy
 	}
@@ -178,6 +224,7 @@ func applyLinkPatch(config LinkConfig, patch LinkPatch) LinkConfig {
 
 	if patch.PacketTravelTime != nil {
 		config.PacketTravelTime = *patch.PacketTravelTime
+		config.PacketTravelTimeProfile = ""
 	}
 
 	if patch.QueueCapacity != nil {
@@ -203,6 +250,9 @@ func normalizeStream(config StreamConfig, path string) (StreamConfig, error) {
 
 	if config.PacketGap < 0 {
 		return StreamConfig{}, fmt.Errorf("%s.packetGapNanoseconds: must be nonnegative", path)
+	}
+	if err := validateStreamTiming(config, path); err != nil {
+		return StreamConfig{}, err
 	}
 
 	// Derive payload bytes only after all relevant overrides have been applied.
@@ -235,10 +285,39 @@ func applyStreamPatch(config StreamConfig, patch StreamPatch) StreamConfig {
 
 	if patch.Bytes != nil {
 		config.Bytes = *patch.Bytes
+		config.BytesProfile = ""
+	}
+	if patch.BytesProfile != nil {
+		config.BytesProfile = *patch.BytesProfile
+		config.Bytes = 0
 	}
 
 	if patch.PacketGap != nil {
 		config.PacketGap = *patch.PacketGap
+		config.PacketGapProfile = ""
+	}
+	if patch.PacketGapProfile != nil {
+		config.PacketGapProfile = *patch.PacketGapProfile
+		config.PacketGap = 0
+	}
+	if patch.HoldOpen != nil {
+		config.HoldOpen = *patch.HoldOpen
+		config.HoldOpenProfile = ""
+	}
+	if patch.HoldOpenProfile != nil {
+		config.HoldOpenProfile = *patch.HoldOpenProfile
+		config.HoldOpen = 0
+	}
+	if patch.DisconnectAfter != nil {
+		config.DisconnectAfter = *patch.DisconnectAfter
+		config.DisconnectAfterProfile = ""
+	}
+	if patch.DisconnectAfterProfile != nil {
+		config.DisconnectAfterProfile = *patch.DisconnectAfterProfile
+		config.DisconnectAfter = 0
+	}
+	if patch.Activity != nil {
+		config.Activity = *patch.Activity
 	}
 
 	return config
@@ -260,6 +339,17 @@ func normalizeGroup(
 
 	if group.ClientGap < 0 {
 		return NormalizedClientGroup{}, fmt.Errorf("%s.clientGapNanoseconds: must be nonnegative", path)
+	}
+	if group.ClientGapProfile != nil {
+		if err := validateID(*group.ClientGapProfile, path+".clientGapProfile"); err != nil {
+			return NormalizedClientGroup{}, err
+		}
+		if group.ClientGap != 0 {
+			return NormalizedClientGroup{}, fmt.Errorf("%s.clientGapProfile: choose a scalar gap or a random profile", path)
+		}
+	}
+	if err := validateStreamPatch(group.Stream, path+".stream"); err != nil {
+		return NormalizedClientGroup{}, err
 	}
 
 	network, err := resolveNetwork(links, group.Network, profiles, path+".network")
@@ -283,12 +373,18 @@ func normalizeGroup(
 		Stream:    stream,
 		Overrides: make([]NormalizedClientOverride, 0, len(group.Overrides)),
 	}
+	if group.ClientGapProfile != nil {
+		result.ClientGapProfile = *group.ClientGapProfile
+	}
 
 	// Each override must address a reserved client slot and occur only once.
 	usedIndices := make(map[int]bool, len(group.Overrides))
 
 	for position, override := range group.Overrides {
 		overridePath := fmt.Sprintf("%s.overrides[%d]", path, position)
+		if err := validateStreamPatch(override.Stream, overridePath+".stream"); err != nil {
+			return NormalizedClientGroup{}, err
+		}
 
 		if override.Index < 0 || override.Index >= overrideLimit {
 			return NormalizedClientGroup{}, fmt.Errorf(

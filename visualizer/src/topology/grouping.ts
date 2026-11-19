@@ -1,4 +1,5 @@
 import { formatBandwidth } from './format.ts';
+import { availableLinkBandwidth, effectiveLinkLoss } from './telemetry.ts';
 import type {
   TopologyGraph,
   TopologyLink,
@@ -142,6 +143,10 @@ function addStats(total: TopologyLinkStats, stats: TopologyLinkStats) {
   total.lostPackets += stats.lostPackets;
   total.lostBytes += stats.lostBytes;
   total.deliveredPackets += stats.deliveredPackets;
+  if (stats.duplicatedPackets !== undefined) {
+    total.duplicatedPackets = (total.duplicatedPackets ?? 0) + stats.duplicatedPackets;
+    total.duplicatedBytes = (total.duplicatedBytes ?? 0) + (stats.duplicatedBytes ?? 0);
+  }
   total.deliveredBytes += stats.deliveredBytes;
 }
 
@@ -263,6 +268,14 @@ export function groupTopology(
       config.queuePolicy || 'tailDrop',
       config.congestionThresholdPercent ?? 0,
       config.congestionSignalProbability ?? 0,
+      config.packetTravelTimeProfile ?? '',
+      config.bandwidthProcess ?? null,
+      config.lossProcess ?? null,
+      config.duplication ?? null,
+      // Independent phase samples can differ even when declarations match.
+      availableLinkBandwidth(config, link.stats),
+      effectiveLinkLoss(config, link.stats),
+      link.stats.badLossPeriod ?? false,
     ]);
     const existing = projections.get(key);
 
@@ -289,7 +302,7 @@ export function groupTopology(
 
   for (const { edge, bundle } of projections.values()) {
     edge.memberCount = bundle.links.length;
-    edge.label = `${bundle.links.length} × ${formatBandwidth(edge.config.bandwidthBitsPerSecond)}`;
+    edge.label = `${bundle.links.length} × ${formatBandwidth(availableLinkBandwidth(edge.config, edge.stats))}`;
   }
 
   return { graph: { ...topology, nodes, links }, groups, bundles };

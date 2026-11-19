@@ -80,6 +80,10 @@ export function TrafficTotals({ stats }: { stats: TrafficCounters }) {
       <Fact label="Lost bytes" value={formatBytes(stats.lostBytes)} />
       <Fact label="Delivered packets" value={formatNumber(stats.deliveredPackets)} />
       <Fact label="Delivered bytes" value={formatBytes(stats.deliveredBytes)} />
+      {stats.duplicatedPackets !== undefined && <>
+        <Fact label="Generated packet copies" value={formatNumber(stats.duplicatedPackets)} />
+        <Fact label="Generated copy bytes" value={formatBytes(stats.duplicatedBytes ?? 0)} />
+      </>}
     </Stack>
   );
 }

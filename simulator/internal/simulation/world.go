@@ -102,7 +102,7 @@ func newWorld(
 		s.randomGenerators.Stream("balancer", randomness.PacketLoss),
 	)
 	s.lb.SetMappingTimeouts(configuredMappingTimeouts(initial.LoadBalancer))
-	s.lb.SetHostConfig(configuredHost(initial.LoadBalancer.Host))
+	s.lb.SetHostConfig(s.cpuHostConfig(s.loadBalancerCPUID(), configuredHost(initial.LoadBalancer.Host)))
 	s.egress = network.NewEgress(e, initial.LoadBalancer.ForwardingBitsPerSecond)
 
 	// Two input queues share one physical receiver before LB processing.
@@ -195,9 +195,10 @@ func configuredHost(config scenario.NormalizedHostConfig) host.Config {
 		return host.DefaultConfig()
 	}
 	return host.Config{
-		Cores:                config.Cores,
-		PacketProcessingTime: config.PacketProcessingTime,
-		QueueCapacity:        config.QueueCapacity,
+		Cores:                       config.Cores,
+		PacketProcessingTime:        config.PacketProcessingTime,
+		PacketProcessingTimeProfile: config.PacketProcessingTimeProfile,
+		QueueCapacity:               config.QueueCapacity,
 	}
 }
 

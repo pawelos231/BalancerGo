@@ -14,7 +14,7 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import { presetCategories } from '../scenarios/presets';
-import { filterLibraryEntries, libraryCategories } from '../scenarios/library';
+import { filterLibraryEntries, libraryCategories, sourceExampleBadge } from '../scenarios/library';
 import type { ScenarioSummary } from '../scenarios/types';
 
 // A loaded preset identifies the applied document until another document replaces it.
@@ -75,7 +75,7 @@ function ScenarioLibrary({
             Explore links, queues, loss, workloads, routing, reference experiments and edge cases, or run the
             unpaced simulator throughput benchmark.
             Loading a preset updates its language source, JSON and planned topology after validation.
-            Distribution definitions load a valid editable source draft.
+            Source examples load an editable draft for compilation, including CPU distribution scenarios.
             Expected errors and unsupported runtime drafts are available through their separate category.
           </Typography>
 
@@ -150,7 +150,7 @@ function ScenarioLibrary({
               const isApplied = !isSourceExample && applied?.id === entry.id;
               let entryLabel: string | undefined;
               if (entry.kind === 'sourceExample') {
-                entryLabel = entry.expectedDiagnostic ? 'Expected diagnostic' : 'Unbound definitions';
+                entryLabel = sourceExampleBadge(entry);
               } else {
                 entryLabel = presetCategories.find(category => category.id === entry.category)?.label;
               }

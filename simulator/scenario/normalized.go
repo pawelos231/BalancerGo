@@ -39,6 +39,7 @@ type NormalizedState struct {
 // These describe the desired state; they do not report health observed by the LB.
 type NormalizedBackendState struct {
 	NormalizedBackend
+	Availability        BackendAvailabilityConfig  `json:"availability,omitempty"`
 	PhysicalAvailable   bool                       `json:"physicalAvailable"`
 	AdministrativeState BackendAdministrativeState `json:"administrativeState"`
 }

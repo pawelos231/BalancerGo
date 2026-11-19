@@ -73,7 +73,9 @@ export interface ServerState {
 // Model utilization uses virtual core time, separate from the simulator's real CPU use.
 export interface HostState {
   enabled: boolean;
+  packetProcessingTimeProfile?: string;
   cores: number;
+  availableCores?: number;
   busyCores: number;
   queueCapacity: number;
   queuedPackets: number;

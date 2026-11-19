@@ -2,14 +2,16 @@ package scenario
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
 	"load-balancer/randomness"
+	"load-balancer/randomness/source"
 )
 
-// validateRandomProfiles checks every unbound definition, including unused profiles.
-// They remain in the source document and do not enter the normalized runtime settings.
+// validateRandomProfiles checks every definition, including unused profiles.
+// Definitions remain exact; only explicitly bound runtime fields prepare samplers.
 func validateRandomProfiles(profiles map[string]randomness.Profile) error {
 	names := make([]string, 0, len(profiles))
 	for name := range profiles {
@@ -26,6 +28,19 @@ func validateRandomProfiles(profiles map[string]randomness.Profile) error {
 		}
 	}
 	return nil
+}
+
+// A CPU binding is checked in every state, including resources born later.
+func validateHostProfile(
+	config NormalizedHostConfig,
+	profiles map[string]randomness.Profile,
+	preparedSamplers map[string]source.IntegerSampler,
+	path string,
+) error {
+	return prepareIntegerBinding(
+		config.PacketProcessingTimeProfile, randomness.UnitNanoseconds, 0, math.MaxInt64,
+		profiles, preparedSamplers, path+".packetProcessingTimeProfile",
+	)
 }
 
 // randomProfileError replaces the standalone codec's root with the scenario location.

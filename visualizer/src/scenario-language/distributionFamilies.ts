@@ -8,7 +8,9 @@ import { LanguageError } from './source.ts';
 import type { DistributionExpression, Property } from './syntax.ts';
 import { decimalParts } from './values.ts';
 
-const units = { time: 'nanoseconds', bytes: 'bytes', number: 'number', percentage: 'percentage' } as const;
+const units = {
+  time: 'nanoseconds', bytes: 'bytes', number: 'number', percentage: 'percentage', bitrate: 'bitsPerSecond',
+} as const;
 
 // Parse exact parameters first. Recognition and runtime-field binding remain separate gates.
 export function compileFamilyDefinition(expression: DistributionExpression): RandomProfile {

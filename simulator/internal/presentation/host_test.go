@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"load-balancer/host"
+	"load-balancer/randomness"
 	"load-balancer/scenario"
 )
 
@@ -38,6 +39,41 @@ func TestHostCountersAreProjectedWithoutChangingTheWorld(t *testing.T) {
 	}
 	if !found || world.EventsExecuted() != before {
 		t.Fatal("projecting CPU state lost a node or advanced the simulation")
+	}
+}
+
+func TestCPUProfileMetadataReplacesFixedDurationInTopology(t *testing.T) {
+	definition := projectionScenario()
+	name, value := "cpu-zero", "0"
+	definition.Fixed.RandomProfiles = map[string]randomness.Profile{name: {Kind: randomness.KindConstant, Unit: randomness.UnitNanoseconds, Value: &value}}
+	editInitialState(&definition, func(state *scenario.StateConfig) {
+		state.Resources.LoadBalancer.Host = scenario.HostConfig{PacketProcessingTimeProfile: &name}
+		state.Resources.Backends[0].Host = scenario.HostConfig{PacketProcessingTimeProfile: &name}
+	})
+	world := projectionWorld(t, definition)
+	for range 2 {
+		sample := project(t, NewProjector("cpu-profile"), world)
+		for _, node := range sample.Document.Nodes {
+			if node.Kind == "client" {
+				continue
+			}
+			if node.PacketProcessingTimeProfile != name {
+				t.Fatalf("CPU profile metadata missing: %+v", node)
+			}
+			for _, metric := range node.Metrics {
+				if metric.Key == "hostPacketProcessingTimeUs" {
+					t.Fatal("profile presented as fixed zero duration")
+				}
+				if metric.Key == "hostCPUEnabled" && (metric.Value == nil || *metric.Value != 1) {
+					t.Fatal("sampled zero presented as disabled CPU")
+				}
+			}
+		}
+		advanceProjection(t, world, world.EndTime())
+	}
+	report := BuildResult(world, 0)
+	if report.LoadBalancerHost.PacketProcessingTimeProfile != name || report.State.Servers[0].Server.Host.PacketProcessingTimeProfile != name {
+		t.Fatal("report lost CPU profile identity")
 	}
 }
 

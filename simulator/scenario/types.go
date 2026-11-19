@@ -85,25 +85,33 @@ type NetworkConfig struct {
 // LinkConfig describes one-way link speed, travel time, buffering and loss.
 // For links leaving the LB, QueueCapacity sizes the FIFO owned by Egress.
 type LinkConfig struct {
-	BandwidthBitsPerSecond      int64         `json:"bandwidthBitsPerSecond"`
-	PacketTravelTime            time.Duration `json:"packetTravelTimeNanoseconds"`
-	QueueCapacity               int           `json:"queueCapacity"`
-	LossRate                    float64       `json:"lossRate"`
-	QueuePolicy                 string        `json:"queuePolicy,omitempty"`
-	CongestionThresholdPercent  float64       `json:"congestionThresholdPercent"`
-	CongestionSignalProbability float64       `json:"congestionSignalProbability"`
+	BandwidthBitsPerSecond      int64                  `json:"bandwidthBitsPerSecond"`
+	PacketTravelTime            time.Duration          `json:"packetTravelTimeNanoseconds"`
+	PacketTravelTimeProfile     string                 `json:"packetTravelTimeProfile,omitempty"`
+	BandwidthProcess            BandwidthProcessConfig `json:"bandwidthProcess,omitempty"`
+	LossProcess                 LossProcessConfig      `json:"lossProcess,omitempty"`
+	Duplication                 DuplicationConfig      `json:"duplication,omitempty"`
+	QueueCapacity               int                    `json:"queueCapacity"`
+	LossRate                    float64                `json:"lossRate"`
+	QueuePolicy                 string                 `json:"queuePolicy,omitempty"`
+	CongestionThresholdPercent  float64                `json:"congestionThresholdPercent"`
+	CongestionSignalProbability float64                `json:"congestionSignalProbability"`
 }
 
 // LinkPatch changes selected link settings inherited from defaults or a profile.
 // Nil keeps the inherited value; a pointer to zero explicitly sets zero.
 type LinkPatch struct {
-	BandwidthBitsPerSecond      *int64         `json:"bandwidthBitsPerSecond,omitempty"`
-	PacketTravelTime            *time.Duration `json:"packetTravelTimeNanoseconds,omitempty"`
-	QueueCapacity               *int           `json:"queueCapacity,omitempty"`
-	LossRate                    *float64       `json:"lossRate,omitempty"`
-	QueuePolicy                 *string        `json:"queuePolicy,omitempty"`
-	CongestionThresholdPercent  *float64       `json:"congestionThresholdPercent,omitempty"`
-	CongestionSignalProbability *float64       `json:"congestionSignalProbability,omitempty"`
+	BandwidthBitsPerSecond      *int64                  `json:"bandwidthBitsPerSecond,omitempty"`
+	PacketTravelTime            *time.Duration          `json:"packetTravelTimeNanoseconds,omitempty"`
+	PacketTravelTimeProfile     *string                 `json:"packetTravelTimeProfile,omitempty"`
+	BandwidthProcess            *BandwidthProcessConfig `json:"bandwidthProcess,omitempty"`
+	LossProcess                 *LossProcessConfig      `json:"lossProcess,omitempty"`
+	Duplication                 *DuplicationConfig      `json:"duplication,omitempty"`
+	QueueCapacity               *int                    `json:"queueCapacity,omitempty"`
+	LossRate                    *float64                `json:"lossRate,omitempty"`
+	QueuePolicy                 *string                 `json:"queuePolicy,omitempty"`
+	CongestionThresholdPercent  *float64                `json:"congestionThresholdPercent,omitempty"`
+	CongestionSignalProbability *float64                `json:"congestionSignalProbability,omitempty"`
 }
 
 // LinkProfile names reusable link overrides, such as "slow-client".
@@ -116,45 +124,72 @@ type LinkProfile struct {
 // EndpointNetworkConfig selects a client's or backend's link profile.
 // Directional overrides then adjust traffic to and from the load balancer.
 type EndpointNetworkConfig struct {
-	Profile          string    `json:"profile,omitempty"`
-	ToLoadBalancer   LinkPatch `json:"toLoadBalancer"`
-	FromLoadBalancer LinkPatch `json:"fromLoadBalancer"`
+	Profile                 string                   `json:"profile,omitempty"`
+	InitialProfileSelection *NetworkProfileSelection `json:"initialProfileSelection,omitempty"`
+	ToLoadBalancer          LinkPatch                `json:"toLoadBalancer"`
+	FromLoadBalancer        LinkPatch                `json:"fromLoadBalancer"`
 }
 
 // HostConfig limits packet processing separately from links and TCP buffering.
 // Zero processing time disables the CPU model; omitted values use safe defaults.
 type HostConfig struct {
-	Cores                *int           `json:"cores,omitempty"`
-	PacketProcessingTime *time.Duration `json:"packetProcessingTimeNanoseconds,omitempty"`
-	QueueCapacity        *int           `json:"queueCapacity,omitempty"`
+	Availability                *CPUAvailabilityConfig `json:"availability,omitempty"`
+	Cores                       *int                   `json:"cores,omitempty"`
+	PacketProcessingTime        *time.Duration         `json:"packetProcessingTimeNanoseconds,omitempty"`
+	PacketProcessingTimeProfile *string                `json:"packetProcessingTimeProfile,omitempty"`
+	QueueCapacity               *int                   `json:"queueCapacity,omitempty"`
 }
 
 // StreamConfig describes a client's payload size and pause between data segments.
 // Bytes overrides Packets; -1 means Packets multiplied by a fixed 1,024-byte unit.
 type StreamConfig struct {
-	Packets   int           `json:"packets"`
-	Bytes     int           `json:"bytes"`
-	PacketGap time.Duration `json:"packetGapNanoseconds"`
+	Packets                int                  `json:"packets"`
+	Bytes                  int                  `json:"bytes"`
+	PacketGap              time.Duration        `json:"packetGapNanoseconds"`
+	BytesProfile           string               `json:"bytesProfile,omitempty"`
+	PacketGapProfile       string               `json:"packetGapProfile,omitempty"`
+	HoldOpen               time.Duration        `json:"holdOpenNanoseconds,omitempty"`
+	HoldOpenProfile        string               `json:"holdOpenProfile,omitempty"`
+	DisconnectAfter        time.Duration        `json:"disconnectAfterNanoseconds,omitempty"`
+	DisconnectAfterProfile string               `json:"disconnectAfterProfile,omitempty"`
+	Activity               SourceActivityConfig `json:"activity,omitempty"`
+}
+
+// SourceActivityConfig alternates periods with new data and periods of silence.
+// Zero active time disables this model; TCP retries remain independent of it.
+type SourceActivityConfig struct {
+	ActiveTime        time.Duration `json:"activeTimeNanoseconds,omitempty"`
+	ActiveTimeProfile string        `json:"activeTimeProfile,omitempty"`
+	IdleTime          time.Duration `json:"idleTimeNanoseconds,omitempty"`
+	IdleTimeProfile   string        `json:"idleTimeProfile,omitempty"`
 }
 
 // StreamPatch changes a group's or client's inherited stream settings.
 // Nil keeps the inherited value; a pointer can explicitly set a field to zero.
 type StreamPatch struct {
-	Packets   *int           `json:"packets,omitempty"`
-	Bytes     *int           `json:"bytes,omitempty"`
-	PacketGap *time.Duration `json:"packetGapNanoseconds,omitempty"`
+	Packets                *int                  `json:"packets,omitempty"`
+	Bytes                  *int                  `json:"bytes,omitempty"`
+	PacketGap              *time.Duration        `json:"packetGapNanoseconds,omitempty"`
+	BytesProfile           *string               `json:"bytesProfile,omitempty"`
+	PacketGapProfile       *string               `json:"packetGapProfile,omitempty"`
+	HoldOpen               *time.Duration        `json:"holdOpenNanoseconds,omitempty"`
+	HoldOpenProfile        *string               `json:"holdOpenProfile,omitempty"`
+	DisconnectAfter        *time.Duration        `json:"disconnectAfterNanoseconds,omitempty"`
+	DisconnectAfterProfile *string               `json:"disconnectAfterProfile,omitempty"`
+	Activity               *SourceActivityConfig `json:"activity,omitempty"`
 }
 
 // ClientGroup describes many clients sharing arrival, stream and link settings.
 // Overrides customize individual clients without listing every client separately.
 type ClientGroup struct {
-	ID        string                `json:"id"`
-	Count     int                   `json:"count"`
-	StartAt   time.Duration         `json:"startAtNanoseconds"`
-	ClientGap time.Duration         `json:"clientGapNanoseconds"`
-	Network   EndpointNetworkConfig `json:"network"`
-	Stream    StreamPatch           `json:"stream"`
-	Overrides []ClientOverride      `json:"overrides,omitempty"`
+	ID               string                `json:"id"`
+	Count            int                   `json:"count"`
+	StartAt          time.Duration         `json:"startAtNanoseconds"`
+	ClientGap        time.Duration         `json:"clientGapNanoseconds"`
+	ClientGapProfile *string               `json:"clientGapProfile,omitempty"`
+	Network          EndpointNetworkConfig `json:"network"`
+	Stream           StreamPatch           `json:"stream"`
+	Overrides        []ClientOverride      `json:"overrides,omitempty"`
 }
 
 // ClientOverride changes one client's settings within a group, indexed from zero.

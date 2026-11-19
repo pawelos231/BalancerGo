@@ -104,8 +104,9 @@ In initial declarations and `add` initializers, directional values win over shar
 Profiles contain network settings only. They cannot contain workload, CPU or directional blocks, select another profile, or change during the run. Every profile is validated, including unused ones.
 
 A `profile` selects reusable network patches. A named
-[`distribution`](/docs/language/uniform) stores a separate probability definition;
-it cannot be selected with `use` or bound to a runtime field yet.
+[`distribution`](/docs/language/uniform) stores a separate probability definition.
+Bind it to a sampled field, such as `travel use path-delay`; an endpoint's
+`use mobile` selects a network profile instead.
 
 Select one with `clients users use mobile` or a `use mobile` field inside the block. Use one form per declaration; supplying both is a duplicate. Definitions may appear after the resources that use them, but must precede the first `at` block.
 
@@ -113,7 +114,7 @@ An endpoint can switch to another existing profile inside `at`; its explicit end
 
 ## Null and zero
 
-Only nullable scalar leaves accept `null`. On a network patch, it removes that leaf's override so the profile or base network supplies it. On an individual stream it inherits the group; on a group stream it inherits fixed workload defaults. CPU, TCP, mapping timeout and backend availability/admin leaves use their model defaults.
+Nullable scalar leaves and optional process blocks accept `null`. On a network patch, it removes that override so the profile or base network supplies it. A complete link (defaults or LB ingress) rejects null process blocks. Use an empty `bandwidth-process {}`, `loss-process {}` or `duplication {}` to disable an inherited network process. On an individual stream, null inherits the group; on a group stream it inherits fixed workload defaults. CPU, TCP, mapping timeout and backend availability/admin leaves use their model defaults.
 
 This complete scenario removes a previous network override at 5s:
 
@@ -171,6 +172,11 @@ host {
 Two workers at 10us per packet give an ideal CPU service limit of `2 / 0.00001 = 200,000` packet tasks/s before other bottlenecks. `host.queue 0` allows no waiting work; an idle worker can still accept a packet. Cores must be 1–1024 and CPU queue capacity must be 0–1,000,000.
 
 `packet-time 0ns`, the default, bypasses CPU processing. It does not model a zero-capacity CPU. A network `queue 0` similarly permits immediate transmission when capacity is free but no waiting packets. CPU queues and network queues are separate; active work, active transmission and packet travel do not occupy waiting slots.
+
+Host `packet-time` also accepts `use` with a named time distribution or an inline
+time distribution. A sampled zero keeps CPU admission and FIFO ordering; only
+the scalar zero selects the bypass. Costs are sampled and floored to nanoseconds
+at service start. See [CPU binding](/docs/language/uniform#bind-cpu-packet-time).
 
 [How CPU processing works](concept:cpu) · [How queues work](concept:queues)
 

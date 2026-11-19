@@ -4,7 +4,7 @@ import { LanguageError } from './source.ts';
 import { byteUnits, decimalParts, timeUnits } from './values.ts';
 
 export interface Bound {
-  dimension: 'number' | 'time' | 'bytes' | 'percentage';
+  dimension: 'number' | 'time' | 'bytes' | 'percentage' | 'bitrate';
   numerator: bigint;
   denominator: bigint;
 }
@@ -31,6 +31,11 @@ export function readBound(token: Token): Bound {
   } else if (Object.prototype.hasOwnProperty.call(byteUnits, unit)) {
     dimension = 'bytes';
     multiplier = byteUnits[unit];
+  } else if (/^(?:K|M|G|T|P|E)?bps$/.test(unit)) {
+    dimension = 'bitrate';
+    const prefix = unit.slice(0, -3);
+    const exponent = ['', 'K', 'M', 'G', 'T', 'P', 'E'].indexOf(prefix);
+    multiplier = 1000n ** BigInt(exponent);
   } else if (unit === '%') dimension = 'percentage';
   else if (unit === '') dimension = 'number';
   else throw new LanguageError(`Unsupported distribution unit ${JSON.stringify(unit)}.`, token.range);

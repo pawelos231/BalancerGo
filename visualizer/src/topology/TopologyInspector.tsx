@@ -18,7 +18,7 @@ import {
   tcpStateLabel,
   closeOutcomeLabel,
 } from './format';
-import { describeLink } from './telemetry';
+import { availableLinkBandwidth, describeLink, effectiveLinkLoss } from './telemetry';
 import { Fact, QueuePolicyFacts, TrafficTotals } from './TopologyFacts';
 import { BundleDetails, GroupDetails } from './TopologyGroupDetails';
 import TopologyIngressDetails from './TopologyIngressDetails';
@@ -88,6 +88,7 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
         {node.resourceId && <Fact label="Resource ID" value={node.resourceId} />}
         {node.groupId && <Fact label="Client group" value={node.groupId} />}
         {node.address && <Fact label="Address" value={node.address} />}
+        {node.packetProcessingTimeProfile && <Fact label="CPU time profile" value={node.packetProcessingTimeProfile} />}
         {node.tcpPhase && <Fact label="Congestion phase" value={tcpPhaseLabel(node.tcpPhase)} />}
         {node.tcpState && <Fact label="TCP state" value={tcpStateLabel(node.tcpState)} />}
         {node.closeOutcome && <Fact label="Connection close outcome" value={closeOutcomeLabel(node.closeOutcome)} />}
@@ -165,12 +166,15 @@ function LinkDetails({ link, nodeLabels, nodeById, running }: LinkDetailsProps) 
       <Stack component="dl" spacing={1.25} sx={{ m: 0 }}>
         <QueuePolicyFacts config={config} />
         <Fact
-          label="Bandwidth"
-          value={formatBandwidth(config.bandwidthBitsPerSecond)}
+          label={config.bandwidthProcess ? 'Current bandwidth' : 'Bandwidth'}
+          value={formatBandwidth(availableLinkBandwidth(config, stats))}
         />
+        {config.bandwidthProcess && <Fact label="Bandwidth profile" value={config.bandwidthProcess.valueProfile} />}
         <Fact
           label="Packet travel time"
-          value={`${formatNumber(config.packetTravelTimeMs, 6)} ms`}
+          value={config.packetTravelTimeProfile
+            ? `Profile: ${config.packetTravelTimeProfile}`
+            : `${formatNumber(config.packetTravelTimeMs, 6)} ms`}
         />
         <Fact
           label="Queue capacity"
@@ -178,8 +182,15 @@ function LinkDetails({ link, nodeLabels, nodeById, running }: LinkDetailsProps) 
         />
         <Fact
           label="Loss probability"
-          value={`${formatNumber(config.lossRate * 100, 4)}%`}
+          value={`${formatNumber(effectiveLinkLoss(config, stats) * 100, 4)}%`}
         />
+        {config.lossProcess && <Fact label="Loss process" value={
+          `Good ${formatNumber(config.lossProcess.goodLossRate * 100, 4)}% / `
+          + `bad ${formatNumber(config.lossProcess.badLossRate * 100, 4)}%`
+        } />}
+        {config.lossProcess && <Fact label="Current loss period" value={stats.badLossPeriod ? 'Bad' : 'Good'} />}
+        {config.duplication && <Fact label="Duplication probability"
+          value={`${formatNumber(config.duplication.probability * 100, 4)}%`} />}
       </Stack>
       <Typography variant="caption" color="text.secondary">
         Transmission time is wire bytes × 8 ÷ bandwidth. Packet travel time is

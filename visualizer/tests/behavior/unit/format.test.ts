@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { closeOutcomeLabel, formatBandwidth, formatBytesPerSecond, tcpPhaseLabel, tcpStateLabel } from '../../../src/topology/format.ts';
+import {
+  closeOutcomeLabel, formatBandwidth, formatBytesPerSecond, plannedLinkProcesses,
+  tcpPhaseLabel, tcpStateLabel,
+} from '../../../src/topology/format.ts';
+import { defaultLink } from '../../../src/scenario-language/defaults.ts';
 
 test('measured traffic uses SI byte rates rather than configured bitrates', () => {
   assert.equal(formatBytesPerSecond(0), '0 B/s');
@@ -16,6 +20,28 @@ test('missing or invalid measured rates stay unknown rather than becoming zero',
   for (const value of [undefined, NaN, Infinity, -1]) {
     assert.equal(formatBytesPerSecond(value), '—');
   }
+});
+
+// A decoded {} contains zero fields, so object presence alone does not mean enabled.
+test('planned link details hide disabled processes and retain active declarations', () => {
+  const link = defaultLink();
+  link.bandwidthProcess = { valueProfile: '', intervalNanoseconds: 0 };
+  link.lossProcess = { goodLossRate: 0, badLossRate: 0 };
+  link.duplication = { probability: 0 };
+  assert.deepEqual(plannedLinkProcesses(link), {
+    bandwidth: undefined, loss: undefined, duplication: undefined,
+  });
+
+  // The same UI helper now returns only meaningful declarations for rendering.
+  link.bandwidthProcess = { valueProfile: 'rates', intervalNanoseconds: 1_000_000 };
+  link.lossProcess = {
+    goodLossRate: 0, badLossRate: 0.5,
+    goodDurationNanoseconds: 1_000_000, badDurationNanoseconds: 1_000_000,
+  };
+  link.duplication = { probability: 0.1 };
+  assert.deepEqual(plannedLinkProcesses(link), {
+    bandwidth: link.bandwidthProcess, loss: link.lossProcess, duplication: link.duplication,
+  });
 });
 
 test('TCP phase labels explain recovery without hiding future states', () => {

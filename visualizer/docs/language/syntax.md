@@ -103,8 +103,9 @@ example, `1EB` is an accepted rate while `2EB` exceeds the rate limit.
 Exponents, digit separators and a leading `+` are unsupported.
 
 Named [uniform distributions](/docs/language/uniform) preserve fractional bounds
-exactly, including fractions of a nanosecond or byte. They currently store
-unbound definitions; scalar runtime fields keep the whole-unit rules above.
+exactly, including fractions of a nanosecond or byte. A host can bind a time-valued
+definition to packet processing; each realized cost is floored once to whole
+nanoseconds at service start. Scalar fields keep the whole-unit rules above.
 
 ## Zero and null
 

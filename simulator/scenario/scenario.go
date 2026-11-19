@@ -24,7 +24,7 @@ type FixedConfig struct {
 	LoadBalancer LoadBalancerIdentity   `json:"loadBalancer"`
 	Network      NetworkConfig          `json:"network"`
 	Workload     WorkloadDefaultsConfig `json:"workload"`
-	// RandomProfiles stores unbound definitions; runtime fields do not sample them.
+	// RandomProfiles stores definitions used only by explicitly bound runtime fields.
 	RandomProfiles map[string]randomness.Profile `json:"randomProfiles,omitempty"`
 }
 
@@ -83,6 +83,7 @@ const (
 // BackendStateConfig separates physical availability from health observed by the LB.
 // Nil availability/admin resolve to true/active in each state, without carrying past values.
 type BackendStateConfig struct {
+	Availability        *BackendAvailabilityConfig  `json:"availability,omitempty"`
 	ID                  string                      `json:"id"`
 	Name                string                      `json:"name,omitempty"`
 	Address             string                      `json:"address"`

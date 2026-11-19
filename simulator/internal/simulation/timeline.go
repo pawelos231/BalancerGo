@@ -63,11 +63,12 @@ type hostConfigurationChange struct {
 
 // Link settings and random streams are checked before a future backend is created.
 type linkConfigurationChange struct {
-	id            string
-	backendID     string // Empty selects the shared LB ingress.
-	toBackend     bool
-	config        network.Config
-	congestionRNG *rand.Rand
+	endpointNetwork scenario.DirectionalLinks
+	id              string
+	backendID       string // Empty selects the shared LB ingress.
+	toBackend       bool
+	config          network.Config
+	congestionRNG   *rand.Rand
 }
 
 // NewTimeline prepares a world from a completely checked configuration timeline.
@@ -168,15 +169,17 @@ func prepareConfigurationCommits(plan *scenario.Compiled) ([]configurationCommit
 				endpoint := BackendNodeID(update.Config.ID)
 				commit.links = append(commit.links,
 					linkConfigurationChange{
-						id:        "link/" + endpoint + "/to-lb",
-						backendID: update.Config.ID,
-						config:    configuredLink(update.Config.Network.ToLoadBalancer),
+						endpointNetwork: update.Config.Network,
+						id:              "link/" + endpoint + "/to-lb",
+						backendID:       update.Config.ID,
+						config:          configuredLink(update.Config.Network.ToLoadBalancer),
 					},
 					linkConfigurationChange{
-						id:        "link/" + endpoint + "/from-lb",
-						backendID: update.Config.ID,
-						toBackend: true,
-						config:    configuredLink(update.Config.Network.FromLoadBalancer),
+						endpointNetwork: update.Config.Network,
+						id:              "link/" + endpoint + "/from-lb",
+						backendID:       update.Config.ID,
+						toBackend:       true,
+						config:          configuredLink(update.Config.Network.FromLoadBalancer),
 					},
 				)
 			}
@@ -192,6 +195,14 @@ func (s *World) prepareResourceCommits(commits []configurationCommit) {
 	for commitIndex := range commits {
 		commit := &commits[commitIndex]
 		lb := commit.configuration.LoadBalancer
+		for index := range commit.hosts {
+			change := &commit.hosts[index]
+			resourceID := s.loadBalancerCPUID()
+			if change.backendID != "" {
+				resourceID = BackendNodeID(change.backendID)
+			}
+			change.config = s.cpuHostConfig(resourceID, change.config)
+		}
 		if commit.algorithmChanged {
 			var selection algorithms.Algorithm = &algorithms.RoundRobin{}
 			if lb.Algorithm == "random" {
@@ -246,10 +257,11 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 			continue
 		}
 		backend := s.backends[change.backendID]
+		config, congestionRNG := change.config, change.congestionRNG
 		if change.toBackend {
-			backend.output.PrepareConfig(change.config, change.congestionRNG).Apply()
+			backend.output.PrepareConfig(config, congestionRNG).Apply()
 		} else {
-			backend.returnLink.PrepareConfig(change.config, change.congestionRNG).Apply()
+			backend.returnLink.PrepareConfig(config, congestionRNG).Apply()
 		}
 	}
 	if commit.forwardingChanged {

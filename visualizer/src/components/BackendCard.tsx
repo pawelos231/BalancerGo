@@ -102,6 +102,9 @@ function BackendCard({ server, clients, host }: ServerStateWithClients & { host?
           {host && (
             <Stack spacing={0.5}>
               <Typography variant="subtitle2">Host processing</Typography>
+              {host.packetProcessingTimeProfile && (
+                <Typography variant="body2">CPU profile: {host.packetProcessingTimeProfile}</Typography>
+              )}
               {!host.enabled && (
                 <Typography variant="body2" color="text.secondary">New packets bypass CPU</Typography>
               )}
@@ -109,6 +112,7 @@ function BackendCard({ server, clients, host }: ServerStateWithClients & { host?
                 <>
                   <Typography variant="body2">
                     Busy cores: {host.busyCores} / {host.cores}
+                    {host.availableCores !== undefined && ` · Available cores: ${host.availableCores}`}
                     {' · '}Run mean CPU: {formatNumber(host.utilization * 100)}%
                   </Typography>
                   <Typography variant="body2">

@@ -70,8 +70,9 @@ type NormalizedLoadBalancerConfig struct {
 // DirectionalLinks holds the final settings for an endpoint's two link directions.
 // ToLoadBalancer is client/backend -> LB; FromLoadBalancer is LB -> client/backend.
 type DirectionalLinks struct {
-	ToLoadBalancer   LinkConfig `json:"toLoadBalancer"`
-	FromLoadBalancer LinkConfig `json:"fromLoadBalancer"`
+	ToLoadBalancer   LinkConfig              `json:"toLoadBalancer"`
+	FromLoadBalancer LinkConfig              `json:"fromLoadBalancer"`
+	initialProfiles  *initialNetworkProfiles `json:"-"`
 }
 
 // NormalizedBackend contains checked endpoint, host and resolved link settings.
@@ -88,21 +89,24 @@ type NormalizedBackend struct {
 // NormalizedHostConfig holds concrete CPU limits after omitted fields are resolved.
 // QueueCapacity counts waiting packets; active packets occupy virtual cores.
 type NormalizedHostConfig struct {
-	Cores                int           `json:"cores"`
-	PacketProcessingTime time.Duration `json:"packetProcessingTimeNanoseconds"`
-	QueueCapacity        int           `json:"queueCapacity"`
+	Availability                CPUAvailabilityConfig `json:"availability,omitempty"`
+	Cores                       int                   `json:"cores"`
+	PacketProcessingTime        time.Duration         `json:"packetProcessingTimeNanoseconds"`
+	PacketProcessingTimeProfile string                `json:"packetProcessingTimeProfile,omitempty"`
+	QueueCapacity               int                   `json:"queueCapacity"`
 }
 
 // NormalizedClientGroup holds shared settings and resolved client exceptions.
 // Client(index) retrieves one client's settings without expanding the whole group.
 type NormalizedClientGroup struct {
-	ID        string                     `json:"id"`
-	Count     int                        `json:"count"`
-	StartAt   time.Duration              `json:"startAtNanoseconds"`
-	ClientGap time.Duration              `json:"clientGapNanoseconds"`
-	Network   DirectionalLinks           `json:"network"`
-	Stream    StreamConfig               `json:"stream"`
-	Overrides []NormalizedClientOverride `json:"overrides"`
+	ID               string                     `json:"id"`
+	Count            int                        `json:"count"`
+	StartAt          time.Duration              `json:"startAtNanoseconds"`
+	ClientGap        time.Duration              `json:"clientGapNanoseconds"`
+	ClientGapProfile string                     `json:"clientGapProfile,omitempty"`
+	Network          DirectionalLinks           `json:"network"`
+	Stream           StreamConfig               `json:"stream"`
+	Overrides        []NormalizedClientOverride `json:"overrides"`
 }
 
 // NormalizedClientOverride holds the final settings of one client with overrides.

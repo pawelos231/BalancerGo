@@ -150,6 +150,8 @@ type TopologyNode struct {
 	TCPPhase     string           `json:"tcpPhase,omitempty"`
 	TCPState     string           `json:"tcpState,omitempty"`
 	CloseOutcome string           `json:"closeOutcome,omitempty"`
+
+	PacketProcessingTimeProfile string `json:"packetProcessingTimeProfile,omitempty"`
 }
 
 // TopologyTraffic measures wire bytes over the last completed virtual-time window.
@@ -177,33 +179,42 @@ type TopologyLink struct {
 }
 
 type TopologyLinkConfig struct {
-	BandwidthBitsPerSecond      int64   `json:"bandwidthBitsPerSecond"`
-	PacketTravelTimeMs          float64 `json:"packetTravelTimeMs"`
-	QueueCapacity               int     `json:"queueCapacity"`
-	LossRate                    float64 `json:"lossRate"`
-	QueuePolicy                 string  `json:"queuePolicy,omitempty"`
-	CongestionThresholdPercent  float64 `json:"congestionThresholdPercent,omitempty"`
-	CongestionSignalProbability float64 `json:"congestionSignalProbability,omitempty"`
+	PacketTravelTimeProfile     string                  `json:"packetTravelTimeProfile,omitempty"`
+	BandwidthProcess            *BandwidthProcessConfig `json:"bandwidthProcess,omitempty"`
+	LossProcess                 *LossProcessConfig      `json:"lossProcess,omitempty"`
+	Duplication                 *DuplicationConfig      `json:"duplication,omitempty"`
+	BandwidthBitsPerSecond      int64                   `json:"bandwidthBitsPerSecond"`
+	PacketTravelTimeMs          float64                 `json:"packetTravelTimeMs"`
+	QueueCapacity               int                     `json:"queueCapacity"`
+	LossRate                    float64                 `json:"lossRate"`
+	QueuePolicy                 string                  `json:"queuePolicy,omitempty"`
+	CongestionThresholdPercent  float64                 `json:"congestionThresholdPercent,omitempty"`
+	CongestionSignalProbability float64                 `json:"congestionSignalProbability,omitempty"`
 }
 
 type TopologyLinkStats struct {
-	QueuedPackets            int    `json:"queuedPackets"`
-	Transmitting             bool   `json:"transmitting"`
-	TravellingPackets        int    `json:"travellingPackets"`
-	OfferedPackets           uint64 `json:"offeredPackets"`
-	OfferedBytes             uint64 `json:"offeredBytes"`
-	AcceptedPackets          uint64 `json:"acceptedPackets"`
-	AcceptedBytes            uint64 `json:"acceptedBytes"`
-	DeliveredPackets         uint64 `json:"deliveredPackets"`
-	QueueDroppedPackets      uint64 `json:"queueDroppedPackets"`
-	QueueDroppedBytes        uint64 `json:"queueDroppedBytes"`
-	ECNMarkedPackets         uint64 `json:"ecnMarkedPackets,omitempty"`
-	ECNMarkedBytes           uint64 `json:"ecnMarkedBytes,omitempty"`
-	CongestionDroppedPackets uint64 `json:"congestionDroppedPackets,omitempty"`
-	CongestionDroppedBytes   uint64 `json:"congestionDroppedBytes,omitempty"`
-	LostPackets              uint64 `json:"lostPackets"`
-	LostBytes                uint64 `json:"lostBytes"`
-	DeliveredBytes           uint64 `json:"deliveredBytes"`
+	DuplicatedPackets               uint64  `json:"duplicatedPackets,omitempty"`
+	DuplicatedBytes                 uint64  `json:"duplicatedBytes,omitempty"`
+	AvailableBandwidthBitsPerSecond int64   `json:"availableBandwidthBitsPerSecond,omitempty"`
+	EffectiveLossRate               float64 `json:"effectiveLossRate,omitempty"`
+	BadLossPeriod                   bool    `json:"badLossPeriod,omitempty"`
+	QueuedPackets                   int     `json:"queuedPackets"`
+	Transmitting                    bool    `json:"transmitting"`
+	TravellingPackets               int     `json:"travellingPackets"`
+	OfferedPackets                  uint64  `json:"offeredPackets"`
+	OfferedBytes                    uint64  `json:"offeredBytes"`
+	AcceptedPackets                 uint64  `json:"acceptedPackets"`
+	AcceptedBytes                   uint64  `json:"acceptedBytes"`
+	DeliveredPackets                uint64  `json:"deliveredPackets"`
+	QueueDroppedPackets             uint64  `json:"queueDroppedPackets"`
+	QueueDroppedBytes               uint64  `json:"queueDroppedBytes"`
+	ECNMarkedPackets                uint64  `json:"ecnMarkedPackets,omitempty"`
+	ECNMarkedBytes                  uint64  `json:"ecnMarkedBytes,omitempty"`
+	CongestionDroppedPackets        uint64  `json:"congestionDroppedPackets,omitempty"`
+	CongestionDroppedBytes          uint64  `json:"congestionDroppedBytes,omitempty"`
+	LostPackets                     uint64  `json:"lostPackets"`
+	LostBytes                       uint64  `json:"lostBytes"`
+	DeliveredBytes                  uint64  `json:"deliveredBytes"`
 }
 
 // TopologyDocument defines the resources used by one run and topology revision.
@@ -229,6 +240,8 @@ type TopologyNodeDefinition struct {
 	Address     string                     `json:"address,omitempty"`
 	Metrics     []TopologyMetricDefinition `json:"metrics"`
 	ClientKey   *ClientKey                 `json:"clientKey,omitempty"`
+
+	PacketProcessingTimeProfile string `json:"packetProcessingTimeProfile,omitempty"`
 }
 
 // TopologyMetricDefinition supplies labels once; static metrics also carry a value.

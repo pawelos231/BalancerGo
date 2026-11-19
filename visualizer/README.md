@@ -99,11 +99,11 @@ contract, and the generic `version` field is rejected. See the
 edge cases, performance and reference experiments. Search by title/description or filter by category;
 the library shows six cards per page. Each card has a **Load preset** button;
 loading or filtering never starts a run.
-The **Distribution examples** category adds six source-only examples: CPU, travel
-and timeline declarations, plus reversed bounds, incompatible units and a missing
-bound. **Load source example** opens a draft in the Language editor without
-applying JSON or calling the backend. Cards show their expected diagnostic and
-are marked **not runnable**. Apply or discard existing edits before loading one;
+The **Distribution examples** category includes runtime CPU, traffic, network and
+availability examples as well as definition-only and deliberately invalid sources.
+**Load source example** opens a draft in the Language editor without applying JSON
+or calling the backend. Runnable bindings and expected diagnostics are labeled
+separately. Apply or discard existing edits before loading one;
 discarding an example restores the previous source. Canonical files live in
 `src/scenarios/examples/sources/`, and the same sources drive their tests.
 Each preset is a standalone `.lb` file in `src/scenarios/presets/sources/`.
@@ -352,17 +352,21 @@ Fences marked `lb` are complete scenarios; `lb-fragment context=tcp` is checked
 inside the named baseline block. `lb-invalid` fences declare an expected compiler
 error. The shared example helper also supports backend CLI validation.
 
-Uniform distribution syntax is staged in E5.1.1: the parser recognizes
-`packet-time uniform { min 5us max 15us }` and preserves its source locations.
+CPU processing accepts a named distribution with `host { packet-time use cpu-time }`
+or an inline definition such as `packet-time uniform { min 5us max 15us }`.
+Named definitions compile into optional `fixed.randomProfiles`; each selected
+profile must use nanoseconds. Inline CPU definitions compile to generated named
+profiles and the same host reference. Workload, links and resource availability
+also accept explicit runtime bindings; see the traffic and topology language guides.
 Bounds describe `[min, max)`, must be nonnegative and strictly ordered, and
 must have compatible units. Declaration checks compare exact quantities;
-field-specific limits and integer conversion belong to later integration.
-Compilation currently rejects these expressions explicitly, including unused
-profiles and timeline changes. Standalone backend uniform samplers are available;
-named declarations (`distribution name uniform { min ... max ... }`) compile into
-optional `fixed.randomProfiles` and are validated before Start. These definitions
-are unbound: runtime field integration is not enabled. Inline CPU/link declarations
-keep an explicit diagnostic until their field integration stage.
+definitions alone do not change a run. A host samples CPU cost when a packet starts
+service, using its isolated seeded stream. Running work retains its sampled deadline
+after a timeline update; waiting packets use the current binding when service starts.
+The scalar and profile fields are mutually exclusive when non-null. Scalar zero or
+an omitted cost keeps the ideal CPU bypass; a profile remains a CPU model even when
+a sample rounds to zero. The library's **Random CPU processing costs** scenario
+compares named CPU profiles with fixed costs after a timeline change.
 
 The standalone [random-profile contract](../examples/randomness/CONTRACT.md)
 defines constant and uniform values for Go and TypeScript. Quantities are canonical
@@ -373,7 +377,8 @@ New experiment metadata also carries `randomnessModel`, identifying the backend'
 seed derivation and resource/phenomenon stream scheme. The scenario retains the
 exact seed. Live messages and result history accept older metadata without that
 field, and preserve future nonempty version IDs without rewriting provenance.
-Scenario fields and source compilation retain their current behavior until integration.
+Definitions are validated before Start, including all future states. Each runtime
+binding has its own sampling moment; preview and telemetry never consume its RNG.
 
 Build output is written to `dist/`. `VITE_WS_URL` is embedded at build time, so
 changing the backend URL for a static deployment requires rebuilding.

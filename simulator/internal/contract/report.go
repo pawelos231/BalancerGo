@@ -12,6 +12,10 @@ const (
 
 // LinkConfig preserves the CLI's PascalCase fields and nanosecond duration.
 type LinkConfig struct {
+	PacketTravelTimeProfile     string                  `json:",omitempty"`
+	BandwidthProcess            *BandwidthProcessConfig `json:",omitempty"`
+	LossProcess                 *LossProcessConfig      `json:",omitempty"`
+	Duplication                 *DuplicationConfig      `json:",omitempty"`
 	BandwidthBitsPerSecond      int64
 	PacketTravelTime            time.Duration
 	QueueCapacity               int
@@ -23,24 +27,29 @@ type LinkConfig struct {
 
 // LinkStats preserves the CLI's complete physical and queue counters.
 type LinkStats struct {
-	OfferedPackets           uint64
-	OfferedBytes             uint64
-	AcceptedPackets          uint64
-	AcceptedBytes            uint64
-	QueueDroppedPackets      uint64
-	QueueDroppedBytes        uint64
-	ECNMarkedPackets         uint64 `json:",omitempty"`
-	ECNMarkedBytes           uint64 `json:",omitempty"`
-	CongestionDroppedPackets uint64 `json:",omitempty"`
-	CongestionDroppedBytes   uint64 `json:",omitempty"`
-	TransmittedBytes         uint64
-	LostPackets              uint64
-	LostBytes                uint64
-	DeliveredPackets         uint64
-	DeliveredBytes           uint64
-	QueuedPackets            int
-	Transmitting             bool
-	TravellingPackets        int
+	DuplicatedPackets               uint64  `json:",omitempty"`
+	DuplicatedBytes                 uint64  `json:",omitempty"`
+	AvailableBandwidthBitsPerSecond int64   `json:",omitempty"`
+	EffectiveLossRate               float64 `json:",omitempty"`
+	BadLossPeriod                   bool    `json:",omitempty"`
+	OfferedPackets                  uint64
+	OfferedBytes                    uint64
+	AcceptedPackets                 uint64
+	AcceptedBytes                   uint64
+	QueueDroppedPackets             uint64
+	QueueDroppedBytes               uint64
+	ECNMarkedPackets                uint64 `json:",omitempty"`
+	ECNMarkedBytes                  uint64 `json:",omitempty"`
+	CongestionDroppedPackets        uint64 `json:",omitempty"`
+	CongestionDroppedBytes          uint64 `json:",omitempty"`
+	TransmittedBytes                uint64
+	LostPackets                     uint64
+	LostBytes                       uint64
+	DeliveredPackets                uint64
+	DeliveredBytes                  uint64
+	QueuedPackets                   int
+	Transmitting                    bool
+	TravellingPackets               int
 }
 
 type LinkResult struct {
@@ -102,9 +111,11 @@ type ServerState struct {
 // HostState describes modeled CPU work in virtual time, not the Go process CPU.
 // Queue drops exclude work discarded by a stop or a host failure.
 type HostState struct {
+	AvailableCores                  *int          `json:"availableCores,omitempty"`
 	Enabled                         bool          `json:"enabled"`
 	Cores                           int           `json:"cores"`
 	PacketProcessingTimeNanoseconds time.Duration `json:"packetProcessingTimeNanoseconds"`
+	PacketProcessingTimeProfile     string        `json:"packetProcessingTimeProfile,omitempty"`
 	QueueCapacity                   int           `json:"queueCapacity"`
 	BusyCores                       int           `json:"busyCores"`
 	QueuedPackets                   int           `json:"queuedPackets"`

@@ -5,22 +5,30 @@ import (
 	"sort"
 	"strconv"
 	"time"
+
+	"load-balancer/randomness/source"
 )
 
 // Normalize checks the whole timeline before returning any usable configuration.
 // Each state starts from fixed defaults; no world or per-client objects are created.
 func Normalize(input Scenario) (Normalized, error) {
+	resolved, _, err := normalize(input)
+	return resolved, err
+}
+
+// normalize retains immutable CPU samplers for Compile without exposing them in settings.
+func normalize(input Scenario) (Normalized, map[string]source.IntegerSampler, error) {
 	if err := checkDocument(input); err != nil {
-		return Normalized{}, err
+		return Normalized{}, nil, err
 	}
 
 	fixed, profiles, err := normalizeFixed(input.Fixed)
 	if err != nil {
-		return Normalized{}, err
+		return Normalized{}, nil, err
 	}
 	times, err := timelineTimes(input.States, fixed.Execution.Duration)
 	if err != nil {
-		return Normalized{}, err
+		return Normalized{}, nil, err
 	}
 
 	result := Normalized{
@@ -29,6 +37,16 @@ func Normalize(input Scenario) (Normalized, error) {
 		States:          make([]NormalizedState, 0, len(times)),
 	}
 	identities := timelineIdentities{entities: make(map[string]*timelineIdentity)}
+	preparedSamplers := make(map[string]source.IntegerSampler)
+
+	if err := validateStreamRandomBindings(
+		fixed.DefaultStream, input.Fixed.RandomProfiles, preparedSamplers, "fixed.workload.defaults",
+	); err != nil {
+		return Normalized{}, nil, err
+	}
+	if err := validateFixedNetworkRandomBindings(input.Fixed, preparedSamplers); err != nil {
+		return Normalized{}, nil, err
+	}
 
 	// Numeric order lets identity checks notice removals between two declarations.
 	for index, at := range times {
@@ -37,18 +55,22 @@ func Normalize(input Scenario) (Normalized, error) {
 			input.States[key],
 			input.Fixed,
 			profiles,
+			preparedSamplers,
 			&identities,
 			at,
 			index,
 		)
 		if err != nil {
-			return Normalized{}, err
+			return Normalized{}, nil, err
 		}
 		result.States = append(result.States, state)
 	}
 
+	if err := validateImplementedRuntimeBindings(input); err != nil {
+		return Normalized{}, nil, err
+	}
 	result.TotalClients = identities.reservedClients
-	return result, nil
+	return result, preparedSamplers, nil
 }
 
 // normalizeFixed resolves TCP and shared defaults once for the entire document.
@@ -119,6 +141,7 @@ func normalizeState(
 	input StateConfig,
 	fixed FixedConfig,
 	profiles map[string]LinkPatch,
+	preparedSamplers map[string]source.IntegerSampler,
 	identities *timelineIdentities,
 	at time.Duration,
 	stateIndex int,
@@ -127,6 +150,11 @@ func normalizeState(
 	lbPath := path + ".resources.loadBalancer"
 	loadBalancer, err := normalizeLoadBalancer(input.Resources.LoadBalancer, fixed.LoadBalancer.ID, fixed.Execution.Duration, lbPath)
 	if err != nil {
+		return NormalizedState{}, err
+	}
+	if err := validateHostProfile(
+		loadBalancer.Host, fixed.RandomProfiles, preparedSamplers, lbPath+".host",
+	); err != nil {
 		return NormalizedState{}, err
 	}
 	if len(input.Resources.Backends) > MaxBackends {
@@ -170,6 +198,11 @@ func normalizeState(
 		if err != nil {
 			return NormalizedState{}, err
 		}
+		if err := validateHostProfile(
+			resolved.Host, fixed.RandomProfiles, preparedSamplers, backendPath+".host",
+		); err != nil {
+			return NormalizedState{}, err
+		}
 		result.Backends = append(result.Backends, resolved)
 	}
 
@@ -196,6 +229,15 @@ func normalizeState(
 		}
 		result.TotalClients += group.Count
 		result.ClientGroups = append(result.ClientGroups, resolved)
+	}
+	if err := validateWorkloadRandomBindings(result, fixed.RandomProfiles, preparedSamplers, path); err != nil {
+		return NormalizedState{}, err
+	}
+	if err := validateNetworkRandomBindings(result, fixed.RandomProfiles, preparedSamplers, path); err != nil {
+		return NormalizedState{}, err
+	}
+	if err := validateAvailabilityBindings(result, fixed.RandomProfiles, preparedSamplers, path); err != nil {
+		return NormalizedState{}, err
 	}
 	return result, nil
 }
@@ -231,6 +273,12 @@ func normalizeBackendState(
 	}
 	if input.PhysicalAvailable != nil {
 		result.PhysicalAvailable = *input.PhysicalAvailable
+	}
+	if input.Availability != nil {
+		if err := validateBackendAvailability(*input.Availability, path+".availability"); err != nil {
+			return NormalizedBackendState{}, err
+		}
+		result.Availability = *input.Availability
 	}
 	if input.AdministrativeState != nil {
 		result.AdministrativeState = *input.AdministrativeState

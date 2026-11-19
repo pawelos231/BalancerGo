@@ -4,7 +4,7 @@
 
 A distribution over nonnegative whole-number counts. Its dimensionless mean defines the underlying count distribution, and integer bounds retain a finite set of counts.
 
-Named declarations are stored definitions. They do not change CPU, links, traffic, or other scalar runtime settings. The mathematical preview does not draw random values.
+Named declarations store definitions. This family uses plain-number outcomes, so it cannot bind to CPU packet time, which requires nanoseconds. Plain-number profiles can select initial network classes; see [initial endpoint classes](/docs/language/topology#initial-endpoint-classes). The mathematical preview does not draw random values.
 
 ## On this page
 
@@ -81,8 +81,8 @@ The scenario library uses these canonical sources. Each source has a complete sc
 
 ## Errors
 
-Poisson support bounds must be whole numbers with min less than max. Supply mean and both bounds as plain numbers; include zero when mean is zero. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. Inline or named runtime binding remains unavailable; keep scalar runtime settings.
+Poisson support bounds must be whole numbers with min less than max. Supply mean and both bounds as plain numbers; include zero when mean is zero. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. CPU packet time requires a nanoseconds profile; this plain-number family can select initial network classes when its outcomes are valid indices. See [initial endpoint classes](/docs/language/topology#initial-endpoint-classes).
 
 ## References
 
-[Gonum: Poisson distribution](https://pkg.go.dev/gonum.org/v1/gonum/stat/distuv#Poisson) describes the underlying mathematical parameterization. The source syntax, exact decimal rules, finite support, and unbound runtime status on this page are this project's contract.
+[Gonum: Poisson distribution](https://pkg.go.dev/gonum.org/v1/gonum/stat/distuv#Poisson) describes the underlying mathematical parameterization. The source syntax, exact decimal rules, finite support, and CPU binding rules on this page are this project's contract.

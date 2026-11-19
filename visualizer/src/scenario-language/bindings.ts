@@ -1,5 +1,6 @@
 import type { FieldRules } from './fields.ts';
 import type { Token } from './lexer.ts';
+import { prefixName } from './identity.ts';
 import {
   bitRate, booleanValue, choice, countValue, dataBytes, eventLimit,
   percentage, probability, seedValue, speedValue, textValue, timeValue,
@@ -12,14 +13,41 @@ export const executionFields: FieldRules = {
   'max-events': { path: 'maxEvents', read: eventLimit },
 };
 
+// A scalar and `use name` share one logical field and replace each other.
+const sampledTime = (path: string, referencePath: string, minimum = 0n) => ({
+  path,
+  read: (token: Token) => timeValue(token, minimum),
+  reference: { path: referencePath, read: prefixName },
+});
+
+const bandwidthProcessFields: FieldRules = {
+  value: { path: 'valueProfile', read: prefixName, reference: { path: 'valueProfile', read: prefixName } },
+  every: sampledTime('intervalNanoseconds', 'intervalProfile', 1n),
+};
+const lossProcessFields: FieldRules = {
+  'good-loss': { path: 'goodLossRate', read: probability },
+  'bad-loss': { path: 'badLossRate', read: probability },
+  'good-duration': sampledTime('goodDurationNanoseconds', 'goodDurationProfile', 1n),
+  'bad-duration': sampledTime('badDurationNanoseconds', 'badDurationProfile', 1n),
+};
+const duplicationFields: FieldRules = {
+  probability: { path: 'probability', read: probability },
+  delay: sampledTime('delayNanoseconds', 'delayProfile'),
+};
+
 export const linkFields: FieldRules = {
   link: { path: 'bandwidthBitsPerSecond', read: bitRate },
-  travel: { path: 'packetTravelTimeNanoseconds', read: token => timeValue(token) },
+  travel: sampledTime('packetTravelTimeNanoseconds', 'packetTravelTimeProfile'),
   queue: { path: 'queueCapacity', read: token => countValue(token) },
   loss: { path: 'lossRate', read: probability },
   'queue-policy': { path: 'queuePolicy', read: token => choice(token, { default: '', 'tail-drop': 'tailDrop', threshold: 'threshold' }) },
   'ecn-threshold': { path: 'congestionThresholdPercent', read: percentage },
   'signal-probability': { path: 'congestionSignalProbability', read: probability },
+  'bandwidth-process': {
+    path: 'bandwidthProcess', fields: bandwidthProcessFields, replaceWhenEmpty: true,
+  },
+  'loss-process': { path: 'lossProcess', fields: lossProcessFields, replaceWhenEmpty: true },
+  duplication: { path: 'duplication', fields: duplicationFields, replaceWhenEmpty: true },
 };
 
 // Endpoint patches preserve null as inheritance; complete links keep concrete values.
@@ -29,8 +57,21 @@ export const linkPatchFields: FieldRules = Object.fromEntries(
 
 export const hostFields: FieldRules = {
   cores: { path: 'cores', read: token => countValue(token, 1n, 1024n), nullable: true },
-  'packet-time': { path: 'packetProcessingTimeNanoseconds', read: token => timeValue(token), nullable: true },
+  'packet-time': {
+    path: 'packetProcessingTimeNanoseconds', read: token => timeValue(token), nullable: true,
+    reference: { path: 'packetProcessingTimeProfile', read: prefixName },
+  },
   queue: { path: 'queueCapacity', read: token => countValue(token, 0n, 1_000_000n), nullable: true },
+  availability: {
+    path: 'availability',
+    nullable: true,
+    replaceWhenEmpty: true,
+    fields: {
+      'available-for': sampledTime('availableForNanoseconds', 'availableForProfile', 1n),
+      'limited-for': sampledTime('limitedForNanoseconds', 'limitedForProfile', 1n),
+      cores: { path: 'limitedCores', read: token => countValue(token, 0n, 1024n) },
+    },
+  },
 };
 
 const mappingFields: FieldRules = {
@@ -44,14 +85,27 @@ const mappingFields: FieldRules = {
 const payloadValue = (token: Token) => token.kind === 'number' && token.text === '-1' ? -1 : dataBytes(token);
 
 export const streamFields: FieldRules = {
-  payload: { path: 'bytes', read: payloadValue },
+  payload: { path: 'bytes', read: payloadValue, reference: { path: 'bytesProfile', read: prefixName } },
   packets: { path: 'packets', read: token => countValue(token) },
-  'segment-gap': { path: 'packetGapNanoseconds', read: token => timeValue(token) },
+  'segment-gap': sampledTime('packetGapNanoseconds', 'packetGapProfile'),
+  'hold-open': sampledTime('holdOpenNanoseconds', 'holdOpenProfile'),
+  'disconnect-after': sampledTime('disconnectAfterNanoseconds', 'disconnectAfterProfile'),
+  activity: {
+    path: 'activity',
+    nullable: true,
+    replaceWhenEmpty: true,
+    fields: {
+      'active-for': sampledTime('activeTimeNanoseconds', 'activeTimeProfile'),
+      'idle-for': sampledTime('idleTimeNanoseconds', 'idleTimeProfile'),
+    },
+  },
 };
 
 export const clientStreamFields: FieldRules = Object.fromEntries(
   Object.entries(streamFields).map(([name, rule]) => [name, {
     ...rule, path: `stream.${rule.path}`, nullable: true,
+    ...('reference' in rule && rule.reference
+      ? { reference: { ...rule.reference, path: `stream.${rule.reference.path}` } } : {}),
   }]),
 );
 
@@ -59,7 +113,7 @@ export const clientFields: FieldRules = {
   ...clientStreamFields,
   count: { path: 'count', read: token => countValue(token, 0n, 16_777_215n) },
   start: { path: 'startAtNanoseconds', read: token => timeValue(token) },
-  every: { path: 'clientGapNanoseconds', read: token => timeValue(token) },
+  every: sampledTime('clientGapNanoseconds', 'clientGapProfile'),
 };
 
 const congestionMode = (token: Token) => choice(token, {
@@ -129,6 +183,16 @@ export const backendFields: FieldRules = {
   host: { path: 'host', fields: hostFields },
   available: { path: 'physicalAvailable', read: booleanValue, nullable: true },
   admin: { path: 'administrativeState', read: token => choice(token, { active: 'active', drain: 'drain' }), nullable: true },
+  availability: {
+    path: 'availability',
+    nullable: true,
+    replaceWhenEmpty: true,
+    fields: {
+      group: { path: 'group', read: prefixName },
+      'up-for': sampledTime('upForNanoseconds', 'upForProfile', 1n),
+      'down-for': sampledTime('downForNanoseconds', 'downForProfile', 1n),
+    },
+  },
 };
 
 // Endpoint identity is fixed after insertion; timeline setters use backendFields alone.

@@ -2,28 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { checkLanguageSource } from '../../../src/scenario-language/diagnostics.ts';
-import { LanguageError } from '../../../src/scenario-language/source.ts';
 
 const base = 'run 10s\nbalancer lb {}\nbackend api-0 {}\n';
 const distribution = 'uniform { min 5us max 15us }';
 
-// A well-formed declaration is recognized everywhere, but cannot silently change a run yet.
-test('uniform cannot be discarded from defaults, unused profiles or timeline commands', () => {
-  const sources = [
+// Travel declarations remain explicit diagnostics until their runtime stage is available.
+test('travel bindings reject admission before E5.19', () => {
+  for (const source of [
     `${base}defaults travel ${distribution}`,
     `${base}profile unused { travel ${distribution} }`,
-    `${base}backend extra-0 { host { packet-time ${distribution} } }`,
-    `${base}at 1s { set backend api-0 host { packet-time ${distribution} } }`,
-    `${base}at 1s { add backend extra-0 { host { packet-time ${distribution} } } }`,
-  ];
-
-  for (const source of sources) {
-    assert.throws(() => compileScenario(source), error => {
-      assert.ok(error instanceof LanguageError);
-      assert.match(error.message, /runtime field sampling is not available yet/);
-      assert.equal(error.range.start.offset, source.indexOf('uniform'));
-      return true;
-    });
+  ]) {
+    assert.throws(() => compileScenario(source), /runtime binding is not available until E5\.19/);
   }
 });
 

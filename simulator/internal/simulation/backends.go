@@ -9,10 +9,14 @@ import (
 
 // A backend owns its physical paths for one lifetime. Retired paths keep their history.
 type runtimeBackend struct {
-	server     *server.Server
-	output     *network.Output
-	returnLink *network.Link
-	present    bool
+	network             scenario.DirectionalLinks
+	server              *server.Server
+	output              *network.Output
+	returnLink          *network.Link
+	present             bool
+	configuredAvailable bool
+	randomlyUnavailable bool
+	forcedUnavailable   bool // Explicit failure remains until the resource is removed.
 }
 
 // addBackend creates resources now, so CPU observations start at insertion time.
@@ -21,7 +25,7 @@ func (s *World) addBackend(config scenario.NormalizedBackend) {
 		s.engine, config.ID, config.Name, config.Address, config.Port,
 		0, 1, 100, // Distance, initial weight and half-open limit.
 	)
-	srv.SetHostConfig(configuredHost(config.Host))
+	srv.SetHostConfig(s.cpuHostConfig(BackendNodeID(config.ID), configuredHost(config.Host)))
 	srv.SetReceiveBufferBytes(s.fixed.TCP.ReceiveBufferBytes)
 	srv.SetSACKEnabled(s.fixed.TCP.SACKEnabled)
 	srv.SetECNEnabled(s.fixed.TCP.ECNEnabled)
@@ -38,7 +42,8 @@ func (s *World) addBackend(config scenario.NormalizedBackend) {
 
 	endpointID := BackendNodeID(config.ID)
 	backend := &runtimeBackend{
-		server: srv,
+		network: config.Network,
+		server:  srv,
 		output: s.addOutput(
 			"link/"+endpointID+"/from-lb", LoadBalancerNodeID, endpointID,
 			config.Network.FromLoadBalancer,

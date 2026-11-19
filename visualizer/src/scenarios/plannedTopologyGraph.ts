@@ -27,12 +27,12 @@ function nodeId(role: string, resourceId: string): string {
 function hostMetrics(host: PlannedHost): TopologyMetric[] {
   return [
     { key: 'hostCores', label: 'Configured cores', value: Number(host.cores) },
-    {
+    ...(!host.packetProcessingTimeProfile ? [{
       key: 'packetProcessingTimeNanoseconds',
       label: 'CPU cost / packet',
       value: Number(host.packetProcessingTimeNanoseconds),
       unit: 'ns',
-    },
+    }] : []),
     { key: 'hostQueueCapacity', label: 'CPU waiting slots', value: Number(host.queueCapacity) },
   ];
 }
@@ -61,6 +61,7 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
     kind: 'loadBalancer',
     label: balancer.id,
     resourceId: balancer.id,
+    packetProcessingTimeProfile: balancer.host.packetProcessingTimeProfile,
     description: `Configured ${balancer.algorithm} · ${balancer.host.cores} CPU cores`,
     metrics: [
       {
@@ -172,6 +173,7 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
     graph.nodes.push({
       id,
       kind: 'backend',
+      packetProcessingTimeProfile: backend.host.packetProcessingTimeProfile,
       label: backend.name || backend.id,
       resourceId: backend.id,
       address: `${backend.address}:${backend.port}`,

@@ -120,6 +120,13 @@ for (const config of [
   { queuePolicy: 'threshold' as const },
   { congestionThresholdPercent: 80 },
   { congestionSignalProbability: 1 },
+  { packetTravelTimeProfile: 'jitter' },
+  { bandwidthProcess: { valueProfile: 'rates', intervalNanoseconds: 1_000_000 } },
+  { lossProcess: {
+    goodLossRate: 0, badLossRate: 0.5,
+    goodDurationNanoseconds: 1_000_000, badDurationNanoseconds: 1_000_000,
+  } },
+  { duplication: { probability: 0.1, delayNanoseconds: 1_000 } },
 ]) {
   test(`keeps heterogeneous ${Object.keys(config)[0]} in separate bundles`, () => {
     const input = fixture();
@@ -133,6 +140,34 @@ for (const config of [
     assert.equal(bundles.length, 3);
   });
 }
+
+// Equal declarations can have different sampled rates at the same virtual time.
+test('independently sampled bandwidths do not become a false equal-rate bundle', () => {
+  const input = fixture();
+  const first = input.links.find(edge => edge.id === 'a-in')!;
+  const second = input.links.find(edge => edge.id === 'b-in')!;
+  const process = { valueProfile: 'rates', intervalNanoseconds: 1_000_000 };
+  first.config.bandwidthProcess = process;
+  second.config.bandwidthProcess = { ...process };
+  first.stats.availableBandwidthBitsPerSecond = 10_000_000;
+  second.stats.availableBandwidthBitsPerSecond = 20_000_000;
+  const before = structuredClone(input);
+
+  const grouped = groupTopology(input, new Set(), null);
+  const access = [...grouped.bundles.values()].filter(bundle => bundle.links[0].target === 'up');
+  assert.deepEqual(access.map(bundle => bundle.links.length), [1, 1]);
+  assert.deepEqual(access.map(bundle => grouped.graph.links.find(edge => edge.id === bundle.id)!.label), [
+    '1 × 10 Mbit/s', '1 × 20 Mbit/s',
+  ]);
+  assert.deepEqual(input, before);
+
+  // Once their realized rates match, N × rate is an accurate label again.
+  second.stats.availableBandwidthBitsPerSecond = 10_000_000;
+  const equal = groupTopology(input, new Set(), null);
+  const bundle = [...equal.bundles.values()].find(item => item.links[0].target === 'up')!;
+  assert.equal(bundle.links.length, 2);
+  assert.equal(equal.graph.links.find(edge => edge.id === bundle.id)!.label, '2 × 10 Mbit/s');
+});
 
 test('sums every counter while preserving each physical link capacity', () => {
   const input = fixture();

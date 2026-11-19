@@ -9,6 +9,7 @@ import type { FlowTopologyNode } from './TopologyNodeView';
 import TopologyLinkView from './TopologyLinkView';
 import type { FlowTopologyLink } from './TopologyLinkView';
 import { formatBandwidth, kindLabel, linkIsBusy } from './format';
+import { availableLinkBandwidth } from './telemetry';
 import type { DiagramGraph, DiagramLink, DiagramMode, TopologySelection } from './types';
 
 const nodeTypes = { topologyNode: TopologyNodeView };
@@ -105,7 +106,8 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
     () =>
       graph.links.map((link) => {
         const route = layout.routes.get(link.id)!;
-        const perLinkBandwidth = formatBandwidth(link.config.bandwidthBitsPerSecond);
+        const perLinkBandwidth = formatBandwidth(link.stats
+          ? availableLinkBandwidth(link.config, link.stats) : link.config.bandwidthBitsPerSecond);
         const bandwidth = link.memberCount && link.memberCount > 1
           ? `${link.memberCount} independent links at ${perLinkBandwidth} each`
           : perLinkBandwidth;

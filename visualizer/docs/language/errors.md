@@ -183,11 +183,17 @@ Choose different bounds for a range. For a fixed CPU cost, keep the scalar
 | Repeated `max` | `Duplicate uniform parameter "max".` | Write each parameter once |
 | Extra `mean` | `Unknown uniform parameter "mean".` | Use only `min` and `max` |
 
-Named definitions compile, but runtime field binding is still pending. An inline
-range inside `packet-time`, `travel` or a timeline setter reports
-`Uniform definitions compile as named distributions; runtime field sampling is not available yet.`
-See [Uniform distributions](/docs/language/uniform) for the supported declaration
-and the library examples.
+CPU hosts accept `packet-time use cpu-time` and inline time distributions,
+including in timeline setters. The name must exist in `fixed.randomProfiles`,
+use `nanoseconds`, and admit a CPU integer sampler. Native JSON cannot set both
+nonnull `packetProcessingTimeNanoseconds` and `packetProcessingTimeProfile`.
+Select one cost form, or use scalar `packet-time 0ns` for immediate bypass.
+
+Supported bindings include CPU packet time, travel, traffic and recurring resource
+periods. Each field requires the correct unit and outcome range; unsupported fields
+reject named/inline distributions. See [CPU binding](/docs/language/uniform#bind-cpu-packet-time),
+[random traffic](/docs/language/clients#random-traffic) and
+[network conditions](/docs/language/topology#random-network-conditions).
 
 ## TCP dependencies
 

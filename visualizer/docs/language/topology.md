@@ -8,7 +8,7 @@ Configured rates are ceilings, not guaranteed throughput.
 
 ## On this page
 
-[Backends](#backends) · [Endpoint links](#endpoint-links) · [Shared LB limits](#shared-lb-limits) · [Queues](#queues) · [CPU](#cpu)
+[Backends](#backends) · [Endpoint links](#endpoint-links) · [Shared LB limits](#shared-lb-limits) · [Queues](#queues) · [CPU](#cpu) · [Random network conditions](#random-network-conditions) · [Initial endpoint classes](#initial-endpoint-classes) · [Outside CPU work](#outside-cpu-work) · [Backend availability](#backend-availability)
 
 ## Backends
 
@@ -84,9 +84,9 @@ order is defaults → profile → endpoint settings → directional settings, so
 direction wins regardless of where its block appears in the declaration.
 [How links work](concept:links).
 
-`travel` currently takes a scalar time. Named
-[uniform distributions](/docs/language/uniform) can describe a range, but binding
-one to packet travel is not available yet.
+`travel` accepts a scalar time, `use NAME` or an inline distribution.
+See [random network conditions](#random-network-conditions) for sampling,
+changing bandwidth, correlated loss and duplication.
 
 ## Shared LB limits
 
@@ -156,7 +156,7 @@ The LB and each backend accept a `host` block. Client generators do not.
 | Host field | Meaning and default |
 | --- | --- |
 | `cores` | Parallel packet workers, 1–1024; default `1` |
-| `packet-time` | Virtual processing time per packet; default `0ns` |
+| `packet-time` | Scalar processing time, `use` a named time distribution, or an inline time distribution; default `0ns` |
 | `queue` | Waiting CPU packets, 0–1,000,000; default `1024` |
 
 `packet-time 0ns` bypasses CPU processing: the default is an ideal CPU, so a
@@ -164,9 +164,45 @@ CPU bottleneck needs an explicit positive cost. The example above uses two
 workers taking `10us` per packet. These settings describe this simulator's
 packet processing model; they do not emulate a Linux host stack.
 
-`packet-time` currently takes a scalar cost. The
-[uniform chapter](/docs/language/uniform) explains range definitions and their
-density preview; those definitions do not yet change CPU processing.
+To vary packet cost, use a time-valued named distribution or an inline range:
+
+```lb-fragment context=backend
+host {
+    cores 2
+    packet-time uniform {
+        min 5us
+        max 15us
+    }
+    queue 8
+}
+```
+
+Each packet samples when CPU service starts, then floors its cost to whole
+nanoseconds. Core count and the FIFO waiting limit still apply, including when a
+sample is zero. A timeline update leaves active completion times unchanged;
+waiting packets use the current cost when they start. Hosts use isolated seeded
+streams, even when they select the same definition.
+
+The [uniform chapter](/docs/language/uniform#bind-cpu-packet-time) shows
+`packet-time use cpu-time`, native JSON references and analytical previews.
+Planned topology displays the selected definition without drawing samples.
 
 CPU capacity, endpoint links, shared LB limits, queues and TCP can all affect
 the observed result. [How CPU processing works](concept:cpu).
+
+## Random network conditions
+
+Runtime support is introduced in E5.27.
+
+## Initial endpoint classes
+
+Runtime support is introduced in E5.20.
+
+## Outside CPU work
+
+Runtime support is introduced in E5.21.
+
+## Backend availability
+
+Runtime support is introduced in E5.24.
+

@@ -65,7 +65,7 @@ func (s *World) updateClientNetworks(group *runtimeClientGroup) {
 		if position < len(overrides) && overrides[position].Index == runtime.Index {
 			config = overrides[position].Network
 		}
-		if runtime.Config.Network == config {
+		if scenario.NetworkEqual(runtime.Config.Network, config) {
 			continue
 		}
 		toConfig, toRNG := s.clientLinkSettings("link/"+runtime.ID+"/to-lb", config.ToLoadBalancer)

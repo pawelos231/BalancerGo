@@ -79,7 +79,9 @@ for (const example of sourceExamples.filter(entry => entry.id.startsWith('unifor
       return true;
     });
 
-    const expectedToken = example.id === 'uniform-invalid-range' ? '5us'
+    const expectedToken = example.id === 'uniform-travel-declaration'
+      ? example.source.slice(expression.range.start.offset, expression.range.end.offset)
+      : example.id === 'uniform-invalid-range' ? '5us'
       : example.id === 'uniform-invalid-units' ? '1KB' : 'uniform';
     assert.equal(example.source.slice(diagnostic.range.start.offset, diagnostic.range.end.offset), expectedToken);
 

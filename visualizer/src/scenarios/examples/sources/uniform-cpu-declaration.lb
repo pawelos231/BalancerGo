@@ -1,5 +1,5 @@
 # Valid CPU-time bounds declare [5us, 15us).
-# Compilation and sampling are not available yet.
+# Each packet samples this distribution when CPU service starts.
 language 1
 
 run 2s {

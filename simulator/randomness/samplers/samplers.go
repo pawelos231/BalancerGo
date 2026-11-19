@@ -62,6 +62,7 @@ func NewFloat(definition profile.Profile) (source.FloatSampler, error) {
 }
 
 // NewInteger preserves exact discrete outcomes and floors other continuous samples once.
+// The returned sampler owns immutable settings; random state belongs to the supplied RNG.
 func NewInteger(definition profile.Profile) (source.IntegerSampler, error) {
 	switch definition.Kind {
 	case profile.KindConstant, profile.KindUniform:

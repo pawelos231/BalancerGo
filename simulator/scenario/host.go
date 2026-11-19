@@ -31,8 +31,23 @@ func normalizeHost(config HostConfig, duration time.Duration, path string) (Norm
 	if config.PacketProcessingTime != nil {
 		resolved.PacketProcessingTime = *config.PacketProcessingTime
 	}
+	if config.PacketProcessingTimeProfile != nil {
+		if config.PacketProcessingTime != nil {
+			return NormalizedHostConfig{}, fmt.Errorf("%s.packetProcessingTimeProfile: cannot be combined with packetProcessingTimeNanoseconds", path)
+		}
+		if err := validateID(*config.PacketProcessingTimeProfile, path+".packetProcessingTimeProfile"); err != nil {
+			return NormalizedHostConfig{}, err
+		}
+		resolved.PacketProcessingTimeProfile = *config.PacketProcessingTimeProfile
+	}
 	if config.QueueCapacity != nil {
 		resolved.QueueCapacity = *config.QueueCapacity
+	}
+	if config.Availability != nil {
+		if err := validateCPUAvailability(*config.Availability, resolved.Cores, path+".availability"); err != nil {
+			return NormalizedHostConfig{}, err
+		}
+		resolved.Availability = *config.Availability
 	}
 
 	if resolved.Cores < 1 || resolved.Cores > MaxHostCores {
@@ -45,9 +60,11 @@ func normalizeHost(config HostConfig, duration time.Duration, path string) (Norm
 		return NormalizedHostConfig{}, fmt.Errorf("%s.queueCapacity: must be in 0..%d", path, MaxHostQueueCapacity)
 	}
 	resource := host.Config{
-		Cores:                resolved.Cores,
-		PacketProcessingTime: resolved.PacketProcessingTime,
-		QueueCapacity:        resolved.QueueCapacity,
+		AvailabilityEnabled:         resolved.Availability.Enabled(),
+		Cores:                       resolved.Cores,
+		PacketProcessingTime:        resolved.PacketProcessingTime,
+		PacketProcessingTimeProfile: resolved.PacketProcessingTimeProfile,
+		QueueCapacity:               resolved.QueueCapacity,
 	}
 	if err := resource.Validate(duration); err != nil {
 		return NormalizedHostConfig{}, fmt.Errorf("%s: %w", path, err)

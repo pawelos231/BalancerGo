@@ -3,13 +3,14 @@
 ## Summary
 
 A uniform definition describes values between `min` and `max`, with equal
-probability over equal-width intervals. Named definitions compile into JSON,
-but remain unbound: they do not yet change CPU, travel or traffic settings.
+probability over equal-width intervals. Bind a time definition to LB or backend
+CPU processing, travel time or traffic, or store it for later use.
 The preview shows their mathematical shape without drawing random values.
 
 ## On this page
 
 [Declare a definition](#declare-a-definition) ·
+[Bind CPU packet time](#bind-cpu-packet-time) ·
 [Parameters and units](#parameters-and-units) ·
 [Read the density](#read-the-density) · [Density preview](#density-preview) ·
 [Integer and floating-point values](#integer-and-floating-point-values) ·
@@ -35,6 +36,65 @@ Compilation stores this definition at `fixed.randomProfiles["cpu-time"]`, with
 `kind` set to `uniform`, `unit` set to `nanoseconds`, and exact decimal strings
 `"5000"` and `"15000"` for the bounds. JSON import and export preserve these
 definitions. Compilation validates them without sampling.
+
+## Bind CPU packet time
+
+Select a named time definition inside a host block:
+
+```lb
+run 2s {
+    speed 0
+    seed 42
+}
+distribution cpu-time uniform {
+    min 5us
+    max 15us
+}
+balancer lb {
+}
+backend api-0 {
+    host {
+        cores 2
+        packet-time use cpu-time
+        queue 8
+    }
+}
+clients users {
+    count 3
+    payload 10KB
+}
+```
+
+The definition stays in `fixed.randomProfiles`; the host stores
+`packetProcessingTimeProfile: "cpu-time"`. JSON accepts that reference or
+`packetProcessingTimeNanoseconds`, with at most one nonnull value. The selected
+definition must use `nanoseconds` and pass CPU sampler preparation before Start.
+An absent or null reference leaves the scalar setting in control.
+
+For a one-off range, write it directly in the host:
+
+```lb-fragment context=backend
+host {
+    packet-time uniform {
+        min 5us
+        max 15us
+    }
+}
+```
+
+Inline time definitions compile into the same fixed registry with a generated
+name. Other supported time-valued families work here too. Naming or reusing a
+definition alone does not bind it to any host.
+
+Each packet draws its cost when it starts CPU service, after leaving the FIFO
+queue. The sampled time is floored once to whole nanoseconds. Core count limits
+active work; queue capacity limits waiting packets. A sampled zero still passes
+through those limits. The scalar `packet-time 0ns` keeps the immediate bypass.
+
+A timeline host update changes future service starts, including packets already
+waiting. Active work keeps its chosen completion time. Each host owns a separate
+seeded CPU stream, so sharing a definition does not share draws. Compilation,
+validation, planned topology and previews consume no runtime randomness.
 
 ## Parameters and units
 
@@ -108,24 +168,23 @@ A range whose values all floor to the same integer needs no random draw.
 The standalone floating-point sampler approximates the continuous definition
 with binary64 values while preserving its endpoint convention. Some exact
 decimal ranges contain no binary64 value and are rejected during sampler
-preparation. These samplers do not yet provide runtime field binding.
+preparation. CPU packet time uses the integer conversion.
 
 ## Current support
 
 Named `distribution` declarations compile, survive native JSON validation and
-round-trip through files. They stay fixed, unbound definitions. Existing scalar
-settings continue to control the simulation. Network `profile` declarations
-and `use` still select network settings; they do not select a distribution.
-
-Inline uniform values inside `packet-time`, `travel`, defaults or timeline
-setters are recognized and checked, then rejected with an explicit runtime
-sampling diagnostic. There is no supported syntax to attach a named definition
-to a runtime field yet.
+round-trip through files. They are fixed for a run. LB and backend host blocks
+can select a definition or an inline time distribution; timeline host setters
+can replace that selection. Supported travel and workload fields also accept
+profiles; their sampling moments are described under [random traffic](/docs/language/clients#random-traffic)
+and [network conditions](/docs/language/topology#random-network-conditions).
+Network `profile` declarations and endpoint `use` select network
+settings, while host `packet-time use` selects a random definition.
 
 The preview never uses the simulation's random streams. Opening the guide or
 switching examples does not consume random draws. The run's `seed` controls
-existing runtime randomness, such as random routing and loss; it does not
-activate an unbound definition. See [Time and playback](/docs/language/syntax#time-and-playback)
+runtime randomness, including bound CPU costs, random routing and loss. It does
+not activate an unbound definition. See [Time and playback](/docs/language/syntax#time-and-playback)
 and [how virtual time works](concept:virtual-time).
 
 ## Errors
@@ -147,7 +206,8 @@ distribution empty uniform {
 | Mixed time and byte bounds | `Uniform min and max must use compatible units.` | Use one kind of quantity |
 | Repeated `max` | `Duplicate uniform parameter "max".` | Write each parameter once |
 | A parameter such as `mean` | `Unknown uniform parameter "mean".` | Use only `min` and `max` |
-| Inline runtime field use | `Uniform definitions compile as named distributions; runtime field sampling is not available yet.` | Keep a scalar runtime setting and declare an unbound named definition separately |
+| A profile on an unsupported field | Named/inline distributions are rejected for that field | Use one of the documented runtime bindings |
+| Unknown CPU reference or incompatible profile unit | The host's `packet-time` binding is rejected | Select an existing time-valued definition |
 
 Names, unsupported families, negative values and bounds above the limits also
 fail validation. Diagnostics retain source locations. See
@@ -162,13 +222,14 @@ loading it does not start a run.
 | Library title | What it demonstrates |
 | --- | --- |
 | Uniform profile definitions | Three valid named definitions, including exact fractional bytes; scalar CPU and link settings remain in effect |
-| Uniform backend CPU declaration | Valid inline CPU bounds and the pending runtime binding diagnostic |
-| Uniform travel with mixed units | Compatible time units and the pending link binding diagnostic |
-| Uniform timeline declaration | An inline CPU definition at 1s and the pending timeline binding diagnostic |
+| Uniform backend CPU declaration | Inline CPU costs from 5us up to 15us |
+| Uniform travel with mixed units | Travel time sampled when transmission begins |
+| Uniform timeline declaration | A CPU cost update at 1s; queued packets use the new definition when service starts |
+| Random CPU cost | Named CPU profiles and a fixed-cost comparison after a timeline change |
 | Uniform reversed range | `min` greater than `max` |
 | Uniform incompatible units | A time bound paired with a byte bound |
 | Uniform missing bound | An omitted `max` |
 
-The named-definition example can be compiled and applied. Starting that
-scenario runs its existing scalar settings; the three stored definitions
-remain unbound. Other entries demonstrate the expected diagnostics.
+The named-definition example keeps its three definitions unbound and runs scalar
+settings. The CPU and timeline examples run their bound costs. Travel and invalid
+parameter examples demonstrate the expected diagnostics.

@@ -1,5 +1,17 @@
-import type { TopologyGraph, TopologyLink, TopologyLinkStats, TopologyNode } from './types';
+import type { TopologyGraph, TopologyLink, TopologyLinkConfig, TopologyLinkStats, TopologyNode } from './types';
 import type { HostState } from '../types';
+
+// A zero phase rate may be omitted by JSON; recover it from the declared phase.
+export function effectiveLinkLoss(config: TopologyLinkConfig, stats: TopologyLinkStats): number {
+  if (!config.lossProcess) return config.lossRate;
+  if (stats.effectiveLossRate !== undefined) return stats.effectiveLossRate;
+  return stats.badLossPeriod ? config.lossProcess.badLossRate : config.lossProcess.goodLossRate;
+}
+
+export function availableLinkBandwidth(config: TopologyLinkConfig, stats: TopologyLinkStats): number {
+  const measured = stats.availableBandwidthBitsPerSecond;
+  return measured && measured > 0 ? measured : config.bandwidthBitsPerSecond;
+}
 
 // Host cards reuse the graph counters rather than adding a second snapshot payload.
 export function nodeHostState(node?: TopologyNode): HostState | undefined {
@@ -7,7 +19,10 @@ export function nodeHostState(node?: TopologyNode): HostState | undefined {
   const value = (key: string) => node.metrics.find(metric => metric.key === key)?.value ?? 0;
   return {
     enabled: value('hostCPUEnabled') !== 0,
+    packetProcessingTimeProfile: node.packetProcessingTimeProfile,
     cores: value('hostCores'),
+    ...(node.metrics.some(metric => metric.key === 'hostAvailableCores')
+      ? { availableCores: value('hostAvailableCores') } : {}),
     busyCores: value('hostBusyCores'),
     queueCapacity: value('hostQueueCapacity'),
     queuedPackets: value('hostQueuedPackets'),
@@ -188,6 +203,10 @@ export function totalLinks(links: readonly TopologyLink[]): LinkTotals {
     totals.lostBytes += stats.lostBytes;
     totals.deliveredPackets += stats.deliveredPackets;
     totals.deliveredBytes += stats.deliveredBytes;
+    if (stats.duplicatedPackets !== undefined) {
+      totals.duplicatedPackets = (totals.duplicatedPackets ?? 0) + stats.duplicatedPackets;
+      totals.duplicatedBytes = (totals.duplicatedBytes ?? 0) + (stats.duplicatedBytes ?? 0);
+    }
   }
   return totals;
 }

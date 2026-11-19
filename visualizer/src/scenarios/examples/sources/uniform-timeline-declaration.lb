@@ -1,5 +1,5 @@
 # Begin with fixed CPU time, then declare uniform CPU time at one second.
-# The timeline declaration is checked, but cannot be applied or run yet.
+# Packets starting service after the change sample the new CPU profile.
 # Clients arrive before and after the change, through 1.2s.
 language 1
 

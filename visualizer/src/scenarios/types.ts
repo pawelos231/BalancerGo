@@ -12,13 +12,66 @@ export interface ScenarioLinkConfig {
   queuePolicy?: '' | 'tailDrop' | 'threshold';
   congestionThresholdPercent?: number;
   congestionSignalProbability?: number;
+  packetTravelTimeProfile?: string;
+  bandwidthProcess?: ScenarioBandwidthProcess;
+  lossProcess?: ScenarioLossProcess;
+  duplication?: ScenarioDuplication;
 }
 
-// Zero processing time keeps the ideal host; positive time occupies virtual cores.
+// A period keeps one sampled bitrate; packets already transmitting retain their rate.
+export interface ScenarioBandwidthProcess {
+  valueProfile: string;
+  intervalNanoseconds?: ExactInteger;
+  intervalProfile?: string;
+}
+
+// Loss alternates between good and bad periods, starting in the good period.
+export interface ScenarioLossProcess {
+  goodLossRate: number;
+  badLossRate: number;
+  goodDurationNanoseconds?: ExactInteger;
+  goodDurationProfile?: string;
+  badDurationNanoseconds?: ExactInteger;
+  badDurationProfile?: string;
+}
+
+// At most one extra copy is created per original packet; copies keep their TCP identity.
+export interface ScenarioDuplication {
+  probability: number;
+  delayNanoseconds?: ExactInteger;
+  delayProfile?: string;
+}
+
+// One integer selects an entry once at endpoint creation, shared by both directions.
+export interface ScenarioInitialProfileSelection {
+  distribution: string;
+  profiles: string[];
+}
+
+// A scalar or a named nanosecond profile occupies virtual cores; scalar zero bypasses CPU.
 export interface ScenarioHostConfig {
   cores?: ExactInteger;
   packetProcessingTimeNanoseconds?: ExactInteger;
+  packetProcessingTimeProfile?: string;
   queueCapacity?: ExactInteger;
+  availability?: ScenarioHostAvailability;
+}
+
+// Limited periods reduce available cores without preempting already started work.
+export interface ScenarioHostAvailability {
+  availableForNanoseconds?: ExactInteger;
+  availableForProfile?: string;
+  limitedForNanoseconds?: ExactInteger;
+  limitedForProfile?: string;
+  limitedCores: ExactInteger;
+}
+
+export interface ScenarioBackendAvailability {
+  group?: string;
+  upForNanoseconds?: ExactInteger;
+  upForProfile?: string;
+  downForNanoseconds?: ExactInteger;
+  downForProfile?: string;
 }
 
 export type CongestionMode = 'reno' | 'newReno' | 'tahoe' | 'cubic' | 'none';
@@ -59,6 +112,21 @@ export interface ScenarioStream {
   packets: ExactInteger;
   bytes: ExactInteger;
   packetGapNanoseconds: ExactInteger;
+  bytesProfile?: string;
+  packetGapProfile?: string;
+  holdOpenNanoseconds?: ExactInteger;
+  holdOpenProfile?: string;
+  disconnectAfterNanoseconds?: ExactInteger;
+  disconnectAfterProfile?: string;
+  activity?: ScenarioSourceActivity;
+}
+
+// Active/idle periods describe source availability, independently of TCP windows.
+export interface ScenarioSourceActivity {
+  activeTimeNanoseconds?: ExactInteger;
+  activeTimeProfile?: string;
+  idleTimeNanoseconds?: ExactInteger;
+  idleTimeProfile?: string;
 }
 
 export interface ScenarioExecution {
@@ -85,7 +153,7 @@ export interface Scenario {
     loadBalancer: { id: string };
     network: ScenarioNetworkConfig;
     workload: { defaults: ScenarioStream };
-    // Named definitions remain unbound until a model field supports sampling.
+    // Definitions affect execution only when a model field explicitly selects one.
     randomProfiles?: Record<string, RandomProfile>;
   };
   states: Record<string, ScenarioState>;
@@ -110,6 +178,7 @@ export interface ScenarioEndpointNetwork {
   profile: string;
   toLoadBalancer: ScenarioLinkPatch;
   fromLoadBalancer: ScenarioLinkPatch;
+  initialProfileSelection?: ScenarioInitialProfileSelection | null;
 }
 
 // Algorithm changes affect new mappings; idle limits also apply to existing ones.
@@ -138,6 +207,7 @@ export interface ScenarioBackendState {
   host?: ScenarioHostPatch;
   physicalAvailable?: boolean | null;
   administrativeState?: 'active' | 'drain' | null;
+  availability?: ScenarioBackendAvailability | null;
 }
 
 // Count is a lifetime birth budget. Existing clients survive a smaller budget.
@@ -146,6 +216,7 @@ export interface ScenarioClientGroup {
   count: ExactInteger;
   startAtNanoseconds: ExactInteger;
   clientGapNanoseconds: ExactInteger;
+  clientGapProfile?: string | null;
   network: ScenarioEndpointNetwork;
   stream: ScenarioStreamPatch;
   overrides?: {
@@ -207,6 +278,9 @@ export interface ResolvedScenario {
 export interface ResolvedLinks {
   toLoadBalancer: ScenarioLinkConfig;
   fromLoadBalancer: ScenarioLinkConfig;
+  initialProfileSelection?: ScenarioInitialProfileSelection;
+  // Checked alternatives retain group patches when a client adds its own overrides.
+  initialProfileCandidates?: { toLoadBalancer: ScenarioLinkConfig; fromLoadBalancer: ScenarioLinkConfig }[];
 }
 
 export interface SimulationReceipt {

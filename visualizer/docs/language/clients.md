@@ -11,6 +11,9 @@ A `clients` group schedules TCP clients. `count` is its lifetime birth budget, `
 - [Payload and TCP segments](#payload-and-tcp-segments)
 - [Override one client](#override-one-client)
 - [Change a running group](#change-a-running-group)
+- [Random traffic](#random-traffic)
+- [Source activity](#source-activity)
+- [Hold-open and local disconnect](#hold-open-and-local-disconnect)
 
 ## Schedule clients
 
@@ -132,3 +135,16 @@ at 15s {
 Streams freeze at birth: later group or individual changes to `payload`, `packets` or `segment-gap` affect future births only. Network changes also reach already created clients. Changing `every` replans the next birth from the last birth time, without scheduling it before the change timestamp.
 
 Continue with [defaults and profiles](/docs/language/defaults) or [timeline rules](/docs/language/timeline#timeline-rules).
+
+## Random traffic
+
+Runtime support is introduced in E5.18.
+
+## Source activity
+
+Runtime support is introduced in E5.18.
+
+## Hold-open and local disconnect
+
+Runtime support is introduced in E5.26.
+

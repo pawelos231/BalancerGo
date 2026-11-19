@@ -1,4 +1,5 @@
 import type { TopologyLink, TopologyMetric } from './types';
+import type { ScenarioLinkConfig } from '../scenarios/types';
 
 const bandwidthUnits = [
   [1e15, 'Pbit/s'],
@@ -30,6 +31,17 @@ export function formatNumber(value: number, maximumFractionDigits = 2): string {
   }
 
   return value.toLocaleString('en-US', { maximumFractionDigits });
+}
+
+// Empty native process blocks disable sampling and keep the physical scalar limit visible.
+export function plannedLinkProcesses(link: ScenarioLinkConfig) {
+  const bandwidth = link.bandwidthProcess?.valueProfile ? link.bandwidthProcess : undefined;
+  const loss = link.lossProcess;
+  const lossEnabled = loss && (loss.goodDurationProfile || loss.badDurationProfile ||
+    BigInt(loss.goodDurationNanoseconds ?? 0) > 0n || BigInt(loss.badDurationNanoseconds ?? 0) > 0n);
+  const duplication = link.duplication && link.duplication.probability > 0 ? link.duplication : undefined;
+
+  return { bandwidth, loss: lossEnabled ? loss : undefined, duplication };
 }
 
 export function formatBandwidth(value: number): string {

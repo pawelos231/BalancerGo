@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { formatBandwidth } from '../../../src/topology/format.ts';
-import { describeLink, linkValueRange, scopeLinks, totalLinks } from '../../../src/topology/telemetry.ts';
+import { describeLink, effectiveLinkLoss, linkValueRange, scopeLinks, totalLinks } from '../../../src/topology/telemetry.ts';
 import type {
   TopologyGraph,
   TopologyLink,
@@ -13,6 +13,26 @@ import type {
 function node(id: string, kind: string): TopologyNode {
   return { id, kind, label: id, metrics: [] };
 }
+
+// Go may omit a zero current loss rate; the active phase still determines zero.
+test('omitted zero loss telemetry does not fall back to an unrelated scalar loss', () => {
+  const physical = link('random', 'client', 'lb', {
+    lossRate: 0.5,
+    lossProcess: {
+      goodLossRate: 0, badLossRate: 1,
+      goodDurationNanoseconds: 1000, badDurationNanoseconds: 1000,
+    },
+  });
+
+  assert.equal(effectiveLinkLoss(physical.config, physical.stats), 0);
+  physical.stats.badLossPeriod = true;
+  assert.equal(effectiveLinkLoss(physical.config, physical.stats), 1);
+  physical.stats.effectiveLossRate = 0.25;
+  assert.equal(effectiveLinkLoss(physical.config, physical.stats), 0.25);
+
+  delete physical.config.lossProcess;
+  assert.equal(effectiveLinkLoss(physical.config, physical.stats), 0.5);
+});
 
 function link(
   id: string,

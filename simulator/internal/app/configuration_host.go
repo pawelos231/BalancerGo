@@ -8,11 +8,16 @@ import (
 
 // hostInput keeps explicit zero cost and queue capacity in the scenario document.
 func hostInput(config scenario.NormalizedHostConfig) *scenario.HostConfig {
-	return &scenario.HostConfig{
+	input := &scenario.HostConfig{
 		Cores:                &config.Cores,
 		PacketProcessingTime: &config.PacketProcessingTime,
 		QueueCapacity:        &config.QueueCapacity,
 	}
+	if config.PacketProcessingTimeProfile != "" {
+		input.PacketProcessingTime = nil
+		input.PacketProcessingTimeProfile = &config.PacketProcessingTimeProfile
+	}
+	return input
 }
 
 // effectiveHostConfig supplies defaults for older callers that omit host settings.
@@ -26,6 +31,9 @@ func effectiveHostConfig(input *scenario.HostConfig) scenario.NormalizedHostConf
 	}
 	if input.PacketProcessingTime != nil {
 		resolved.PacketProcessingTime = *input.PacketProcessingTime
+	}
+	if input.PacketProcessingTimeProfile != nil {
+		resolved.PacketProcessingTimeProfile = *input.PacketProcessingTimeProfile
 	}
 	if input.QueueCapacity != nil {
 		resolved.QueueCapacity = *input.QueueCapacity
