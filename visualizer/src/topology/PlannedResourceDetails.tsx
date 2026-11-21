@@ -4,6 +4,8 @@ import type { PlannedClientGroup, PlannedHost, PlannedTopology } from '../scenar
 import type { ExactInteger, ResolvedLinks, ScenarioLinkConfig, ScenarioStream } from '../scenarios/types';
 import { declaredWeightLabel, formatNumber, plannedLinkProcesses } from './format';
 import { Fact, QueuePolicyFacts } from './TopologyFacts';
+import CapacityDetails from './CapacityDetails';
+import { formatEffectiveWeight } from './capacityFormat';
 
 // Keep exact configured integers visible, including values above Number's safe range.
 const integer = (value: ExactInteger) => BigInt(value).toLocaleString('en-US');
@@ -33,7 +35,7 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
           <Fact label="Administrative state" value={backend.administrativeState} />
           <Fact label="Declared routing weight" value={declaredWeightLabel(backend.routingWeight)} />
           <Fact label="Effective routing weight" value={backend.routingWeight.effective === undefined
-            ? 'Unavailable until server validation' : String(backend.routingWeight.effective)} />
+            ? 'Unavailable until server validation' : formatEffectiveWeight(backend.routingWeight.effective)} />
           {backend.availability && <Fact label="Availability process" value={
             `Up ${durationSetting(backend.availability.upForNanoseconds, backend.availability.upForProfile)} · `
             + `down ${durationSetting(backend.availability.downForNanoseconds, backend.availability.downForProfile)}`
@@ -43,6 +45,7 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
         <Typography variant="caption" color="text.secondary">
           Availability is declared configuration. Observed health and existing mappings require runtime state.
         </Typography>
+        {backend.routingWeight.capacity && <CapacityDetails capacity={backend.routingWeight.capacity} />}
         <HostDetails host={backend.host} />
         <NetworkDetails network={backend.network} endpoint="Backend" />
       </Stack>

@@ -5,6 +5,7 @@ import { createResultXlsxExport, inspectXlsxExport, XlsxExportError } from '../.
 import { XLSX_HEADERS, XLSX_TABLES, type XlsxLimits } from '../../../src/results/xlsxRows.ts';
 import type { RunResult } from '../../../src/results/types.ts';
 import { resultFixture } from '../../resultFixture.ts';
+import { capacityFixture } from '../../capacityFixture.ts';
 
 type ExportRecord = Record<typeof XLSX_HEADERS[number], string | number | boolean | undefined>;
 
@@ -25,6 +26,22 @@ test('XLSX preserves routing policy, weights and explicit declaration flags', as
   assert.equal(field(records, `${prefix}/1/routingWeight/declared`).value, 1);
   assert.equal(field(records, `${prefix}/1/routingWeight/explicit`).value, false);
   assert.equal(field(records, `${prefix}/1/routingWeight/effective`).value, 1);
+  assert.deepEqual(restoredSource(records), result);
+});
+
+test('XLSX preserves raw capacity details and unrounded effective weights', async () => {
+  const result = mutableFixture();
+  const nodes = result.collection.definitions[0].nodes;
+  nodes[0].weightPolicy = 'capacity';
+  const capacity = capacityFixture();
+  capacity.meanCPUCostNanoseconds.absoluteError = 0.000001;
+  nodes[1].routingWeight = { declared: 0, explicit: true, effective: 0.015000000000000001, capacity };
+  const { records } = await exported(result);
+  const prefix = '/collection/definitions/0/nodes/1/routingWeight';
+  assert.equal(field(records, `${prefix}/effective`).value, '0.015000000000000001');
+  assert.equal(field(records, `${prefix}/effective`).sourceType, 'number');
+  assert.equal(field(records, `${prefix}/capacity/meanCPUCostNanoseconds/absoluteError`).value, 0.000001);
+  assert.equal(field(records, `${prefix}/capacity/referenceMSSBytes`).value, 1460);
   assert.deepEqual(restoredSource(records), result);
 });
 

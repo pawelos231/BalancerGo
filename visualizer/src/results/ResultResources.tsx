@@ -10,6 +10,8 @@ import type { TopologyDefinition } from '../telemetry/types';
 import type { LastObservation, RunResult } from './types';
 import { approximateValue, clientTransferDurationValue, exactValue, resultDate } from './presentation';
 import { declaredWeightLabel } from '../topology/format';
+import { formatEffectiveWeight } from '../topology/capacityFormat';
+import CapacityDetails from '../topology/CapacityDetails';
 
 type ResourceKind = 'nodes' | 'servers' | 'clients' | 'links' | 'queues' | 'ingress';
 type Resource = LastObservation<unknown>;
@@ -70,7 +72,7 @@ function ResourceMetrics({ row, kind, definition }: {
     const weight = settings.routingWeight;
     fields.push(
       { key: 'declaredWeight', label: 'Declared routing weight', value: declaredWeightLabel(weight) },
-      { key: 'effectiveWeight', label: 'Effective routing weight', value: exactValue(weight.effective) },
+      { key: 'effectiveWeight', label: 'Effective routing weight', value: formatEffectiveWeight(weight.effective) },
     );
   }
 
@@ -106,6 +108,9 @@ function ResourceMetrics({ row, kind, definition }: {
         {' '}publication {row.observation.publicationSequence}, topology revision {row.observation.topologyRevision}.
         {!definition && ' The topology definition for this observation is missing.'}
       </Typography>
+      {settings?.routingWeight?.capacity && (
+        <Box sx={{ mb: 2 }}><CapacityDetails capacity={settings.routingWeight.capacity} /></Box>
+      )}
       <Table size="small" aria-label={`Metrics for ${row.id}`}>
         <TableBody>
           {fields.slice(currentPage * 12, currentPage * 12 + 12).map(field => (

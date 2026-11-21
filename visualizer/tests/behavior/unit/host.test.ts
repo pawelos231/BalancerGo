@@ -67,9 +67,16 @@ test('host queue and core budgets are checked against the complete simulation du
   assert.doesNotThrow(() => validateScenario(scenario));
 });
 
-test('CPU presets select only their intended hosts and all other presets disable CPU', () => {
+test('CPU presets and the sampled timeline select their intended hosts', () => {
   for (const preset of scenarioPresets) {
     const scenario = compileScenario(preset.source);
+    if (preset.id === 'capacity-sampled-timeline') {
+      assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 0);
+      const [sampled, fixed] = scenario.states['0'].resources.backends;
+      assert.equal(sampled.host?.packetProcessingTimeProfile, 'cpu-cost');
+      assert.equal(fixed.host?.packetProcessingTimeNanoseconds, 100_000);
+      continue;
+    }
     if (preset.category !== 'host-cpu') {
       assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 0, preset.id);
       for (const backend of scenario.states['0'].resources.backends) {

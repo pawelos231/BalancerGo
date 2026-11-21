@@ -53,7 +53,7 @@ test('a nonzero congestion-window cap requires congestion control and zero remai
   assert.equal(restored.fixed.tcp.congestionControl?.mode, 'none');
 });
 
-test('the one-segment preset fixes cwnd and other presets keep delayed ACK disabled', () => {
+test('delayed ACK presets pin their intended ratios and window settings', () => {
   for (const preset of scenarioPresets) {
     const scenario = compileScenario(preset.source);
     if (preset.id === 'delayed-ack-small-window') {
@@ -62,6 +62,13 @@ test('the one-segment preset fixes cwnd and other presets keep delayed ACK disab
       assert.equal(scenario.fixed.tcp.congestionControl?.maximumWindowSegments, 1);
       assert.equal(scenario.fixed.tcp.congestionControl?.initialWindowSegments, 1);
       assert.equal(scenario.fixed.tcp.receiveBufferBytes, 65535);
+      continue;
+    }
+    if (preset.id === 'capacity-asymmetric-links') {
+      assert.equal(scenario.fixed.tcp.delayedAck?.enabled, true);
+      assert.equal(scenario.fixed.tcp.delayedAck.segmentsPerACK, 2);
+      assert.equal(scenario.fixed.tcp.delayedAck.maxDelayNanoseconds, 40_000_000);
+      assert.equal(scenario.fixed.tcp.congestionControl?.maximumWindowSegments, 0);
       continue;
     }
     assert.equal(scenario.fixed.tcp.delayedAck?.enabled, false, preset.id);

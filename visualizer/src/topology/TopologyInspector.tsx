@@ -23,6 +23,8 @@ import { availableLinkBandwidth, describeLink, effectiveLinkLoss } from './telem
 import { Fact, QueuePolicyFacts, TrafficTotals } from './TopologyFacts';
 import { BundleDetails, GroupDetails } from './TopologyGroupDetails';
 import TopologyIngressDetails from './TopologyIngressDetails';
+import CapacityDetails from './CapacityDetails';
+import { formatEffectiveWeight } from './capacityFormat';
 import type { TopologyBundle, TopologyGroup } from './grouping';
 import type {
   TopologyGraph,
@@ -93,7 +95,7 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
         {node.routingWeight && (
           <>
             <Fact label="Declared routing weight" value={declaredWeightLabel(node.routingWeight)} />
-            <Fact label="Effective routing weight" value={String(node.routingWeight.effective)} />
+            <Fact label="Effective routing weight" value={formatEffectiveWeight(node.routingWeight.effective)} />
           </>
         )}
         {node.packetProcessingTimeProfile && <Fact label="CPU time profile" value={node.packetProcessingTimeProfile} />}
@@ -108,6 +110,8 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
           />
         ))}
       </Stack>
+
+      {node.routingWeight?.capacity && <CapacityDetails capacity={node.routingWeight.capacity} />}
 
       {!hasMetrics && (
         <Typography variant="body2" color="text.secondary">

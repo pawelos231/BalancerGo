@@ -8,6 +8,7 @@ import { Handle, Position } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { memo } from 'react';
 import { declaredWeightLabel, formatMetric, formatNumber, kindLabel } from './format';
+import { formatEffectiveWeight } from './capacityFormat';
 import { nodeHeight, NODE_WIDTH } from './layout';
 import TopologyTrafficRates from './TopologyTrafficRates';
 import type { DiagramMode, TopologyIngress, TopologyNode } from './types';
@@ -245,7 +246,7 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
       )}
       {node.routingWeight && (
         <Typography variant="caption" color="text.secondary" display="block">
-          Weight: {declaredWeightLabel(node.routingWeight)} → {node.routingWeight.effective}
+          Weight: {declaredWeightLabel(node.routingWeight)} → {formatEffectiveWeight(node.routingWeight.effective)}
         </Typography>
       )}
       {planned && node.packetProcessingTimeProfile && (

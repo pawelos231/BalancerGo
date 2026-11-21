@@ -37,6 +37,9 @@ import timelineLbCapacitySource from './presets/sources/timeline-lb-capacity.lb?
 import timelineCpuScalingSource from './presets/sources/timeline-cpu-scaling.lb?raw';
 import manualWeightsSource from './presets/weights/manual-weights.lb?raw';
 import timelineManualWeightsSource from './presets/weights/timeline-manual-weights.lb?raw';
+import capacityCpuSource from './presets/weights/capacity-cpu-bottleneck.lb?raw';
+import capacityLinksSource from './presets/weights/capacity-asymmetric-links.lb?raw';
+import capacityTimelineSource from './presets/weights/capacity-sampled-timeline.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -397,5 +400,32 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'Clients arrive every 10 seconds. At 30 seconds swap the eligible backend; at 90 seconds ' +
       'restore default 1 and set 0.25. Existing flows remain on their assigned backend.',
     source: timelineManualWeightsSource,
+  },
+  {
+    id: 'capacity-cpu-bottleneck',
+    category: 'host-cpu',
+    title: 'Capacity estimate: CPU cores',
+    description:
+      '8 clients compare one and four CPU cores with the same packet cost. Nominal capacity ' +
+      'weights differ; round robin still treats positive weights alike.',
+    source: capacityCpuSource,
+  },
+  {
+    id: 'capacity-asymmetric-links',
+    category: 'routing',
+    title: 'Capacity estimate: data and ACK paths',
+    description:
+      '8 clients compare a slow data path with a slow ACK return path and ideal CPU processing. ' +
+      'Delayed ACKs contribute to the nominal estimate, not guaranteed throughput.',
+    source: capacityLinksSource,
+  },
+  {
+    id: 'capacity-sampled-timeline',
+    category: 'timeline',
+    title: 'Capacity estimate: sampled CPU and timeline',
+    description:
+      '12 clients arrive over time. At 60 s grow CPU and add a backend; at 120 s use a fixed CPU ' +
+      'cost and drain another backend. Apply confirms ignored explicit weights 0 and 1.',
+    source: capacityTimelineSource,
   },
 ];

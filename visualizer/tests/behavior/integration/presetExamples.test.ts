@@ -10,7 +10,8 @@ import { parseScenario, validateScenario } from '../../../src/scenarios/validati
 import type { Scenario } from '../../../src/scenarios/types.ts';
 
 function readExample(id: string): Scenario {
-  const folder = ['manual-weights', 'timeline-manual-weights'].includes(id) ? 'weights' : 'scenarios';
+  const folder = id.startsWith('capacity-') ? 'capacity'
+    : ['manual-weights', 'timeline-manual-weights'].includes(id) ? 'weights' : 'scenarios';
   const path = new URL(`../../../../examples/${folder}/${id}.json`, import.meta.url);
   return parseScenario(readFileSync(path, 'utf8'));
 }

@@ -8,7 +8,7 @@ Configured rates are ceilings, not guaranteed throughput.
 
 ## On this page
 
-[Backends](#backends) · [Endpoint links](#endpoint-links) · [Shared LB limits](#shared-lb-limits) · [Queues](#queues) · [CPU](#cpu) · [Random network conditions](#random-network-conditions) · [Initial endpoint classes](#initial-endpoint-classes) · [Outside CPU work](#outside-cpu-work) · [Backend availability](#backend-availability)
+[Backends](#backends) · [Manual weights](#manual-weights) · [Capacity weights](#capacity-weights) · [Endpoint links](#endpoint-links) · [Shared LB limits](#shared-lb-limits) · [Queues](#queues) · [CPU](#cpu) · [Random network conditions](#random-network-conditions) · [Initial endpoint classes](#initial-endpoint-classes) · [Outside CPU work](#outside-cpu-work) · [Backend availability](#backend-availability)
 
 ## Backends
 
@@ -109,6 +109,68 @@ contract is a simulator choice, rather than a copy of that configuration format.
 This manual policy supplies values unchanged; it does not infer capacity from
 CPU or links. `weights capacity` selects a separate resource-based simulator
 heuristic; Apply asks for confirmation before ignoring explicit backend weights.
+
+### Capacity weights
+
+Select `weights capacity` to calculate effective weights from configured backend
+resources. The policy is fixed for the run; complete states prepare new estimates
+when resources or pool membership change. Estimates stay constant between those
+states, including during random outages. Existing TCP mappings stay pinned.
+
+```lb-fragment context=top-level
+weights capacity
+```
+
+Capacity describes a nominal saturated transfer in full data segments per second.
+Its reference payload is the configured TCP MSS; ordinary data packets add 40 wire
+bytes and standalone ACKs use 40 wire bytes. Delayed ACK uses the configured
+segments-per-ACK threshold when enabled, otherwise one ACK per segment.
+
+| Component | Nominal limit in data segments/s |
+| --- | --- |
+| CPU | Nominal cores × 1,000,000,000 / mean processing cost in ns |
+| Data link | Mean backend `from-lb` bit/s / (8 × (MSS + 40)) |
+| ACK link | Mean backend `to-lb` bit/s × segments per ACK / (8 × 40) |
+
+The smallest component is the backend's nominal capacity. Divide it by the largest
+capacity in that complete state to obtain its effective weight. A zero processing
+cost means **no CPU limit**, rather than zero capacity. Shared LB bottlenecks,
+queues, loss, travel time and intermittent availability do not enter this formula.
+Physical availability, administrative drain and observed health remain separate
+eligibility checks.
+
+The capacity panel in planned topology, live topology and Results shows the
+server's component limits, reference settings and mean inputs with their method
+and absolute error. These are model estimates, not measured throughput. Short
+transfers, final partial segments, TCP windows, ACK timers and retransmissions can
+produce a different packet mix. Current round-robin and random algorithms ignore
+positive weight magnitudes; proportional routing needs the future weighted
+round-robin scheduler. Effective zero still blocks new mappings.
+
+For profiles, Go summarizes the sampler's realized whole units after flooring.
+It caches each used profile's mean across the states during validation without
+consuming RNG. Exact families use exact discrete calculations; bounded continuous
+families use quantile integration with a reported error bound and a finite work
+budget. An unresolved estimate rejects the affected field instead of falling back
+to random samples or a distribution's nominal mean. A bandwidth process uses its
+arithmetic mean rate as the nominal approximation.
+
+All manual declarations remain visible and valid, including `weight 0`, but
+capacity replaces their effective values. Apply lists every ignored declaration
+across all states and asks for confirmation. **Back to editing**, Escape and a
+backdrop click preserve the applied JSON and both editable drafts. Applying never
+starts a simulation. An omitted weight or `weight null` means undeclared default
+one and needs no confirmation. To stop new mappings independently of this policy,
+use `admin drain`.
+
+Backend `initial-profile` selection is unsupported with capacity weights in any
+state; choose fixed backend links or a fixed profile instead. Client initial
+profile selection remains supported.
+
+[Open the Scenario library](/) and try **Capacity estimate: CPU cores**,
+**Capacity estimate: data and ACK paths**, or
+**Capacity estimate: sampled CPU and timeline**. Each runs for 180 virtual seconds;
+canonical source and native JSON pairs live under `examples/capacity/`.
 
 ## Endpoint links
 

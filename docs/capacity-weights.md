@@ -1,7 +1,8 @@
 # Capacity weights: model and limits
 
-The public JSON accepts `manual` and `capacity`. The scenario language currently
-accepts `manual`; its `capacity` syntax follows in E6.2.7.
+The public JSON and scenario language both support `manual` and `capacity`.
+Use `fixed.weights.policy` in JSON or `weights capacity` in source. This policy
+selects effective weights; weighted scheduling remains separate future work.
 
 `manual` uses each backend's declared weight, defaulting to 1. The
 `capacity` policy estimates relative capacity from configured backend resources
@@ -60,7 +61,9 @@ nominal formula. Health and drain still filter eligible backends separately.
 ## Profiles without random draws
 
 Summaries describe **realized whole units**, including the sampler's `floor`.
-They are prepared once per used profile before Start and never consume RNG.
+They are prepared before Start and cached by profile name across all complete
+states during each normalization. Unused definitions do not require capacity
+summaries. Preparation never consumes RNG or changes seeded runtime draws.
 
 - Constant: floor the exact declared value.
 - Uniform `[a,b)`: average the integer buckets exactly. Integer bounds give
@@ -102,9 +105,9 @@ instead describe rates redrawn per packet. A packet keeping its start rate acros
 a period boundary is an additional approximation. Duration profiles do not
 weight rates because rate and duration draws are independent in this model.
 
-Backend `initialProfileSelection` with `capacity` must be rejected at that field
-until a model for its correlated directional mixture is implemented. It must
-never fall back silently to unselected default links. Client profile selection
+Backend `initialProfileSelection` with `capacity` is rejected at that field in
+every complete state; its correlated directional mixture is unsupported. It
+never falls back silently to unselected default links. Client profile selection
 is unrelated to estimating backend-relative resources and remains supported.
 
 ## Time and edge cases
@@ -124,10 +127,18 @@ recalculate this baseline; dynamic feedback belongs to the future control plane.
   and explicit one, across normalized settings, live views and exports.
 
 When applying a valid `capacity` document that contains manual declarations,
-the frontend must explain that those declarations are ignored and ask for
-confirmation. Canceling preserves the previously applied JSON and keeps the
-source as a draft. No confirmation is needed when no weight was declared.
-The CLI and backend validate the same declarations without an interactive prompt.
+the frontend lists every ignored backend, state and declared value and asks for
+confirmation. Explicit zero and one both require confirmation. An omitted or
+null weight supplies default one without being a declaration, so it does not.
+Canceling preserves the previously applied JSON, the current JSON draft and
+source edits. Confirming Apply never starts a run. The CLI and backend validate
+the same declarations without an interactive prompt.
+
+Planned topology, live topology and Results use the backend's recorded reference
+MSS, segments per ACK, CPU/data/ACK limits, nominal capacity and input means.
+Each mean retains its method (`fixed`, `exact`, `poisson` or `quantile`) and
+absolute error. A zero-cost CPU is displayed as having no CPU limit. Display
+rounding does not alter the raw JSON or XLSX values.
 
 ## Scope, evidence and validation
 
@@ -153,8 +164,22 @@ The local model assumptions come from:
   bandwidth stays in effect for a virtual period; active transmissions retain
   their captured rate.
 
-Implementation validation must cover equal resources, CPU and each link as the
+## Runnable examples
+
+These source/JSON pairs appear in the Scenario library under the same titles.
+Each runs for 180 virtual seconds and compares nominal estimates, rather than
+promising measured throughput or a routing ratio.
+
+| Library title | Focus | Canonical files |
+| --- | --- | --- |
+| Capacity estimate: CPU cores | Equal packet cost with different core counts | [Source](../examples/capacity/capacity-cpu-bottleneck.lb), [JSON](../examples/capacity/capacity-cpu-bottleneck.json) |
+| Capacity estimate: data and ACK paths | Different limiting directions with delayed ACK | [Source](../examples/capacity/capacity-asymmetric-links.lb), [JSON](../examples/capacity/capacity-asymmetric-links.json) |
+| Capacity estimate: sampled CPU and timeline | Profile means, resource and membership changes, ignored declarations | [Source](../examples/capacity/capacity-sampled-timeline.lb), [JSON](../examples/capacity/capacity-sampled-timeline.json) |
+
+Validation covers equal resources, CPU and each link as the
 bottleneck, CPU bypass, degenerate capacities, bounded skewed profiles, unchanged
 RNG sequences, changes of membership/resources, ignored declarations and canceled
 UI Apply. Actual traffic ratios require a weighted scheduler: current RR/Random
-ignore positive magnitudes, while zero still excludes new assignments.
+ignore positive magnitudes, while effective zero still excludes new assignments.
+Weighted round robin belongs to E6.3; capacity weights alone promise no traffic
+ratio or achieved throughput.
