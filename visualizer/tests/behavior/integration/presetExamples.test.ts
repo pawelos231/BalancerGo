@@ -10,19 +10,27 @@ import { parseScenario, validateScenario } from '../../../src/scenarios/validati
 import type { Scenario } from '../../../src/scenarios/types.ts';
 
 function readExample(id: string): Scenario {
-  const path = new URL(`../../../../examples/scenarios/${id}.json`, import.meta.url);
+  const folder = ['manual-weights', 'timeline-manual-weights'].includes(id) ? 'weights' : 'scenarios';
+  const path = new URL(`../../../../examples/${folder}/${id}.json`, import.meta.url);
   return parseScenario(readFileSync(path, 'utf8'));
 }
 
 test('catalog source text is the canonical editable lb file for every preset', () => {
-  const directory = new URL('../../../src/scenarios/presets/sources/', import.meta.url);
+  const sources = new Map<string, URL>();
+  for (const folder of ['sources', 'weights']) {
+    const directory = new URL(`../../../src/scenarios/presets/${folder}/`, import.meta.url);
+    for (const name of readdirSync(directory).filter(name => name.endsWith('.lb'))) {
+      assert.equal(sources.has(name), false, `duplicate source ${name}`);
+      sources.set(name, new URL(name, directory));
+    }
+  }
   assert.deepEqual(
-    readdirSync(directory).filter(name => name.endsWith('.lb')).sort(),
+    [...sources.keys()].sort(),
     scenarioPresets.map(preset => `${preset.id}.lb`).sort(),
   );
 
   for (const preset of scenarioPresets) {
-    const originalSource = readFileSync(new URL(`${preset.id}.lb`, directory), 'utf8');
+    const originalSource = readFileSync(sources.get(`${preset.id}.lb`)!, 'utf8');
     assert.equal(preset.source, originalSource, preset.id);
     assert.equal(serializeLanguageSource(preset.source), originalSource, preset.id);
     assert.match(preset.source, /^language 1$/m, preset.id);

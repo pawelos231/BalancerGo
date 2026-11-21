@@ -35,6 +35,8 @@ import referenceFarSlowAckLongSource from './presets/sources/reference-far-slow-
 import timelineArrivalBurstSource from './presets/sources/timeline-arrival-burst.lb?raw';
 import timelineLbCapacitySource from './presets/sources/timeline-lb-capacity.lb?raw';
 import timelineCpuScalingSource from './presets/sources/timeline-cpu-scaling.lb?raw';
+import manualWeightsSource from './presets/weights/manual-weights.lb?raw';
+import timelineManualWeightsSource from './presets/weights/timeline-manual-weights.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -377,5 +379,23 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       "µs/packet at 30 s, then four cores at the same cost at 90 s. CPU waiting capacity stays " +
       "at 128.",
     source: timelineCpuScalingSource,
+  },
+  {
+    id: 'manual-weights',
+    category: 'routing',
+    title: 'Manual weights: default, explicit and zero',
+    description:
+      '8 clients compare default 1, explicit 1, 0.25 and zero. Round robin ignores positive ' +
+      'magnitudes; the zero-weight backend receives no new mappings.',
+    source: manualWeightsSource,
+  },
+  {
+    id: 'timeline-manual-weights',
+    category: 'timeline',
+    title: 'Timeline: change manual backend weights',
+    description:
+      'Clients arrive every 10 seconds. At 30 seconds swap the eligible backend; at 90 seconds ' +
+      'restore default 1 and set 0.25. Existing flows remain on their assigned backend.',
+    source: timelineManualWeightsSource,
   },
 ];

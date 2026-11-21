@@ -54,6 +54,13 @@ See [timeline changes](/docs/language/timeline) and
 out selects the same policy. A backend's `weight` is a unitless fraction, not a
 percentage; values do not need to sum to one.
 
+| Declaration | Declared value | Used by manual policy |
+| --- | --- | --- |
+| Omit `weight`, or write `weight null` | Default `1` | `1` |
+| `weight 1` | Explicit `1` | `1` |
+| `weight 0.25` | Explicit `0.25` | `0.25` |
+| `weight 0` | Explicit `0` | Excluded from new mappings |
+
 ```lb
 run 30s
 weights manual
@@ -78,6 +85,29 @@ Zero excludes a backend from **new** mappings; existing connections stay pinned.
 may change in `at` blocks or be assigned to added backends. The current round-robin
 and random selectors ignore positive weight magnitudes: `0.5` does not yet promise
 half as much traffic. Proportional selection comes with the weighted algorithms.
+
+Planned topology, live topology and Results show both the **declared** and
+**effective** value. A default is labeled `1 (default)`, so it remains different
+from an explicit `weight 1`. JSON and XLSX exports retain this distinction.
+
+The native JSON fields are `fixed.weights.policy` and each state's
+`resources.backends[index].weight`. Set `fixed.weights` to
+`{"policy":"manual"}`; one backend object can include `"weight": 0.25`.
+These are field fragments, not complete scenarios.
+
+JSON states are complete: omitting a backend's weight in a later JSON state
+resolves it to default `1`. Language `at` blocks carry unchanged settings
+forward; use `set backend api-0 weight null` when you want to reset that setting.
+
+Try the library presets **Manual weights: default, explicit and zero** and
+**Timeline: change manual backend weights**. Their source and runnable JSON
+files live under `examples/weights/`; each runs for 180 virtual seconds.
+
+[Keepalived's IPVS configuration](https://www.keepalived.org/documentation/keepalived-conf/)
+also accepts weights for individual backends, using integer values. Our `[0,1]`
+contract is a simulator choice, rather than a copy of that configuration format.
+This manual policy supplies values unchanged; it does not infer capacity from
+CPU or links. The planned capacity policy will be a separate simulator heuristic.
 
 ## Endpoint links
 

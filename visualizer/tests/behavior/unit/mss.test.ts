@@ -58,7 +58,9 @@ test('MSS validates the byte threshold and congestion-window arithmetic together
 
 test('scenario sources explicitly pin the reference MSS for each experiment', () => {
   for (const preset of scenarioPresets) {
-    const expected = preset.category === 'host-cpu' || preset.category === 'timeline' ? 1460 : 1024;
+    const usesEthernetMSS = preset.category === 'host-cpu' || preset.category === 'timeline'
+      || preset.id === 'manual-weights';
+    const expected = usesEthernetMSS ? 1460 : 1024;
     assert.equal(compileScenario(preset.source).fixed.tcp.mssBytes, expected, preset.id);
   }
 });

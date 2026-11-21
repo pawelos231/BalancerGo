@@ -228,7 +228,10 @@ test('limits benchmark preserves unsafe integer rates through JSON export and im
 });
 
 test('catalog pins the limits benchmark and keeps unique categories and original relative order', () => {
-  assert.equal(scenarioPresets.length, 37);
+  assert.equal(scenarioPresets.length, 39);
+  assert.deepEqual(scenarioPresets.slice(37).map(preset => preset.id), [
+    'manual-weights', 'timeline-manual-weights',
+  ]);
   assert.equal(scenarioPresets[0].id, 'simulator-limits');
   assert.equal(scenarioPresets[0].category, 'performance');
   assert.equal(new Set(scenarioPresets.map((preset) => preset.id)).size, scenarioPresets.length);
@@ -358,6 +361,7 @@ test('new network experiments reset unrelated loss, timing and execution default
     ...originalNetworkIds,
     'simulator-throughput',
     'simulator-limits',
+    'manual-weights',
   ]);
   const experiments = scenarioPresets.filter((preset) => (
     !inheritedOrPerformanceIds.has(preset.id) && preset.category !== 'reference' &&

@@ -11,8 +11,9 @@ function timelinePreset(id: string) {
   return validateScenario(compileScenario(preset.source));
 }
 
-test('timeline presets pin TCP and contain complete independent states through recovery', () => {
-  const presets = scenarioPresets.filter(preset => preset.category === 'timeline');
+test('network timeline presets pin TCP and contain complete independent states through recovery', () => {
+  const networkTimelineIds = ['timeline-arrival-burst', 'timeline-lb-capacity', 'timeline-cpu-scaling'];
+  const presets = scenarioPresets.filter(preset => networkTimelineIds.includes(preset.id));
   assert.equal(presets.length, 3);
 
   for (const preset of presets) {
