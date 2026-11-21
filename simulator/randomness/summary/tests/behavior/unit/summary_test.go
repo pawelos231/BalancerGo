@@ -10,6 +10,7 @@ import (
 	"load-balancer/randomness/internal/testutil"
 	"load-balancer/randomness/poisson"
 	"load-balancer/randomness/profile"
+	"load-balancer/randomness/samplers"
 	"load-balancer/randomness/summary"
 )
 
@@ -77,7 +78,7 @@ func TestPoissonConditionalMeans(t *testing.T) {
 			}
 			expected, _ := new(big.Rat).SetString(example.expected)
 			checkBound(t, result, expected)
-			checkBound(t, result, poissonGridMean(t, definition))
+			checkBound(t, result, integerGridMean(t, definition))
 		})
 	}
 }
@@ -117,7 +118,6 @@ func TestInvalidAndUnavailableProfiles(t *testing.T) {
 		{"zero weights", profile.Profile{Kind: profile.KindDiscreteWeighted, Unit: profile.UnitNumber, Entries: []profile.WeightedEntry{{Value: "1", Weight: "0"}}}, "profile.entries"},
 		{"empty observations", profile.Profile{Kind: profile.KindEmpirical, Unit: profile.UnitNumber, Observations: []string{}}, "profile.observations"},
 		{"wrong Bernoulli unit", profile.Profile{Kind: profile.KindBernoulli, Unit: profile.UnitBytes, Probability: &one}, "profile.unit"},
-		{"continuous not installed", testutil.Profile(t, `{"kind":"exponential","unit":"number","min":"0","max":"3","mean":"1"}`), "profile.kind"},
 		{"Poisson support too wide", testutil.Profile(t, `{"kind":"poisson","unit":"number","min":"0","max":"65537","mean":"1"}`), "profile.max"},
 	}
 
@@ -147,9 +147,9 @@ func checkBound(t *testing.T, result summary.Result, expected *big.Rat) {
 }
 
 // Count the actual midpoint cells by searching Sample, independently of its CDF.
-func poissonGridMean(t *testing.T, definition profile.Profile) *big.Rat {
+func integerGridMean(t *testing.T, definition profile.Profile) *big.Rat {
 	t.Helper()
-	sampler, err := poisson.NewInteger(definition)
+	sampler, err := samplers.NewInteger(definition)
 	if err != nil {
 		t.Fatal(err)
 	}

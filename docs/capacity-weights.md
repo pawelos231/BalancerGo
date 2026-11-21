@@ -84,6 +84,12 @@ realized outcomes, rather than a new approximation of its unbounded parent law.
 Include its finite probability-grid allowance too: these continuous samplers use
 `2^52` midpoint cells, for which the realized support width divided by `2^52`
 is a safe monotone-quantile error bound relative to the continuous integral.
+The integral extends the quantile constantly beyond its first and last reachable
+midpoints, so unreachable extreme tails do not inflate that support width.
+Conditional endpoint probabilities are widened for floating interpolation, and
+the error includes an allowance for its rounding jitter. The bound uses the
+existing numerical inverses as monotone maps; it does not certify library CDF
+accuracy against a separate ideal distribution.
 
 Limit preparation to **131,072 quantile evaluations** per continuous summary.
 Reject a profile with a field-specific error if the precision cannot be resolved.

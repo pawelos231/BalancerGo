@@ -14,6 +14,12 @@ import (
 
 const probabilityTolerance = 1e-7
 
+const (
+	firstFraction = 1.0 / (1 << 53)
+	lastFraction  = 1 - firstFraction
+	floatEpsilon  = 1.0 / (1 << 52)
+)
+
 // Bounds holds the first allowed float and the first excluded float.
 type Bounds struct{ Lower, Upper float64 }
 
@@ -108,6 +114,17 @@ func (sampler *quantileSampler) Sample(rng source.RNG) float64 {
 		return sampler.bounds.Lower
 	}
 	return sampler.bounds.Round(sampler.inverse(Fraction(rng)))
+}
+
+func (sampler *quantileSampler) Quantile(u float64) float64 {
+	if sampler.bounds.Singleton() {
+		return sampler.bounds.Lower
+	}
+	return sampler.bounds.Round(sampler.inverse(u))
+}
+
+func (sampler *quantileSampler) QuantileBounds() (lower, upper, probabilityError float64) {
+	return sampler.Quantile(firstFraction), sampler.Quantile(lastFraction), 0
 }
 
 // NewQuantile prepares a monotone, closed-form conditional inverse. Endpoint
@@ -221,6 +238,46 @@ func (sampler *conditionalSampler) Sample(rng source.RNG) float64 {
 		return value
 	}
 	return sampler.bisect(target)
+}
+
+func (sampler *conditionalSampler) Quantile(u float64) float64 {
+	if sampler.bounds.Singleton() {
+		return sampler.bounds.Lower
+	}
+	return sampler.atProbability(sampler.probability(u))
+}
+
+func (sampler *conditionalSampler) atProbability(target float64) float64 {
+	value := sampler.inverse(target)
+	if finite(value) && value >= sampler.bounds.Lower && value < sampler.bounds.Upper {
+		return value
+	}
+	return sampler.bisect(target)
+}
+
+func (sampler *conditionalSampler) QuantileBounds() (lower, upper, probabilityError float64) {
+	if sampler.bounds.Singleton() {
+		return sampler.bounds.Lower, sampler.bounds.Lower, 0
+	}
+
+	// The existing interpolation may wobble by a rounding step. Widen the
+	// endpoint probabilities before inversion, and account for that wobble.
+	slack := 8 * math.Max(floatEpsilon*math.Max(sampler.start, sampler.end), math.SmallestNonzeroFloat64)
+	first, last := sampler.probability(firstFraction), sampler.probability(lastFraction)
+	firstSlack := 8 * math.Max(floatEpsilon*first, math.SmallestNonzeroFloat64)
+	lastSlack := 8 * math.Max(floatEpsilon*last, math.SmallestNonzeroFloat64)
+	if sampler.useSurvival {
+		first = math.Nextafter(first+firstSlack, math.Inf(1))
+		last = math.Nextafter(last-lastSlack, math.Inf(-1))
+	} else {
+		first = math.Nextafter(first-firstSlack, math.Inf(-1))
+		last = math.Nextafter(last+lastSlack, math.Inf(1))
+	}
+	first = math.Max(math.SmallestNonzeroFloat64, math.Min(math.Nextafter(1, 0), first))
+	last = math.Max(math.SmallestNonzeroFloat64, math.Min(math.Nextafter(1, 0), last))
+	lower, upper = sampler.atProbability(first), sampler.atProbability(last)
+	probabilityError = 2 * slack / math.Abs(sampler.end-sampler.start)
+	return lower, upper, math.Nextafter(probabilityError, math.Inf(1))
 }
 
 func (sampler *conditionalSampler) bisect(target float64) float64 {

@@ -13,8 +13,9 @@ import (
 type Method string
 
 const (
-	MethodExact   Method = "exact"
-	MethodPoisson Method = "poisson"
+	MethodExact    Method = "exact"
+	MethodPoisson  Method = "poisson"
+	MethodQuantile Method = "quantile"
 )
 
 // Result bounds the difference between Mean and the sampler's expected outcome.
@@ -69,7 +70,7 @@ func Integer(definition profile.Profile) (Result, error) {
 		return Result{Mean: mean, AbsoluteError: absoluteError, Method: MethodPoisson}, nil
 
 	default:
-		return Result{}, fmt.Errorf("profile.kind: whole-unit summary is unavailable for %q", definition.Kind)
+		return continuous(definition)
 	}
 
 	value, absoluteError := numeric.RationalFloat(mean)
