@@ -8,6 +8,8 @@ import type { TopologyDefinition } from '../telemetry/types';
 import { isExperimentContext } from '../experiment.ts';
 import { validateScenario } from './validation.ts';
 import { readTelemetryJSON } from '../telemetry/exact.ts';
+import { capacityError } from './capacity.ts';
+import { parseTopologyDefinition } from '../telemetry/lifecycleParse.ts';
 
 // Keep API failures readable while retaining the status for expected cases such as 404.
 export class ScenarioApiError extends Error {
@@ -62,7 +64,9 @@ export class ScenarioApi {
     const summaryKeys = ['totalClients', 'backendCount', 'clientGroupCount'];
     const validSummary = isRecord(summary) && summaryKeys.every((key) => isExactInteger(summary[key]));
     if (!isRecord(result) || !isScenario(result.scenario) || !validSummary) throw invalidResponse();
-    if (result.resolved !== undefined && !isResolvedScenario(result.resolved)) throw invalidResponse();
+    if (result.resolved !== undefined && !isResolvedScenario(result.resolved, result.scenario)) throw invalidResponse();
+    if (result.warnings !== undefined && (!Array.isArray(result.warnings)
+      || !result.warnings.every(isValidationWarning))) throw invalidResponse();
     return result as unknown as ValidatedScenario;
   }
 
@@ -97,7 +101,7 @@ export class ScenarioApi {
       && typeof result.revision === 'string' && /^[1-9]\d*$/.test(result.revision)
       && Array.isArray(result.nodes) && Array.isArray(result.links) && Array.isArray(result.servers);
     if (!valid) throw invalidResponse();
-    return result as unknown as TopologyDefinition;
+    return parseTopologyDefinition(result);
   }
 
   private async request<T>(
@@ -171,15 +175,38 @@ function isScenario(value: unknown): value is Scenario {
   try { validateScenario(value); return true; } catch { return false; }
 }
 
-function isResolvedScenario(value: unknown): boolean {
+function isResolvedScenario(value: unknown, scenario: Scenario): boolean {
+  const policy = scenario.fixed.weights?.policy ?? 'manual';
   return isRecord(value) && !('version' in value) && String(value.scenarioVersion) === '2'
     && isRecord(value.fixed) && isRecord(value.fixed.execution)
+    && (value.fixed.weights === undefined ? policy === 'manual' : (isRecord(value.fixed.weights)
+      && value.fixed.weights.policy === policy))
     && isRecord(value.fixed.networkDefaults) && isRecord(value.fixed.defaultStream)
     && Array.isArray(value.states) && value.states.every(state => isRecord(state)
       && isExactInteger(state.atNanoseconds) && isRecord(state.loadBalancer)
-      && Array.isArray(state.backends) && Array.isArray(state.clientGroups)
+      && Array.isArray(state.backends) && state.backends.every(backend => isResolvedBackend(backend, policy))
+      && Array.isArray(state.clientGroups)
       && isExactInteger(state.totalClients))
     && isExactInteger(value.totalClients);
+}
+
+function isResolvedBackend(value: unknown, policy: string): boolean {
+  return isRecord(value) && typeof value.id === 'string' && value.id.length > 0
+    && isWeight(value.weight) && typeof value.weightDeclared === 'boolean'
+    && (value.effectiveWeight === undefined ? policy === 'manual' : isWeight(value.effectiveWeight))
+    && (value.capacity === undefined || capacityError(value.capacity, 'capacity') === null);
+}
+
+function isValidationWarning(value: unknown): boolean {
+  return isRecord(value) && value.code === 'manual_weight_ignored'
+    && typeof value.backendId === 'string' && value.backendId.length > 0
+    && typeof value.stateAtNanoseconds === 'string' && /^(0|[1-9]\d*)$/.test(value.stateAtNanoseconds)
+    && typeof value.path === 'string' && value.path.length > 0
+    && isWeight(value.declaredWeight);
+}
+
+function isWeight(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
 function isExactInteger(value: unknown): boolean {

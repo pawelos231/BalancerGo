@@ -87,7 +87,9 @@ type NormalizedBackend struct {
 
 	Weight float64 `json:"weight"`
 	// WeightDeclared distinguishes an explicit 1 from the same default value.
-	WeightDeclared bool `json:"weightDeclared"`
+	WeightDeclared  bool                 `json:"weightDeclared"`
+	EffectiveWeight float64              `json:"effectiveWeight"`
+	Capacity        *CapacityExplanation `json:"capacity,omitempty"`
 }
 
 // NormalizedHostConfig holds concrete CPU limits after omitted fields are resolved.

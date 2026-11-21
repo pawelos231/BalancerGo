@@ -1,10 +1,9 @@
 # Capacity weights: model and limits
 
-**E6.2.1 status: specification only.** The public JSON and scenario language
-currently accept only `manual`. The `capacity` policy will become available with
-its working implementation in E6.2.5; its language syntax follows in E6.2.7.
+The public JSON accepts `manual` and `capacity`. The scenario language currently
+accepts `manual`; its `capacity` syntax follows in E6.2.7.
 
-`manual` uses each backend's declared weight, defaulting to 1. The planned
+`manual` uses each backend's declared weight, defaulting to 1. The
 `capacity` policy estimates relative capacity from configured backend resources
 and replaces every manual weight, including an explicit zero. The declarations
 remain available for inspection and still undergo normal validation.

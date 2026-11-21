@@ -64,7 +64,7 @@ func TestManualWeightDocumentKeepsDeclarations(t *testing.T) {
 
 // Only omission/null selects the default policy; unsupported or misspelled policies fail.
 func TestManualWeightPolicyValidation(t *testing.T) {
-	for _, policy := range []string{"", "capacity", "Manual", "unknown"} {
+	for _, policy := range []string{"", "Manual", "unknown"} {
 		t.Run(policy, func(t *testing.T) {
 			input := exampleScenario()
 			input.Fixed.Weights = &scenario.WeightConfig{Policy: policy}

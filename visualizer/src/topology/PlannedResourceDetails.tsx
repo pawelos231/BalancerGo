@@ -32,7 +32,8 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
           <Fact label="Physical availability" value={backend.physicalAvailable ? 'Available' : 'Unavailable'} />
           <Fact label="Administrative state" value={backend.administrativeState} />
           <Fact label="Declared routing weight" value={declaredWeightLabel(backend.routingWeight)} />
-          <Fact label="Effective routing weight" value={String(backend.routingWeight.effective)} />
+          <Fact label="Effective routing weight" value={backend.routingWeight.effective === undefined
+            ? 'Unavailable until server validation' : String(backend.routingWeight.effective)} />
           {backend.availability && <Fact label="Availability process" value={
             `Up ${durationSetting(backend.availability.upForNanoseconds, backend.availability.upForProfile)} · `
             + `down ${durationSetting(backend.availability.downForNanoseconds, backend.availability.downForProfile)}`

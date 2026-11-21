@@ -50,6 +50,16 @@ func (plan *Compiled) Fixed() NormalizedFixedConfig {
 	return plan.scenario.Fixed
 }
 
+// Normalized returns an independent view of every checked full state.
+func (plan *Compiled) Normalized() Normalized {
+	result := plan.scenario
+	result.States = make([]NormalizedState, len(plan.scenario.States))
+	for index, state := range plan.scenario.States {
+		result.States[index] = cloneState(state)
+	}
+	return result
+}
+
 // TotalClients returns reserved client slots across the entire run, not active clients.
 func (plan *Compiled) TotalClients() int {
 	return plan.scenario.TotalClients
@@ -86,9 +96,17 @@ func (plan *Compiled) Transitions() []Transition {
 
 // cloneState copies collection storage, including the individual client overrides.
 func cloneState(state NormalizedState) NormalizedState {
-	state.Backends = slices.Clone(state.Backends)
+	state.Backends = cloneBackends(state.Backends)
 	state.ClientGroups = cloneGroups(state.ClientGroups)
 	return state
+}
+
+func cloneBackends(backends []NormalizedBackendState) []NormalizedBackendState {
+	result := slices.Clone(backends)
+	for index := range result {
+		result[index].Capacity = CloneCapacity(result[index].Capacity)
+	}
+	return result
 }
 
 // cloneGroups keeps the compact group representation while detaching nested overrides.
@@ -107,8 +125,12 @@ func cloneTransition(transition Transition) Transition {
 		transition.LoadBalancer = &update
 	}
 
-	transition.Backends.Added = slices.Clone(transition.Backends.Added)
+	transition.Backends.Added = cloneBackends(transition.Backends.Added)
 	transition.Backends.Updated = slices.Clone(transition.Backends.Updated)
+	for index := range transition.Backends.Updated {
+		config := &transition.Backends.Updated[index].Config
+		config.Capacity = CloneCapacity(config.Capacity)
+	}
 	transition.Backends.Removed = slices.Clone(transition.Backends.Removed)
 
 	transition.ClientGroups.Added = cloneGroups(transition.ClientGroups.Added)

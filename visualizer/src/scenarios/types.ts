@@ -1,5 +1,6 @@
 import type { ExperimentContext } from '../experiment';
 import type { RandomProfile } from './randomness';
+import type { BackendCapacity } from './capacity';
 
 // Large integers stay as decimal strings so JSON round trips preserve every digit.
 export type ExactInteger = number | string;
@@ -137,9 +138,9 @@ export interface ScenarioExecution {
   maxEvents: ExactInteger;
 }
 
-// Manual weights come from each backend; an omitted backend weight means one.
+// Manual uses backend declarations; capacity uses authoritative resolved resources.
 export interface ScenarioWeightConfig {
-  policy: 'manual';
+  policy: 'manual' | 'capacity';
 }
 
 // Go pointer fields accept omission or null; explicit zero remains an override.
@@ -259,6 +260,30 @@ export interface ValidatedScenario {
   scenario: Scenario;
   summary: ScenarioSummary;
   resolved?: ResolvedScenario;
+  warnings?: ScenarioValidationWarning[];
+}
+
+export interface ScenarioValidationWarning {
+  code: 'manual_weight_ignored';
+  backendId: string;
+  stateAtNanoseconds: string;
+  path: string;
+  declaredWeight: number;
+}
+
+// The applied native document and its server projection travel together.
+export interface ScenarioPreview {
+  scenario: Scenario;
+  resolved?: ResolvedScenario;
+}
+
+export interface ResolvedBackend {
+  id: string;
+  weight: number;
+  weightDeclared: boolean;
+  // Older manual validation responses did not expose an effective weight.
+  effectiveWeight?: number;
+  capacity?: BackendCapacity;
 }
 
 // Read-only settings after the backend applies profiles and endpoint overrides.
@@ -269,14 +294,14 @@ export interface ResolvedScenario {
     execution: ScenarioExecution;
     tcp: Record<string, unknown>;
     loadBalancer: { id: string };
-    weights: ScenarioWeightConfig;
+    weights?: ScenarioWeightConfig;
     networkDefaults: ScenarioLinkConfig;
     defaultStream: ScenarioStream;
   };
   states: {
     atNanoseconds: ExactInteger;
     loadBalancer: Record<string, unknown>;
-    backends: unknown[];
+    backends: ResolvedBackend[];
     clientGroups: unknown[];
     totalClients: ExactInteger;
   }[];

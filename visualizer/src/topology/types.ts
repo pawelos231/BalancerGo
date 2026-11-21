@@ -1,4 +1,5 @@
 import type { ScenarioBandwidthProcess, ScenarioLossProcess, ScenarioDuplication } from '../scenarios/types';
+import type { BackendCapacity } from '../scenarios/capacity';
 
 // Snapshot DTOs describe the physical graph; grouping adds explicit view metadata.
 export interface TopologyMetric {
@@ -13,6 +14,7 @@ export interface RoutingWeight {
   declared: number;
   explicit: boolean;
   effective: number;
+  capacity?: BackendCapacity;
 }
 
 export interface TopologyNode {

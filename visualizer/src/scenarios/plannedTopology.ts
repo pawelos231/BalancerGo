@@ -8,6 +8,9 @@ import type {
   ScenarioStream,
   ScenarioHostAvailability,
   ScenarioBackendAvailability,
+  ScenarioBackendState,
+  ResolvedBackend,
+  ResolvedScenario,
 } from './types.ts';
 import { applyStreamPatch, resolveNetwork } from './settings.ts';
 import type { RoutingWeight } from '../topology/types.ts';
@@ -49,7 +52,7 @@ export interface PlannedBackend {
   physicalAvailable: boolean;
   administrativeState: 'active' | 'drain';
   availability?: ScenarioBackendAvailability | null;
-  routingWeight: RoutingWeight;
+  routingWeight: Omit<RoutingWeight, 'effective'> & { effective?: number };
 }
 
 // Configuration only: no clients, connections, packets or measurements are simulated.
@@ -89,7 +92,11 @@ export function plannedStateTimes(scenario: Pick<Scenario, 'states'>): string[] 
 
 // The caller supplies a fully validated document; every selected state is complete.
 // Work scales with declared groups and overrides, never with their client budgets.
-export function projectPlannedTopology(scenario: Scenario, atNanoseconds: bigint): PlannedTopology {
+export function projectPlannedTopology(
+  scenario: Scenario,
+  atNanoseconds: bigint,
+  resolved?: ResolvedScenario,
+): PlannedTopology {
   const duration = BigInt(scenario.fixed.execution.durationNanoseconds);
   if (atNanoseconds < 0n || atNanoseconds > duration) {
     throw new Error(`Virtual time must be between 0 and ${formatVirtualSeconds(duration)} seconds.`);
@@ -110,6 +117,10 @@ export function projectPlannedTopology(scenario: Scenario, atNanoseconds: bigint
     fromLoadBalancer: fixed.network.defaults,
   };
   const loadBalancer = state.resources.loadBalancer;
+  const policy = fixed.weights?.policy ?? 'manual';
+  const resolvedState = (resolved?.fixed.weights?.policy ?? 'manual') === policy
+    ? resolved?.states.find(entry => String(entry.atNanoseconds) === selectedAt) : undefined;
+  const resolvedBackends = new Map(resolvedState?.backends.map(backend => [backend.id, backend]));
 
   return {
     atNanoseconds: atNanoseconds.toString(),
@@ -118,7 +129,7 @@ export function projectPlannedTopology(scenario: Scenario, atNanoseconds: bigint
     loadBalancer: {
       id: fixed.loadBalancer.id,
       algorithm: loadBalancer.algorithm,
-      weightPolicy: fixed.weights?.policy ?? 'manual',
+      weightPolicy: policy,
       host: resolveHost(loadBalancer.host),
       ingress: { ...loadBalancer.ingress },
       forwardingBitsPerSecond: loadBalancer.forwardingBitsPerSecond,
@@ -133,11 +144,7 @@ export function projectPlannedTopology(scenario: Scenario, atNanoseconds: bigint
       host: resolveHost(backend.host),
       physicalAvailable: backend.physicalAvailable ?? true,
       administrativeState: backend.administrativeState ?? 'active',
-      routingWeight: {
-        declared: backend.weight ?? 1,
-        explicit: backend.weight != null,
-        effective: backend.weight ?? 1,
-      },
+      routingWeight: plannedRoutingWeight(backend, policy, resolvedBackends.get(backend.id)),
       ...(backend.availability ? { availability: { ...backend.availability } } : {}),
     })),
     clientGroups: state.workload.clientGroups.map(group => {
@@ -161,6 +168,19 @@ export function projectPlannedTopology(scenario: Scenario, atNanoseconds: bigint
         })),
       };
     }),
+  };
+}
+
+function plannedRoutingWeight(
+  backend: ScenarioBackendState,
+  policy: string,
+  resolved: ResolvedBackend | undefined,
+): PlannedBackend['routingWeight'] {
+  return {
+    declared: backend.weight ?? 1,
+    explicit: backend.weight != null,
+    effective: resolved?.effectiveWeight ?? (policy === 'manual' ? backend.weight ?? 1 : undefined),
+    ...(resolved?.capacity ? { capacity: resolved.capacity } : {}),
   };
 }
 

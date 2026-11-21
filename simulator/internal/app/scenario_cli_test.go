@@ -81,6 +81,26 @@ func TestScenarioCLI(t *testing.T) {
 		}
 	})
 
+	t.Run("capacity warnings are structured JSON", func(t *testing.T) {
+		input := testsupport.CLIScenario()
+		input.Fixed.Weights = &scenario.WeightConfig{Policy: "capacity"}
+		input.States["0"].Resources.Backends[0].Weight = testsupport.Pointer(0.0)
+		next := input.States["0"]
+		next.Resources.Backends = append([]scenario.BackendStateConfig(nil), next.Resources.Backends...)
+		next.Resources.Backends[1].Weight = testsupport.Pointer(1.0)
+		input.States["1"] = next
+		output := testsupport.ExecuteCLI(t, executable, "-scenario", testsupport.WriteCLIInput(t, input))
+		report := testsupport.DecodeCLIReport(t, output, "finished")
+		if len(report.Warnings) != 3 || report.Warnings[0].Code != "manual_weight_ignored" || report.Warnings[0].DeclaredWeight != 0 || report.Warnings[2].DeclaredWeight != 1 {
+			t.Fatalf("CLI warning details were lost: %+v", report.Warnings)
+		}
+		weight := report.Result.State.Servers[0].Server.RoutingWeight
+		if report.Result.State.WeightPolicy != "capacity" || weight == nil || weight.Declared != 0 || !weight.Explicit || weight.Effective <= 0 || weight.Capacity == nil {
+			t.Fatal("CLI lost computed capacity or the ignored declaration")
+		}
+		testsupport.AssertCLIManifest(t, report.Manifest, input, false)
+	})
+
 	t.Run("small receive buffer survives the scenario and report", func(t *testing.T) {
 		input := testsupport.CLIScenario()
 		capacity := 64

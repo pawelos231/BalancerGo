@@ -8,6 +8,7 @@ import (
 
 	"load-balancer/algorithms"
 	"load-balancer/randomness/source"
+	"load-balancer/randomness/summary"
 )
 
 // Normalize checks the whole timeline before returning any usable configuration.
@@ -39,6 +40,7 @@ func normalize(input Scenario) (Normalized, map[string]source.IntegerSampler, er
 	}
 	identities := timelineIdentities{entities: make(map[string]*timelineIdentity)}
 	preparedSamplers := make(map[string]source.IntegerSampler)
+	preparedMeans := make(map[string]summary.Result)
 
 	if err := validateStreamRandomBindings(
 		fixed.DefaultStream, input.Fixed.RandomProfiles, preparedSamplers, "fixed.workload.defaults",
@@ -64,6 +66,9 @@ func normalize(input Scenario) (Normalized, map[string]source.IntegerSampler, er
 		if err != nil {
 			return Normalized{}, nil, err
 		}
+		if err := resolveCapacityWeights(&state, fixed, input.Fixed.RandomProfiles, preparedMeans); err != nil {
+			return Normalized{}, nil, err
+		}
 		result.States = append(result.States, state)
 	}
 
@@ -76,8 +81,8 @@ func normalizeFixed(input FixedConfig) (NormalizedFixedConfig, map[string]LinkPa
 	weights := WeightConfig{Policy: "manual"}
 	if input.Weights != nil {
 		weights = *input.Weights
-		if weights.Policy != "manual" {
-			return NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.weights.policy: must be manual")
+		if weights.Policy != "manual" && weights.Policy != "capacity" {
+			return NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.weights.policy: must be manual or capacity")
 		}
 	}
 
@@ -184,6 +189,9 @@ func normalizeState(
 	// Empty backend lists are legal, for example during a complete outage.
 	for index, backend := range input.Resources.Backends {
 		backendPath := fmt.Sprintf("%s.resources.backends[%d]", path, index)
+		if fixed.Weights != nil && fixed.Weights.Policy == "capacity" && backend.Network.InitialProfileSelection != nil {
+			return NormalizedState{}, fmt.Errorf("%s.network.initialProfileSelection: is not supported with capacity weights", backendPath)
+		}
 		if err := registerID(usedIDs, backend.ID, backendPath+".id"); err != nil {
 			return NormalizedState{}, err
 		}
@@ -278,14 +286,15 @@ func normalizeBackendState(
 
 	result := NormalizedBackendState{
 		NormalizedBackend: NormalizedBackend{
-			ID:             input.ID,
-			Name:           input.Name,
-			Address:        input.Address,
-			Port:           input.Port,
-			Network:        network,
-			Host:           host,
-			Weight:         weight.Value(),
-			WeightDeclared: weight.IsExplicit(),
+			ID:              input.ID,
+			Name:            input.Name,
+			Address:         input.Address,
+			Port:            input.Port,
+			Network:         network,
+			Host:            host,
+			Weight:          weight.Value(),
+			WeightDeclared:  weight.IsExplicit(),
+			EffectiveWeight: weight.Value(),
 		},
 		PhysicalAvailable:   true,
 		AdministrativeState: BackendAdminActive,

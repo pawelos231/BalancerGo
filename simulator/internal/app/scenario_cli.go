@@ -105,6 +105,7 @@ func executeScenario(
 	report := contract.ExperimentReport{
 		ReportVersion: contract.CurrentReportVersion,
 		Status:        "finished",
+		Warnings:      presentation.ScenarioWarnings(plan.Warnings()),
 		Manifest:      execution.Manifest(document, traced),
 		Result:        presentation.BuildResult(world, elapsed),
 	}

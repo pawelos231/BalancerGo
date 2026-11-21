@@ -1,5 +1,6 @@
 import { freezeTree } from './immutable.ts';
 import { COLLECTION_VERSION, RUN_RESULT_VERSION, type RunResult } from './types.ts';
+import { capacityError } from '../scenarios/capacity.ts';
 
 export const RESULT_RECORD_BYTE_LIMIT = 64 * 1024 * 1024;
 export type ResultValidationCode = 'invalid' | 'unsupported-version' | 'too-large';
@@ -245,7 +246,7 @@ function scenario(value: unknown, path: string): void {
   id(object(fixed.loadBalancer, `${path}.fixed.loadBalancer`).id, `${path}.fixed.loadBalancer.id`);
   if (fixed.weights != null) {
     const weights = object(fixed.weights, `${path}.fixed.weights`);
-    oneOf(weights.policy, `${path}.fixed.weights.policy`, ['manual']);
+    oneOf(weights.policy, `${path}.fixed.weights.policy`, ['manual', 'capacity']);
   }
   // Admission already validated scenario policy. The archive needs its containers,
   // not a second TCP model validator (which would reject exact float strings).
@@ -434,7 +435,7 @@ function definition(value: unknown, path: string, runId: unknown): void {
     const node = object(value, where);
     fields(node, ['id', 'kind', 'label'], text, where);
     for (const key of ['resourceId', 'groupId', 'description', 'address', 'packetProcessingTimeProfile']) optional(node[key], `${where}.${key}`, text);
-    optional(node.weightPolicy, `${where}.weightPolicy`, text);
+    optional(node.weightPolicy, `${where}.weightPolicy`, (value, path) => oneOf(value, path, ['manual', 'capacity']));
     optional(node.routingWeight, `${where}.routingWeight`, routingWeight);
     list(node.metrics, `${where}.metrics`, (value, where) => {
       const metric = object(value, where);
@@ -477,6 +478,10 @@ function routingWeight(value: unknown, path: string): void {
     scalar(weight[key], `${path}.${key}`);
     const fraction = Number(weight[key]);
     if (fraction < 0 || fraction > 1) invalid(`${path}.${key}`);
+  }
+  if (weight.capacity !== undefined) {
+    const error = capacityError(weight.capacity, `${path}.capacity`, true);
+    if (error) invalid(error);
   }
 }
 

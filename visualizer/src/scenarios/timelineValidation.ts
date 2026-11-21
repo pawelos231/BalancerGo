@@ -35,8 +35,8 @@ export function checkScenario(input: Scenario): void {
   validateExecution(fixed.execution, 'fixed.execution');
   const duration = BigInt(fixed.execution.durationNanoseconds);
   validateID(fixed.loadBalancer.id, 'fixed.loadBalancer.id');
-  if (fixed.weights != null && fixed.weights.policy !== 'manual') {
-    throw new Error('fixed.weights.policy: must be manual');
+  if (fixed.weights != null && fixed.weights.policy !== 'manual' && fixed.weights.policy !== 'capacity') {
+    throw new Error('fixed.weights.policy: must be manual or capacity');
   }
   validateTCP(fixed.tcp, 'fixed.tcp');
   validateLink(fixed.network.defaults, 'fixed.network.defaults', fixed.randomProfiles);
@@ -135,6 +135,9 @@ function validateState(
     registerID(usedIDs, backend.id, `${backendPath}.id`);
     validateAddress(backend, addresses, backendPath);
     identities.backend(backend, backendPath, stateIndex);
+    if (fixed.weights?.policy === 'capacity' && backend.network.initialProfileSelection != null) {
+      throw new Error(`${backendPath}.network.initialProfileSelection: is not supported with capacity policy`);
+    }
     resolveNetwork(defaultLinks, backend.network, profiles, `${backendPath}.network`, fixed.randomProfiles);
     validateHost(backend.host, duration, `${backendPath}.host`, fixed.randomProfiles);
     validateBackendAvailability(backend.availability, fixed.randomProfiles ?? {}, `${backendPath}.availability`);

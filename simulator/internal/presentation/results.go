@@ -14,6 +14,7 @@ func routingWeight(backend simulation.BackendObservation) *contract.RoutingWeigh
 	return &contract.RoutingWeight{
 		Declared: backend.DeclaredWeight.Value(), Explicit: backend.DeclaredWeight.IsExplicit(),
 		Effective: backend.EffectiveWeight.Value(),
+		Capacity:  capacityExplanation(backend.Capacity),
 	}
 }
 

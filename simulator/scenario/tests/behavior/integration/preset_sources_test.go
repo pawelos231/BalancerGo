@@ -121,8 +121,12 @@ func originalPresetShape(t *testing.T, document []byte) []byte {
 			if backend["weight"] != json.Number("1") || backend["weightDeclared"] != false {
 				t.Fatal("a historical preset acquired an explicit or nondefault backend weight")
 			}
+			if backend["effectiveWeight"] != json.Number("1") || backend["capacity"] != nil {
+				t.Fatal("a historical manual preset acquired a computed capacity or a different effective weight")
+			}
 			delete(backend, "weight")
 			delete(backend, "weightDeclared")
+			delete(backend, "effectiveWeight")
 		}
 	}
 	encoded, err := json.Marshal(object)

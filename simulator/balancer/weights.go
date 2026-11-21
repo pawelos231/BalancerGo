@@ -29,11 +29,19 @@ func (lb *LoadBalancer) SetBackendManualWeight(
 	backend *server.Server,
 	weight algorithms.Weight,
 ) error {
+	return lb.SetBackendWeights(backend, weight, weight)
+}
+
+// SetBackendWeights commits the declaration and applied value together.
+func (lb *LoadBalancer) SetBackendWeights(
+	backend *server.Server,
+	declared, effective algorithms.Weight,
+) error {
 	check := lb.health[backend]
 	if lb.closed || check == nil {
 		return errors.New("balancer: cannot set weight for an unregistered backend")
 	}
 
-	check.weights = backendWeights{declared: weight, effective: weight}
+	check.weights = backendWeights{declared: declared, effective: effective}
 	return nil
 }

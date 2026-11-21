@@ -80,26 +80,26 @@ func (api scenarioAPI) validate(w http.ResponseWriter, r *http.Request) {
 		writeScenarioError(w, http.StatusInternalServerError, "unable to encode scenario")
 		return
 	}
-	resolved, err := scenario.Normalize(checked.definition)
-	if err != nil {
-		writeScenarioError(w, http.StatusInternalServerError, "unable to resolve checked scenario")
-		return
-	}
-	resolvedDocument, err := scenario.EncodeNormalizedDocument(resolved)
+	resolvedDocument, err := scenario.EncodeNormalizedDocument(checked.plan.Normalized())
 	if err != nil {
 		writeScenarioError(w, http.StatusInternalServerError, "unable to encode resolved scenario")
 		return
 	}
 
 	initial, _ := checked.plan.StateAt(0)
+	warnings := checked.plan.Warnings()
 	response := contract.ScenarioValidationResponse{
 		Scenario: document,
 		Resolved: resolvedDocument,
+		Warnings: make([]contract.ScenarioWarning, len(warnings)),
 		Summary: contract.ScenarioSummary{
 			TotalClients:     checked.plan.TotalClients(),
 			BackendCount:     len(initial.Backends),
 			ClientGroupCount: len(initial.ClientGroups),
 		},
+	}
+	for index, warning := range warnings {
+		response.Warnings[index] = contract.ScenarioWarning(warning)
 	}
 	writeScenarioJSON(w, http.StatusOK, response)
 }

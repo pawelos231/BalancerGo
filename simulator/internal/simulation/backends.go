@@ -10,19 +10,28 @@ import (
 
 // preparedBackend pairs checked settings with the routing weight prepared before Start.
 type preparedBackend struct {
-	config scenario.NormalizedBackend
-	weight algorithms.Weight
+	config              scenario.NormalizedBackend
+	declared, effective algorithms.Weight
 }
 
 // prepareBackend preserves omitted weights: default 1 differs from an explicit 1.
 func prepareBackend(config scenario.NormalizedBackend) (preparedBackend, error) {
 	prepared := preparedBackend{config: config}
+	prepared.config.Capacity = scenario.CloneCapacity(config.Capacity)
 	if config.WeightDeclared {
 		weight, err := algorithms.NewWeight(config.Weight)
 		if err != nil {
 			return preparedBackend{}, err
 		}
-		prepared.weight = weight
+		prepared.declared = weight
+	}
+	prepared.effective = prepared.declared
+	if config.Capacity != nil {
+		weight, err := algorithms.NewWeight(config.EffectiveWeight)
+		if err != nil {
+			return preparedBackend{}, err
+		}
+		prepared.effective = weight
 	}
 	return prepared, nil
 }
@@ -38,6 +47,7 @@ type runtimeBackend struct {
 	configuredAvailable    bool
 	randomlyUnavailable    bool
 	forcedUnavailable      bool // Explicit failure remains until the resource is removed.
+	capacity               *scenario.CapacityExplanation
 }
 
 // addBackend creates resources now, so CPU observations start at insertion time.
@@ -77,7 +87,8 @@ func (s *World) addBackend(prepared preparedBackend) {
 			"link/"+endpointID+"/to-lb", endpointID, LoadBalancerNodeID,
 			config.Network.ToLoadBalancer,
 		),
-		present: true,
+		present:  true,
+		capacity: config.Capacity,
 	}
 	s.backends[config.ID] = backend
 
@@ -116,7 +127,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 	if err != nil {
 		panic(err) // Timeline identities were checked before any world was created.
 	}
-	if err := s.lb.SetBackendManualWeight(srv, prepared.weight); err != nil {
+	if err := s.lb.SetBackendWeights(srv, prepared.declared, prepared.effective); err != nil {
 		panic(err) // This backend was just registered with this LB.
 	}
 	srv.Start()

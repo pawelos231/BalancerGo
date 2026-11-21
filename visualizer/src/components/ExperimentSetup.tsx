@@ -6,12 +6,13 @@ import {
 import { LanguageError } from '../scenario-language/source';
 import { formatScenarioDocument, readScenarioFile, serializeScenario } from '../scenarios/files';
 import { validateEditorDocument } from '../scenarios/editor';
+import { requireCapacityWeightConfirmation } from '../scenarios/apply';
 import { scenarioPresets } from '../scenarios/presets';
 import { sourceExamples } from '../scenarios/sourceExamples';
 import { sourceExampleNotice } from '../scenarios/library';
 import { scenarioApi } from '../scenarios/runtimeApi';
 import { validateScenario } from '../scenarios/validation';
-import type { CurrentSimulation, Scenario, ValidatedScenario } from '../scenarios/types';
+import type { CurrentSimulation, Scenario, ScenarioPreview, ValidatedScenario } from '../scenarios/types';
 import type { SimulationMetadata } from '../types';
 import ScenarioLibrary from './ScenarioLibrary';
 import type { AppliedPreset } from './ScenarioLibrary';
@@ -29,7 +30,7 @@ interface ExperimentSetupProps {
   currentRunError: string | null;
   onRefreshCurrent: () => void;
   onStart: (scenario: Scenario) => Promise<boolean>;
-  onPreviewChange: (scenario: Scenario | null, error: string | null) => void;
+  onPreviewChange: (preview: ScenarioPreview | null, error: string | null) => void;
 }
 
 // JSON, files and presets share one applied scenario, independently of the active run.
@@ -117,12 +118,15 @@ function ExperimentSetup({
     }
     try {
       // Fill omitted optional fields for the topology projection.
-      onPreviewChange(validateScenario(scenario), null);
+      onPreviewChange({
+        scenario: validateScenario(scenario),
+        ...(validation?.scenario === scenario && validation.resolved ? { resolved: validation.resolved } : {}),
+      }, null);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : 'Cannot preview the applied scenario.';
       onPreviewChange(null, message);
     }
-  }, [scenario, unappliedDocument, pendingEdits, sourceNeedsApply, onPreviewChange]);
+  }, [scenario, validation, unappliedDocument, pendingEdits, sourceNeedsApply, onPreviewChange]);
 
   // Lock every draft action until reading and server validation have both finished.
   // Keep the old applied document unless the complete operation succeeds.
@@ -141,6 +145,7 @@ function ExperimentSetup({
     try {
       const result = await load(controller.signal);
       if (controller.signal.aborted || validationRef.current !== controller) return;
+      requireCapacityWeightConfirmation(result.scenario);
       setNativeScenario(result.scenario);
       editedDocumentRef.current = null;
       setEditedDocument(null);

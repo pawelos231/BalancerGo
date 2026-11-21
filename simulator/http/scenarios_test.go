@@ -102,6 +102,47 @@ func requestScenarioAPI(
 	return response
 }
 
+func TestCapacityValidationReturnsWarningsAndResolvedWeights(t *testing.T) {
+	definition := scenarioHTTPDefinition()
+	definition.Fixed.Weights = &scenario.WeightConfig{Policy: "capacity"}
+	zero, one := 0.0, 1.0
+	definition.States["0"].Resources.Backends[0].Weight = &zero
+	next := definition.States["0"]
+	next.Resources.Backends = append([]scenario.BackendStateConfig(nil), next.Resources.Backends...)
+	next.Resources.Backends[1].Weight = &one
+	definition.States["100000000"] = next
+	service := &scenarioServiceStub{}
+	response := requestScenarioAPI(
+		scenarioHTTPHandler(service),
+		http.MethodPost,
+		"/api/scenarios/validate",
+		"application/json",
+		encodedHTTPScenario(t, definition),
+	)
+	if response.Code != http.StatusOK {
+		t.Fatalf("capacity validation failed: %s", response.Body.String())
+	}
+	var result contract.ScenarioValidationResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Warnings) != 3 || result.Warnings[0].Code != "manual_weight_ignored" || result.Warnings[0].DeclaredWeight != 0 ||
+		result.Warnings[2].DeclaredWeight != 1 || result.Warnings[2].StateAtNanoseconds != "100000000" {
+		t.Fatalf("validation warnings lost declarations or future states: %+v", result.Warnings)
+	}
+	var resolved scenario.Normalized
+	if err := json.Unmarshal(result.Resolved, &resolved); err != nil {
+		t.Fatal(err)
+	}
+	backend := resolved.States[0].Backends[0]
+	if backend.Weight != 0 || !backend.WeightDeclared || backend.EffectiveWeight != 1 || backend.Capacity == nil || !backend.Capacity.CPU.Unlimited {
+		t.Fatal("validation hid the declaration or computed effective weight")
+	}
+	if service.startCalls != 0 || service.currentCalls != 0 {
+		t.Fatal("validation touched the live simulation")
+	}
+}
+
 // TestScenarioValidatePreservesExactDocument checks canonical JSON and compact totals.
 func TestScenarioValidatePreservesExactDocument(t *testing.T) {
 	definition := scenarioHTTPDefinition()

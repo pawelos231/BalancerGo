@@ -13,6 +13,7 @@ import (
 type Method string
 
 const (
+	MethodFixed    Method = "fixed"
 	MethodExact    Method = "exact"
 	MethodPoisson  Method = "poisson"
 	MethodQuantile Method = "quantile"
@@ -23,6 +24,12 @@ type Result struct {
 	Mean          float64
 	AbsoluteError float64
 	Method        Method
+}
+
+// Scalar preserves the conversion error of a fixed whole-unit setting.
+func Scalar(value int64) Result {
+	mean, absoluteError := numeric.RationalFloat(new(big.Rat).SetInt64(value))
+	return Result{Mean: mean, AbsoluteError: absoluteError, Method: MethodFixed}
 }
 
 // Integer summarizes the same whole units as an integer sampler, including floor.

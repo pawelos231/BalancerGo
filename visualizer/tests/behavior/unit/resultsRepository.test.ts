@@ -90,6 +90,8 @@ test('archives round-trip manual weights and reject invalid declarations', () =>
   }
   backend.weight = 1;
   scenario.fixed.weights.policy = 'capacity';
+  assert.doesNotThrow(() => parseRunResultJSON(JSON.stringify(result)));
+  scenario.fixed.weights.policy = 'unknown';
   assert.throws(() => parseRunResultJSON(JSON.stringify(result)), /weights.policy/);
 });
 

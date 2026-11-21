@@ -307,6 +307,7 @@ type ExperimentReport struct {
 	ReportVersion int                `json:"reportVersion"`
 	Status        string             `json:"status"`
 	Error         string             `json:"error,omitempty"`
+	Warnings      []ScenarioWarning  `json:"warnings,omitempty"`
 	Manifest      ExperimentManifest `json:"manifest"`
 	Result        SimulationResult   `json:"result"`
 }

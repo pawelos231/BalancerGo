@@ -253,9 +253,33 @@ type TopologyNodeDefinition struct {
 // RoutingWeight keeps the author's declaration apart from the applied routing value.
 // Explicit false means the declared value came from the default, including default 1.
 type RoutingWeight struct {
-	Declared  float64 `json:"declared"`
-	Explicit  bool    `json:"explicit"`
-	Effective float64 `json:"effective"`
+	Declared  float64              `json:"declared"`
+	Explicit  bool                 `json:"explicit"`
+	Effective float64              `json:"effective"`
+	Capacity  *CapacityExplanation `json:"capacity,omitempty"`
+}
+
+type CapacityLimit struct {
+	SegmentsPerSecond float64 `json:"segmentsPerSecond"`
+	Unlimited         bool    `json:"unlimited"`
+}
+
+type ProfileMean struct {
+	Mean          float64 `json:"mean"`
+	AbsoluteError float64 `json:"absoluteError"`
+	Method        string  `json:"method"`
+}
+
+type CapacityExplanation struct {
+	ReferenceMSSBytes       int           `json:"referenceMSSBytes"`
+	SegmentsPerACK          int           `json:"segmentsPerACK"`
+	CPU                     CapacityLimit `json:"cpu"`
+	Data                    CapacityLimit `json:"data"`
+	ACK                     CapacityLimit `json:"ack"`
+	Capacity                CapacityLimit `json:"capacity"`
+	MeanCPUCostNanoseconds  ProfileMean   `json:"meanCPUCostNanoseconds"`
+	MeanFromLBBitsPerSecond ProfileMean   `json:"meanFromLBBitsPerSecond"`
+	MeanToLBBitsPerSecond   ProfileMean   `json:"meanToLBBitsPerSecond"`
 }
 
 // TopologyMetricDefinition supplies labels once; static metrics also carry a value.

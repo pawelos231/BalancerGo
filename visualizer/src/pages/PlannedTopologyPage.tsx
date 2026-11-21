@@ -7,7 +7,7 @@ import {
   formatVirtualSeconds, plannedStateTimes, projectPlannedTopology,
 } from '../scenarios/plannedTopology';
 import { projectPlannedTopologyGraph } from '../scenarios/plannedTopologyGraph';
-import type { Scenario } from '../scenarios/types';
+import type { ScenarioPreview } from '../scenarios/types';
 import PlannedResourceDetails, { PlannedLinkDetails } from '../topology/PlannedResourceDetails';
 import TopologyCanvas from '../topology/TopologyCanvas';
 import TopologySearch from '../topology/TopologySearch';
@@ -16,12 +16,12 @@ import { visibleGraph } from '../topology/layout';
 import type { TopologySearchOption, TopologySelection } from '../topology/types';
 
 interface PlannedTopologyPageProps {
-  scenario: Scenario | null;
+  preview: ScenarioPreview | null;
   error: string | null;
 }
 
 // The shared drawing shows configured resources, without inventing live measurements.
-function PlannedTopologyPage({ scenario, error }: PlannedTopologyPageProps) {
+function PlannedTopologyPage({ preview, error }: PlannedTopologyPageProps) {
   return (
     <Stack spacing={2.5} sx={{ py: 3 }}>
       <Box>
@@ -40,7 +40,7 @@ function PlannedTopologyPage({ scenario, error }: PlannedTopologyPageProps) {
       </Alert>
       {error && (
         <Alert severity="warning" sx={{ overflowWrap: 'anywhere' }}>
-          {scenario ? 'Showing the last valid applied scenario. ' : 'No valid scenario to preview. '}
+          {preview ? 'Showing the last valid applied scenario. ' : 'No valid scenario to preview. '}
           {error}
           {' '}
           <Button component={RouterLink} to="/" color="inherit" size="small">
@@ -48,14 +48,15 @@ function PlannedTopologyPage({ scenario, error }: PlannedTopologyPageProps) {
           </Button>
         </Alert>
       )}
-      {scenario ? <PlannedTimeline scenario={scenario} /> : (
+      {preview ? <PlannedTimeline preview={preview} /> : (
         <Alert severity="info">Waiting for valid scenario defaults or an imported scenario.</Alert>
       )}
     </Stack>
   );
 }
 
-function PlannedTimeline({ scenario }: { scenario: Scenario }) {
+function PlannedTimeline({ preview }: { preview: ScenarioPreview }) {
+  const { scenario, resolved } = preview;
   const [requestedAt, setRequestedAt] = useState('0');
   const [selection, setSelection] = useState<TopologySelection>(null);
   const times = useMemo(() => plannedStateTimes(scenario), [scenario]);
@@ -68,8 +69,8 @@ function PlannedTimeline({ scenario }: { scenario: Scenario }) {
   }
   const selectedAt = times[selectedIndex];
   const plan = useMemo(
-    () => projectPlannedTopology(scenario, BigInt(selectedAt)),
-    [scenario, selectedAt],
+    () => projectPlannedTopology(scenario, BigInt(selectedAt), resolved),
+    [scenario, selectedAt, resolved],
   );
   const diagram = useMemo(() => projectPlannedTopologyGraph(plan), [plan]);
   const { graph } = diagram;

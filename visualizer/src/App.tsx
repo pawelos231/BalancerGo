@@ -27,7 +27,7 @@ import SimulationPerformance from './components/SimulationPerformance';
 import useSimulation from './hooks/useSimulation';
 import SimulationPage from './pages/SimulationPage';
 import type { LoadBalancerState } from './types';
-import type { Scenario } from './scenarios/types';
+import type { ScenarioPreview } from './scenarios/types';
 import useResults from './results/useResults';
 import { distributionPages } from './docs/distributions';
 
@@ -82,11 +82,11 @@ function App() {
   const unsavedCount = results.state.candidates.length;
   const firstSaveError = Object.values(results.state.saveErrors)[0];
   const [darkMode, setDarkMode] = useState(readDarkMode);
-  const [plannedScenario, setPlannedScenario] = useState<Scenario | null>(null);
+  const [plannedPreview, setPlannedPreview] = useState<ScenarioPreview | null>(null);
   const [plannedError, setPlannedError] = useState<string | null>(null);
 
-  const updatePlannedScenario = useCallback((scenario: Scenario | null, error: string | null) => {
-    if (scenario) setPlannedScenario(scenario);
+  const updatePlannedScenario = useCallback((preview: ScenarioPreview | null, error: string | null) => {
+    if (preview) setPlannedPreview(preview);
     setPlannedError(error);
   }, []);
 
@@ -275,7 +275,7 @@ function App() {
               <Route path="/" element={<SimulationPage data={data} />} />
               <Route
                 path="/planned-topology"
-                element={<PlannedTopologyPage scenario={plannedScenario} error={plannedError} />}
+                element={<PlannedTopologyPage preview={plannedPreview} error={plannedError} />}
               />
               <Route
                 path="/topology"

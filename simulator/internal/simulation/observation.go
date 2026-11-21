@@ -68,6 +68,7 @@ type BackendObservation struct {
 	State           model.ServerState
 	DeclaredWeight  algorithms.Weight
 	EffectiveWeight algorithms.Weight
+	Capacity        *scenario.CapacityExplanation
 }
 
 type RouteObservation struct {
@@ -149,6 +150,7 @@ func (s *World) VisitBackends(visit func(BackendObservation)) {
 		visit(BackendObservation{
 			State: backend.State, DeclaredWeight: backend.DeclaredWeight,
 			EffectiveWeight: backend.EffectiveWeight,
+			Capacity:        scenario.CloneCapacity(s.backends[backend.State.ID].capacity),
 		})
 	})
 }

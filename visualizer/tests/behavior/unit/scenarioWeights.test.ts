@@ -40,9 +40,9 @@ test('manual weights reject invalid values in a late state', () => {
   }
 });
 
-// Capacity is not implemented yet, and an empty policy block must not silently select it.
+// An empty or unknown policy must never silently select a supported policy.
 test('manual weights reject unsupported or missing policies', () => {
-  for (const weights of [{}, { policy: '' }, { policy: 'capacity' }, { policy: 'unknown' }]) {
+  for (const weights of [{}, { policy: '' }, { policy: 'unknown' }]) {
     const scenario = scenarioFixture();
     Object.assign(scenario.fixed, { weights });
     assert.throws(() => validateScenario(scenario), /fixed.weights.policy: must be manual/);

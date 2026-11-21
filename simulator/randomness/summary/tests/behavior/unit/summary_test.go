@@ -55,6 +55,13 @@ func TestExactWholeUnitMeans(t *testing.T) {
 	}
 }
 
+func TestScalarReportsLargeIntegerConversionLoss(t *testing.T) {
+	result := summary.Scalar(9007199254740993)
+	if result.Method != summary.MethodFixed || result.Mean != 9007199254740992 || result.AbsoluteError != 1 {
+		t.Fatalf("fixed integer conversion was hidden: %+v", result)
+	}
+}
+
 func TestPoissonConditionalMeans(t *testing.T) {
 	cases := []struct {
 		name, document, expected string

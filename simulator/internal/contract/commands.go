@@ -134,9 +134,18 @@ type ScenarioSummary struct {
 }
 
 type ScenarioValidationResponse struct {
-	Scenario json.RawMessage `json:"scenario"`
-	Summary  ScenarioSummary `json:"summary"`
-	Resolved json.RawMessage `json:"resolved"`
+	Scenario json.RawMessage   `json:"scenario"`
+	Summary  ScenarioSummary   `json:"summary"`
+	Resolved json.RawMessage   `json:"resolved"`
+	Warnings []ScenarioWarning `json:"warnings,omitempty"`
+}
+
+type ScenarioWarning struct {
+	Code               string  `json:"code"`
+	BackendID          string  `json:"backendId"`
+	StateAtNanoseconds string  `json:"stateAtNanoseconds"`
+	Path               string  `json:"path"`
+	DeclaredWeight     float64 `json:"declaredWeight"`
 }
 
 type ErrorResponse struct {

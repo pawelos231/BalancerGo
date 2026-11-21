@@ -52,8 +52,9 @@ type backendNameChange struct {
 
 // A weight edit changes future selections without replacing existing mappings.
 type backendWeightChange struct {
-	id     string
-	weight algorithms.Weight
+	id                  string
+	declared, effective algorithms.Weight
+	capacity            *scenario.CapacityExplanation
 }
 
 type backendStateChange struct {
@@ -179,7 +180,8 @@ func prepareConfigurationCommits(plan *scenario.Compiled) ([]configurationCommit
 					return nil, err
 				}
 				commit.weights = append(commit.weights, backendWeightChange{
-					id: update.Config.ID, weight: prepared.weight,
+					id: update.Config.ID, declared: prepared.declared, effective: prepared.effective,
+					capacity: prepared.config.Capacity,
 				})
 			}
 			if update.AvailabilityChanged || update.AdmissionChanged {
@@ -316,10 +318,11 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 		s.backends[change.id].server.Name = change.name
 	}
 	for _, change := range commit.weights {
-		backend := s.backends[change.id].server
-		if err := s.lb.SetBackendManualWeight(backend, change.weight); err != nil {
+		backend := s.backends[change.id]
+		if err := s.lb.SetBackendWeights(backend.server, change.declared, change.effective); err != nil {
 			panic(err) // Compiled transitions only update registered backends.
 		}
+		backend.capacity = scenario.CloneCapacity(change.capacity)
 	}
 	for _, change := range commit.backendStates {
 		s.applyBackendState(change)

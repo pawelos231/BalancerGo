@@ -177,7 +177,9 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
       packetProcessingTimeProfile: backend.host.packetProcessingTimeProfile,
       label: backend.name || backend.id,
       resourceId: backend.id,
-      routingWeight: backend.routingWeight,
+      routingWeight: backend.routingWeight.effective === undefined ? undefined : {
+        ...backend.routingWeight, effective: backend.routingWeight.effective,
+      },
       address: `${backend.address}:${backend.port}`,
       description: `Configured ${backend.physicalAvailable ? 'available' : 'unavailable'} · ${backend.administrativeState}`,
       metrics: hostMetrics(backend.host),

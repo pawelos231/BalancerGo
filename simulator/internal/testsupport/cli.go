@@ -247,9 +247,10 @@ type CLIOutput struct {
 }
 
 type CLIReport struct {
-	ReportVersion int                       `json:"reportVersion"`
-	Status        string                    `json:"status"`
-	Error         string                    `json:"error"`
-	Manifest      json.RawMessage           `json:"manifest"`
-	Result        contract.SimulationResult `json:"result"`
+	Warnings      []contract.ScenarioWarning `json:"warnings"`
+	ReportVersion int                        `json:"reportVersion"`
+	Status        string                     `json:"status"`
+	Error         string                     `json:"error"`
+	Manifest      json.RawMessage            `json:"manifest"`
+	Result        contract.SimulationResult  `json:"result"`
 }
