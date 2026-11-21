@@ -29,6 +29,7 @@ type healthCheck struct {
 	healthy        bool
 	draining       bool
 	maxConnections uint32 // Backend capacity recorded by the LB at registration.
+	weights        backendWeights
 }
 
 type LoadBalancer struct {
@@ -263,14 +264,20 @@ func (lb *LoadBalancer) Route(cl *client.Client) (*server.Server, error) {
 	backends := make([]*server.Server, 0, len(lb.servers))
 	for _, srv := range lb.servers {
 		check := lb.health[srv]
-		if check.healthy && !check.draining {
-			candidates = append(candidates, algorithms.Candidate{
-				ID:                srv.ID,
-				MaxConnections:    check.maxConnections,
-				MappedConnections: uint32(len(lb.connTable[srv])),
-			})
-			backends = append(backends, srv)
+		if !check.healthy || check.draining {
+			continue
 		}
+		if check.weights.effective.Value() == 0 {
+			continue
+		}
+
+		candidates = append(candidates, algorithms.Candidate{
+			ID:                srv.ID,
+			Weight:            check.weights.effective,
+			MaxConnections:    check.maxConnections,
+			MappedConnections: uint32(len(lb.connTable[srv])),
+		})
+		backends = append(backends, srv)
 	}
 
 	context := algorithms.SelectionContext{FlowKey: key}

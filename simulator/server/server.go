@@ -19,7 +19,7 @@ type Server struct {
 	Address         string
 	Port            uint16
 	Distance        int16
-	Weight          int16
+	Weight          int16 // Old Score metadata; routing weights are owned by the LB.
 	Active          bool
 	Killed          bool
 	Tags            []string
