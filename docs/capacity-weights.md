@@ -119,6 +119,8 @@ recalculate this baseline; dynamic feedback belongs to the future control plane.
 - All capacities zero: all weights zero, without manual or equal-weight fallback.
 - Unbounded maximum: unbounded backends get 1, finite backends get 0.
 - Do not serialize infinity: represent an unbounded component explicitly.
+- Reject unrepresentable finite overflow or positive underflow instead of silently
+  producing an unlimited limit or zero capacity/weight.
 - Keep declared/default and effective weights separate, including explicit zero
   and explicit one, across normalized settings, live views and exports.
 
