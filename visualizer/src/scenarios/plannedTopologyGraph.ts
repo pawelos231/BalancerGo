@@ -61,6 +61,7 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
     kind: 'loadBalancer',
     label: balancer.id,
     resourceId: balancer.id,
+    weightPolicy: balancer.weightPolicy,
     packetProcessingTimeProfile: balancer.host.packetProcessingTimeProfile,
     description: `Configured ${balancer.algorithm} · ${balancer.host.cores} CPU cores`,
     metrics: [
@@ -176,6 +177,7 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
       packetProcessingTimeProfile: backend.host.packetProcessingTimeProfile,
       label: backend.name || backend.id,
       resourceId: backend.id,
+      routingWeight: backend.routingWeight,
       address: `${backend.address}:${backend.port}`,
       description: `Configured ${backend.physicalAvailable ? 'available' : 'unavailable'} · ${backend.administrativeState}`,
       metrics: hostMetrics(backend.host),

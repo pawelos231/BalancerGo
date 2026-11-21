@@ -80,6 +80,7 @@ func restoreTelemetryTopology(t *testing.T, document *contract.TopologyDocument,
 			t.Fatalf("undefined dynamic metric on %q", definition.ID)
 		}
 		graph.Nodes = append(graph.Nodes, contract.TopologyNode{
+			WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
 			ID:           definition.ID,
 			Kind:         definition.Kind,
 			Label:        definition.Label,
@@ -143,9 +144,13 @@ func restoreTelemetryTopology(t *testing.T, document *contract.TopologyDocument,
 func restoreTelemetryServers(t *testing.T, document *contract.TopologyDocument, live []contract.TelemetryServer) []contract.ServerStateWithClients {
 	t.Helper()
 	keys := make(map[string]contract.ClientKey)
+	weights := make(map[string]*contract.RoutingWeight)
 	for _, node := range document.Nodes {
 		if node.ClientKey != nil {
 			keys[node.ID] = *node.ClientKey
+		}
+		if node.RoutingWeight != nil {
+			weights[node.ResourceID] = node.RoutingWeight
 		}
 	}
 	definitions := make(map[string]contract.ServerDefinition, len(document.Servers))
@@ -173,6 +178,7 @@ func restoreTelemetryServers(t *testing.T, document *contract.TopologyDocument, 
 		}
 		servers = append(servers, contract.ServerStateWithClients{
 			Server: contract.ServerState{
+				RoutingWeight:          weights[server.ID],
 				ID:                     server.ID,
 				Name:                   definition.Name,
 				Address:                definition.Address,

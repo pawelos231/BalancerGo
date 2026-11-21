@@ -12,6 +12,22 @@ function mutableFixture() {
   return JSON.parse(JSON.stringify(resultFixture()));
 }
 
+// Definition rows preserve declared/effective weights rather than flattening them into one value.
+test('XLSX preserves routing policy, weights and explicit declaration flags', async () => {
+  const result = mutableFixture();
+  const nodes = result.collection.definitions[0].nodes;
+  nodes[0].weightPolicy = 'manual';
+  nodes[1].routingWeight = { declared: 1, explicit: false, effective: 1 };
+
+  const { records } = await exported(result);
+  const prefix = '/collection/definitions/0/nodes';
+  assert.equal(field(records, `${prefix}/0/weightPolicy`).value, 'manual');
+  assert.equal(field(records, `${prefix}/1/routingWeight/declared`).value, 1);
+  assert.equal(field(records, `${prefix}/1/routingWeight/explicit`).value, false);
+  assert.equal(field(records, `${prefix}/1/routingWeight/effective`).value, 1);
+  assert.deepEqual(restoredSource(records), result);
+});
+
 async function exported(result: RunResult, limits?: Partial<XlsxLimits>) {
   const download = await createResultXlsxExport(result, { limits });
   const workbook = new ExcelJS.Workbook();

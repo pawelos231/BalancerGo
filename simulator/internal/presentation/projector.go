@@ -101,7 +101,7 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 	nodeIndex := projector.nodeIndex
 	serverIndex := make(map[string]int)
 	servers := make([]contract.TelemetryServer, 0)
-	backends := make([]model.ServerState, 0)
+	backends := make([]simulation.BackendObservation, 0)
 	world.VisitBackends(func(backend simulation.BackendObservation) {
 		server := backend.State
 		index := len(servers)
@@ -109,7 +109,7 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 			matches = false
 		}
 		serverIndex[server.ID] = index
-		backends = append(backends, server)
+		backends = append(backends, backend)
 		servers = append(servers, contract.TelemetryServer{
 			ID: server.ID, Active: server.Active,
 			ActiveConnections: server.ActiveConnections, HalfOpenConnections: server.HalfOpenConnections,
@@ -146,8 +146,9 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 		for index, node := range topology.Nodes {
 			nodeIndex[node.ID] = index
 		}
-		for _, server := range backends {
-			document.Nodes = append(document.Nodes, backendDefinition(server, backendMetrics(server)))
+		for _, backend := range backends {
+			server := backend.State
+			document.Nodes = append(document.Nodes, backendDefinition(backend, backendMetrics(server)))
 			document.Servers = append(document.Servers, contract.ServerDefinition{
 				ID: server.ID, Name: server.Name, Address: server.Address, Port: server.Port,
 			})
@@ -269,6 +270,7 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 		}
 		ensureLinks(len(topology.Links))
 		document.Nodes[0] = contract.TopologyNodeDefinition{
+			WeightPolicy:                info.WeightPolicy,
 			PacketProcessingTimeProfile: info.LoadBalancerHost.PacketProcessingTimeProfile,
 			ID:                          simulation.LoadBalancerNodeID, Kind: contract.TopologyNodeLoadBalancer,
 			Label: "Load balancer", ResourceID: info.LoadBalancerID,

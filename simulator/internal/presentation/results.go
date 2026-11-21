@@ -9,6 +9,14 @@ import (
 	"load-balancer/network"
 )
 
+// routingWeight reports LB-owned values, including the distinction between default and explicit 1.
+func routingWeight(backend simulation.BackendObservation) *contract.RoutingWeight {
+	return &contract.RoutingWeight{
+		Declared: backend.DeclaredWeight.Value(), Explicit: backend.DeclaredWeight.IsExplicit(),
+		Effective: backend.EffectiveWeight.Value(),
+	}
+}
+
 func clientKey(key model.ClientKey) contract.ClientKey {
 	return contract.ClientKey{
 		SrcIP:    key.SrcIP,
@@ -322,9 +330,10 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 		Forwarding:    reportForwarding(info.Forwarding),
 		Links:         make([]contract.LinkResult, 0),
 		State: contract.LoadBalancerState{
-			Mode:      contract.LBMode(info.Mode),
-			Algorithm: AlgorithmLabel(info.Algorithm),
-			Servers:   make([]contract.ServerStateWithClients, 0),
+			Mode:         contract.LBMode(info.Mode),
+			Algorithm:    AlgorithmLabel(info.Algorithm),
+			WeightPolicy: info.WeightPolicy,
+			Servers:      make([]contract.ServerStateWithClients, 0),
 		},
 	}
 	for _, input := range ingress.Inputs {
@@ -344,8 +353,10 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 	serverIndex := make(map[string]int)
 	world.VisitBackends(func(backend simulation.BackendObservation) {
 		serverIndex[backend.State.ID] = len(result.State.Servers)
+		state := serverState(backend.State)
+		state.RoutingWeight = routingWeight(backend)
 		result.State.Servers = append(result.State.Servers, contract.ServerStateWithClients{
-			Server:  serverState(backend.State),
+			Server:  state,
 			Clients: make([]contract.ClientState, 0),
 		})
 	})

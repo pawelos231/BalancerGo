@@ -25,6 +25,11 @@ const kindLabels: Record<string, string> = {
   backend: 'Backend',
 };
 
+// Default 1 remains visibly different from a user who explicitly entered 1.
+export function declaredWeightLabel(weight: { declared: number | string; explicit: boolean }): string {
+  return `${weight.declared}${weight.explicit ? '' : ' (default)'}`;
+}
+
 export function formatNumber(value: number, maximumFractionDigits = 2): string {
   if (!Number.isFinite(value)) {
     return 'Unknown';

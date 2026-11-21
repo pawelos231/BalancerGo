@@ -81,9 +81,10 @@ type ForwardingStats struct {
 }
 
 type LoadBalancerState struct {
-	Mode      LBMode                   `json:"mode"`
-	Algorithm string                   `json:"algorithm"`
-	Servers   []ServerStateWithClients `json:"servers"`
+	Mode         LBMode                   `json:"mode"`
+	Algorithm    string                   `json:"algorithm"`
+	WeightPolicy string                   `json:"weightPolicy,omitempty"`
+	Servers      []ServerStateWithClients `json:"servers"`
 }
 
 type ServerStateWithClients struct {
@@ -92,6 +93,7 @@ type ServerStateWithClients struct {
 }
 
 type ServerState struct {
+	RoutingWeight          *RoutingWeight `json:",omitempty"`
 	ID                     string
 	Name                   string
 	Address                string

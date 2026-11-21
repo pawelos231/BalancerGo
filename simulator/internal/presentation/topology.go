@@ -191,7 +191,8 @@ func exactMetricValues(metrics []nodeMetric) map[string]json.Number {
 	return values
 }
 
-func backendDefinition(server model.ServerState, metrics []nodeMetric) contract.TopologyNodeDefinition {
+func backendDefinition(backend simulation.BackendObservation, metrics []nodeMetric) contract.TopologyNodeDefinition {
+	server := backend.State
 	label := server.Name
 	if label == "" {
 		label = server.ID
@@ -201,7 +202,8 @@ func backendDefinition(server model.ServerState, metrics []nodeMetric) contract.
 		address = net.JoinHostPort(server.Address, strconv.Itoa(int(server.Port)))
 	}
 	return contract.TopologyNodeDefinition{
-		ID: simulation.BackendNodeID(server.ID), Kind: contract.TopologyNodeBackend,
+		RoutingWeight: routingWeight(backend),
+		ID:            simulation.BackendNodeID(server.ID), Kind: contract.TopologyNodeBackend,
 		PacketProcessingTimeProfile: server.Host.PacketProcessingTimeProfile,
 		Label:                       label, ResourceID: server.ID,
 		Description: "Receives packets for connections assigned by the load balancer.",
@@ -289,6 +291,7 @@ func BuildTopology(world *simulation.World) contract.Topology {
 			})
 		}
 		graph.Nodes = append(graph.Nodes, contract.TopologyNode{
+			WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
 			PacketProcessingTimeProfile: definition.PacketProcessingTimeProfile,
 			ID:                          definition.ID, Kind: definition.Kind, Label: definition.Label, ResourceID: definition.ResourceID,
 			GroupID: definition.GroupID, Description: definition.Description, Address: definition.Address,

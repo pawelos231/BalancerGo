@@ -9,6 +9,7 @@ import type { ExactTelemetry } from '../telemetry/exact';
 import type { TopologyDefinition } from '../telemetry/types';
 import type { LastObservation, RunResult } from './types';
 import { approximateValue, clientTransferDurationValue, exactValue, resultDate } from './presentation';
+import { declaredWeightLabel } from '../topology/format';
 
 type ResourceKind = 'nodes' | 'servers' | 'clients' | 'links' | 'queues' | 'ingress';
 type Resource = LastObservation<unknown>;
@@ -59,6 +60,19 @@ function ResourceMetrics({ row, kind, definition }: {
   const [page, setPage] = useState(0);
   const fields: { key: string; label: string; value: string }[] = [];
   const node = kind === 'nodes' ? definition?.nodes.find(value => value.id === row.id) : undefined;
+  const settings = node ?? (kind === 'servers'
+    ? definition?.nodes.find(value => value.kind === 'backend' && value.resourceId === row.id)
+    : undefined);
+  if (settings?.weightPolicy) {
+    fields.push({ key: 'weightPolicy', label: 'Weight policy', value: settings.weightPolicy });
+  }
+  if (settings?.routingWeight) {
+    const weight = settings.routingWeight;
+    fields.push(
+      { key: 'declaredWeight', label: 'Declared routing weight', value: declaredWeightLabel(weight) },
+      { key: 'effectiveWeight', label: 'Effective routing weight', value: exactValue(weight.effective) },
+    );
+  }
 
   function collect(value: unknown, path = '') {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return;

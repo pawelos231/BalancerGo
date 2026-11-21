@@ -3,6 +3,8 @@ package simulation
 import (
 	"time"
 
+	"load-balancer/algorithms"
+	"load-balancer/balancer"
 	"load-balancer/host"
 	"load-balancer/model"
 	"load-balancer/network"
@@ -19,6 +21,7 @@ func BackendNodeID(resourceID string) string { return "backend/" + resourceID }
 type Info struct {
 	LoadBalancerID                string
 	Algorithm                     string
+	WeightPolicy                  string
 	ConfigurationRevision         uint64 // Committed world settings, independent of telemetry revisions.
 	Mode                          model.LBMode
 	Now                           time.Duration
@@ -61,7 +64,11 @@ type ClientObservation struct {
 	Active, Completed bool
 }
 
-type BackendObservation struct{ State model.ServerState }
+type BackendObservation struct {
+	State           model.ServerState
+	DeclaredWeight  algorithms.Weight
+	EffectiveWeight algorithms.Weight
+}
 
 type RouteObservation struct {
 	BackendID string
@@ -89,6 +96,7 @@ type IngressObservation struct {
 func (s *World) Info() Info {
 	return Info{
 		LoadBalancerID: s.configuration.LoadBalancer.ID, Algorithm: s.algorithm, Mode: s.lb.Mode,
+		WeightPolicy:          s.fixed.Weights.Policy,
 		ConfigurationRevision: s.configurationRevision(),
 		Now:                   s.engine.Now(), EndTime: s.engine.EndTime(),
 		SnapshotInterval: s.fixed.Execution.SnapshotInterval,
@@ -137,7 +145,12 @@ func (s *World) VisitClients(visit func(ClientObservation)) {
 
 // VisitBackends follows active backend registration order.
 func (s *World) VisitBackends(visit func(BackendObservation)) {
-	s.lb.VisitBackends(func(state model.ServerState) { visit(BackendObservation{State: state}) })
+	s.lb.VisitBackends(func(backend balancer.BackendView) {
+		visit(BackendObservation{
+			State: backend.State, DeclaredWeight: backend.DeclaredWeight,
+			EffectiveWeight: backend.EffectiveWeight,
+		})
+	})
 }
 
 // VisitRoutes follows backend registration, then connection table order.

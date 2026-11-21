@@ -101,6 +101,8 @@ export function parseTopologyDefinition(value: unknown): TopologyDefinition {
     && Array.isArray(value.nodes) && value.nodes.every((node: unknown) => (
       record(node) && text(node.id) && text(node.kind) && typeof node.label === 'string'
       && ['resourceId', 'groupId', 'description', 'address'].every((key) => optionalText(node[key]))
+      && optionalText(node.weightPolicy)
+      && (node.routingWeight === undefined || routingWeight(node.routingWeight))
       && Array.isArray(node.metrics) && node.metrics.every((metric: unknown) => (
         record(metric) && text(metric.key) && typeof metric.label === 'string'
         && optionalText(metric.unit) && (metric.value === undefined || finite(metric.value))
@@ -122,6 +124,15 @@ export function parseTopologyDefinition(value: unknown): TopologyDefinition {
       ))));
   if (!valid) throw new Error('The final topology definition is incomplete.');
   return value as unknown as TopologyDefinition;
+}
+
+// Weights are fractions, independent of integer packet counters in live telemetry.
+function routingWeight(value: unknown): boolean {
+  if (!record(value) || typeof value.explicit !== 'boolean') return false;
+  return ['declared', 'effective'].every(key => {
+    const fraction = value[key];
+    return finite(fraction) && Number(fraction) >= 0 && Number(fraction) <= 1;
+  });
 }
 
 export interface FinalSample {

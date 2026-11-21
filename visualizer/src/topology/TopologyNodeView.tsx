@@ -7,7 +7,7 @@ import WidgetsOutlinedIcon from '@mui/icons-material/WidgetsOutlined';
 import { Handle, Position } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { memo } from 'react';
-import { formatMetric, formatNumber, kindLabel } from './format';
+import { declaredWeightLabel, formatMetric, formatNumber, kindLabel } from './format';
 import { nodeHeight, NODE_WIDTH } from './layout';
 import TopologyTrafficRates from './TopologyTrafficRates';
 import type { DiagramMode, TopologyIngress, TopologyNode } from './types';
@@ -238,6 +238,16 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
           </Box>
         ))}
       </Stack>
+      {node.weightPolicy && (
+        <Typography variant="caption" color="text.secondary" display="block">
+          Weight policy: {node.weightPolicy}
+        </Typography>
+      )}
+      {node.routingWeight && (
+        <Typography variant="caption" color="text.secondary" display="block">
+          Weight: {declaredWeightLabel(node.routingWeight)} → {node.routingWeight.effective}
+        </Typography>
+      )}
       {planned && node.packetProcessingTimeProfile && (
         <Typography variant="caption" color="text.secondary" display="block" noWrap title={node.packetProcessingTimeProfile}>
           CPU profile: {node.packetProcessingTimeProfile}

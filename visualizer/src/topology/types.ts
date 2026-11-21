@@ -8,6 +8,13 @@ export interface TopologyMetric {
   unit?: string;
 }
 
+// A default declaration and an explicit 1 have the same value but different provenance.
+export interface RoutingWeight {
+  declared: number;
+  explicit: boolean;
+  effective: number;
+}
+
 export interface TopologyNode {
   id: string;
   kind: string;
@@ -17,6 +24,8 @@ export interface TopologyNode {
   description?: string;
   address?: string;
   packetProcessingTimeProfile?: string;
+  weightPolicy?: string;
+  routingWeight?: RoutingWeight;
   active?: boolean;
   tcpPhase?: string;
   tcpState?: string;

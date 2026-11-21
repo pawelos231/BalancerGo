@@ -418,12 +418,16 @@ func (lb *LoadBalancer) scheduleHealthCheck(srv *server.Server, check *healthChe
 }
 
 // VisitBackends reads detached values in backend registration order.
-func (lb *LoadBalancer) VisitBackends(visit func(model.ServerState)) {
+func (lb *LoadBalancer) VisitBackends(visit func(BackendView)) {
 	for _, srv := range lb.servers {
+		check := lb.health[srv]
 		state := srv.GetState()
-		state.HealthTCP = lb.health[srv].healthy
-		state.Draining = lb.health[srv].draining
-		visit(state)
+		state.HealthTCP = check.healthy
+		state.Draining = check.draining
+		visit(BackendView{
+			State: state, DeclaredWeight: check.weights.declared,
+			EffectiveWeight: check.weights.effective,
+		})
 	}
 }
 

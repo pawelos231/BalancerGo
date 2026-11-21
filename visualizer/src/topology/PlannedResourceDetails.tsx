@@ -2,7 +2,7 @@ import { Divider, Grid, Stack, Typography } from '@mui/material';
 import { formatVirtualSeconds } from '../scenarios/plannedTopology';
 import type { PlannedClientGroup, PlannedHost, PlannedTopology } from '../scenarios/plannedTopology';
 import type { ExactInteger, ResolvedLinks, ScenarioLinkConfig, ScenarioStream } from '../scenarios/types';
-import { formatNumber, plannedLinkProcesses } from './format';
+import { declaredWeightLabel, formatNumber, plannedLinkProcesses } from './format';
 import { Fact, QueuePolicyFacts } from './TopologyFacts';
 
 // Keep exact configured integers visible, including values above Number's safe range.
@@ -31,6 +31,8 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
           <Fact label="Address / port" value={`${backend.address} / ${backend.port}`} />
           <Fact label="Physical availability" value={backend.physicalAvailable ? 'Available' : 'Unavailable'} />
           <Fact label="Administrative state" value={backend.administrativeState} />
+          <Fact label="Declared routing weight" value={declaredWeightLabel(backend.routingWeight)} />
+          <Fact label="Effective routing weight" value={String(backend.routingWeight.effective)} />
           {backend.availability && <Fact label="Availability process" value={
             `Up ${durationSetting(backend.availability.upForNanoseconds, backend.availability.upForProfile)} · `
             + `down ${durationSetting(backend.availability.downForNanoseconds, backend.availability.downForProfile)}`
@@ -52,6 +54,7 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
       <Typography variant="h6" component="h2">Load balancer: {lb.id}</Typography>
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         <Fact label="Algorithm for new mappings" value={lb.algorithm} />
+        <Fact label="Weight policy" value={lb.weightPolicy} />
         <Fact
           label="Shared forwarding budget (all outputs)"
           value={`${integer(lb.forwardingBitsPerSecond)} bit/s`}

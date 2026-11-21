@@ -3,7 +3,7 @@ import type { TopologySelection } from './types';
 
 export const NODE_WIDTH = 240;
 export const NODE_HEIGHT = 200;
-export const LOAD_BALANCER_HEIGHT = 400;
+export const LOAD_BALANCER_HEIGHT = 424;
 export const MAX_VISIBLE_NODES = 200;
 export const MAX_VISIBLE_LINKS = 500;
 
@@ -43,7 +43,7 @@ export interface TopologyLayout {
 // All nodes reserve room for measured traffic; the LB also shows limits and queues.
 export function nodeHeight(kind: string): number {
   if (kind === 'loadBalancer') return LOAD_BALANCER_HEIGHT;
-  return kind === 'backend' ? 264 : NODE_HEIGHT;
+  return kind === 'backend' ? 288 : NODE_HEIGHT;
 }
 
 // Bound layout and rendering while keeping selected elements reachable.

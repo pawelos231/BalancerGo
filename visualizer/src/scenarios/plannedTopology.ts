@@ -10,6 +10,7 @@ import type {
   ScenarioBackendAvailability,
 } from './types.ts';
 import { applyStreamPatch, resolveNetwork } from './settings.ts';
+import type { RoutingWeight } from '../topology/types.ts';
 
 export interface PlannedHost {
   cores: ExactInteger;
@@ -48,6 +49,7 @@ export interface PlannedBackend {
   physicalAvailable: boolean;
   administrativeState: 'active' | 'drain';
   availability?: ScenarioBackendAvailability | null;
+  routingWeight: RoutingWeight;
 }
 
 // Configuration only: no clients, connections, packets or measurements are simulated.
@@ -58,6 +60,7 @@ export interface PlannedTopology {
   loadBalancer: {
     id: string;
     algorithm: string;
+    weightPolicy: string;
     host: PlannedHost;
     ingress: ScenarioLinkConfig;
     forwardingBitsPerSecond: ExactInteger;
@@ -115,6 +118,7 @@ export function projectPlannedTopology(scenario: Scenario, atNanoseconds: bigint
     loadBalancer: {
       id: fixed.loadBalancer.id,
       algorithm: loadBalancer.algorithm,
+      weightPolicy: fixed.weights?.policy ?? 'manual',
       host: resolveHost(loadBalancer.host),
       ingress: { ...loadBalancer.ingress },
       forwardingBitsPerSecond: loadBalancer.forwardingBitsPerSecond,
@@ -129,6 +133,11 @@ export function projectPlannedTopology(scenario: Scenario, atNanoseconds: bigint
       host: resolveHost(backend.host),
       physicalAvailable: backend.physicalAvailable ?? true,
       administrativeState: backend.administrativeState ?? 'active',
+      routingWeight: {
+        declared: backend.weight ?? 1,
+        explicit: backend.weight != null,
+        effective: backend.weight ?? 1,
+      },
       ...(backend.availability ? { availability: { ...backend.availability } } : {}),
     })),
     clientGroups: state.workload.clientGroups.map(group => {

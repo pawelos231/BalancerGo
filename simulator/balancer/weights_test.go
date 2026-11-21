@@ -45,6 +45,30 @@ func TestManualWeightKeepsDeclarationAndEffectiveValue(t *testing.T) {
 	}
 }
 
+// Observations read LB-owned weights, even when the old server score field differs.
+func TestBackendViewKeepsRoutingWeightDeclarations(t *testing.T) {
+	lb, backends := routingBackends(t, 0, 0)
+	one, err := algorithms.NewWeight(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lb.SetBackendManualWeight(backends[0], one); err != nil {
+		t.Fatal(err)
+	}
+	backends[0].Weight = 0
+
+	var views []BackendView
+	lb.VisitBackends(func(view BackendView) { views = append(views, view) })
+	if len(views) != 2 || !views[0].DeclaredWeight.IsExplicit() || views[1].DeclaredWeight.IsExplicit() {
+		t.Fatal("the observation lost the difference between explicit and default 1")
+	}
+	for _, view := range views {
+		if view.DeclaredWeight.Value() != 1 || view.EffectiveWeight.Value() != 1 {
+			t.Fatal("a legacy server score replaced an LB routing weight")
+		}
+	}
+}
+
 // Zero removes a backend from new choices without changing an earlier mapping.
 // Restoring a positive fraction makes that backend eligible again.
 func TestManualZeroWeightKeepsExistingRouteAndCanBeRestored(t *testing.T) {

@@ -17,6 +17,7 @@ import {
   tcpPhaseLabel,
   tcpStateLabel,
   closeOutcomeLabel,
+  declaredWeightLabel,
 } from './format';
 import { availableLinkBandwidth, describeLink, effectiveLinkLoss } from './telemetry';
 import { Fact, QueuePolicyFacts, TrafficTotals } from './TopologyFacts';
@@ -88,6 +89,13 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
         {node.resourceId && <Fact label="Resource ID" value={node.resourceId} />}
         {node.groupId && <Fact label="Client group" value={node.groupId} />}
         {node.address && <Fact label="Address" value={node.address} />}
+        {node.weightPolicy && <Fact label="Weight policy" value={node.weightPolicy} />}
+        {node.routingWeight && (
+          <>
+            <Fact label="Declared routing weight" value={declaredWeightLabel(node.routingWeight)} />
+            <Fact label="Effective routing weight" value={String(node.routingWeight.effective)} />
+          </>
+        )}
         {node.packetProcessingTimeProfile && <Fact label="CPU time profile" value={node.packetProcessingTimeProfile} />}
         {node.tcpPhase && <Fact label="Congestion phase" value={tcpPhaseLabel(node.tcpPhase)} />}
         {node.tcpState && <Fact label="TCP state" value={tcpStateLabel(node.tcpState)} />}

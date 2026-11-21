@@ -434,6 +434,8 @@ function definition(value: unknown, path: string, runId: unknown): void {
     const node = object(value, where);
     fields(node, ['id', 'kind', 'label'], text, where);
     for (const key of ['resourceId', 'groupId', 'description', 'address', 'packetProcessingTimeProfile']) optional(node[key], `${where}.${key}`, text);
+    optional(node.weightPolicy, `${where}.weightPolicy`, text);
+    optional(node.routingWeight, `${where}.routingWeight`, routingWeight);
     list(node.metrics, `${where}.metrics`, (value, where) => {
       const metric = object(value, where);
       fields(metric, ['key', 'label'], text, where);
@@ -465,6 +467,16 @@ function definition(value: unknown, path: string, runId: unknown): void {
       oneOf(queue.side, `${where}.side`, ['clients', 'backends']);
       counter(queue.capacity, `${where}.capacity`);
     });
+  }
+}
+
+function routingWeight(value: unknown, path: string): void {
+  const weight = object(value, path);
+  boolean(weight.explicit, `${path}.explicit`);
+  for (const key of ['declared', 'effective']) {
+    scalar(weight[key], `${path}.${key}`);
+    const fraction = Number(weight[key]);
+    if (fraction < 0 || fraction > 1) invalid(`${path}.${key}`);
   }
 }
 

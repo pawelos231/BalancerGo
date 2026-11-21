@@ -3,6 +3,7 @@ import type {
   TopologyLinkConfig,
   TopologyLinkStats,
   TopologyTraffic,
+  RoutingWeight,
 } from '../topology/types';
 
 // These are numeric live-view projections, not the exact archive representation.
@@ -24,6 +25,8 @@ export interface NodeDefinition {
   description?: string;
   address?: string;
   packetProcessingTimeProfile?: string;
+  weightPolicy?: string;
+  routingWeight?: RoutingWeight;
   metrics: MetricDefinition[];
   clientKey?: ClientKey;
 }

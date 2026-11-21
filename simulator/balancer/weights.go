@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"load-balancer/algorithms"
+	"load-balancer/model"
 	"load-balancer/server"
 )
 
@@ -12,6 +13,14 @@ import (
 type backendWeights struct {
 	declared  algorithms.Weight
 	effective algorithms.Weight
+}
+
+// BackendView pairs server counters with the weights owned by this LB.
+// For example, declared 0 remains visible even while existing routes stay active.
+type BackendView struct {
+	State           model.ServerState
+	DeclaredWeight  algorithms.Weight
+	EffectiveWeight algorithms.Weight
 }
 
 // SetBackendManualWeight applies a checked declaration to new mapping choices.

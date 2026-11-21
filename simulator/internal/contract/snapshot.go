@@ -151,6 +151,9 @@ type TopologyNode struct {
 	TCPState     string           `json:"tcpState,omitempty"`
 	CloseOutcome string           `json:"closeOutcome,omitempty"`
 
+	WeightPolicy  string         `json:"weightPolicy,omitempty"`
+	RoutingWeight *RoutingWeight `json:"routingWeight,omitempty"`
+
 	PacketProcessingTimeProfile string `json:"packetProcessingTimeProfile,omitempty"`
 }
 
@@ -241,7 +244,18 @@ type TopologyNodeDefinition struct {
 	Metrics     []TopologyMetricDefinition `json:"metrics"`
 	ClientKey   *ClientKey                 `json:"clientKey,omitempty"`
 
+	WeightPolicy  string         `json:"weightPolicy,omitempty"`
+	RoutingWeight *RoutingWeight `json:"routingWeight,omitempty"`
+
 	PacketProcessingTimeProfile string `json:"packetProcessingTimeProfile,omitempty"`
+}
+
+// RoutingWeight keeps the author's declaration apart from the applied routing value.
+// Explicit false means the declared value came from the default, including default 1.
+type RoutingWeight struct {
+	Declared  float64 `json:"declared"`
+	Explicit  bool    `json:"explicit"`
+	Effective float64 `json:"effective"`
 }
 
 // TopologyMetricDefinition supplies labels once; static metrics also carry a value.
