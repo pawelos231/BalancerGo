@@ -2,13 +2,14 @@ import { Button } from '@mui/material';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import { Link as RouterLink, useLocation } from 'react-router';
 
-// Both entry points open the same documentation view without leaving the app.
-export default function DocumentationLink() {
-  const active = useLocation().pathname.startsWith('/docs');
+// Open the documentation section for this entry point.
+export default function DocumentationLink({ to = '/docs' }: { to?: string }) {
+  const pathname = useLocation().pathname;
+  const active = pathname === to || pathname.startsWith(`${to}/`);
 
   return (
     <Button
-      component={RouterLink} to="/docs" size="small"
+      component={RouterLink} to={to} size="small"
       startIcon={<MenuBookOutlinedIcon />}
       aria-current={active ? 'page' : undefined}
       sx={{

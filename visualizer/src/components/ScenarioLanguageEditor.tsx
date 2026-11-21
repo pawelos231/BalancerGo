@@ -185,7 +185,7 @@ export default function ScenarioLanguageEditor({
         >
           <Typography variant="caption" color="text.secondary">Scenario language</Typography>
           <Stack direction="row" alignItems="center" spacing={0.5}>
-            <DocumentationLink />
+            <DocumentationLink to="/docs/language" />
             <Tooltip title={fullscreenLabel} slotProps={{ popper: { disablePortal: true } }}>
               <IconButton
                 size="small" aria-label={fullscreenLabel}
