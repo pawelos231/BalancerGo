@@ -129,6 +129,21 @@ func TestFactoryKeepsExactDiscreteIntegerPaths(t *testing.T) {
 	}
 }
 
+func TestPoissonPreparationErrorReturnsNilSampler(t *testing.T) {
+	definition := testutil.Profile(t, `{
+  "kind": "poisson",
+  "unit": "number",
+  "min": "0",
+  "max": "65537",
+  "mean": "1"
+}`)
+
+	sampler, err := samplers.NewInteger(definition)
+	if err == nil || sampler != nil {
+		t.Fatalf("failed preparation returned sampler %v and error %v", sampler, err)
+	}
+}
+
 func TestFactoryFloorsContinuousSampleExactlyOnce(t *testing.T) {
 	definition := testutil.Profile(t, `{
   "kind": "normal",

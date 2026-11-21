@@ -20,8 +20,8 @@ type Sampler struct {
 	total      float64
 }
 
-// NewInteger prepares whole outcomes without converting them through float64.
-func NewInteger(definition profile.Profile) (source.IntegerSampler, error) {
+// NewInteger prepares exact whole outcomes and exposes a read-only mean summary.
+func NewInteger(definition profile.Profile) (*Sampler, error) {
 	if err := numeric.Check(definition, "poisson"); err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func NewInteger(definition profile.Profile) (source.IntegerSampler, error) {
 	minimum, maximum := lower.Num().Int64(), upper.Num().Int64()
 	width := maximum - minimum
 	if width <= 0 || width > MaxSupportWidth {
-		return nil, fmt.Errorf("randomness: Poisson support width must be between 1 and %d", MaxSupportWidth)
+		return nil, fmt.Errorf("profile.max: Poisson support width must be between 1 and %d", MaxSupportWidth)
 	}
 	mean, err := numeric.Field(definition.Mean, "mean", false)
 	if err != nil {
@@ -84,6 +84,31 @@ func NewInteger(definition profile.Profile) (source.IntegerSampler, error) {
 		return nil, fmt.Errorf("randomness: Poisson probabilities are unresolved in float64")
 	}
 	return sampler, nil
+}
+
+// Mean summarizes the prepared numerical sampler without drawing randomness.
+func (sampler *Sampler) Mean() (mean, absoluteError float64) {
+	last := sampler.minimum + int64(len(sampler.cumulative)-1)
+	exact := new(big.Rat).SetInt64(last)
+
+	// E[X] = last - sum(P(X <= i)). Read the stored CDF exactly, including
+	// its recurrence and accumulation rounding, rather than rebuilding a PMF.
+	var sum big.Rat
+	for _, cumulative := range sampler.cumulative[:len(sampler.cumulative)-1] {
+		sum.Add(&sum, new(big.Rat).SetFloat64(cumulative))
+	}
+	sum.Quo(&sum, new(big.Rat).SetFloat64(sampler.total))
+	exact.Sub(exact, &sum)
+	mean, absoluteError = numeric.RationalFloat(exact)
+
+	// Each monotone threshold can move by at most one binary64 epsilon from
+	// multiplying by total, and one 2^52 midpoint cell from the finite RNG grid.
+	span := float64(len(sampler.cumulative) - 1)
+	allowance := span * (1.0 / (1 << 51))
+	if absoluteError+allowance > 0 {
+		absoluteError = math.Nextafter(absoluteError+allowance, math.Inf(1))
+	}
+	return mean, absoluteError
 }
 
 func (sampler *Sampler) Sample(rng source.RNG) int64 {

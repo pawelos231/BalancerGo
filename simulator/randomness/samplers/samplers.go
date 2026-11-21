@@ -70,7 +70,11 @@ func NewInteger(definition profile.Profile) (source.IntegerSampler, error) {
 	case profile.KindBernoulli:
 		return bernoulli.NewInteger(definition)
 	case profile.KindPoisson:
-		return poisson.NewInteger(definition)
+		sampler, err := poisson.NewInteger(definition)
+		if err != nil {
+			return nil, err
+		}
+		return sampler, nil
 	case profile.KindDiscreteWeighted:
 		return discreteweighted.NewInteger(definition)
 	case profile.KindEmpirical:

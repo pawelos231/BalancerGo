@@ -3,12 +3,29 @@ package numeric
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
 	"math/big"
 	"sort"
 
 	"load-balancer/randomness/profile"
 	"load-balancer/randomness/source"
 )
+
+// RationalFloat returns a rounded value and an outward bound on conversion loss.
+func RationalFloat(exact *big.Rat) (value, absoluteError float64) {
+	value, represented := exact.Float64()
+	if represented {
+		return value, 0
+	}
+
+	difference := new(big.Rat).Sub(exact, new(big.Rat).SetFloat64(value))
+	difference.Abs(difference)
+	absoluteError, represented = difference.Float64()
+	if !represented && new(big.Rat).SetFloat64(absoluteError).Cmp(difference) < 0 {
+		absoluteError = math.Nextafter(absoluteError, math.Inf(1))
+	}
+	return value, absoluteError
+}
 
 // ExactChoice samples rational decimal weights as integer coordinates, without
 // rounding probabilities through binary64. Zero-weight entries remain absent.
