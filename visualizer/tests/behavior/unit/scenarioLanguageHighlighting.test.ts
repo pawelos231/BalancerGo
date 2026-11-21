@@ -27,6 +27,17 @@ function highlighted(source: string, language: Extension = scenarioLanguage) {
   return tokens;
 }
 
+test('manual weights distinguish the policy value and numeric weight from keywords', () => {
+  assert.deepEqual(highlighted('weights manual\nbackend api-0 { weight 0.5 }'), [
+    { text: 'weights', style: 'keyword' },
+    { text: 'manual', style: 'name' },
+    { text: 'backend', style: 'keyword' },
+    { text: 'api-0', style: 'name' },
+    { text: 'weight', style: 'keyword' },
+    { text: '0.5', style: 'number' },
+  ]);
+});
+
 test('language highlighting distinguishes colliding names and values in nested static blocks', () => {
   const source = `language 1
 run 10s seed 1

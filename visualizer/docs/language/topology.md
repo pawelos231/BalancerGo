@@ -31,6 +31,7 @@ with an empty pool. See [clients and traffic](/docs/language/clients) for sender
 | Backend setting | Meaning |
 | --- | --- |
 | `name` | Optional quoted display text |
+| `weight` | Optional routing fraction from `0` through `1`; omitted means `1` |
 | `address` | Optional quoted address, set when declaring or adding the backend |
 | `available` | Physical availability: `true` by default |
 | `admin` | `active` by default; `drain` prevents new mappings |
@@ -46,6 +47,37 @@ Physical availability and drain are separate controls. A failure does not
 instantly change the LB's observed health or reroute existing connections.
 See [timeline changes](/docs/language/timeline) and
 [how backend lifecycle works](concept:backend-lifecycle).
+
+### Manual weights
+
+`weights manual` selects the run-wide policy explicitly. Leaving the declaration
+out selects the same policy. A backend's `weight` is a unitless fraction, not a
+percentage; values do not need to sum to one.
+
+```lb
+run 30s
+weights manual
+balancer lb {
+}
+backend api-0 {
+    weight 0.5
+}
+backend api-1 {
+    weight 1
+}
+at 10s {
+    set backend api-0 weight 0
+}
+at 20s {
+    set backend api-0 weight null
+}
+```
+
+Zero excludes a backend from **new** mappings; existing connections stay pinned.
+`weight null` restores the omitted default `1`. The policy is fixed, but weights
+may change in `at` blocks or be assigned to added backends. The current round-robin
+and random selectors ignore positive weight magnitudes: `0.5` does not yet promise
+half as much traffic. Proportional selection comes with the weighted algorithms.
 
 ## Endpoint links
 

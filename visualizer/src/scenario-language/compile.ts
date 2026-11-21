@@ -8,7 +8,7 @@ import { compileProfiles } from './network.ts';
 import { compileBackend, planBackends } from './resources.ts';
 import { LanguageError } from './source.ts';
 import type { Declaration, Program, Property } from './syntax.ts';
-import { countValue, timeValue } from './values.ts';
+import { choice, countValue, timeValue } from './values.ts';
 import { compileClientGroup, compileClientOverrides } from './workload.ts';
 import { TimelineBuilder } from './timeline.ts';
 import { applyTimelineCommands } from './timelineCommands.ts';
@@ -29,6 +29,16 @@ export function compileScenario(source: string): Scenario {
   writer.locations.set('fixed.execution', run.range);
   writer.locations.set('fixed.execution.durationNanoseconds', run.argument!.range);
   writer.apply(run.properties, executionFields, scenario.fixed.execution, 'fixed.execution');
+
+  const weights = optionalDeclaration(program, 'weights');
+  if (weights) {
+    if (weights.properties.length > 0) {
+      throw new LanguageError('weights accepts only its policy name.', weights.properties[0].key.range);
+    }
+    choice(weights.argument!, { manual: 'manual' });
+    scenario.fixed.weights = { policy: 'manual' };
+    writer.locations.set('fixed.weights.policy', weights.argument!.range);
+  }
 
   const defaults = optionalDeclaration(program, 'defaults');
   if (defaults) {
@@ -114,7 +124,7 @@ export function compileScenario(source: string): Scenario {
 function checkSupported(program: Program): void {
   const supported = [
     'language', 'run', 'defaults', 'tcp', 'balancer', 'backend', 'backends', 'clients', 'client', 'profile',
-    'distribution',
+    'distribution', 'weights',
   ];
   for (const declaration of program.declarations) {
     if (!supported.includes(declaration.keyword.text)) {

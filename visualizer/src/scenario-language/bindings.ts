@@ -3,7 +3,7 @@ import type { Token } from './lexer.ts';
 import { prefixName } from './identity.ts';
 import {
   bitRate, booleanValue, choice, countValue, dataBytes, eventLimit,
-  percentage, probability, seedValue, speedValue, textValue, timeValue,
+  percentage, probability, seedValue, speedValue, textValue, timeValue, weightValue,
 } from './values.ts';
 
 export const executionFields: FieldRules = {
@@ -180,6 +180,7 @@ export const balancerFields: FieldRules = {
 
 export const backendFields: FieldRules = {
   name: { path: 'name', read: textValue },
+  weight: { path: 'weight', read: weightValue, nullable: true },
   host: { path: 'host', fields: hostFields },
   available: { path: 'physicalAvailable', read: booleanValue, nullable: true },
   admin: { path: 'administrativeState', read: token => choice(token, { active: 'active', drain: 'drain' }), nullable: true },

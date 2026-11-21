@@ -55,6 +55,15 @@ export function speedValue(token: Token): number {
   return value;
 }
 
+// Routing weights are unitless fractions; 0 disables new mappings and 1 is the default.
+export function weightValue(token: Token): number {
+  const { numerator, denominator, unit } = decimalParts(token);
+  if (unit !== '' || numerator < 0n || numerator > denominator) {
+    throw new LanguageError('Weight must be between 0 and 1 without a unit.', token.range);
+  }
+  return Number(token.text);
+}
+
 // Thresholds retain percent units: 80% means an occupancy threshold of 80.
 export function percentage(token: Token): number {
   const { numerator, denominator, unit } = decimalParts(token);
