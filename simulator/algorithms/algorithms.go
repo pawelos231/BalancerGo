@@ -1,14 +1,25 @@
 package algorithms
 
+import "load-balancer/model"
+
+// SelectionContext identifies the new client -> LB flow being assigned.
+// A source-based algorithm can use FlowKey.SrcIP; flow hashing can use all five fields.
+type SelectionContext struct {
+	FlowKey model.ClientKey
+}
+
 // Candidate contains settings and mapping counts known to the load balancer.
 // MappedConnections counts LB mappings, independently of backend TCP connections.
 type Candidate struct {
+	// ID stays the same when filtering changes the candidate's index.
+	ID                string
 	MaxConnections    uint32 // Zero means unlimited.
 	MappedConnections uint32
 }
 
 type Algorithm interface {
-	// Pick returns the selected candidate's index in the input slice.
-	// On error, it returns -1.
-	Pick([]Candidate) (int, error)
+	// Pick returns an index in the supplied candidate order; it must not reorder the slice.
+	// The LB excludes unhealthy/draining backends before selection.
+	// If no candidate can accept a new mapping, return -1 and an error.
+	Pick(SelectionContext, []Candidate) (int, error)
 }

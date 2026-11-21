@@ -116,11 +116,18 @@ func TestRouteRetainsRegistrationTimeCapacity(t *testing.T) {
 // fixedCandidate exposes what the LB passes to an algorithm and returns one index.
 type fixedCandidate struct {
 	index      int
+	context    algorithms.SelectionContext
 	candidates []algorithms.Candidate
+	selections int
 }
 
-func (selection *fixedCandidate) Pick(candidates []algorithms.Candidate) (int, error) {
+func (selection *fixedCandidate) Pick(
+	context algorithms.SelectionContext,
+	candidates []algorithms.Candidate,
+) (int, error) {
+	selection.context = context
 	selection.candidates = append([]algorithms.Candidate(nil), candidates...)
+	selection.selections++
 	return selection.index, nil
 }
 
@@ -131,13 +138,74 @@ func TestRouteResolvesIndexWithinHealthyCandidates(t *testing.T) {
 	selection := &fixedCandidate{index: 1}
 	lb.algo = selection
 
-	selected, err := lb.Route(routingClient(t, lb, 40000))
+	endpoint := routingClient(t, lb, 40000)
+	selected, err := lb.Route(endpoint)
 	if err != nil || selected != backends[2] {
 		t.Fatalf("filtered index 1 selected %v, err=%v", selected, err)
 	}
 	if len(selection.candidates) != 2 || selection.candidates[0].MaxConnections != 1 ||
 		selection.candidates[1].MaxConnections != 3 {
 		t.Fatalf("candidates do not follow healthy backend order: %+v", selection.candidates)
+	}
+	if selection.context.FlowKey != endpoint.Key() {
+		t.Fatalf("selection received another flow: %+v", selection.context.FlowKey)
+	}
+	if selection.candidates[0].ID != backends[0].ID || selection.candidates[1].ID != backends[2].ID {
+		t.Fatalf("filtered candidates lost their backend identities: %+v", selection.candidates)
+	}
+}
+
+// Selecting the same connection twice keeps one reservation. The next new
+// connection sees that reservation even though no handshake packets were exchanged.
+func TestRouteSelectsOnceAndReservesBeforeNextConnection(t *testing.T) {
+	lb, backends := routingBackends(t, 0, 0)
+	selection := &fixedCandidate{index: 1}
+	lb.algo = selection
+	first := routingClient(t, lb, 40000)
+
+	if _, err := lb.Route(first); err != nil {
+		t.Fatal(err)
+	}
+	if selected, err := lb.Route(first); err != nil || selected != backends[1] {
+		t.Fatalf("repeated routing changed the backend: %v, %v", selected, err)
+	}
+	if selection.selections != 1 || len(lb.connTable[backends[1]]) != 1 {
+		t.Fatal("the existing mapping triggered another selection or reservation")
+	}
+
+	// No SYN-ACK arrived, but the selected backend already owns one LB mapping.
+	second := routingClient(t, lb, 40001)
+	if _, err := lb.Route(second); err != nil {
+		t.Fatal(err)
+	}
+	if selection.context.FlowKey != second.Key() || selection.selections != 2 {
+		t.Fatal("the next selection did not receive the new connection's context")
+	}
+	if selection.candidates[0].MappedConnections != 0 || selection.candidates[1].MappedConnections != 1 {
+		t.Fatalf("selection missed the earlier reservation: %+v", selection.candidates)
+	}
+	if backends[1].ActiveConnections != 0 {
+		t.Fatal("the test unexpectedly completed a backend handshake")
+	}
+}
+
+// IDs deliberately sort in the opposite order; RR must retain registration order.
+func TestRouteKeepsRegistrationOrderWithStableIDs(t *testing.T) {
+	lb, _ := routingBackends(t)
+	for index, id := range []string{"backend-z", "backend-a"} {
+		address := fmt.Sprintf("10.0.0.%d", index+1)
+		backend := server.NewServer(lb.engine, id, id, address, 80, 0, 1, 100)
+		if err := lb.AddServer(backend, func(model.Packet) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for index, wantID := range []string{"backend-z", "backend-a", "backend-z"} {
+		endpoint := routingClient(t, lb, uint16(40000+index))
+		selected, err := lb.Route(endpoint)
+		if err != nil || selected.ID != wantID {
+			t.Fatalf("selection %d = %v, %v; want %s", index, selected, err, wantID)
+		}
 	}
 }
 

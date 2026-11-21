@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"load-balancer/algorithms"
+	"load-balancer/model"
 )
 
 func TestRandomPreservesSelectionOrderAndRNGSequence(t *testing.T) {
@@ -14,7 +15,7 @@ func TestRandomPreservesSelectionOrderAndRNGSequence(t *testing.T) {
 	algorithm := algorithms.NewRandom(17)
 	reference := rand.New(rand.NewSource(17))
 
-	for _, step := range []struct {
+	for stepIndex, step := range []struct {
 		name       string
 		candidates []algorithms.Candidate
 		indices    []int
@@ -31,7 +32,14 @@ func TestRandomPreservesSelectionOrderAndRNGSequence(t *testing.T) {
 			if len(step.indices) != 0 {
 				want = step.indices[reference.Intn(len(step.indices))]
 			}
-			got, err := algorithm.Pick(step.candidates)
+			// Different flows still consume exactly the original sequence of RNG draws.
+			context := algorithms.SelectionContext{
+				FlowKey: model.ClientKey{
+					SrcIP: "192.0.0.1", SrcPort: uint16(40000 + stepIndex),
+					DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+				},
+			}
+			got, err := algorithm.Pick(context, step.candidates)
 			if got != want || (err != nil) != (want == -1) {
 				t.Fatalf("Pick() = %d, %v; want index %d", got, err, want)
 			}
@@ -49,7 +57,8 @@ func TestRandomZeroValueInitializesOnlyForSuccessfulSelection(t *testing.T) {
 		nil,
 		{{MaxConnections: 1, MappedConnections: 1}},
 	} {
-		if got, err := algorithm.Pick(candidates); got != -1 || err == nil || algorithm.RNG != nil {
+		got, err := algorithm.Pick(algorithms.SelectionContext{}, candidates)
+		if got != -1 || err == nil || algorithm.RNG != nil {
 			t.Fatalf("unavailable Pick() = %d, %v; RNG initialized = %v", got, err, algorithm.RNG != nil)
 		}
 	}
@@ -57,7 +66,8 @@ func TestRandomZeroValueInitializesOnlyForSuccessfulSelection(t *testing.T) {
 	// The zero value uses seed 1, including a draw for the only available candidate.
 	reference := rand.New(rand.NewSource(1))
 	reference.Intn(1)
-	if got, err := algorithm.Pick([]algorithms.Candidate{{}}); got != 0 || err != nil || algorithm.RNG == nil {
+	got, err := algorithm.Pick(algorithms.SelectionContext{}, []algorithms.Candidate{{}})
+	if got != 0 || err != nil || algorithm.RNG == nil {
 		t.Fatalf("singleton Pick() = %d, %v; RNG initialized = %v", got, err, algorithm.RNG != nil)
 	}
 	if got, want := algorithm.RNG.Int63(), reference.Int63(); got != want {

@@ -253,17 +253,19 @@ func (lb *LoadBalancer) forward(send Sender, pkt model.Packet, valid func() bool
 }
 
 func (lb *LoadBalancer) Route(cl *client.Client) (*server.Server, error) {
-	if mapped := lb.byKey[cl.Key()]; mapped != nil {
+	key := cl.Key()
+	if mapped := lb.byKey[key]; mapped != nil {
 		return mapped, nil
 	}
-	// Candidates contain only LB knowledge. The matching backend stays at the
-	// same index, so selection never needs a partially initialized server.
+	// Preserve registration order. Each candidate index matches its backend below.
+	// For example, filtering the middle host leaves the first and third in that order.
 	candidates := make([]algorithms.Candidate, 0, len(lb.servers))
 	backends := make([]*server.Server, 0, len(lb.servers))
 	for _, srv := range lb.servers {
 		check := lb.health[srv]
 		if check.healthy && !check.draining {
 			candidates = append(candidates, algorithms.Candidate{
+				ID:                srv.ID,
 				MaxConnections:    check.maxConnections,
 				MappedConnections: uint32(len(lb.connTable[srv])),
 			})
@@ -271,7 +273,8 @@ func (lb *LoadBalancer) Route(cl *client.Client) (*server.Server, error) {
 		}
 	}
 
-	selected, err := lb.algo.Pick(candidates)
+	context := algorithms.SelectionContext{FlowKey: key}
+	selected, err := lb.algo.Pick(context, candidates)
 	if err != nil {
 		return nil, err
 	}
@@ -280,9 +283,10 @@ func (lb *LoadBalancer) Route(cl *client.Client) (*server.Server, error) {
 	}
 
 	srv := backends[selected]
+	// Reserve the mapping now, so the next choice sees it before any SYN-ACK.
 	lb.connTable[srv] = append(lb.connTable[srv], cl)
-	lb.byKey[cl.Key()] = srv
-	lb.connections[cl.Key()] = &connectionState{
+	lb.byKey[key] = srv
+	lb.connections[key] = &connectionState{
 		lastActivity: lb.engine.Now(),
 		phase:        stateHalfOpen,
 	}

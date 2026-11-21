@@ -27,7 +27,7 @@ func TestSelectionRespectsMappingCapacity(t *testing.T) {
 				{"over limit", []algorithms.Candidate{{MaxConnections: 2, MappedConnections: 3}}, -1},
 			} {
 				t.Run(test.name, func(t *testing.T) {
-					got, err := algorithm.newAlgorithm().Pick(test.candidates)
+					got, err := algorithm.newAlgorithm().Pick(algorithms.SelectionContext{}, test.candidates)
 					if got != test.want || (err != nil) != (test.want == -1) {
 						t.Fatalf("Pick() = %d, %v; want index %d", got, err, test.want)
 					}

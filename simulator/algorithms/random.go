@@ -15,7 +15,7 @@ func NewRandom(seed int64) *Random {
 	return &Random{RNG: rand.New(rand.NewSource(seed))}
 }
 
-func (r *Random) Pick(candidates []Candidate) (int, error) {
+func (r *Random) Pick(_ SelectionContext, candidates []Candidate) (int, error) {
 	available := make([]int, 0, len(candidates))
 	for index, candidate := range candidates {
 		if candidate.MaxConnections == 0 || candidate.MappedConnections < candidate.MaxConnections {

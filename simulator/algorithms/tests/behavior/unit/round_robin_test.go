@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"load-balancer/algorithms"
+	"load-balancer/model"
 )
 
 func TestRoundRobinPreservesRotationAcrossCapacityAndListChanges(t *testing.T) {
@@ -15,7 +16,7 @@ func TestRoundRobinPreservesRotationAcrossCapacityAndListChanges(t *testing.T) {
 	longer := []algorithms.Candidate{full, available, available}
 
 	algorithm := &algorithms.RoundRobin{}
-	for _, step := range []struct {
+	for stepIndex, step := range []struct {
 		name       string
 		candidates []algorithms.Candidate
 		want       int
@@ -32,7 +33,14 @@ func TestRoundRobinPreservesRotationAcrossCapacityAndListChanges(t *testing.T) {
 		{"grow after singleton", []algorithms.Candidate{available, available, available}, 0},
 	} {
 		t.Run(step.name, func(t *testing.T) {
-			got, err := algorithm.Pick(step.candidates)
+			// Changing the client's flow must not change the existing RR rotation.
+			context := algorithms.SelectionContext{
+				FlowKey: model.ClientKey{
+					SrcIP: "192.0.0.1", SrcPort: uint16(40000 + stepIndex),
+					DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+				},
+			}
+			got, err := algorithm.Pick(context, step.candidates)
 			if got != step.want || (err != nil) != (step.want == -1) {
 				t.Fatalf("Pick() = %d, %v; want index %d", got, err, step.want)
 			}
