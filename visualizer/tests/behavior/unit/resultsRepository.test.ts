@@ -67,6 +67,32 @@ test('archives round-trip all fields, exact integers, unsafe float settings and 
   assert.deepEqual(repository.list(), { entries: [row], warnings: [] });
 });
 
+// Saved Results keep explicit zero and one; an omitted weight must stay omitted.
+test('archives round-trip manual weights and reject invalid declarations', () => {
+  const storage = new MemoryStorage();
+  const result = JSON.parse(JSON.stringify(resultFixture('weights')));
+  const scenario = result.context.scenario;
+  scenario.fixed.weights = { policy: 'manual' };
+  const backend = scenario.states['0'].resources.backends[0];
+  scenario.states['0'].resources.backends = [
+    { ...backend, id: 'omitted' },
+    { ...backend, id: 'zero', weight: 0 },
+    { ...backend, id: 'one', weight: 1 },
+  ];
+  const repository = new LocalResultsRepository(storage);
+  repository.save(result);
+  assert.deepEqual(repository.read(result.id), result);
+
+  for (const weight of [-0.1, 1.1, 'invalid']) {
+    backend.weight = weight;
+    scenario.states['0'].resources.backends = [backend];
+    assert.throws(() => parseRunResultJSON(JSON.stringify(result)), /weight/);
+  }
+  backend.weight = 1;
+  scenario.fixed.weights.policy = 'capacity';
+  assert.throws(() => parseRunResultJSON(JSON.stringify(result)), /weights.policy/);
+});
+
 test('archives preserve optional current and future randomness models while accepting legacy absence', () => {
   for (const randomnessModel of [undefined, 'test-randomness-v1', 'future-randomness-v99']) {
     const result = JSON.parse(JSON.stringify(resultFixture('a')));

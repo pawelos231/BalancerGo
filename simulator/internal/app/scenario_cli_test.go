@@ -58,6 +58,29 @@ func TestScenarioCLI(t *testing.T) {
 		}
 	})
 
+	// A zero-weight backend stays idle while the other backend completes every stream.
+	t.Run("manual weights survive CLI admission and the manifest", func(t *testing.T) {
+		input := testsupport.CLIScenario()
+		input.Fixed.Weights = &scenario.WeightConfig{Policy: "manual"}
+		input.States["0"].Resources.Backends[0].Weight = testsupport.Pointer(0.0)
+		input.States["0"].Resources.Backends[1].Weight = testsupport.Pointer(1.0)
+		path := testsupport.WriteCLIInput(t, input)
+
+		output := testsupport.ExecuteCLI(t, executable, "-scenario", path)
+		report := testsupport.DecodeCLIReport(t, output, "finished")
+		testsupport.AssertCLIManifest(t, report.Manifest, input, false)
+		if report.Result.CompletedStreams != 3 {
+			t.Fatalf("completed streams = %d, want 3", report.Result.CompletedStreams)
+		}
+		backends := report.Result.State.Servers
+		if len(backends) != 2 {
+			t.Fatalf("backend count = %d, want 2", len(backends))
+		}
+		if backends[0].Server.NumberOfHandledPackets != 0 || backends[1].Server.NumberOfHandledPackets == 0 {
+			t.Fatal("traffic did not stay on the only positive-weight backend")
+		}
+	})
+
 	t.Run("small receive buffer survives the scenario and report", func(t *testing.T) {
 		input := testsupport.CLIScenario()
 		capacity := 64

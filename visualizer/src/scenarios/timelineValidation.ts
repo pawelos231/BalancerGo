@@ -35,6 +35,9 @@ export function checkScenario(input: Scenario): void {
   validateExecution(fixed.execution, 'fixed.execution');
   const duration = BigInt(fixed.execution.durationNanoseconds);
   validateID(fixed.loadBalancer.id, 'fixed.loadBalancer.id');
+  if (fixed.weights != null && fixed.weights.policy !== 'manual') {
+    throw new Error('fixed.weights.policy: must be manual');
+  }
   validateTCP(fixed.tcp, 'fixed.tcp');
   validateLink(fixed.network.defaults, 'fixed.network.defaults', fixed.randomProfiles);
   const profiles = validateProfiles(fixed.network, 'fixed.network', fixed.randomProfiles);
@@ -126,6 +129,9 @@ function validateState(
   // An empty backend list is legal, for example during a complete outage.
   for (const [index, backend] of state.resources.backends.entries()) {
     const backendPath = `${path}.resources.backends[${index}]`;
+    if (backend.weight != null && (backend.weight < 0 || backend.weight > 1)) {
+      throw new Error(`${backendPath}.weight: must be finite and between 0 and 1`);
+    }
     registerID(usedIDs, backend.id, `${backendPath}.id`);
     validateAddress(backend, addresses, backendPath);
     identities.backend(backend, backendPath, stateIndex);

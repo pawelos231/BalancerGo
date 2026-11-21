@@ -140,6 +140,7 @@ const tcp = object({
 });
 const backend = object({
   id: text,
+  weight: pointer(float),
   name: text,
   address: text,
   port: uint16,
@@ -184,6 +185,7 @@ const scenario = object({
     }),
     tcp,
     loadBalancer: object({ id: text }),
+    weights: pointer(object({ policy: text })),
     network: object({ defaults: link, profiles: array(object({ id: text, config: linkPatch })) }),
     workload: object({ defaults: stream }),
     randomProfiles: { kind: 'optional', item: { kind: 'map', item: profileShape } },

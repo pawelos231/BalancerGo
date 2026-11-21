@@ -137,6 +137,11 @@ export interface ScenarioExecution {
   maxEvents: ExactInteger;
 }
 
+// Manual weights come from each backend; an omitted backend weight means one.
+export interface ScenarioWeightConfig {
+  policy: 'manual';
+}
+
 // Go pointer fields accept omission or null; explicit zero remains an override.
 export type NullablePatch<T> = { [Key in keyof T]?: T[Key] | null };
 export type ScenarioLinkPatch = NullablePatch<ScenarioLinkConfig>;
@@ -151,6 +156,7 @@ export interface Scenario {
     execution: ScenarioExecution;
     tcp: ScenarioTCPConfig;
     loadBalancer: { id: string };
+    weights?: ScenarioWeightConfig | null;
     network: ScenarioNetworkConfig;
     workload: { defaults: ScenarioStream };
     // Definitions affect execution only when a model field explicitly selects one.
@@ -200,6 +206,8 @@ export interface ScenarioMappingTimeouts {
 // Availability describes the backend itself; health observed by the LB is runtime state.
 export interface ScenarioBackendState {
   id: string;
+  // Zero blocks new mappings; existing connections keep their backend.
+  weight?: number | null;
   name?: string;
   address: string;
   port: ExactInteger;
@@ -261,6 +269,7 @@ export interface ResolvedScenario {
     execution: ScenarioExecution;
     tcp: Record<string, unknown>;
     loadBalancer: { id: string };
+    weights: ScenarioWeightConfig;
     networkDefaults: ScenarioLinkConfig;
     defaultStream: ScenarioStream;
   };

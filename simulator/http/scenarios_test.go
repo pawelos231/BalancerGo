@@ -108,6 +108,12 @@ func TestScenarioValidatePreservesExactDocument(t *testing.T) {
 	definition.Fixed.Execution.Seed = math.MinInt64 + 1
 	definition.Fixed.Execution.MaxEvents = math.MaxUint64
 	definition.Fixed.Network.Defaults.PacketTravelTime += 7 * time.Nanosecond
+
+	// Explicit zero and one must survive HTTP validation just like exact integers.
+	definition.Fixed.Weights = &scenario.WeightConfig{Policy: "manual"}
+	zero, one := 0.0, 1.0
+	definition.States["0"].Resources.Backends[0].Weight = &zero
+	definition.States["0"].Resources.Backends[1].Weight = &one
 	document := encodedHTTPScenario(t, definition)
 	service := &scenarioServiceStub{definition: scenarioHTTPDefinition()}
 	response := requestScenarioAPI(

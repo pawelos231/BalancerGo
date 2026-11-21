@@ -243,6 +243,10 @@ function scenario(value: unknown, path: string): void {
   integer(execution.seed, `${path}.fixed.execution.seed`);
   nonnegative(execution.speed, `${path}.fixed.execution.speed`);
   id(object(fixed.loadBalancer, `${path}.fixed.loadBalancer`).id, `${path}.fixed.loadBalancer.id`);
+  if (fixed.weights != null) {
+    const weights = object(fixed.weights, `${path}.fixed.weights`);
+    oneOf(weights.policy, `${path}.fixed.weights.policy`, ['manual']);
+  }
   // Admission already validated scenario policy. The archive needs its containers,
   // not a second TCP model validator (which would reject exact float strings).
   const tcp = object(fixed.tcp, `${path}.fixed.tcp`);
@@ -281,6 +285,11 @@ function scenario(value: unknown, path: string): void {
       fields(backend, ['id', 'address'], id, where);
       counter(backend.port, `${where}.port`);
       optional(backend.name, `${where}.name`, text);
+      if (backend.weight != null) {
+        scalar(backend.weight, `${where}.weight`);
+        const weight = Number(backend.weight);
+        if (weight < 0 || weight > 1) invalid(`${where}.weight`);
+      }
       optional(backend.host, `${where}.host`, host);
       if (backend.physicalAvailable !== undefined) nullable(backend.physicalAvailable, `${where}.physicalAvailable`, boolean);
       if (backend.administrativeState !== undefined && backend.administrativeState !== null) oneOf(backend.administrativeState, `${where}.administrativeState`, ['active', 'drain']);

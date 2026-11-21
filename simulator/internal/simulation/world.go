@@ -76,6 +76,7 @@ func newWorld(
 	initial scenario.NormalizedState,
 	timeline *timelineRuntime,
 	reservations []clientGroupReservation,
+	backends []preparedBackend,
 ) *World {
 	execution := fixed.Execution
 	e := engine.New(execution.Duration)
@@ -109,8 +110,8 @@ func newWorld(
 
 	// Two input queues share one physical receiver before LB processing.
 	s.connectIngress(initial.LoadBalancer.Ingress)
-	for _, backend := range initial.Backends {
-		s.addBackend(backend.NormalizedBackend)
+	for _, backend := range backends {
+		s.addBackend(backend)
 	}
 
 	s.initializeClients(reservations)
@@ -286,7 +287,13 @@ func (s *World) ScheduleAfter(delay time.Duration, callback func()) engine.Event
 }
 
 // AddBackend connects a backend using the world's event and network wiring.
-func (s *World) AddBackend(config scenario.NormalizedBackend) { s.addBackend(config) }
+func (s *World) AddBackend(config scenario.NormalizedBackend) {
+	prepared, err := prepareBackend(config)
+	if err != nil {
+		panic(err)
+	}
+	s.addBackend(prepared)
+}
 
 // StopBackend represents a silent crash; only this backend's local state is cleared.
 func (s *World) StopBackend(id string) error {

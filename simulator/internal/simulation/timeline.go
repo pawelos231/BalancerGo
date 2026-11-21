@@ -30,11 +30,12 @@ type timelineRuntime struct {
 type configurationCommit struct {
 	at                time.Duration
 	configuration     scenario.NormalizedState
-	added             []scenario.NormalizedBackendState
+	added             []preparedBackend
 	removed           []string
 	backendStates     []backendStateChange
 	groups            scenario.ClientGroupChanges
 	names             []backendNameChange
+	weights           []backendWeightChange
 	links             []linkConfigurationChange
 	forwardingChanged bool
 	forwarding        network.PreparedForwardingConfig
@@ -47,6 +48,12 @@ type configurationCommit struct {
 
 type backendNameChange struct {
 	id, name string
+}
+
+// A weight edit changes future selections without replacing existing mappings.
+type backendWeightChange struct {
+	id     string
+	weight algorithms.Weight
 }
 
 type backendStateChange struct {
@@ -80,6 +87,14 @@ func NewTimeline(plan *scenario.Compiled) (*World, error) {
 	if err != nil {
 		return nil, err
 	}
+	backends := make([]preparedBackend, 0, len(initial.Backends))
+	for _, config := range initial.Backends {
+		prepared, err := prepareBackend(config.NormalizedBackend)
+		if err != nil {
+			return nil, err
+		}
+		backends = append(backends, prepared)
+	}
 	commits, err := prepareConfigurationCommits(plan)
 	if err != nil {
 		return nil, err
@@ -87,7 +102,7 @@ func NewTimeline(plan *scenario.Compiled) (*World, error) {
 
 	timeline := &timelineRuntime{plan: plan, revision: 1}
 	reservations := timelineClientReservations(initial.ClientGroups, commits)
-	world := newWorld(plan.Fixed(), initial, timeline, reservations)
+	world := newWorld(plan.Fixed(), initial, timeline, reservations, backends)
 	for _, backend := range initial.Backends {
 		world.applyBackendState(backendStateChange{
 			id: backend.ID, available: backend.PhysicalAvailable,
@@ -132,7 +147,15 @@ func prepareConfigurationCommits(plan *scenario.Compiled) ([]configurationCommit
 			names:         make([]backendNameChange, 0, len(transition.Backends.Updated)),
 		}
 		for _, backend := range transition.Backends.Added {
-			commit.added = append(commit.added, backend)
+			prepared, err := prepareBackend(backend.NormalizedBackend)
+			if err != nil {
+				return nil, err
+			}
+			commit.added = append(commit.added, prepared)
+			commit.backendStates = append(commit.backendStates, backendStateChange{
+				id: backend.ID, available: backend.PhysicalAvailable,
+				draining: backend.AdministrativeState == scenario.BackendAdminDrain,
+			})
 		}
 		if update := transition.LoadBalancer; update != nil {
 			if update.HostChanged {
@@ -150,6 +173,15 @@ func prepareConfigurationCommits(plan *scenario.Compiled) ([]configurationCommit
 			commit.timeoutsChanged = update.TimeoutsChanged
 		}
 		for _, update := range transition.Backends.Updated {
+			if update.WeightChanged {
+				prepared, err := prepareBackend(update.Config.NormalizedBackend)
+				if err != nil {
+					return nil, err
+				}
+				commit.weights = append(commit.weights, backendWeightChange{
+					id: update.Config.ID, weight: prepared.weight,
+				})
+			}
 			if update.AvailabilityChanged || update.AdmissionChanged {
 				commit.backendStates = append(commit.backendStates, backendStateChange{
 					id: update.Config.ID, available: update.Config.PhysicalAvailable,
@@ -237,11 +269,7 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 		s.removeBackend(id)
 	}
 	for _, backend := range commit.added {
-		s.addBackend(backend.NormalizedBackend)
-		s.applyBackendState(backendStateChange{
-			id: backend.ID, available: backend.PhysicalAvailable,
-			draining: backend.AdministrativeState == scenario.BackendAdminDrain,
-		})
+		s.addBackend(backend)
 	}
 	for index := range commit.hosts {
 		change := &commit.hosts[index]
@@ -286,6 +314,12 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 	}
 	for _, change := range commit.names {
 		s.backends[change.id].server.Name = change.name
+	}
+	for _, change := range commit.weights {
+		backend := s.backends[change.id].server
+		if err := s.lb.SetBackendManualWeight(backend, change.weight); err != nil {
+			panic(err) // Compiled transitions only update registered backends.
+		}
 	}
 	for _, change := range commit.backendStates {
 		s.applyBackendState(change)

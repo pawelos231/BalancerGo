@@ -52,6 +52,7 @@ type BackendUpdate struct {
 	NameChanged         bool
 	AvailabilityChanged bool
 	AdmissionChanged    bool
+	WeightChanged       bool
 }
 
 // ClientGroupChanges starts, updates or stops generators without deleting born clients.

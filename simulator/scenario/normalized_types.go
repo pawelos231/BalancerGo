@@ -84,6 +84,10 @@ type NormalizedBackend struct {
 	Port    uint16               `json:"port"`
 	Network DirectionalLinks     `json:"network"`
 	Host    NormalizedHostConfig `json:"host"`
+
+	Weight float64 `json:"weight"`
+	// WeightDeclared distinguishes an explicit 1 from the same default value.
+	WeightDeclared bool `json:"weightDeclared"`
 }
 
 // NormalizedHostConfig holds concrete CPU limits after omitted fields are resolved.

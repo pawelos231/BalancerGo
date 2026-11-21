@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ScenarioApi, ScenarioApiError, resolveApiBase } from '../../../src/scenarios/api.ts';
-import { experimentFixture, scenarioFixture } from '../../scenarioFixture.ts';
+import { experimentFixture, fixtureBackends, scenarioFixture } from '../../scenarioFixture.ts';
 import { topologyDefinition } from '../../telemetryFixture.ts';
 import { telemetrySource } from '../../../src/telemetry/exact.ts';
 
@@ -154,6 +154,39 @@ test('validation retains native data and a separate exact resolved preview', asy
     ));
     await assert.rejects(api.validate(scenario), /unexpected response/);
   }
+});
+
+// The raw declaration and resolved default remain distinct across the HTTP response.
+test('validation retains manual weights and their resolved declaration flags', async () => {
+  const scenario = scenarioFixture();
+  scenario.fixed.weights = { policy: 'manual' };
+  scenario.states['0'].resources.backends = fixtureBackends(3);
+  scenario.states['0'].resources.backends[1].weight = 0;
+  scenario.states['0'].resources.backends[2].weight = 1;
+  const resolved = {
+    scenarioVersion: 2,
+    fixed: {
+      execution: scenario.fixed.execution, tcp: {}, loadBalancer: scenario.fixed.loadBalancer,
+      weights: { policy: 'manual' }, networkDefaults: scenario.fixed.network.defaults,
+      defaultStream: scenario.fixed.workload.defaults,
+    },
+    states: [{
+      atNanoseconds: 0, loadBalancer: scenario.states['0'].resources.loadBalancer,
+      backends: [
+        { id: 'backend-1', weight: 1, weightDeclared: false },
+        { id: 'backend-2', weight: 0, weightDeclared: true },
+        { id: 'backend-3', weight: 1, weightDeclared: true },
+      ],
+      clientGroups: [], totalClients: 0,
+    }],
+    totalClients: 0,
+  };
+  const summary = { totalClients: 0, backendCount: 3, clientGroupCount: 0 };
+  const api = new ScenarioApi('http://backend.test', async () => Response.json({ scenario, summary, resolved }));
+
+  const result = await api.validate(scenario);
+  assert.deepEqual(result.scenario, scenario);
+  assert.deepEqual(result.resolved, resolved);
 });
 
 test('validation and Start retain authoritative zero queue scalars for omitted and explicit inputs', async () => {

@@ -1,6 +1,7 @@
 package scenario_test
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -25,7 +26,7 @@ type presetFingerprint struct {
 }
 
 // The fixture was frozen from the actual UI factories at 72ba400, before their
-// replacement with language sources. Hash every resolved field without filters.
+// replacement with language sources. Compare its original fields and check newly added defaults.
 func TestPresetSourcesPreserveNativeConfiguration(t *testing.T) {
 	fixturePath := filepath.Join("..", "..", "fixtures", "preset-normalized-baseline.json")
 	document, err := os.ReadFile(fixturePath)
@@ -80,7 +81,7 @@ func TestPresetSourcesPreserveNativeConfiguration(t *testing.T) {
 				t.Fatal(err)
 			}
 			expected := baseline.Presets[id]
-			if actual := presetSHA256(encoded); actual != expected.NormalizedSHA256 {
+			if actual := presetSHA256(originalPresetShape(t, encoded)); actual != expected.NormalizedSHA256 {
 				t.Errorf("complete normalized configuration changed from %s: SHA256 %s, want %s", baseline.BaselineRevision, actual, expected.NormalizedSHA256)
 			}
 
@@ -95,6 +96,40 @@ func TestPresetSourcesPreserveNativeConfiguration(t *testing.T) {
 			}
 		})
 	}
+}
+
+// These presets predate weights. Check their new defaults before comparing the frozen format.
+func originalPresetShape(t *testing.T, document []byte) []byte {
+	t.Helper()
+	decoder := json.NewDecoder(bytes.NewReader(document))
+	decoder.UseNumber()
+	var object map[string]any
+	if err := decoder.Decode(&object); err != nil {
+		t.Fatal(err)
+	}
+
+	fixed := object["fixed"].(map[string]any)
+	weights := fixed["weights"].(map[string]any)
+	if len(weights) != 1 || weights["policy"] != "manual" {
+		t.Fatal("a historical preset changed its default weight policy")
+	}
+	delete(fixed, "weights")
+	for _, item := range object["states"].([]any) {
+		state := item.(map[string]any)
+		for _, item := range state["backends"].([]any) {
+			backend := item.(map[string]any)
+			if backend["weight"] != json.Number("1") || backend["weightDeclared"] != false {
+				t.Fatal("a historical preset acquired an explicit or nondefault backend weight")
+			}
+			delete(backend, "weight")
+			delete(backend, "weightDeclared")
+		}
+	}
+	encoded, err := json.Marshal(object)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return encoded
 }
 
 func presetSHA256(document []byte) string {

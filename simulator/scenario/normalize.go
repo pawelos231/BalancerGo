@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"load-balancer/algorithms"
 	"load-balancer/randomness/source"
 )
 
@@ -72,6 +73,14 @@ func normalize(input Scenario) (Normalized, map[string]source.IntegerSampler, er
 
 // normalizeFixed resolves TCP and shared defaults once for the entire document.
 func normalizeFixed(input FixedConfig) (NormalizedFixedConfig, map[string]LinkPatch, error) {
+	weights := WeightConfig{Policy: "manual"}
+	if input.Weights != nil {
+		weights = *input.Weights
+		if weights.Policy != "manual" {
+			return NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.weights.policy: must be manual")
+		}
+	}
+
 	if err := validateExecution(input.Execution); err != nil {
 		return NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.%w", err)
 	}
@@ -104,6 +113,7 @@ func normalizeFixed(input FixedConfig) (NormalizedFixedConfig, map[string]LinkPa
 	return NormalizedFixedConfig{
 		Execution:       input.Execution,
 		TCP:             tcp,
+		Weights:         weights,
 		LoadBalancer:    input.LoadBalancer,
 		NetworkDefaults: input.Network.Defaults,
 		DefaultStream:   stream,
@@ -247,6 +257,16 @@ func normalizeBackendState(
 	profiles map[string]LinkPatch,
 	path string,
 ) (NormalizedBackendState, error) {
+	// Missing weights resolve anew in every full state, including after a zero weight.
+	weight := algorithms.Weight{}
+	if input.Weight != nil {
+		var err error
+		weight, err = algorithms.NewWeight(*input.Weight)
+		if err != nil {
+			return NormalizedBackendState{}, fmt.Errorf("%s.weight: %w", path, err)
+		}
+	}
+
 	network, err := resolveNetwork(links, input.Network, profiles, path+".network")
 	if err != nil {
 		return NormalizedBackendState{}, err
@@ -258,12 +278,14 @@ func normalizeBackendState(
 
 	result := NormalizedBackendState{
 		NormalizedBackend: NormalizedBackend{
-			ID:      input.ID,
-			Name:    input.Name,
-			Address: input.Address,
-			Port:    input.Port,
-			Network: network,
-			Host:    host,
+			ID:             input.ID,
+			Name:           input.Name,
+			Address:        input.Address,
+			Port:           input.Port,
+			Network:        network,
+			Host:           host,
+			Weight:         weight.Value(),
+			WeightDeclared: weight.IsExplicit(),
 		},
 		PhysicalAvailable:   true,
 		AdministrativeState: BackendAdminActive,

@@ -1,11 +1,31 @@
 package simulation
 
 import (
+	"load-balancer/algorithms"
 	"load-balancer/model"
 	"load-balancer/network"
 	"load-balancer/scenario"
 	"load-balancer/server"
 )
+
+// preparedBackend pairs checked settings with the routing weight prepared before Start.
+type preparedBackend struct {
+	config scenario.NormalizedBackend
+	weight algorithms.Weight
+}
+
+// prepareBackend preserves omitted weights: default 1 differs from an explicit 1.
+func prepareBackend(config scenario.NormalizedBackend) (preparedBackend, error) {
+	prepared := preparedBackend{config: config}
+	if config.WeightDeclared {
+		weight, err := algorithms.NewWeight(config.Weight)
+		if err != nil {
+			return preparedBackend{}, err
+		}
+		prepared.weight = weight
+	}
+	return prepared, nil
+}
 
 // A backend owns its physical paths for one lifetime. Retired paths keep their history.
 type runtimeBackend struct {
@@ -21,7 +41,8 @@ type runtimeBackend struct {
 }
 
 // addBackend creates resources now, so CPU observations start at insertion time.
-func (s *World) addBackend(config scenario.NormalizedBackend) {
+func (s *World) addBackend(prepared preparedBackend) {
+	config := prepared.config
 	selectedNetwork, selectedNetworkProfile := s.selectInitialNetwork(BackendNodeID(config.ID), config.Network)
 	config.Network = selectedNetwork
 	srv := server.NewServer(
@@ -94,6 +115,9 @@ func (s *World) addBackend(config scenario.NormalizedBackend) {
 	})
 	if err != nil {
 		panic(err) // Timeline identities were checked before any world was created.
+	}
+	if err := s.lb.SetBackendManualWeight(srv, prepared.weight); err != nil {
+		panic(err) // This backend was just registered with this LB.
 	}
 	srv.Start()
 }

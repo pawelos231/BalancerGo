@@ -21,11 +21,18 @@ type Scenario struct {
 type FixedConfig struct {
 	Execution    ExecutionConfig        `json:"execution"`
 	TCP          TCPConfig              `json:"tcp"`
+	Weights      *WeightConfig          `json:"weights,omitempty"`
 	LoadBalancer LoadBalancerIdentity   `json:"loadBalancer"`
 	Network      NetworkConfig          `json:"network"`
 	Workload     WorkloadDefaultsConfig `json:"workload"`
 	// RandomProfiles stores definitions used only by explicitly bound runtime fields.
 	RandomProfiles map[string]randomness.Profile `json:"randomProfiles,omitempty"`
+}
+
+// WeightConfig selects the run-wide source of backend routing weights.
+// Manual uses each backend's declaration, or 1 when its weight is omitted.
+type WeightConfig struct {
+	Policy string `json:"policy"`
 }
 
 // LoadBalancerIdentity keeps the balancer's ID out of the settings that change over time.
@@ -90,6 +97,7 @@ type BackendStateConfig struct {
 	Port                uint16                      `json:"port"`
 	Network             EndpointNetworkConfig       `json:"network"`
 	Host                HostConfig                  `json:"host,omitempty"`
+	Weight              *float64                    `json:"weight,omitempty"` // Nil uses 1; zero excludes new mappings.
 	PhysicalAvailable   *bool                       `json:"physicalAvailable,omitempty"`
 	AdministrativeState *BackendAdministrativeState `json:"administrativeState,omitempty"`
 }

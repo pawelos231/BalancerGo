@@ -18,6 +18,7 @@ type Normalized struct {
 type NormalizedFixedConfig struct {
 	Execution       ExecutionConfig      `json:"execution"`
 	TCP             NormalizedTCPConfig  `json:"tcp"`
+	Weights         WeightConfig         `json:"weights"`
 	LoadBalancer    LoadBalancerIdentity `json:"loadBalancer"`
 	NetworkDefaults LinkConfig           `json:"networkDefaults"`
 	DefaultStream   StreamConfig         `json:"defaultStream"`
