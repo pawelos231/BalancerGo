@@ -107,7 +107,8 @@ files live under `examples/weights/`; each runs for 180 virtual seconds.
 also accepts weights for individual backends, using integer values. Our `[0,1]`
 contract is a simulator choice, rather than a copy of that configuration format.
 This manual policy supplies values unchanged; it does not infer capacity from
-CPU or links. The planned capacity policy will be a separate simulator heuristic.
+CPU or links. `weights capacity` selects a separate resource-based simulator
+heuristic; Apply asks for confirmation before ignoring explicit backend weights.
 
 ## Endpoint links
 

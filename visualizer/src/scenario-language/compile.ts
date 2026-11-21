@@ -1,4 +1,4 @@
-import type { Scenario } from '../scenarios/types.ts';
+import type { Scenario, ScenarioWeightConfig } from '../scenarios/types.ts';
 import { balancerFields, executionFields, linkFields, streamFields, tcpFields } from './bindings.ts';
 import { LANGUAGE_VERSION, scenarioDefaults } from './defaults.ts';
 import { FieldWriter } from './fields.ts';
@@ -35,8 +35,11 @@ export function compileScenario(source: string): Scenario {
     if (weights.properties.length > 0) {
       throw new LanguageError('weights accepts only its policy name.', weights.properties[0].key.range);
     }
-    choice(weights.argument!, { manual: 'manual' });
-    scenario.fixed.weights = { policy: 'manual' };
+    const policy = choice(weights.argument!, {
+      manual: 'manual',
+      capacity: 'capacity',
+    }) as ScenarioWeightConfig['policy'];
+    scenario.fixed.weights = { policy };
     writer.locations.set('fixed.weights.policy', weights.argument!.range);
   }
 

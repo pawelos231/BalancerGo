@@ -38,6 +38,13 @@ test('manual weights distinguish the policy value and numeric weight from keywor
   ]);
 });
 
+test('capacity remains a policy value rather than a keyword', () => {
+  assert.deepEqual(highlighted('weights capacity'), [
+    { text: 'weights', style: 'keyword' },
+    { text: 'capacity', style: 'name' },
+  ]);
+});
+
 test('language highlighting distinguishes colliding names and values in nested static blocks', () => {
   const source = `language 1
 run 10s seed 1

@@ -129,10 +129,8 @@ test('a confirmed but superseded or aborted operation cannot publish the candida
 });
 
 test('compiled candidates pass through the same confirmation boundary without modifying native JSON', async () => {
-  const source = 'weights manual\nrun 1s\nbalancer lb {}\nbackend api-0 { weight 0 }';
+  const source = 'weights capacity\nrun 1s\nbalancer lb {}\nbackend api-0 {\n    weight 0\n}';
   const scenario = compileScenario(source);
-  // Capacity syntax arrives separately; the Apply boundary accepts native compiler output.
-  scenario.fixed.weights = { policy: 'capacity' };
   const before = JSON.stringify(scenario);
   const dialog = presenter();
   const decision = confirmCapacityWeights({ scenario, summary: candidate().summary }, new AbortController().signal, dialog.present);
