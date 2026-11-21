@@ -6,7 +6,8 @@ import {
 import { LanguageError } from '../scenario-language/source';
 import { formatScenarioDocument, readScenarioFile, serializeScenario } from '../scenarios/files';
 import { validateEditorDocument } from '../scenarios/editor';
-import { requireCapacityWeightConfirmation } from '../scenarios/apply';
+import { confirmCapacityWeights } from '../scenarios/apply';
+import type { CapacityWeightConfirmation } from '../scenarios/apply';
 import { scenarioPresets } from '../scenarios/presets';
 import { sourceExamples } from '../scenarios/sourceExamples';
 import { sourceExampleNotice } from '../scenarios/library';
@@ -19,6 +20,7 @@ import type { AppliedPreset } from './ScenarioLibrary';
 import ScenarioFiles from './ScenarioFiles';
 import type { ScenarioEditorMode, ScenarioFileNotice } from './ScenarioFiles';
 import ScenarioRunDetails from './ScenarioRunDetails';
+import CapacityWeightDialog from './CapacityWeightDialog';
 
 const ScenarioLanguageEditor = lazy(() => import('./ScenarioLanguageEditor'));
 
@@ -52,6 +54,7 @@ function ExperimentSetup({
   const [validating, setValidating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [validation, setValidation] = useState<ValidatedScenario | null>(null);
+  const [capacityConfirmation, setCapacityConfirmation] = useState<CapacityWeightConfirmation | null>(null);
   const [fileNotice, setFileNotice] = useState<ScenarioFileNotice | null>(null);
   const [editedDocument, setEditedDocument] = useState<string | null>(null);
   const editedDocumentRef = useRef<string | null>(null);
@@ -128,7 +131,7 @@ function ExperimentSetup({
     }
   }, [scenario, validation, unappliedDocument, pendingEdits, sourceNeedsApply, onPreviewChange]);
 
-  // Lock every draft action until reading and server validation have both finished.
+  // Lock draft actions through validation and any required confirmation.
   // Keep the old applied document unless the complete operation succeeds.
   async function validateAndApply(
     load: (signal: AbortSignal) => Promise<ValidatedScenario>,
@@ -145,7 +148,8 @@ function ExperimentSetup({
     try {
       const result = await load(controller.signal);
       if (controller.signal.aborted || validationRef.current !== controller) return;
-      requireCapacityWeightConfirmation(result.scenario);
+      if (!await confirmCapacityWeights(result, controller.signal, setCapacityConfirmation)) return;
+      if (controller.signal.aborted || validationRef.current !== controller) return;
       setNativeScenario(result.scenario);
       editedDocumentRef.current = null;
       setEditedDocument(null);
@@ -412,6 +416,7 @@ function ExperimentSetup({
 
   return (
     <Stack spacing={2}>
+      <CapacityWeightDialog confirmation={capacityConfirmation} />
       <ScenarioLibrary
         defaultsReady={defaults !== null}
         loading={loading}
@@ -447,6 +452,7 @@ function ExperimentSetup({
               source={languageSource}
               dirty={unappliedLanguage}
               disabled={loading || pending || validating || unappliedJSON || editorMode !== 'language'}
+              confirmationOpen={capacityConfirmation !== null}
               applied={languageApplied}
               diagnostic={languageError}
               onApply={applyLanguage}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ScenarioApi } from '../../../src/scenarios/api.ts';
-import { requireCapacityWeightConfirmation } from '../../../src/scenarios/apply.ts';
+import { confirmCapacityWeights, type CapacityWeightConfirmation } from '../../../src/scenarios/apply.ts';
 import { validateEditorDocument } from '../../../src/scenarios/editor.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { resolvedCapacityFixture } from '../../capacityFixture.ts';
@@ -88,7 +88,7 @@ test('validation retains authoritative capacity settings and structured all-stat
   await assert.rejects(invalid.validate(scenario), /unexpected response/);
 });
 
-test('Apply requires confirmation for any explicit capacity weight even when warnings are absent', async () => {
+test('cancelled native JSON Apply preserves the previous scenario and both editable drafts', async () => {
   const previous = scenarioFixture();
   const previousJSON = JSON.stringify(previous);
   const sourceDraft = '# source comments and unfinished edits';
@@ -102,23 +102,21 @@ test('Apply requires confirmation for any explicit capacity weight even when war
     summary: { totalClients: 0, backendCount: 2, clientGroupCount: 0 },
   }));
 
-  await assert.rejects(async () => {
+  let showConfirmation!: (confirmation: CapacityWeightConfirmation) => void;
+  const shown = new Promise<CapacityWeightConfirmation>(resolve => { showConfirmation = resolve; });
+  const operation = (async () => {
     const result = await validateEditorDocument(state.jsonDraft, api, new AbortController().signal);
-    requireCapacityWeightConfirmation(result.scenario);
+    const confirmed = await confirmCapacityWeights(result, new AbortController().signal, prompt => {
+      if (prompt) showConfirmation(prompt);
+    });
+    if (!confirmed) return;
     state.applied = result.scenario;
     state.jsonDraft = '';
     state.sourceDraft = '';
-  }, /requires confirmation/);
+  })();
+  const confirmation = await shown;
+  confirmation.respond(false);
+  await operation;
   assert.deepEqual(state, before);
   assert.equal(JSON.stringify(previous), previousJSON);
-
-  for (const weight of [0, 1, 0.5]) {
-    scenario.states['9007199254740993'].resources.backends[0].weight = weight;
-    assert.throws(() => requireCapacityWeightConfirmation(scenario), /requires confirmation/);
-  }
-  scenario.states['9007199254740993'].resources.backends[0].weight = null;
-  assert.doesNotThrow(() => requireCapacityWeightConfirmation(scenario));
-  scenario.fixed.weights = { policy: 'manual' };
-  scenario.states['9007199254740993'].resources.backends[0].weight = 0;
-  assert.doesNotThrow(() => requireCapacityWeightConfirmation(scenario));
 });

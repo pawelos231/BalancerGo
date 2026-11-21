@@ -21,6 +21,7 @@ interface ScenarioLanguageEditorProps {
   source: string;
   dirty: boolean;
   disabled: boolean;
+  confirmationOpen: boolean;
   applied: boolean;
   diagnostic: LanguageError | null;
   onApply: () => void;
@@ -31,7 +32,7 @@ interface ScenarioLanguageEditorProps {
 }
 
 export default function ScenarioLanguageEditor({
-  active, configuration, appliedDocument, source, dirty, disabled, applied, diagnostic,
+  active, configuration, appliedDocument, source, dirty, disabled, confirmationOpen, applied, diagnostic,
   onApply, onImport, onExport, onChange, onDiscard,
 }: ScenarioLanguageEditorProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -68,6 +69,10 @@ export default function ScenarioLanguageEditor({
 
     const handleShortcut = (event: KeyboardEvent) => {
       const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+      if (confirmationOpen) {
+        if (event.key === 'F7' && !modified) event.preventDefault();
+        return;
+      }
       if (event.key === 'F7' && !modified) {
         event.preventDefault();
         if (!event.repeat) toggleFullscreen();
@@ -77,7 +82,7 @@ export default function ScenarioLanguageEditor({
     };
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [active, pathname, toggleFullscreen]);
+  }, [active, pathname, toggleFullscreen, confirmationOpen]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -159,7 +164,7 @@ export default function ScenarioLanguageEditor({
   // Change only the layout: CodeMirror keeps the same DOM, selection and undo history.
   const workspace = (
     <Box
-      role={fullscreen ? 'dialog' : 'region'} aria-modal={fullscreen || undefined}
+      role={fullscreen ? 'dialog' : 'region'} aria-modal={(fullscreen && !confirmationOpen) || undefined}
       aria-label="Scenario source editor" tabIndex={-1}
       sx={{
         display: 'grid',
@@ -289,7 +294,7 @@ export default function ScenarioLanguageEditor({
 
   return (
     <Box sx={{ minWidth: 0 }}>
-      <FocusTrap open={fullscreen} disableRestoreFocus>{workspace}</FocusTrap>
+      <FocusTrap open={fullscreen && !confirmationOpen} disableRestoreFocus>{workspace}</FocusTrap>
     </Box>
   );
 }
