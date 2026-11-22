@@ -62,6 +62,8 @@ Select an algorithm that uses positive weight magnitudes, such as
 connections proportionally. [Weighted Least Connections](/docs/language/weighted-least-connections)
 balances the current mapping counts relative to these weights. [Round Robin](/docs/language/round-robin) and
 [Random](/docs/language/random-routing) treat positive weights alike.
+For a score that also includes the incoming connection, use
+[Shortest Expected Delay](/docs/language/shortest-expected-delay).
 The [algorithm guide](/docs/language/algorithms) explains each selection rule.
 
 ## Inspect declared and effective weights

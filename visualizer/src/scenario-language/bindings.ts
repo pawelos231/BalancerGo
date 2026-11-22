@@ -176,7 +176,8 @@ export const balancerFields: FieldRules = {
     read: token => choice(token, {
       rr: 'roundRobin', wrr: 'weightedRoundRobin', lc: 'leastConnections',
       wlc: 'weightedLeastConnections', p2c: 'powerOfTwoChoices',
-      sh: 'sourceHashing', fh: 'flowHashing', ch: 'consistentHashing', maglev: 'maglev', ran: 'random',
+      sh: 'sourceHashing', fh: 'flowHashing', ch: 'consistentHashing',
+      maglev: 'maglev', sed: 'shortestExpectedDelay', ran: 'random',
     }),
   },
   'hash-virtual-nodes': {

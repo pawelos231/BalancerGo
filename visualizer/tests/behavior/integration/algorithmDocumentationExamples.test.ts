@@ -19,6 +19,7 @@ const expected = [
   ['flow-hashing', 'flowHashing', [7, 5]],
   ['consistent-hashing', 'consistentHashing', [9, 3]],
   ['maglev', 'maglev', [5, 7]],
+  ['shortest-expected-delay', 'shortestExpectedDelay', [3, 9]],
 ] as const;
 
 // Normal tests protect the frozen evidence; the explicit native verifier reruns Go twice per fixture.

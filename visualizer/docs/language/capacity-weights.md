@@ -65,6 +65,8 @@ Select `algo wrr` to distribute new TCP mappings according to these effective
 weights with smooth weighted round robin. Ordinary round-robin and random
 algorithms ignore positive magnitudes. [Weighted Least Connections](/docs/language/weighted-least-connections)
 uses them to compare mapping counts relative to estimated capacity.
+[Shortest Expected Delay](/docs/language/shortest-expected-delay) adds the next
+connection before comparing that count against the weight.
 Effective zero still blocks new mappings;
 existing connections remain pinned. A proportional mapping count does not
 guarantee proportional bytes or achieved throughput. See the

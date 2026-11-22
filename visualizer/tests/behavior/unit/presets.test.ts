@@ -228,7 +228,7 @@ test('limits benchmark preserves unsafe integer rates through JSON export and im
 });
 
 test('catalog pins the limits benchmark and keeps unique categories and original relative order', () => {
-  assert.equal(scenarioPresets.length, 51);
+  assert.equal(scenarioPresets.length, 52);
   assert.deepEqual(scenarioPresets.slice(37).map(preset => preset.id), [
     'manual-weights', 'timeline-manual-weights',
     'capacity-cpu-bottleneck', 'capacity-asymmetric-links', 'capacity-sampled-timeline',
@@ -240,6 +240,7 @@ test('catalog pins the limits benchmark and keeps unique categories and original
     'flow-hashing-pool',
     'consistent-hashing-membership',
     'maglev-membership',
+    'shortest-expected-delay-pool',
   ]);
   assert.equal(scenarioPresets[0].id, 'simulator-limits');
   assert.equal(scenarioPresets[0].category, 'performance');
@@ -382,6 +383,7 @@ test('new network experiments reset unrelated loss, timing and execution default
     'flow-hashing-pool',
     'consistent-hashing-membership',
     'maglev-membership',
+    'shortest-expected-delay-pool',
   ]);
   const experiments = scenarioPresets.filter((preset) => (
     !inheritedOrPerformanceIds.has(preset.id) && !preset.id.startsWith('capacity-') && preset.category !== 'reference' &&

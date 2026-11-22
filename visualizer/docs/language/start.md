@@ -54,6 +54,7 @@
     8. [Flow Hashing](/docs/language/flow-hashing)
     9. [Consistent Hashing](/docs/language/consistent-hashing)
     10. [Maglev](/docs/language/maglev)
+    11. [Shortest Expected Delay](/docs/language/shortest-expected-delay)
 6. [Clients and traffic](/docs/language/clients)
 7. [Defaults, profiles and overrides](/docs/language/defaults)
 8. [TCP settings](/docs/language/tcp)

@@ -153,6 +153,8 @@ func AlgorithmLabel(algorithm string) string {
 		return "ConsistentHashing"
 	case "maglev":
 		return "Maglev"
+	case "shortestExpectedDelay":
+		return "ShortestExpectedDelay"
 	default:
 		return "RoundRobin"
 	}

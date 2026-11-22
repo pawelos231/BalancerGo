@@ -139,6 +139,8 @@ func (s *World) newRoutingAlgorithm(config scenario.NormalizedLoadBalancerConfig
 		return &algorithms.ConsistentHashing{VirtualNodes: config.HashVirtualNodes}
 	case "maglev":
 		return &algorithms.Maglev{TableSize: config.MaglevTableSize}
+	case "shortestExpectedDelay":
+		return &algorithms.ShortestExpectedDelay{}
 	default:
 		panic("simulation: unvalidated routing algorithm: " + config.Algorithm)
 	}

@@ -102,7 +102,7 @@ export interface LoadBalancerState {
 
 export type AlgorithmName = 'roundRobin' | 'weightedRoundRobin' | 'leastConnections'
   | 'weightedLeastConnections' | 'powerOfTwoChoices' | 'sourceHashing' | 'flowHashing'
-  | 'consistentHashing' | 'maglev' | 'random';
+  | 'consistentHashing' | 'maglev' | 'shortestExpectedDelay' | 'random';
 
 export type SimulationCommand = {
   Type: CommandType.StopSimulation;

@@ -49,6 +49,7 @@ import sourceHashingPoolSource from './presets/routing/source-hashing-pool.lb?ra
 import flowHashingPoolSource from './presets/routing/flow-hashing-pool.lb?raw';
 import consistentHashingMembershipSource from './presets/routing/consistent-hashing-membership.lb?raw';
 import maglevMembershipSource from './presets/routing/maglev-membership.lb?raw';
+import shortestExpectedDelayPoolSource from './presets/routing/shortest-expected-delay-pool.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -518,5 +519,14 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       '12 held-open connections use a 251-slot Maglev table. Add a backend at 6 s and drain ' +
       'another at 9 s; the table changes for new flows while existing routes stay pinned.',
     source: maglevMembershipSource,
+  },
+  {
+    id: 'shortest-expected-delay-pool',
+    category: 'routing',
+    title: 'Shortest expected delay: weighted mapping estimate',
+    description:
+      '18 held-open connections compare (LB mappings + 1) / weight for weights 0.25, 0.75 and 0.5. ' +
+      'This is a routing heuristic, not measured CPU or network delay. A zero-weight fourth backend is excluded.',
+    source: shortestExpectedDelayPoolSource,
   },
 ];

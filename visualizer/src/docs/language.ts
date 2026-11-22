@@ -108,6 +108,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/maglev.md?raw').then(module => module.default),
   },
   {
+    id: 'shortest-expected-delay', title: 'Shortest Expected Delay', path: '/docs/language/shortest-expected-delay',
+    loadMarkdown: () => import('../../docs/language/shortest-expected-delay.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -219,6 +223,7 @@ export const languageNavigation = [
       navigationPage('flow-hashing'),
       navigationPage('consistent-hashing'),
       navigationPage('maglev'),
+      navigationPage('shortest-expected-delay'),
     ],
     sections: [],
   },

@@ -39,6 +39,7 @@ const specifications = [
   { name: 'flow-hashing', algorithm: 'flowHashing', counts: [7, 5] },
   { name: 'consistent-hashing', algorithm: 'consistentHashing', counts: [9, 3] },
   { name: 'maglev', algorithm: 'maglev', counts: [5, 7] },
+  { name: 'shortest-expected-delay', algorithm: 'shortestExpectedDelay', counts: [3, 9] },
 ];
 const sum = values => values.reduce((total, value) => total + value, 0);
 

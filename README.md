@@ -296,7 +296,7 @@ parameters (see `go run . -help` for all options):
 | `-lb-ingress-packet-travel-time`        | `0s`                 | Additional virtual travel time after transmission on the shared input link.                          |
 | `-lb-ingress-queue`, `-lb-ingress-loss` | `1024`, `0`          | Waiting slots in each input FIFO (clients and backends), and the shared receiver's loss probability. |
 | `-link-queue`, `-loss`                  | `1024`, `0`          | Waiting slots and independent loss on each access or outgoing LB link.                               |
-| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices`, `sourceHashing`, `flowHashing`, `consistentHashing`, `maglev` or seeded `random`. |
+| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices`, `sourceHashing`, `flowHashing`, `consistentHashing`, `maglev`, `shortestExpectedDelay` or seeded `random`. |
 | `-snapshot-interval`, `-speed`          | `100ms`, `1`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
 
@@ -342,6 +342,11 @@ Maglev chooses new flows through a prebuilt table. Use `algo maglev` and optiona
 Table sizes must be prime and admit every declared backend. Membership changes
 rebuild the table; existing connections remain pinned. See the
 [guide and verified example](visualizer/docs/language/maglev.md).
+
+Shortest Expected Delay compares `(LB mapping count + 1) / effective weight`.
+Use `algo sed` in source or `"shortestExpectedDelay"` in JSON/CLI. The score includes
+the incoming connection and is a relative-load heuristic, not a measured time.
+See the [guide and verified example](visualizer/docs/language/shortest-expected-delay.md).
 
 For example, to prefill a shorter experiment in the frontend (then click Start):
 
