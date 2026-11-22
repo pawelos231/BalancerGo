@@ -135,7 +135,8 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 	flag.Int64Var(&c.seed, "seed", 1, "reproducible experiment seed")
 	flag.StringVar(
 		&c.algorithm, "algorithm", "roundRobin",
-		"roundRobin, random, weightedRoundRobin, leastConnections or weightedLeastConnections",
+		"roundRobin, random, weightedRoundRobin, leastConnections, "+
+			"weightedLeastConnections or powerOfTwoChoices",
 	)
 	flag.Float64Var(&c.speed, "speed", 1, "virtual seconds per real second; 0 runs without pacing")
 	flag.Uint64Var(

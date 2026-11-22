@@ -34,6 +34,7 @@ const specifications = [
   { name: 'random-routing', algorithm: 'random', counts: [4, 8] },
   { name: 'least-connections', algorithm: 'leastConnections', counts: [6, 6] },
   { name: 'weighted-least-connections', algorithm: 'weightedLeastConnections', counts: [3, 9] },
+  { name: 'power-of-two-choices', algorithm: 'powerOfTwoChoices', counts: [6, 6] },
 ];
 const sum = values => values.reduce((total, value) => total + value, 0);
 

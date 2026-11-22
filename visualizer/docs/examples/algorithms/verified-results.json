@@ -258,6 +258,54 @@
         "packetLoss": 0,
         "queueDrops": 0
       }
+    },
+    {
+      "name": "power-of-two-choices",
+      "sourceFile": "power-of-two-choices.lb",
+      "algorithm": "powerOfTwoChoices",
+      "seed": 42,
+      "windowSeconds": 1,
+      "clientCount": 12,
+      "payloadBytesPerClient": 10000,
+      "scenarioSha256": "8bd1707ca1c80bdf8bd7c1ebdc50f46f59ed788f63f5e92daf1f05d6781d58bc",
+      "backends": [
+        {
+          "id": "api-0",
+          "name": "A",
+          "weight": 0.25,
+          "assignedClients": 6,
+          "uniqueReceivedPayloadBytes": 60000,
+          "ackConfirmedPayloadBytes": 60000,
+          "lbToBackendWireBytes": 63360,
+          "backendToLbWireBytes": 2880
+        },
+        {
+          "id": "api-1",
+          "name": "B",
+          "weight": 0.75,
+          "assignedClients": 6,
+          "uniqueReceivedPayloadBytes": 60000,
+          "ackConfirmedPayloadBytes": 60000,
+          "lbToBackendWireBytes": 63360,
+          "backendToLbWireBytes": 2880
+        }
+      ],
+      "wireBytes": {
+        "clientsToLb": 126720,
+        "lbToClients": 5760,
+        "lbToBackends": 126720,
+        "backendsToLb": 5760,
+        "sharedIngressTotal": 132480,
+        "sharedEgressTotal": 132480
+      },
+      "delivery": {
+        "successfulClients": 12,
+        "uniqueReceivedPayloadBytes": 120000,
+        "ackConfirmedPayloadBytes": 120000,
+        "retransmissions": 0,
+        "packetLoss": 0,
+        "queueDrops": 0
+      }
     }
   ]
 }

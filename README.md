@@ -296,7 +296,7 @@ parameters (see `go run . -help` for all options):
 | `-lb-ingress-packet-travel-time`        | `0s`                 | Additional virtual travel time after transmission on the shared input link.                          |
 | `-lb-ingress-queue`, `-lb-ingress-loss` | `1024`, `0`          | Waiting slots in each input FIFO (clients and backends), and the shared receiver's loss probability. |
 | `-link-queue`, `-loss`                  | `1024`, `0`          | Waiting slots and independent loss on each access or outgoing LB link.                               |
-| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections` or seeded `random`. |
+| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices` or seeded `random`. |
 | `-snapshot-interval`, `-speed`          | `100ms`, `1`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
 
@@ -314,6 +314,12 @@ positive weights do not change the choice. See the
 Weighted Least Connections compares `LB mapping count / effective weight`. Use
 `algo wlc` in source or `"weightedLeastConnections"` in JSON/CLI; ties keep backend
 registration order. See its [guide and verified example](visualizer/docs/language/weighted-least-connections.md).
+
+Power of Two Choices samples two distinct eligible backends and selects the one
+with fewer LB mappings; ties use the first draw. Use `algo p2c` in source or
+`"powerOfTwoChoices"` in JSON/CLI. Positive weight sizes are ignored. Its dedicated
+seeded stream resumes across timeline switches. See the
+[guide and verified example](visualizer/docs/language/power-of-two-choices.md).
 
 For example, to prefill a shorter experiment in the frontend (then click Start):
 

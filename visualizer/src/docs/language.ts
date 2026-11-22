@@ -88,6 +88,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/weighted-least-connections.md?raw').then(module => module.default),
   },
   {
+    id: 'power-of-two-choices', title: 'Power of Two Choices', path: '/docs/language/power-of-two-choices',
+    loadMarkdown: () => import('../../docs/language/power-of-two-choices.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -194,6 +198,7 @@ export const languageNavigation = [
       navigationPage('random-routing'),
       navigationPage('least-connections'),
       navigationPage('weighted-least-connections'),
+      navigationPage('power-of-two-choices'),
     ],
     sections: [],
   },

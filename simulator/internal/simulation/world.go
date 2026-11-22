@@ -114,7 +114,7 @@ func newWorld(
 	return s
 }
 
-// A policy switch starts a fresh cycle; Random keeps the world's existing RNG stream.
+// A policy switch starts a fresh cycle; random selectors keep their own cached streams.
 func (s *World) newRoutingAlgorithm(name string) algorithms.Algorithm {
 	switch name {
 	case "roundRobin":
@@ -127,6 +127,10 @@ func (s *World) newRoutingAlgorithm(name string) algorithms.Algorithm {
 		return &algorithms.LeastConnections{}
 	case "weightedLeastConnections":
 		return &algorithms.WeightedLeastConnections{}
+	case "powerOfTwoChoices":
+		return &algorithms.PowerOfTwoChoices{
+			RNG: s.randomGenerators.Stream("algorithm/power-of-two-choices", randomness.Selection),
+		}
 	default:
 		panic("simulation: unvalidated routing algorithm: " + name)
 	}

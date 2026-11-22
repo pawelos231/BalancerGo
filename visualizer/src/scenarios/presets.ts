@@ -44,6 +44,7 @@ import weightedRoundRobinManualSource from './presets/weights/weighted-round-rob
 import weightedRoundRobinCapacitySource from './presets/weights/weighted-round-robin-capacity.lb?raw';
 import leastConnectionsReuseSource from './presets/routing/least-connections-reuse.lb?raw';
 import weightedLeastConnectionsManualSource from './presets/routing/weighted-least-connections-manual.lb?raw';
+import powerOfTwoChoicesPoolSource from './presets/routing/power-of-two-choices-pool.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -467,5 +468,15 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       '12 held-open connections compare current LB mapping counts against weights 0.25 and 0.75. ' +
       'They split 3:9; a third backend with weight zero receives no new mappings.',
     source: weightedLeastConnectionsManualSource,
+  },
+  {
+    id: 'power-of-two-choices-pool',
+    category: 'routing',
+    title: 'Power of two choices: sample a backend pair',
+    description:
+      '24 held-open connections sample two distinct eligible backends from a four-backend pool. ' +
+      'The lower mapping count wins; ties use the first draw. Positive weights are ignored, ' +
+      'while zero excludes a fifth backend.',
+    source: powerOfTwoChoicesPoolSource,
   },
 ];

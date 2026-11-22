@@ -4,6 +4,7 @@ import weightedSource from '../../docs/examples/algorithms/weighted-round-robin.
 import randomSource from '../../docs/examples/algorithms/random-routing.lb?raw';
 import leastConnectionsSource from '../../docs/examples/algorithms/least-connections.lb?raw';
 import weightedLeastConnectionsSource from '../../docs/examples/algorithms/weighted-least-connections.lb?raw';
+import powerOfTwoChoicesSource from '../../docs/examples/algorithms/power-of-two-choices.lb?raw';
 import type { DiagramGraph, TopologyLinkConfig } from '../topology/types';
 
 const sources = {
@@ -12,6 +13,7 @@ const sources = {
   'random-routing': randomSource,
   'least-connections': leastConnectionsSource,
   'weighted-least-connections': weightedLeastConnectionsSource,
+  'power-of-two-choices': powerOfTwoChoicesSource,
 };
 
 export type AlgorithmExamplePage = keyof typeof sources;
@@ -22,6 +24,7 @@ const algorithmTitles: Record<AlgorithmExamplePage, string> = {
   'random-routing': 'Random',
   'least-connections': 'Least Connections',
   'weighted-least-connections': 'Weighted Least Connections',
+  'power-of-two-choices': 'Power of Two Choices',
 };
 
 interface ExampleBackend {
@@ -101,6 +104,8 @@ export function algorithmLinkRows(example: VerifiedExample): AlgorithmLinkRow[] 
       const weightedMappingCount = backend.assignedClients / backend.weight;
       reason = `${backend.assignedClients} mappings / weight ${backend.weight} = ${weightedMappingCount}; `
         + 'both backends finish with the same count relative to weight.';
+    } else if (example.name === 'power-of-two-choices') {
+      reason = 'With only two eligible backends, every pair includes both; the smaller mapping count wins.';
     }
     rows.push({
       path: `LB → ${backend.name}`,

@@ -15,6 +15,7 @@ func TestSelectionRespectsMappingCapacity(t *testing.T) {
 		{"random", func() algorithms.Algorithm { return algorithms.NewRandom(7) }},
 		{"least connections", func() algorithms.Algorithm { return &algorithms.LeastConnections{} }},
 		{"weighted least connections", func() algorithms.Algorithm { return &algorithms.WeightedLeastConnections{} }},
+		{"power of two choices", func() algorithms.Algorithm { return &algorithms.PowerOfTwoChoices{} }},
 	} {
 		t.Run(algorithm.name, func(t *testing.T) {
 			for _, test := range []struct {

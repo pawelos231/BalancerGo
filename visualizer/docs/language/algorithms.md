@@ -25,13 +25,14 @@ algo rr
 | `algo ran` | [Random](/docs/language/random-routing) | Give every eligible backend an equal chance on each draw. |
 | `algo lc` | [Least Connections](/docs/language/least-connections) | Choose the backend with the fewest LB mappings. |
 | `algo wlc` | [Weighted Least Connections](/docs/language/weighted-least-connections) | Choose the fewest LB mappings relative to the backend's weight. |
+| `algo p2c` | [Power of Two Choices](/docs/language/power-of-two-choices) | Draw two different backends and choose the one with fewer LB mappings. |
 
 Each chapter compares the same twelve-client simulation using a topology diagram
 and measured link traffic.
 
-**Invalid algorithm:** only `rr`, `wrr`, `lc`, `wlc` and `ran` are supported.
+**Invalid algorithm:** only `rr`, `wrr`, `lc`, `wlc`, `p2c` and `ran` are supported.
 
-```lb-invalid context=balancer error="Expected one of: rr, wrr, lc, wlc, ran."
+```lb-invalid context=balancer error="Expected one of: rr, wrr, lc, wlc, p2c, ran."
 algo least-connections
 ```
 
