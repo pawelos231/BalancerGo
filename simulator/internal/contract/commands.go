@@ -12,6 +12,7 @@ const (
 	StopSimulation  CommandType = "stopSimulation"
 	SetAlgorithm    CommandType = "setAlgorithm"
 	SpawnClient     CommandType = "spawnClient"
+	SetInspection   CommandType = "setInspection"
 )
 
 // Envelope carries a command; the simulation owner decodes its payload.

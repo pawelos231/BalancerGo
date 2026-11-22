@@ -54,7 +54,7 @@ func shortTimelinePreset(t *testing.T, id string) scenario.Scenario {
 	return input
 }
 
-func assertTimelinePresetPhase(t *testing.T, id string, document contract.TopologyDocument, recovery bool) {
+func assertTimelinePresetPhase(t *testing.T, id string, details contract.InspectionData, recovery bool) {
 	t.Helper()
 	switch id {
 	case "timeline-lb-capacity":
@@ -62,30 +62,27 @@ func assertTimelinePresetPhase(t *testing.T, id string, document contract.Topolo
 		if recovery {
 			want = 1_000_000_000
 		}
-		if document.Ingress == nil || document.Ingress.Config.BandwidthBitsPerSecond != want {
-			t.Fatalf("shared ingress did not reach its later phase: %+v", document.Ingress)
+		if details.Ingress == nil || details.Ingress.Config.BandwidthBitsPerSecond != want {
+			t.Fatalf("shared ingress did not reach its later phase: %+v", details.Ingress)
 		}
-		assertTimelinePresetMetric(t, document, "forwardingBitsPerSecond", float64(want))
+		assertTimelinePresetMetric(t, details, "forwardingBitsPerSecond", float64(want))
 
 	case "timeline-cpu-scaling":
 		cores := float64(1)
 		if recovery {
 			cores = 4
 		}
-		assertTimelinePresetMetric(t, document, "hostCPUEnabled", 1)
-		assertTimelinePresetMetric(t, document, "hostCores", cores)
-		assertTimelinePresetMetric(t, document, "hostPacketProcessingTimeUs", 10)
+		assertTimelinePresetMetric(t, details, "hostCPUEnabled", 1)
+		assertTimelinePresetMetric(t, details, "hostCores", cores)
+		assertTimelinePresetMetric(t, details, "hostPacketProcessingTimeUs", 10)
 	}
 }
 
-func assertTimelinePresetMetric(t *testing.T, document contract.TopologyDocument, key string, want float64) {
+func assertTimelinePresetMetric(t *testing.T, details contract.InspectionData, key string, want float64) {
 	t.Helper()
-	for _, node := range document.Nodes {
-		if node.ID != simulation.LoadBalancerNodeID {
-			continue
-		}
-		for _, metric := range node.Metrics {
-			if metric.Key == key && metric.Value != nil && *metric.Value == want {
+	if details.Node != nil && details.Node.ID == simulation.LoadBalancerNodeID {
+		for _, metric := range details.Node.Metrics {
+			if metric.Key == key && metric.Value == want {
 				return
 			}
 		}
@@ -110,7 +107,7 @@ func TestTimelinePresetsExecuteEveryPhaseThroughHTTPAndCLI(t *testing.T) {
 			middle := middleEnd.FinalSnapshot
 			var middleDefinition contract.TopologyDocument
 			decodeLifecycleMessage(t, middleEnd.TopologyDefinition, &middleDefinition)
-			assertTimelinePresetPhase(t, id, middleDefinition, false)
+			assertTimelinePresetPhase(t, id, inspectLoadBalancer(t, h, prefixReceipt.RunID), false)
 			if middle.Simulation.Payload == nil || middle.Simulation.Payload.AcknowledgedBytes == 0 ||
 				middle.Simulation.Transfers == nil || middle.Simulation.Transfers.InProgress == 0 {
 				t.Fatal("the bottleneck phase had no live payload")
@@ -134,12 +131,12 @@ func TestTimelinePresetsExecuteEveryPhaseThroughHTTPAndCLI(t *testing.T) {
 			}
 			var definition contract.TopologyDocument
 			decodeLifecycleMessage(t, ended.TopologyDefinition, &definition)
-			assertTimelinePresetPhase(t, id, definition, true)
+			assertTimelinePresetPhase(t, id, inspectLoadBalancer(t, h, receipt.RunID), true)
 
 			clients := 0
-			for _, node := range definition.Nodes {
-				if node.Kind == contract.TopologyNodeClient {
-					clients++
+			for _, node := range final.Topology.Nodes {
+				if node.Metrics["clientCount"] > 0 {
+					clients += int(node.Metrics["clientCount"])
 				}
 			}
 			wantClients := 32

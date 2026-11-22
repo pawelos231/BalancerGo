@@ -26,20 +26,22 @@ var errHubClosed = errors.New("websocket hub is closed")
 type Hub struct {
 	submit func(contract.Envelope, func(contract.CommandResultFrame)) error
 
-	mu         sync.Mutex
-	clients    map[*wsClient]struct{}
-	latest     []byte
-	currentEnd []byte
-	closed     bool
-	done       chan struct{}
-	runOnce    sync.Once
+	mu             sync.Mutex
+	clients        map[*wsClient]struct{}
+	latest         []byte
+	currentEnd     []byte
+	closed         bool
+	done           chan struct{}
+	runOnce        sync.Once
+	inspectionWake chan struct{}
 }
 
 func NewHub(submit func(contract.Envelope, func(contract.CommandResultFrame)) error) *Hub {
 	return &Hub{
-		submit:  submit,
-		clients: make(map[*wsClient]struct{}),
-		done:    make(chan struct{}),
+		submit:         submit,
+		clients:        make(map[*wsClient]struct{}),
+		done:           make(chan struct{}),
+		inspectionWake: make(chan struct{}, 1),
 	}
 }
 

@@ -17,7 +17,7 @@ import (
 type runPublication struct {
 	hub        *httpserver.Hub
 	topology   *httpserver.Publication
-	projector  *presentation.Projector
+	projector  *presentation.AggregateProjector
 	runID      string
 	experiment *contract.ExperimentContext
 	started    time.Time
@@ -30,7 +30,7 @@ func (publication *runPublication) snapshot(
 	state presentation.RunState,
 ) (contract.SimulationSnapshot, error) {
 	state.RunID = publication.runID
-	frame, definition, err := presentation.BuildSnapshot(world, publication.projector, state)
+	frame, definition, err := presentation.BuildAggregateSnapshot(world, publication.projector, state)
 	if err != nil {
 		return frame, err
 	}
@@ -65,7 +65,34 @@ func (publication *runPublication) publish(world *simulation.World, state presen
 	if err != nil {
 		return err
 	}
-	return publication.hub.BroadcastState(frame)
+	if err := publication.hub.BroadcastState(frame); err != nil {
+		return err
+	}
+	publication.inspect(world)
+	return nil
+}
+
+// inspect shares this publication's virtual time and sequence without advancing
+// the world. It also serves selections made after natural completion.
+func (publication *runPublication) inspect(world *simulation.World) {
+	publication.hub.FlushInspections(func(request contract.InspectionRequest) contract.InspectionSnapshot {
+		response := contract.InspectionSnapshot{
+			Type: "inspectionSnapshot", RunID: request.RunID, RequestID: request.RequestID,
+			Target: request.Target, SampleSequence: strconv.FormatUint(publication.sequence, 10),
+			Status: "unavailable",
+		}
+		if world == nil || request.RunID != publication.runID {
+			return response
+		}
+		response.VirtualTimeSeconds = world.Now().Seconds()
+		data, found, err := presentation.BuildInspection(world, *request.Target)
+		if err != nil {
+			response.Status, response.Error = "error", err.Error()
+		} else if found {
+			response.Status, response.Data = "ready", data
+		}
+		return response
+	})
 }
 
 // end queues one terminal outcome. Clearing an already finished run reuses it.
@@ -92,6 +119,7 @@ func (publication *runPublication) end(
 			return stopObservation{}, err
 		}
 		publication.ended = &ended
+		publication.inspect(world)
 	}
 	return stopObservation{
 		snapshot: publication.ended.FinalSnapshot,

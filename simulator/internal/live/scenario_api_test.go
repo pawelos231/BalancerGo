@@ -178,13 +178,13 @@ func TestHTTPScenarioLifecycle(t *testing.T) {
 		t.Fatalf("invalid receipt: %+v", receipt)
 	}
 	snapshot := readScenarioSnapshot(t, h.socket, func(snapshot contract.SimulationSnapshot) bool {
-		return snapshot.Simulation.RunID == receipt.RunID && len(snapshot.Topology.Nodes) == 6
+		return snapshot.Simulation.RunID == receipt.RunID && len(snapshot.Topology.Nodes) == 5
 	})
 	if snapshot.Simulation.Status != "running" || h.control.contextForRun().Err() != nil {
 		t.Fatal("the completed HTTP request canceled its accepted simulation")
 	}
 
-	// Both the slow backend and slow client group's real links use the profile.
+	// The slow backend and the slow group's two aggregate arrows use the profile.
 	body = scenarioRequest(t, h.server, http.MethodGet, "/api/simulations/current/topology", nil, http.StatusOK)
 	var structure struct {
 		RunID    string `json:"runId"`
@@ -210,7 +210,7 @@ func TestHTTPScenarioLifecycle(t *testing.T) {
 			fastLinks++
 		}
 	}
-	if slowLinks != 6 || fastLinks != 4 {
+	if slowLinks != 4 || fastLinks != 4 {
 		t.Fatalf("profile settings did not reach runtime links: slow=%d fast=%d", slowLinks, fastLinks)
 	}
 	body = scenarioRequest(t, h.server, http.MethodGet, "/api/simulations/current", nil, http.StatusOK)

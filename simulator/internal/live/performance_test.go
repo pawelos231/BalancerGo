@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"load-balancer/internal/contract"
-	"load-balancer/internal/simulation"
 
 	"github.com/gorilla/websocket"
 )
@@ -51,7 +50,7 @@ func TestPerformanceMetricsLifecycle(t *testing.T) {
 	finished := readScenarioSnapshot(t, h.socket, func(snapshot contract.SimulationSnapshot) bool {
 		return snapshot.Simulation.RunID == receipt.RunID && snapshot.Simulation.Status == "finished"
 	})
-	assertPerformanceCoherent(t, finished)
+	assertPerformanceCoherent(t, h, finished)
 	if finished.Simulation.Performance.WallTimeSeconds <= 0 {
 		t.Fatal("the sustained run has no measurable execution time")
 	}
@@ -94,7 +93,7 @@ func TestPerformanceMetricsLifecycle(t *testing.T) {
 	fresh := readScenarioSnapshot(t, h.socket, func(snapshot contract.SimulationSnapshot) bool {
 		return snapshot.Simulation.RunID == second.RunID && snapshot.Simulation.Status == "finished"
 	})
-	assertPerformanceCoherent(t, fresh)
+	assertPerformanceCoherent(t, h, fresh)
 	if second.RunID == receipt.RunID {
 		t.Fatal("fresh performance reused the previous run identity")
 	}
@@ -122,7 +121,7 @@ func TestPerformanceFailedRunFreezes(t *testing.T) {
 	failed := readScenarioSnapshot(t, h.socket, func(snapshot contract.SimulationSnapshot) bool {
 		return snapshot.Simulation.RunID == receipt.RunID && snapshot.Simulation.Status == "failed"
 	})
-	assertPerformanceCoherent(t, failed)
+	assertPerformanceCoherent(t, h, failed)
 	if failed.Simulation.Performance.EventsExecuted != 20 {
 		t.Fatal("failed measurement lost the executed event limit")
 	}
@@ -148,7 +147,7 @@ func TestPerformanceFailedRunFreezes(t *testing.T) {
 }
 
 // assertPerformanceCoherent checks that the owner reports finite real-time rates.
-func assertPerformanceCoherent(t *testing.T, snapshot contract.SimulationSnapshot) {
+func assertPerformanceCoherent(t *testing.T, h *scenarioHarness, snapshot contract.SimulationSnapshot) {
 	t.Helper()
 	performance := snapshot.Simulation.Performance
 	if performance == nil {
@@ -182,13 +181,14 @@ func assertPerformanceCoherent(t *testing.T, snapshot contract.SimulationSnapsho
 			t.Fatal("packet rate uses a different wall-time denominator")
 		}
 	}
-	for _, node := range snapshot.Topology.Nodes {
-		if node.ID == simulation.LoadBalancerNodeID {
-			if uint64(node.Metrics["forwardedPackets"]) != performance.ForwardedPackets {
+	details := inspectLoadBalancer(t, h, snapshot.Simulation.RunID)
+	for _, metric := range details.Node.Metrics {
+		if metric.Key == "forwardedPackets" {
+			if uint64(metric.Value) != performance.ForwardedPackets {
 				t.Fatal("execution packet counter disagrees with the LB forwarding counter")
 			}
 			return
 		}
 	}
-	t.Fatal("measurement snapshot has no load balancer")
+	t.Fatal("selected LB details have no forwarding counter")
 }

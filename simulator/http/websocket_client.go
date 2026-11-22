@@ -28,6 +28,11 @@ type wsClient struct {
 	done      chan struct{}
 	stopped   bool
 	closeOnce sync.Once
+
+	inspectionGeneration uint64
+	inspection           *contract.InspectionRequest
+	inspectionFrame      []byte
+	lastWasInspection    bool
 }
 
 func newWSClient(conn *websocket.Conn) *wsClient {
@@ -42,6 +47,8 @@ func (c *wsClient) stopLocked() {
 		c.stopped = true
 		c.critical = nil
 		c.latest = nil
+		c.inspection = nil
+		c.inspectionFrame = nil
 		close(c.done)
 	}
 }
@@ -107,24 +114,47 @@ func (c *wsClient) closeOverflow() {
 
 // The writer chooses critical frames and measurements under the same lock.
 func (c *wsClient) takeFrame() ([]byte, bool) {
+	frame, _, ok := c.takeQueuedFrame()
+	return frame, ok
+}
+
+func (c *wsClient) takeQueuedFrame() ([]byte, uint64, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.stopped {
-		return nil, false
+		return nil, 0, false
 	}
 	if len(c.critical) != 0 {
 		frame := c.critical[0]
 		copy(c.critical, c.critical[1:])
 		c.critical[len(c.critical)-1] = nil
 		c.critical = c.critical[:len(c.critical)-1]
-		return frame, true
+		return frame, 0, true
+	}
+	// Alternate both streams when they are ready. Changing the selected item
+	// does not reset the turn or starve aggregates on a slow connection.
+	inspectionTurn := c.latest == nil || !c.lastWasInspection
+	if c.inspectionFrame != nil && inspectionTurn {
+		frame := c.inspectionFrame
+		c.inspectionFrame = nil
+		c.lastWasInspection = true
+		return frame, c.inspectionGeneration, true
 	}
 	if c.latest != nil {
 		frame := c.latest
 		c.latest = nil
-		return frame, true
+		c.lastWasInspection = false
+		return frame, 0, true
 	}
-	return nil, false
+	return nil, 0, false
+}
+
+// Claim immediately before writing. A newer click cancels a response still here;
+// once claimed, the frame may finish and its requestId guards the browser.
+func (c *wsClient) claimFrame(generation uint64) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return !c.stopped && (generation == 0 || generation == c.inspectionGeneration)
 }
 
 func (c *wsClient) queueReply(message any) {
@@ -156,6 +186,10 @@ func (h *Hub) readCommands(c *wsClient) {
 		var envelope contract.Envelope
 		if err := c.conn.ReadJSON(&envelope); err != nil {
 			return
+		}
+		if envelope.Type == contract.SetInspection {
+			h.readInspection(c, envelope.Payload)
+			continue
 		}
 		if h.submit == nil {
 			continue
@@ -196,9 +230,12 @@ func (h *Hub) writeFrames(c *wsClient) {
 			}
 		default:
 		}
-		if frame, ok := c.takeFrame(); ok {
+		if frame, generation, ok := c.takeQueuedFrame(); ok {
 			if err := c.conn.SetWriteDeadline(time.Now().Add(writeWait)); err != nil {
 				return
+			}
+			if !c.claimFrame(generation) {
+				continue
 			}
 			if err := c.conn.WriteMessage(websocket.TextMessage, frame); err != nil {
 				return

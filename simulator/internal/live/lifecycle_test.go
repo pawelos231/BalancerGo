@@ -49,7 +49,7 @@ func readLifecycleEnd(t *testing.T, socket *websocket.Conn, runID string) contra
 	t.Helper()
 	for {
 		kind, data := readLifecycleMessage(t, socket)
-		if kind == "simulationSnapshot" {
+		if kind == "simulationSnapshot" || kind == "inspectionSnapshot" {
 			continue
 		}
 		var ended contract.SimulationEndedFrame

@@ -468,6 +468,36 @@ The current document remains available after completion or failure and reconnect
 canonical source. Headless pacing changes do not edit its requested speed or hash.
 Every scenario route requires `scenarioVersion: 2` and validates the full timeline.
 
+Live telemetry contains group aggregates rather than one graph node and two links
+for every client. The default stream supplies the drawing and Results history;
+it does not carry lists of clients or their TCP state. New client births update
+group counters without rebuilding the graph definition.
+
+Selecting a resource opens a private WebSocket inspection:
+
+```json
+{
+  "type": "setInspection",
+  "payload": {
+    "runId": "the-current-run-id",
+    "requestId": "a-new-selection-id",
+    "target": { "kind": "backend", "id": "backend/backend-1" }
+  }
+}
+```
+
+The next real-time aggregate publication also samples the selected resource.
+Inspection replies identify the request, publication sequence and virtual sample
+time. The selection remains subscribed until replaced or closed with `target: null`.
+Only the latest selection is retained per connection; an outdated reply cannot
+replace a newer panel. Client lists are limited to one page of at most 50 entries.
+Stop and a new run invalidate earlier selections. After natural completion,
+details remain readable until the retained world is cleared or replaced.
+Inspections are not added to Results automatically; Results retains the same
+aggregate measurements regardless of the selected resource.
+Large histories can still exceed the browser's localStorage quota. A failed save
+keeps the candidate in memory for inspection, retry or JSON/XLSX export.
+
 For example, with Docker Compose running:
 
 ```powershell

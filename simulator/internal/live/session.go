@@ -2,11 +2,9 @@ package live
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"time"
 
 	httpserver "load-balancer/http"
@@ -104,6 +102,9 @@ func runInteractive(
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-hub.InspectionRequests():
+			publicationState.inspect(current)
+			continue
 		case stop := <-control.stops:
 			if err := applyStop(stop); err != nil {
 				return err
@@ -162,7 +163,7 @@ func runInteractive(
 			return err
 		}
 		publicationState = &runPublication{
-			hub: hub, topology: publication, projector: presentation.NewProjector(runID),
+			hub: hub, topology: publication, projector: presentation.NewAggregateProjector(runID),
 			runID: runID, experiment: &request.experiment, started: started,
 		}
 		if err := publish(); err != nil {
@@ -179,9 +180,6 @@ func runInteractive(
 				return err
 			}
 			continue
-		}
-		if encodeErr := json.NewEncoder(os.Stdout).Encode(presentation.BuildResult(current, elapsed)); encodeErr != nil {
-			return encodeErr
 		}
 		nextStatus, nextError := "finished", ""
 		reason := contract.SimulationFinished

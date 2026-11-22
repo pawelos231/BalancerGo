@@ -77,6 +77,9 @@ function App() {
     sendMessage,
     stopAndSaveResults,
     startScenario,
+    inspection,
+    inspect,
+    retryInspection,
   } = useSimulation();
   const results = useResults(resultsSession);
   const unsavedCount = results.state.candidates.length;
@@ -284,6 +287,9 @@ function App() {
                     topology={topology}
                     simulation={simulation}
                     connected={connected}
+                    inspection={inspection}
+                    onInspect={inspect}
+                    onRetryInspection={retryInspection}
                   />
                 }
               />

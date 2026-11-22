@@ -47,10 +47,26 @@ export function hydrateSnapshot(
       traffic: state.traffic,
     };
   });
+  const groups = new Map(nodes.filter(node => node.kind === 'clientGroup').map(node => [node.id, node]));
   const links = definition.links.map((link) => {
     required(nodeDefinitions.get(link.source));
     required(nodeDefinitions.get(link.target));
-    return { ...link, stats: required(linkStates.get(link.id)).stats };
+    const group = groups.get(link.source) ?? groups.get(link.target);
+    const direction = group?.id === link.source ? 'toLB' : 'fromLB';
+    const metric = (key: string) => group?.metrics.find(item => item.key === key)?.value;
+    const minimum = metric(`${direction}MinimumBitsPerSecond`);
+    const maximum = metric(`${direction}MaximumBitsPerSecond`);
+    const bandwidthRange = minimum !== undefined && maximum !== undefined
+      ? { minimum, maximum }
+      : undefined;
+    return {
+      ...link,
+      stats: required(linkStates.get(link.id)).stats,
+      ...(group && {
+        memberCount: metric('clientCount') ?? 0,
+        bandwidthRange,
+      }),
+    };
   });
 
   let ingress;

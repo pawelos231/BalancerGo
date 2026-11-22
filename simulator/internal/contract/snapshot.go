@@ -170,6 +170,9 @@ type TopologyMetric struct {
 	Label string  `json:"label"`
 	Value float64 `json:"value"`
 	Unit  string  `json:"unit,omitempty"`
+
+	// Keep the integer's original digits when a detail counter exceeds JS precision.
+	ExactValue *json.Number `json:"-"`
 }
 
 type TopologyLink struct {

@@ -90,6 +90,7 @@ export interface TopologyLink {
   config: TopologyLinkConfig;
   stats: TopologyLinkStats;
   memberCount?: number; // UI bundles only: number of independent physical links.
+  bandwidthRange?: { minimum: number; maximum: number };
 }
 
 export interface TopologyGraph {

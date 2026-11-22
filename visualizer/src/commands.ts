@@ -6,4 +6,5 @@ export enum CommandType {
   StopSimulation = "stopSimulation",
   SetAlgorithm = "setAlgorithm",
   SpawnClient = "spawnClient",
+  SetInspection = "setInspection",
 }

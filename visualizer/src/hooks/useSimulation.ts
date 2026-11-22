@@ -15,6 +15,8 @@ import { parseSimulationEnded } from '../telemetry/lifecycleParse';
 import type { FinalSample, ParsedSimulationEnded } from '../telemetry/lifecycleParse';
 import { TelemetryReceiver } from '../telemetry/receiver';
 import type { SimulationSnapshot } from '../telemetry/types';
+import { InspectionSession, parseInspection } from '../telemetry/inspection';
+import type { InspectionState, InspectionTarget } from '../telemetry/inspection';
 import type {
   CommandError,
   LoadBalancerState,
@@ -72,6 +74,10 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
   const [topologyError, setTopologyError] = useState<string | null>(null);
   const [publicationObservation, setPublicationObservation] = useState<PublicationObservation | null>(null);
   const [terminationUncertainty, setTerminationUncertainty] = useState<string | null>(null);
+  const [inspection, setInspection] = useState<InspectionState>({
+    runId: null, requestId: null, target: null,
+    status: 'idle', snapshot: null, error: null,
+  });
 
   const socketRef = useRef<WebSocket | null>(null);
   const simulationRef = useRef<SimulationMetadata | null>(null);
@@ -80,6 +86,19 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
   const httpStartRef = useRef<HttpStart | null>(null);
   const mountedRef = useRef(false);
   const telemetryRef = useRef<TelemetryReceiver | null>(null);
+  const inspectionRef = useRef<InspectionSession | null>(null);
+  if (!inspectionRef.current) {
+    inspectionRef.current = new InspectionSession(newCommandId, (request) => {
+      const socket = socketRef.current;
+      if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+      try {
+        socket.send(JSON.stringify({ type: CommandType.SetInspection, payload: request }));
+        return true;
+      } catch {
+        return false;
+      }
+    }, setInspection);
+  }
   const resultsRef = useRef<ResultsCollection | null>(null);
   if (!resultsRef.current) resultsRef.current = new ResultsCollection();
   const resultSessionRef = useRef<ResultsSession | null>(null);
@@ -175,6 +194,7 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
 
       // Replies can precede idle telemetry. Require a fresh view before another Start.
       simulationRef.current = null;
+      inspectionRef.current!.observeRun(null);
       receiver.reset();
       setData(null);
       setCurrentRunError(null);
@@ -183,6 +203,7 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
 
     function applySnapshot(snapshot: SimulationSnapshot, sample?: FinalSample) {
       simulationRef.current = snapshot.simulation;
+      inspectionRef.current!.observeRun(snapshot.simulation.runId || null);
       setConnected(true);
 
       // HTTP needs its own run ID; an older idle frame cannot acknowledge Start.
@@ -250,7 +271,8 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
       socketRef.current = socket;
 
       socket.onopen = () => {
-        if (disposed) return;
+        if (disposed || socket !== socketRef.current) return;
+        inspectionRef.current!.openConnection();
 
         // Wait for a fresh snapshot before enabling controls after reconnect.
         simulationRef.current = null;
@@ -267,10 +289,15 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
       };
 
       socket.onmessage = (event) => {
-        if (disposed) return;
+        if (disposed || socket !== socketRef.current) return;
 
         try {
           const message: unknown = readTelemetryJSON(event.data);
+          const detail = parseInspection(message);
+          if (detail) {
+            inspectionRef.current!.receive(detail);
+            return;
+          }
           const error = readCommandError(message);
           const stopResult = parseStopCommandResult(message);
 
@@ -291,7 +318,8 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
       };
 
       socket.onclose = () => {
-        if (disposed) return;
+        if (disposed || socket !== socketRef.current) return;
+        inspectionRef.current!.disconnect();
 
         simulationRef.current = null;
         results.disconnected();
@@ -319,6 +347,7 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
       disposed = true;
       mountedRef.current = false;
       receiver.dispose();
+      inspectionRef.current!.disconnect();
       if (telemetryRef.current === receiver) telemetryRef.current = null;
       httpStartRef.current?.controller.abort();
       httpStartRef.current = null;
@@ -335,6 +364,29 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
 
   const runId = data?.simulation.runId;
   const runStatus = data?.simulation.status;
+
+  // A long publication interval must not look like a request failure.
+  const inspectionInterval = Number(currentRun?.scenario.fixed.execution.snapshotIntervalNanoseconds ?? 0) / 1e6;
+  useEffect(() => {
+    if (!connected || currentRun?.runId !== inspection.runId
+      || inspection.status !== 'loading' || !inspection.requestId) return;
+    const requestId = inspection.requestId;
+    const timeoutMs = Math.max(10_000, inspectionInterval + 10_000);
+    const timer = setTimeout(() => {
+      inspectionRef.current!.fail(requestId, 'Details did not arrive. Try requesting them again.');
+    }, timeoutMs);
+    return () => clearTimeout(timer);
+  }, [connected, currentRun?.runId, inspection.runId, inspection.status, inspection.requestId, inspectionInterval]);
+
+  const inspect = useCallback((target: InspectionTarget | null) => {
+    if (target) inspectionRef.current!.select(target);
+    else inspectionRef.current!.close();
+  }, []);
+
+  const retryInspection = useCallback(() => {
+    const target = inspectionRef.current!.state.target;
+    if (target) inspectionRef.current!.select(target, true);
+  }, []);
 
   // Read the exact document over HTTP, separately from the live frames.
   useEffect(() => {
@@ -480,6 +532,9 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
     sendMessage,
     stopAndSaveResults,
     startScenario,
+    inspection,
+    inspect,
+    retryInspection,
   };
 }
 

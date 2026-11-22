@@ -69,14 +69,19 @@ function TopologyLinkView({
   const bandwidth = formatBandwidth(currentBandwidth && currentBandwidth > 0
     ? currentBandwidth : data.link.config.bandwidthBitsPerSecond);
   const memberCount = data.link.memberCount ?? 1;
-  const bandwidthLabel = memberCount > 1
-    ? `${formatNumber(memberCount)} × ${bandwidth}`
-    : bandwidth;
+  const grouped = data.link.memberCount !== undefined;
+  const range = data.link.bandwidthRange;
+  const perLinkBandwidth = range && range.minimum !== range.maximum
+    ? `${formatBandwidth(range.minimum)}–${formatBandwidth(range.maximum)}`
+    : range ? formatBandwidth(range.maximum) : bandwidth;
+  const bandwidthLabel = grouped
+    ? `${formatNumber(memberCount)} × ${perLinkBandwidth}`
+    : perLinkBandwidth;
   const queuedPackets = stats?.queuedPackets ?? 0;
-  const queueScope = memberCount > 1 ? 'queued total' : 'Q';
+  const queueScope = grouped ? 'queued total' : 'Q';
   const queueLabel = queuedPackets > 0 ? ` · ${queueScope} ${formatNumber(queuedPackets)}` : '';
   const label = `${bandwidthLabel}${queueLabel}`;
-  const inspectLabel = memberCount > 1
+  const inspectLabel = grouped
     ? `Inspect ${formatNumber(memberCount)} independent links: ${data.link.label}`
     : `Inspect link ${data.link.label}`;
 

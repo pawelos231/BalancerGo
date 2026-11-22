@@ -8,7 +8,6 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import BackendCard from '../components/BackendCard';
 import HelpTooltip from '../components/HelpTooltip';
 import PayloadProgress from '../components/PayloadProgress';
 import TransferResults from '../components/TransferResults';
@@ -31,9 +30,6 @@ function SimulationPage({ data }: SimulationPageProps) {
     );
   }
 
-  const backendHosts = new Map(data.topology?.nodes
-    .filter(node => node.kind === 'backend')
-    .map(node => [node.resourceId, nodeHostState(node)]));
   const lbHost = nodeHostState(data.topology?.nodes.find(node => node.kind === 'loadBalancer'));
 
   return (
@@ -94,23 +90,12 @@ function SimulationPage({ data }: SimulationPageProps) {
         </CardContent>
       </Card>
 
-      <Card variant="outlined">
-        <CardHeader title={`Backend servers (${data.servers.length})`} />
-
-        <CardContent>
-          <Grid container spacing={2}>
-            {data.servers.map(({ server, clients }) => (
-              <Grid
-                size={{ xs: 12, sm: 6, md: 4 }}
-                key={server.ID}
-                sx={{ display: 'flex' }}
-              >
-                <BackendCard server={server} clients={clients} host={backendHosts.get(server.ID)} />
-              </Grid>
-            ))}
-          </Grid>
-        </CardContent>
-      </Card>
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Typography variant="body2">
+          Backend and client details load when you select a resource in Live topology.
+          Results records aggregate measurements throughout the run.
+        </Typography>
+      </Paper>
     </Stack>
   );
 }

@@ -219,7 +219,7 @@ func TestTelemetryTopologyRevisionLifecycle(t *testing.T) {
 	input.States["200000000"] = future
 	receipt := startTelemetryScenario(t, h, input)
 	first := readTelemetryFrame(t, h.socket, func(snapshot contract.SimulationSnapshot) bool {
-		return snapshot.Simulation.RunID == receipt.RunID && len(snapshot.Topology.Nodes) == 4
+		return snapshot.Simulation.RunID == receipt.RunID && len(snapshot.Topology.Nodes) == 5
 	})
 	initialRevision := first.snapshot.Topology.Revision
 	assertTelemetryReferences(t, first.snapshot, topologyDocument(t, h))
@@ -234,7 +234,7 @@ func TestTelemetryTopologyRevisionLifecycle(t *testing.T) {
 	}
 	// The configuration commit publishes definitions before its first client sample.
 	spawned := readTelemetryFrame(t, h.socket, func(snapshot contract.SimulationSnapshot) bool {
-		return len(snapshot.Topology.Nodes) == 5
+		return len(snapshot.Topology.Nodes) == 6
 	})
 	if spawned.snapshot.Simulation.RunID != receipt.RunID || spawned.snapshot.Topology.Revision == initialRevision {
 		t.Fatal("Timeline growth lost the run identity or retained an outdated definition")
@@ -246,12 +246,12 @@ func TestTelemetryTopologyRevisionLifecycle(t *testing.T) {
 		t.Fatal("HTTP topology cache exposed mutable bytes")
 	}
 
-	// A scheduled arrival changes membership independently of the group insertion.
+	// A scheduled arrival changes group counters, without expanding its graph.
 	later := readTelemetryFrame(t, h.socket, func(snapshot contract.SimulationSnapshot) bool {
-		return len(snapshot.Topology.Nodes) == 6
+		return snapshot.Simulation.VirtualTimeSeconds >= 0.5
 	})
-	if later.snapshot.Topology.Revision == spawned.snapshot.Topology.Revision {
-		t.Fatal("scheduled client arrival did not update the graph revision")
+	if later.snapshot.Topology.Revision != spawned.snapshot.Topology.Revision || len(later.snapshot.Topology.Nodes) != 6 {
+		t.Fatal("an individual client arrival changed aggregate definitions")
 	}
 	assertTelemetryReferences(t, later.snapshot, topologyDocument(t, h))
 	stopTelemetryScenario(t, h)
@@ -259,7 +259,7 @@ func TestTelemetryTopologyRevisionLifecycle(t *testing.T) {
 	// A fresh model may reuse revision numbers, but never its previous run identity.
 	second := startTelemetryScenario(t, h, input)
 	fresh := readTelemetryFrame(t, h.socket, func(snapshot contract.SimulationSnapshot) bool {
-		return snapshot.Simulation.RunID == second.RunID && len(snapshot.Topology.Nodes) == 4
+		return snapshot.Simulation.RunID == second.RunID && len(snapshot.Topology.Nodes) == 5
 	})
 	if second.RunID == receipt.RunID || fresh.snapshot.Topology.Revision != initialRevision {
 		t.Fatal("run and revision tuple did not identify a fresh model")

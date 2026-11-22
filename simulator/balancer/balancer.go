@@ -110,6 +110,14 @@ func (lb *LoadBalancer) HasClient(cl *client.Client) bool {
 
 func (lb *LoadBalancer) GetClient(key model.ClientKey) *client.Client { return lb.clients[key] }
 
+// BackendForClient reads one route without copying the whole connection table.
+func (lb *LoadBalancer) BackendForClient(key model.ClientKey) string {
+	if backend := lb.byKey[key]; backend != nil {
+		return backend.ID
+	}
+	return ""
+}
+
 func (lb *LoadBalancer) AddServer(srv *server.Server, send Sender) error {
 	if lb.closed || srv == nil || send == nil {
 		return errors.New("balancer: cannot add server")
