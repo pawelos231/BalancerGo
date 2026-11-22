@@ -149,6 +149,8 @@ func AlgorithmLabel(algorithm string) string {
 		return "SourceHashing"
 	case "flowHashing":
 		return "FlowHashing"
+	case "consistentHashing":
+		return "ConsistentHashing"
 	default:
 		return "RoundRobin"
 	}

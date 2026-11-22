@@ -191,6 +191,7 @@ export interface ScenarioEndpointNetwork {
 // Algorithm changes affect new mappings; idle limits also apply to existing ones.
 export interface ScenarioLoadBalancerState {
   algorithm: string;
+  hashVirtualNodes?: ExactInteger | null; // Consistent hashing only; omitted/null uses 128.
   host?: ScenarioHostPatch;
   ingress: ScenarioLinkConfig;
   forwardingBitsPerSecond: ExactInteger;

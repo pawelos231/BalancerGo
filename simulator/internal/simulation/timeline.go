@@ -239,7 +239,7 @@ func (s *World) prepareResourceCommits(commits []configurationCommit) {
 			change.config = s.cpuHostConfig(resourceID, change.config)
 		}
 		if commit.algorithmChanged {
-			commit.algorithm = s.lb.PrepareAlgorithm(s.newRoutingAlgorithm(lb.Algorithm))
+			commit.algorithm = s.lb.PrepareAlgorithm(s.newRoutingAlgorithm(lb))
 		}
 		if commit.timeoutsChanged {
 			commit.timeouts = s.lb.PrepareMappingTimeouts(configuredMappingTimeouts(lb))

@@ -104,11 +104,21 @@ function validateState(
   if (loadBalancer.algorithm !== 'roundRobin' && loadBalancer.algorithm !== 'weightedRoundRobin'
     && loadBalancer.algorithm !== 'leastConnections' && loadBalancer.algorithm !== 'weightedLeastConnections'
     && loadBalancer.algorithm !== 'powerOfTwoChoices' && loadBalancer.algorithm !== 'sourceHashing'
-    && loadBalancer.algorithm !== 'flowHashing' && loadBalancer.algorithm !== 'random') {
+    && loadBalancer.algorithm !== 'flowHashing' && loadBalancer.algorithm !== 'consistentHashing'
+    && loadBalancer.algorithm !== 'random') {
     throw new Error(
       `${lbPath}.algorithm: must be roundRobin, weightedRoundRobin, leastConnections, ` +
-      'weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing or random',
+      'weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing, consistentHashing or random',
     );
+  }
+  const virtualNodes = BigInt(loadBalancer.hashVirtualNodes ?? 128);
+  if (virtualNodes < 1n || virtualNodes > 1024n) {
+    throw new Error(`${lbPath}.hashVirtualNodes: must be between 1 and 1024`);
+  }
+  // Bound ring creation before Start, even when a later state enlarges the pool.
+  if (loadBalancer.algorithm === 'consistentHashing'
+    && BigInt(state.resources.backends.length) * virtualNodes > 2_000_000n) {
+    throw new Error(`${lbPath}.hashVirtualNodes: backend count times virtual nodes must not exceed 2000000`);
   }
   if (BigInt(loadBalancer.forwardingBitsPerSecond) <= 0n) {
     throw new Error(`${lbPath}.forwardingBitsPerSecond: must be positive`);

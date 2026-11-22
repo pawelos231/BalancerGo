@@ -47,6 +47,7 @@ import weightedLeastConnectionsManualSource from './presets/routing/weighted-lea
 import powerOfTwoChoicesPoolSource from './presets/routing/power-of-two-choices-pool.lb?raw';
 import sourceHashingPoolSource from './presets/routing/source-hashing-pool.lb?raw';
 import flowHashingPoolSource from './presets/routing/flow-hashing-pool.lb?raw';
+import consistentHashingMembershipSource from './presets/routing/consistent-hashing-membership.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -498,5 +499,14 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       '12 held-open connections hash their source and destination addresses, ports and protocol. ' +
       'Three eligible backend IDs form the pool; a fourth backend with weight zero is excluded.',
     source: flowHashingPoolSource,
+  },
+  {
+    id: 'consistent-hashing-membership',
+    category: 'routing',
+    title: 'Consistent hashing: changing the backend pool',
+    description:
+      '12 held-open connections use a 64-node-per-backend ring. Add a backend at 6 s and drain ' +
+      'another at 9 s; new assignments use the new pool while existing routes stay pinned.',
+    source: consistentHashingMembershipSource,
   },
 ];

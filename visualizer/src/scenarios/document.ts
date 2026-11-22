@@ -164,6 +164,7 @@ const state = object({
   resources: object({
     loadBalancer: object({
       algorithm: text,
+      hashVirtualNodes: pointer(int64),
       host,
       ingress: link,
       forwardingBitsPerSecond: int64,

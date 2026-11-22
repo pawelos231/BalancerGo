@@ -96,7 +96,7 @@ func newWorld(
 	s.lb = balancer.NewLoadBalancer(
 		e,
 		model.LBModeNAT,
-		s.newRoutingAlgorithm(initial.LoadBalancer.Algorithm),
+		s.newRoutingAlgorithm(initial.LoadBalancer),
 		s.randomGenerators.Stream("balancer", randomness.PacketLoss),
 	)
 	s.lb.SetMappingTimeouts(configuredMappingTimeouts(initial.LoadBalancer))
@@ -115,8 +115,8 @@ func newWorld(
 }
 
 // A policy switch starts a fresh cycle; random selectors keep their own cached streams.
-func (s *World) newRoutingAlgorithm(name string) algorithms.Algorithm {
-	switch name {
+func (s *World) newRoutingAlgorithm(config scenario.NormalizedLoadBalancerConfig) algorithms.Algorithm {
+	switch config.Algorithm {
 	case "roundRobin":
 		return &algorithms.RoundRobin{}
 	case "random":
@@ -135,8 +135,10 @@ func (s *World) newRoutingAlgorithm(name string) algorithms.Algorithm {
 		return &algorithms.SourceHashing{}
 	case "flowHashing":
 		return &algorithms.FlowHashing{}
+	case "consistentHashing":
+		return &algorithms.ConsistentHashing{VirtualNodes: config.HashVirtualNodes}
 	default:
-		panic("simulation: unvalidated routing algorithm: " + name)
+		panic("simulation: unvalidated routing algorithm: " + config.Algorithm)
 	}
 }
 

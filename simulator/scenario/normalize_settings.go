@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"load-balancer/algorithms"
 	"load-balancer/model"
 )
 
@@ -50,16 +51,19 @@ func validateLoadBalancer(config LoadBalancerStateConfig, path string) error {
 		config.Algorithm == "random" || config.Algorithm == "weightedRoundRobin" ||
 		config.Algorithm == "leastConnections" || config.Algorithm == "weightedLeastConnections" ||
 		config.Algorithm == "powerOfTwoChoices" || config.Algorithm == "sourceHashing" ||
-		config.Algorithm == "flowHashing"
+		config.Algorithm == "flowHashing" || config.Algorithm == "consistentHashing"
 	if !supportedAlgorithm {
 		return fmt.Errorf(
 			"%s.algorithm: must be roundRobin, random, weightedRoundRobin, "+
-				"leastConnections, weightedLeastConnections, powerOfTwoChoices, sourceHashing or flowHashing", path,
+				"leastConnections, weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing or consistentHashing", path,
 		)
 	}
 
 	if config.ForwardingBitsPerSecond <= 0 {
 		return fmt.Errorf("%s.forwardingBitsPerSecond: must be positive", path)
+	}
+	if config.HashVirtualNodes != nil && (*config.HashVirtualNodes < 1 || *config.HashVirtualNodes > algorithms.MaxHashVirtualNodes) {
+		return fmt.Errorf("%s.hashVirtualNodes: must be between 1 and 1024", path)
 	}
 
 	return validateLink(config.Ingress, path+".ingress")

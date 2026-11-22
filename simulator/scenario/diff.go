@@ -29,7 +29,8 @@ func compareLoadBalancer(previous, next NormalizedLoadBalancerConfig) *LoadBalan
 		IngressChanged:    previous.Ingress != next.Ingress,
 		ForwardingChanged: previous.ForwardingBitsPerSecond != next.ForwardingBitsPerSecond,
 		HostChanged:       previous.Host != next.Host,
-		AlgorithmChanged:  previous.Algorithm != next.Algorithm,
+		AlgorithmChanged: previous.Algorithm != next.Algorithm ||
+			(next.Algorithm == "consistentHashing" && previous.HashVirtualNodes != next.HashVirtualNodes),
 		TimeoutsChanged: previous.HalfOpenIdleTimeout != next.HalfOpenIdleTimeout ||
 			previous.EstablishedIdleTimeout != next.EstablishedIdleTimeout ||
 			previous.ClosingIdleTimeout != next.ClosingIdleTimeout ||
@@ -37,7 +38,7 @@ func compareLoadBalancer(previous, next NormalizedLoadBalancerConfig) *LoadBalan
 	}
 
 	changed := update.IngressChanged || update.ForwardingChanged || update.HostChanged ||
-		update.AlgorithmChanged || update.TimeoutsChanged
+		update.AlgorithmChanged || update.TimeoutsChanged || previous.HashVirtualNodes != next.HashVirtualNodes
 	if !changed {
 		return nil
 	}

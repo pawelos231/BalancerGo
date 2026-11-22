@@ -63,6 +63,7 @@ export interface PlannedTopology {
   loadBalancer: {
     id: string;
     algorithm: string;
+    hashVirtualNodes?: ExactInteger | null;
     weightPolicy: string;
     host: PlannedHost;
     ingress: ScenarioLinkConfig;
@@ -129,6 +130,7 @@ export function projectPlannedTopology(
     loadBalancer: {
       id: fixed.loadBalancer.id,
       algorithm: loadBalancer.algorithm,
+      ...(loadBalancer.hashVirtualNodes !== undefined ? { hashVirtualNodes: loadBalancer.hashVirtualNodes } : {}),
       weightPolicy: policy,
       host: resolveHost(loadBalancer.host),
       ingress: { ...loadBalancer.ingress },

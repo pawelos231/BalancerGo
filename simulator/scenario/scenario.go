@@ -63,6 +63,7 @@ type StateResourcesConfig struct {
 // Algorithm changes affect new mappings; timeout changes also apply to existing mappings.
 type LoadBalancerStateConfig struct {
 	Algorithm               string                    `json:"algorithm"`
+	HashVirtualNodes        *int                      `json:"hashVirtualNodes,omitempty"`
 	Host                    HostConfig                `json:"host,omitempty"`
 	Ingress                 LinkConfig                `json:"ingress"`
 	ForwardingBitsPerSecond int64                     `json:"forwardingBitsPerSecond"`

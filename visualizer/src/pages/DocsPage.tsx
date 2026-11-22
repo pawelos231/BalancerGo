@@ -217,7 +217,8 @@ function LanguageGuide({ document }: { document: LanguageDocument }) {
     const algorithmExample = document.id === 'round-robin' || document.id === 'weighted-round-robin'
       || document.id === 'random-routing' || document.id === 'least-connections'
       || document.id === 'weighted-least-connections' || document.id === 'power-of-two-choices'
-      || document.id === 'source-hashing' || document.id === 'flow-hashing';
+      || document.id === 'source-hashing' || document.id === 'flow-hashing'
+      || document.id === 'consistent-hashing';
     if (algorithmExample) {
       return {
         'verified-example': (

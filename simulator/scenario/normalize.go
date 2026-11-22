@@ -172,6 +172,10 @@ func normalizeState(
 	if len(input.Resources.Backends) > MaxBackends {
 		return NormalizedState{}, fmt.Errorf("%s.resources.backends: count must not exceed %d", path, MaxBackends)
 	}
+	if loadBalancer.Algorithm == "consistentHashing" &&
+		len(input.Resources.Backends) > algorithms.MaxHashRingPoints/loadBalancer.HashVirtualNodes {
+		return NormalizedState{}, fmt.Errorf("%s.hashVirtualNodes: backend count times virtual nodes must not exceed 2000000", lbPath)
+	}
 
 	result := NormalizedState{
 		At:           at,

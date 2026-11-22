@@ -77,6 +77,9 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
         value: Number(balancer.forwardingBitsPerSecond),
         unit: 'bit/s',
       },
+      ...(balancer.algorithm === 'consistentHashing' ? [{
+        key: 'hashVirtualNodes', label: 'Virtual nodes / backend', value: Number(balancer.hashVirtualNodes ?? 128),
+      }] : []),
       ...hostMetrics(balancer.host),
     ],
   });

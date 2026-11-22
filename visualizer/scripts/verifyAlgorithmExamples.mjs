@@ -37,6 +37,7 @@ const specifications = [
   { name: 'power-of-two-choices', algorithm: 'powerOfTwoChoices', counts: [6, 6] },
   { name: 'source-hashing', algorithm: 'sourceHashing', counts: [6, 6] },
   { name: 'flow-hashing', algorithm: 'flowHashing', counts: [7, 5] },
+  { name: 'consistent-hashing', algorithm: 'consistentHashing', counts: [9, 3] },
 ];
 const sum = values => values.reduce((total, value) => total + value, 0);
 

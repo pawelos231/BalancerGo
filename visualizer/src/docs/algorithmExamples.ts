@@ -7,6 +7,7 @@ import weightedLeastConnectionsSource from '../../docs/examples/algorithms/weigh
 import powerOfTwoChoicesSource from '../../docs/examples/algorithms/power-of-two-choices.lb?raw';
 import sourceHashingSource from '../../docs/examples/algorithms/source-hashing.lb?raw';
 import flowHashingSource from '../../docs/examples/algorithms/flow-hashing.lb?raw';
+import consistentHashingSource from '../../docs/examples/algorithms/consistent-hashing.lb?raw';
 import type { DiagramGraph, TopologyLinkConfig } from '../topology/types';
 
 const sources = {
@@ -18,6 +19,7 @@ const sources = {
   'power-of-two-choices': powerOfTwoChoicesSource,
   'source-hashing': sourceHashingSource,
   'flow-hashing': flowHashingSource,
+  'consistent-hashing': consistentHashingSource,
 };
 
 export type AlgorithmExamplePage = keyof typeof sources;
@@ -31,6 +33,7 @@ const algorithmTitles: Record<AlgorithmExamplePage, string> = {
   'power-of-two-choices': 'Power of Two Choices',
   'source-hashing': 'Source Hashing',
   'flow-hashing': 'Flow Hashing',
+  'consistent-hashing': 'Consistent Hashing',
 };
 
 interface ExampleBackend {
@@ -116,6 +119,8 @@ export function algorithmLinkRows(example: VerifiedExample): AlgorithmLinkRow[] 
       reason = `The source-IP hash sends ${backend.assignedClients} of these ${example.clientCount} addresses here.`;
     } else if (example.name === 'flow-hashing') {
       reason = `The five-field flow hash sends ${backend.assignedClients} of these ${example.clientCount} connections here.`;
+    } else if (example.name === 'consistent-hashing') {
+      reason = `This backend owns the next ring position for ${backend.assignedClients} of these ${example.clientCount} flow keys.`;
     }
     rows.push({
       path: `LB → ${backend.name}`,

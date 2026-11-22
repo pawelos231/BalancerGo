@@ -100,6 +100,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/flow-hashing.md?raw').then(module => module.default),
   },
   {
+    id: 'consistent-hashing', title: 'Consistent Hashing', path: '/docs/language/consistent-hashing',
+    loadMarkdown: () => import('../../docs/language/consistent-hashing.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -209,6 +213,7 @@ export const languageNavigation = [
       navigationPage('power-of-two-choices'),
       navigationPage('source-hashing'),
       navigationPage('flow-hashing'),
+      navigationPage('consistent-hashing'),
     ],
     sections: [],
   },

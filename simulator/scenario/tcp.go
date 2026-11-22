@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	"load-balancer/algorithms"
 	"load-balancer/model"
 )
 
@@ -236,6 +237,7 @@ func normalizeLoadBalancer(
 	return NormalizedLoadBalancerConfig{
 		ID:                      id,
 		Algorithm:               config.Algorithm,
+		HashVirtualNodes:        normalizedHashVirtualNodes(config),
 		Host:                    host,
 		Ingress:                 config.Ingress,
 		ForwardingBitsPerSecond: config.ForwardingBitsPerSecond,
@@ -244,4 +246,15 @@ func normalizeLoadBalancer(
 		ClosingIdleTimeout:      closing,
 		ResetIdleTimeout:        reset,
 	}, nil
+}
+
+// normalizedHashVirtualNodes keeps unused settings omitted; active rings default to 128.
+func normalizedHashVirtualNodes(config LoadBalancerStateConfig) int {
+	if config.HashVirtualNodes != nil {
+		return *config.HashVirtualNodes
+	}
+	if config.Algorithm == "consistentHashing" {
+		return algorithms.DefaultHashVirtualNodes
+	}
+	return 0
 }
