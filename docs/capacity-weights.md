@@ -2,7 +2,9 @@
 
 The public JSON and scenario language both support `manual` and `capacity`.
 Use `fixed.weights.policy` in JSON or `weights capacity` in source. This policy
-selects effective weights; weighted scheduling remains separate future work.
+selects effective weights. The `weightedRoundRobin` algorithm (`algo wrr` in
+source) uses their magnitudes for proportional new TCP mappings. Ordinary round
+robin and random still treat all positive weights alike.
 
 `manual` uses each backend's declared weight, defaulting to 1. The
 `capacity` policy estimates relative capacity from configured backend resources
@@ -167,19 +169,21 @@ The local model assumptions come from:
 ## Runnable examples
 
 These source/JSON pairs appear in the Scenario library under the same titles.
-Each runs for 180 virtual seconds and compares nominal estimates, rather than
-promising measured throughput or a routing ratio.
+Each runs for 180 virtual seconds. The first three compare nominal estimates with
+ordinary round robin; the WRR example uses those estimates for new mappings.
+None promises measured throughput or a byte ratio.
 
 | Library title | Focus | Canonical files |
 | --- | --- | --- |
 | Capacity estimate: CPU cores | Equal packet cost with different core counts | [Source](../examples/capacity/capacity-cpu-bottleneck.lb), [JSON](../examples/capacity/capacity-cpu-bottleneck.json) |
 | Capacity estimate: data and ACK paths | Different limiting directions with delayed ACK | [Source](../examples/capacity/capacity-asymmetric-links.lb), [JSON](../examples/capacity/capacity-asymmetric-links.json) |
 | Capacity estimate: sampled CPU and timeline | Profile means, resource and membership changes, ignored declarations | [Source](../examples/capacity/capacity-sampled-timeline.lb), [JSON](../examples/capacity/capacity-sampled-timeline.json) |
+| Weighted round robin: CPU capacity weights | One and three cores produce a `3:9` new-mapping split | [Source](../examples/weights/weighted-round-robin-capacity.lb), [JSON](../examples/weights/weighted-round-robin-capacity.json) |
 
 Validation covers equal resources, CPU and each link as the
 bottleneck, CPU bypass, degenerate capacities, bounded skewed profiles, unchanged
 RNG sequences, changes of membership/resources, ignored declarations and canceled
-UI Apply. Actual traffic ratios require a weighted scheduler: current RR/Random
-ignore positive magnitudes, while effective zero still excludes new assignments.
-Weighted round robin belongs to E6.3; capacity weights alone promise no traffic
-ratio or achieved throughput.
+UI Apply. [Smooth weighted round robin](weighted-round-robin.md) uses positive
+effective magnitudes directly for proportional new assignments. RR/Random ignore
+positive magnitudes, while effective zero excludes new assignments with every
+algorithm. Capacity weights alone promise no traffic ratio or achieved throughput.

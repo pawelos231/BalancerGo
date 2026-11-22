@@ -133,7 +133,7 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 		"independent packet loss probability at shared ingress",
 	)
 	flag.Int64Var(&c.seed, "seed", 1, "reproducible experiment seed")
-	flag.StringVar(&c.algorithm, "algorithm", "roundRobin", "roundRobin or random")
+	flag.StringVar(&c.algorithm, "algorithm", "roundRobin", "roundRobin, random or weightedRoundRobin")
 	flag.Float64Var(&c.speed, "speed", 1, "virtual seconds per real second; 0 runs without pacing")
 	flag.Uint64Var(
 		&c.maxEvents,

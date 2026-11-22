@@ -134,10 +134,14 @@ func serverState(state model.ServerState) contract.ServerState {
 // AlgorithmLabel preserves the existing public implementation names while the
 // native world keeps the canonical scenario/operation names.
 func AlgorithmLabel(algorithm string) string {
-	if algorithm == "random" {
+	switch algorithm {
+	case "random":
 		return "Random"
+	case "weightedRoundRobin":
+		return "WeightedRoundRobin"
+	default:
+		return "RoundRobin"
 	}
-	return "RoundRobin"
 }
 
 func newTransferSummary(info simulation.Info) contract.TransferSummary {

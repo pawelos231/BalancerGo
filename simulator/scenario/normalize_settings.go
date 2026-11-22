@@ -46,9 +46,10 @@ func validateExecution(config ExecutionConfig) error {
 // validateLoadBalancer checks selection, forwarding and the independent input link.
 func validateLoadBalancer(config LoadBalancerStateConfig, path string) error {
 
-	supportedAlgorithm := config.Algorithm == "roundRobin" || config.Algorithm == "random"
+	supportedAlgorithm := config.Algorithm == "roundRobin" ||
+		config.Algorithm == "random" || config.Algorithm == "weightedRoundRobin"
 	if !supportedAlgorithm {
-		return fmt.Errorf("%s.algorithm: must be roundRobin or random", path)
+		return fmt.Errorf("%s.algorithm: must be roundRobin, random or weightedRoundRobin", path)
 	}
 
 	if config.ForwardingBitsPerSecond <= 0 {

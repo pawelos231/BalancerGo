@@ -82,9 +82,12 @@ at 20s {
 
 Zero excludes a backend from **new** mappings; existing connections stay pinned.
 `weight null` restores the omitted default `1`. The policy is fixed, but weights
-may change in `at` blocks or be assigned to added backends. The current round-robin
-and random selectors ignore positive weight magnitudes: `0.5` does not yet promise
-half as much traffic. Proportional selection comes with the weighted algorithms.
+may change in `at` blocks or be assigned to added backends. Select `algo wrr` to
+use smooth weighted round robin. It uses fractional weights directly and makes
+deterministic choices without RNG. Weights `0.25` and `0.75` give a `1:3` ratio
+of new TCP mappings over complete cycles; existing connections remain pinned.
+A mapping ratio does not guarantee a byte or throughput ratio. Ordinary `algo rr`
+and `algo ran` ignore positive magnitudes.
 
 Planned topology, live topology and Results show both the **declared** and
 **effective** value. A default is labeled `1 (default)`, so it remains different
@@ -102,6 +105,8 @@ forward; use `set backend api-0 weight null` when you want to reset that setting
 Try the library presets **Manual weights: default, explicit and zero** and
 **Timeline: change manual backend weights**. Their source and runnable JSON
 files live under `examples/weights/`; each runs for 180 virtual seconds.
+**Weighted round robin: fractional manual weights** adds proportional selection:
+twelve clients create `3`, `9` and `0` mappings with weights `0.25`, `0.75` and `0`.
 
 [Keepalived's IPVS configuration](https://www.keepalived.org/documentation/keepalived-conf/)
 also accepts weights for individual backends, using integer values. Our `[0,1]`
@@ -143,9 +148,11 @@ The capacity panel in planned topology, live topology and Results shows the
 server's component limits, reference settings and mean inputs with their method
 and absolute error. These are model estimates, not measured throughput. Short
 transfers, final partial segments, TCP windows, ACK timers and retransmissions can
-produce a different packet mix. Current round-robin and random algorithms ignore
-positive weight magnitudes; proportional routing needs the future weighted
-round-robin scheduler. Effective zero still blocks new mappings.
+produce a different packet mix. Select `algo wrr` to distribute new TCP mappings
+according to these effective weights with smooth weighted round robin. Ordinary
+round-robin and random algorithms ignore positive magnitudes. Effective zero
+still blocks new mappings; existing connections remain pinned. A proportional
+mapping count does not guarantee proportional bytes or achieved throughput.
 
 For profiles, Go summarizes the sampler's realized whole units after flooring.
 It caches each used profile's mean across the states during validation without
@@ -171,6 +178,11 @@ profile selection remains supported.
 **Capacity estimate: data and ACK paths**, or
 **Capacity estimate: sampled CPU and timeline**. Each runs for 180 virtual seconds;
 canonical source and native JSON pairs live under `examples/capacity/`.
+
+**Weighted round robin: CPU capacity weights** uses `algo wrr` with one and three
+CPU cores at the same packet cost. The resulting weights `1/3` and `1` give
+twelve new TCP mappings a `3:9` split. This 180-second source/JSON pair lives under
+`examples/weights/` and declares no manual weights.
 
 ## Endpoint links
 
@@ -240,12 +252,28 @@ host {
 }
 ```
 
-Only `algo rr` (round robin, the default) and `algo ran` (random) are supported.
-Random selection uses the run seed. **Invalid fragment inside `balancer lb`:**
+Choose `algo rr` (round robin, the default), `algo wrr` (weighted round robin)
+or `algo ran` (random). Random selection uses the run seed; both round-robin
+algorithms are deterministic. **Invalid fragment inside `balancer lb`:**
 
-```lb-invalid context=balancer error="Expected one of: rr, ran."
+```lb-invalid context=balancer error="Expected one of: rr, wrr, ran."
 algo least-connections
 ```
+
+Weighted round robin uses **smooth weighted round robin** for new TCP mappings.
+It adds each eligible backend's effective weight to its credit, chooses the
+largest credit, then subtracts the eligible weight sum from that winner. Ties
+follow stable backend order; selection consumes no RNG. Fractional weights are
+used directly: `0.25` and `0.75` give a `1:3` mapping ratio over complete cycles.
+This is a connection-assignment ratio, not a throughput or byte guarantee.
+
+Use [manual weights](/docs/language/topology#manual-weights) to declare relative values,
+or [capacity weights](/docs/language/topology#capacity-weights) to estimate them from CPU
+and link resources. Zero effective weight excludes new mappings with every
+algorithm; ordinary round robin and random ignore positive magnitudes. Existing
+connections stay pinned when weights or the algorithm change. The library offers
+**Weighted round robin: fractional manual weights** and
+**Weighted round robin: CPU capacity weights**, both for 180 virtual seconds.
 
 The other LB blocks are `host` and `mapping-timeouts`. The latter accepts
 `half-open`, `established`, `closing` and `reset` idle times. Defaults are `5s`,

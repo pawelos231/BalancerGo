@@ -77,6 +77,14 @@ test('CPU presets and the sampled timeline select their intended hosts', () => {
       assert.equal(fixed.host?.packetProcessingTimeNanoseconds, 100_000);
       continue;
     }
+    if (preset.id === 'weighted-round-robin-capacity') {
+      assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 0);
+      assert.deepEqual(scenario.states['0'].resources.backends.map(backend => backend.host), [
+        { cores: 1, packetProcessingTimeNanoseconds: 100_000, queueCapacity: 256 },
+        { cores: 3, packetProcessingTimeNanoseconds: 100_000, queueCapacity: 256 },
+      ]);
+      continue;
+    }
     if (preset.category !== 'host-cpu') {
       assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 0, preset.id);
       for (const backend of scenario.states['0'].resources.backends) {

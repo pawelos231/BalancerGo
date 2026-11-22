@@ -11,7 +11,8 @@ import type { Scenario } from '../../../src/scenarios/types.ts';
 
 function readExample(id: string): Scenario {
   const folder = id.startsWith('capacity-') ? 'capacity'
-    : ['manual-weights', 'timeline-manual-weights'].includes(id) ? 'weights' : 'scenarios';
+    : ['manual-weights', 'timeline-manual-weights'].includes(id) || id.startsWith('weighted-round-robin-')
+      ? 'weights' : 'scenarios';
   const path = new URL(`../../../../examples/${folder}/${id}.json`, import.meta.url);
   return parseScenario(readFileSync(path, 'utf8'));
 }

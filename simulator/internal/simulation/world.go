@@ -93,15 +93,10 @@ func newWorld(
 	}
 	s.algorithmRNG = s.randomGenerators.Stream("algorithm", randomness.Selection)
 
-	var algorithm algorithms.Algorithm = &algorithms.RoundRobin{}
-	if initial.LoadBalancer.Algorithm == "random" {
-		algorithm = &algorithms.Random{RNG: s.algorithmRNG}
-	}
-
 	s.lb = balancer.NewLoadBalancer(
 		e,
 		model.LBModeNAT,
-		algorithm,
+		s.newRoutingAlgorithm(initial.LoadBalancer.Algorithm),
 		s.randomGenerators.Stream("balancer", randomness.PacketLoss),
 	)
 	s.lb.SetMappingTimeouts(configuredMappingTimeouts(initial.LoadBalancer))
@@ -117,6 +112,20 @@ func newWorld(
 	s.initializeClients(reservations)
 	s.SampleTraffic()
 	return s
+}
+
+// A policy switch starts a fresh cycle; Random keeps the world's existing RNG stream.
+func (s *World) newRoutingAlgorithm(name string) algorithms.Algorithm {
+	switch name {
+	case "roundRobin":
+		return &algorithms.RoundRobin{}
+	case "random":
+		return &algorithms.Random{RNG: s.algorithmRNG}
+	case "weightedRoundRobin":
+		return &algorithms.WeightedRoundRobin{}
+	default:
+		panic("simulation: unvalidated routing algorithm: " + name)
+	}
 }
 
 // Advance executes events through until, checking cancellation between batches.

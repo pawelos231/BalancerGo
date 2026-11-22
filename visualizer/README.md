@@ -121,7 +121,10 @@ and the distinction between base travel RTT and measured RTT.
 The additions cover asymmetric client links, mixed latency, a slow backend ACK
 return, lossy access, one blackholed backend link, tiny or absent ingress queues,
 staggered groups, mixed stream sizes, seeded random routing, no backends and no
-clients. The staggered scenario also schedules a group beyond the horizon, so
+clients. Two **Weighted round robin** presets compare fractional manual weights
+and CPU-derived capacity weights; each maps twelve clients in a `3:9` ratio.
+Their canonical source/JSON pairs live in `examples/weights/`; see the
+[scheduler contract](../docs/weighted-round-robin.md). The staggered scenario also schedules a group beyond the horizon, so
 not every configured client must appear in the graph. A blackholed link loses
 packets; it does not simulate backend health detection or failover.
 

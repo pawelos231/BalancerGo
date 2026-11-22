@@ -40,6 +40,8 @@ import timelineManualWeightsSource from './presets/weights/timeline-manual-weigh
 import capacityCpuSource from './presets/weights/capacity-cpu-bottleneck.lb?raw';
 import capacityLinksSource from './presets/weights/capacity-asymmetric-links.lb?raw';
 import capacityTimelineSource from './presets/weights/capacity-sampled-timeline.lb?raw';
+import weightedRoundRobinManualSource from './presets/weights/weighted-round-robin-manual.lb?raw';
+import weightedRoundRobinCapacitySource from './presets/weights/weighted-round-robin-capacity.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -427,5 +429,23 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       '12 clients arrive over time. At 60 s grow CPU and add a backend; at 120 s use a fixed CPU ' +
       'cost and drain another backend. Apply confirms ignored explicit weights 0 and 1.',
     source: capacityTimelineSource,
+  },
+  {
+    id: 'weighted-round-robin-manual',
+    category: 'routing',
+    title: 'Weighted round robin: fractional manual weights',
+    description:
+      '12 clients create 3 and 9 TCP mappings with relative weights 0.25 and 0.75. A third ' +
+      'backend has weight zero. Smooth weighted selection is deterministic.',
+    source: weightedRoundRobinManualSource,
+  },
+  {
+    id: 'weighted-round-robin-capacity',
+    category: 'routing',
+    title: 'Weighted round robin: CPU capacity weights',
+    description:
+      'One and three CPU cores at the same packet cost produce effective weights 1/3 and 1. ' +
+      'Weighted round robin gives the 12 new TCP mappings a 3:9 split.',
+    source: weightedRoundRobinCapacitySource,
   },
 ];

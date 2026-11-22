@@ -274,7 +274,7 @@ remaining runs as `notStarted`. The series does not yet calculate aggregate
 statistics or confidence intervals.
 
 Today, seeds mainly affect random packet loss and `Random` backend selection.
-With round-robin, zero loss and no other random operations, different seeds
+With round-robin or weighted round-robin, zero loss and no other random operations, different seeds
 produce the same virtual results. Duplicate seeds check repeatability rather
 than supplying independent replications. `WallTime` can still vary between runs.
 
@@ -296,9 +296,14 @@ parameters (see `go run . -help` for all options):
 | `-lb-ingress-packet-travel-time`        | `0s`                 | Additional virtual travel time after transmission on the shared input link.                          |
 | `-lb-ingress-queue`, `-lb-ingress-loss` | `1024`, `0`          | Waiting slots in each input FIFO (clients and backends), and the shared receiver's loss probability. |
 | `-link-queue`, `-loss`                  | `1024`, `0`          | Waiting slots and independent loss on each access or outgoing LB link.                               |
-| `-algorithm`                            | `roundRobin`         | `roundRobin` or seeded `random`.                                                                     |
+| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin` or seeded `random`.                                                 |
 | `-snapshot-interval`, `-speed`          | `100ms`, `1`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
+
+Weighted round robin uses the effective manual or capacity weights for new TCP
+mappings. Select `algo wrr` in `.lb` source or `"weightedRoundRobin"` in native
+JSON; existing connections remain pinned. See the
+[scheduler contract and runnable examples](docs/weighted-round-robin.md).
 
 For example, to prefill a shorter experiment in the frontend (then click Start):
 

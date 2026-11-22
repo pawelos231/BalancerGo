@@ -101,8 +101,9 @@ function validateState(
   const lbPath = `${path}.resources.loadBalancer`;
   const loadBalancer = state.resources.loadBalancer;
 
-  if (loadBalancer.algorithm !== 'roundRobin' && loadBalancer.algorithm !== 'random') {
-    throw new Error(`${lbPath}.algorithm: must be roundRobin or random`);
+  if (loadBalancer.algorithm !== 'roundRobin' && loadBalancer.algorithm !== 'weightedRoundRobin'
+    && loadBalancer.algorithm !== 'random') {
+    throw new Error(`${lbPath}.algorithm: must be roundRobin, weightedRoundRobin or random`);
   }
   if (BigInt(loadBalancer.forwardingBitsPerSecond) <= 0n) {
     throw new Error(`${lbPath}.forwardingBitsPerSecond: must be positive`);
