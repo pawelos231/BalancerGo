@@ -103,10 +103,11 @@ function validateState(
 
   if (loadBalancer.algorithm !== 'roundRobin' && loadBalancer.algorithm !== 'weightedRoundRobin'
     && loadBalancer.algorithm !== 'leastConnections' && loadBalancer.algorithm !== 'weightedLeastConnections'
-    && loadBalancer.algorithm !== 'powerOfTwoChoices' && loadBalancer.algorithm !== 'random') {
+    && loadBalancer.algorithm !== 'powerOfTwoChoices' && loadBalancer.algorithm !== 'sourceHashing'
+    && loadBalancer.algorithm !== 'random') {
     throw new Error(
       `${lbPath}.algorithm: must be roundRobin, weightedRoundRobin, leastConnections, ` +
-      'weightedLeastConnections, powerOfTwoChoices or random',
+      'weightedLeastConnections, powerOfTwoChoices, sourceHashing or random',
     );
   }
   if (BigInt(loadBalancer.forwardingBitsPerSecond) <= 0n) {

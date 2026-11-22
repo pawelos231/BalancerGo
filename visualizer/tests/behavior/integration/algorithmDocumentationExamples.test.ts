@@ -15,6 +15,7 @@ const expected = [
   ['least-connections', 'leastConnections', [6, 6]],
   ['weighted-least-connections', 'weightedLeastConnections', [3, 9]],
   ['power-of-two-choices', 'powerOfTwoChoices', [6, 6]],
+  ['source-hashing', 'sourceHashing', [6, 6]],
 ] as const;
 
 // Normal tests protect the frozen evidence; the explicit native verifier reruns Go twice per fixture.

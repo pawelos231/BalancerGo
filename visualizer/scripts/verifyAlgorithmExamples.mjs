@@ -35,6 +35,7 @@ const specifications = [
   { name: 'least-connections', algorithm: 'leastConnections', counts: [6, 6] },
   { name: 'weighted-least-connections', algorithm: 'weightedLeastConnections', counts: [3, 9] },
   { name: 'power-of-two-choices', algorithm: 'powerOfTwoChoices', counts: [6, 6] },
+  { name: 'source-hashing', algorithm: 'sourceHashing', counts: [6, 6] },
 ];
 const sum = values => values.reduce((total, value) => total + value, 0);
 

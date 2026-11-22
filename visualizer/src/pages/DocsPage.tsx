@@ -216,7 +216,8 @@ function LanguageGuide({ document }: { document: LanguageDocument }) {
   const sectionContent = useMemo(() => {
     const algorithmExample = document.id === 'round-robin' || document.id === 'weighted-round-robin'
       || document.id === 'random-routing' || document.id === 'least-connections'
-      || document.id === 'weighted-least-connections' || document.id === 'power-of-two-choices';
+      || document.id === 'weighted-least-connections' || document.id === 'power-of-two-choices'
+      || document.id === 'source-hashing';
     if (algorithmExample) {
       return {
         'verified-example': (

@@ -92,6 +92,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/power-of-two-choices.md?raw').then(module => module.default),
   },
   {
+    id: 'source-hashing', title: 'Source Hashing', path: '/docs/language/source-hashing',
+    loadMarkdown: () => import('../../docs/language/source-hashing.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -199,6 +203,7 @@ export const languageNavigation = [
       navigationPage('least-connections'),
       navigationPage('weighted-least-connections'),
       navigationPage('power-of-two-choices'),
+      navigationPage('source-hashing'),
     ],
     sections: [],
   },

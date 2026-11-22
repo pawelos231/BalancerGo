@@ -145,6 +145,8 @@ func AlgorithmLabel(algorithm string) string {
 		return "WeightedLeastConnections"
 	case "powerOfTwoChoices":
 		return "PowerOfTwoChoices"
+	case "sourceHashing":
+		return "SourceHashing"
 	default:
 		return "RoundRobin"
 	}

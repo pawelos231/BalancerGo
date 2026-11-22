@@ -45,6 +45,7 @@ import weightedRoundRobinCapacitySource from './presets/weights/weighted-round-r
 import leastConnectionsReuseSource from './presets/routing/least-connections-reuse.lb?raw';
 import weightedLeastConnectionsManualSource from './presets/routing/weighted-least-connections-manual.lb?raw';
 import powerOfTwoChoicesPoolSource from './presets/routing/power-of-two-choices-pool.lb?raw';
+import sourceHashingPoolSource from './presets/routing/source-hashing-pool.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -478,5 +479,14 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'The lower mapping count wins; ties use the first draw. Positive weights are ignored, ' +
       'while zero excludes a fifth backend.',
     source: powerOfTwoChoicesPoolSource,
+  },
+  {
+    id: 'source-hashing-pool',
+    category: 'routing',
+    title: 'Source hashing: stable source assignment',
+    description:
+      '12 held-open connections hash their source IP across three eligible backend IDs. ' +
+      'Positive weight sizes are ignored; a fourth backend with weight zero receives no new mappings.',
+    source: sourceHashingPoolSource,
   },
 ];

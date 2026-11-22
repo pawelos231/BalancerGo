@@ -79,6 +79,7 @@ test('language navigation lists every chapter once within its topic group', () =
     ['least-connections', 'Least Connections'],
     ['weighted-least-connections', 'Weighted Least Connections'],
     ['power-of-two-choices', 'Power of Two Choices'],
+    ['source-hashing', 'Source Hashing'],
   ]);
 });
 
@@ -126,7 +127,7 @@ test('all authored language pages expose a summary and a working table of conten
     'topology', 'backends', 'backend-availability', 'manual-weights', 'capacity-weights',
     'endpoint-links', 'shared-lb-limits', 'queues', 'random-network-conditions', 'initial-endpoint-classes',
     'cpu', 'outside-cpu-work', 'algorithms', 'round-robin', 'weighted-round-robin', 'random-routing',
-    'least-connections', 'weighted-least-connections', 'power-of-two-choices',
+    'least-connections', 'weighted-least-connections', 'power-of-two-choices', 'source-hashing',
     'clients', 'defaults', 'tcp', 'timeline', 'examples', 'errors',
   ];
   assert.deepEqual(languagePages.map(page => page.id), ids);

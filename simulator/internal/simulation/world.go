@@ -131,6 +131,8 @@ func (s *World) newRoutingAlgorithm(name string) algorithms.Algorithm {
 		return &algorithms.PowerOfTwoChoices{
 			RNG: s.randomGenerators.Stream("algorithm/power-of-two-choices", randomness.Selection),
 		}
+	case "sourceHashing":
+		return &algorithms.SourceHashing{}
 	default:
 		panic("simulation: unvalidated routing algorithm: " + name)
 	}

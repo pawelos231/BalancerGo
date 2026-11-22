@@ -5,6 +5,7 @@ import randomSource from '../../docs/examples/algorithms/random-routing.lb?raw';
 import leastConnectionsSource from '../../docs/examples/algorithms/least-connections.lb?raw';
 import weightedLeastConnectionsSource from '../../docs/examples/algorithms/weighted-least-connections.lb?raw';
 import powerOfTwoChoicesSource from '../../docs/examples/algorithms/power-of-two-choices.lb?raw';
+import sourceHashingSource from '../../docs/examples/algorithms/source-hashing.lb?raw';
 import type { DiagramGraph, TopologyLinkConfig } from '../topology/types';
 
 const sources = {
@@ -14,6 +15,7 @@ const sources = {
   'least-connections': leastConnectionsSource,
   'weighted-least-connections': weightedLeastConnectionsSource,
   'power-of-two-choices': powerOfTwoChoicesSource,
+  'source-hashing': sourceHashingSource,
 };
 
 export type AlgorithmExamplePage = keyof typeof sources;
@@ -25,6 +27,7 @@ const algorithmTitles: Record<AlgorithmExamplePage, string> = {
   'least-connections': 'Least Connections',
   'weighted-least-connections': 'Weighted Least Connections',
   'power-of-two-choices': 'Power of Two Choices',
+  'source-hashing': 'Source Hashing',
 };
 
 interface ExampleBackend {
@@ -106,6 +109,8 @@ export function algorithmLinkRows(example: VerifiedExample): AlgorithmLinkRow[] 
         + 'both backends finish with the same count relative to weight.';
     } else if (example.name === 'power-of-two-choices') {
       reason = 'With only two eligible backends, every pair includes both; the smaller mapping count wins.';
+    } else if (example.name === 'source-hashing') {
+      reason = `The source-IP hash sends ${backend.assignedClients} of these ${example.clientCount} addresses here.`;
     }
     rows.push({
       path: `LB → ${backend.name}`,

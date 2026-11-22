@@ -15,7 +15,10 @@ function readExample(id: string): Scenario {
   if (['manual-weights', 'timeline-manual-weights'].includes(id) || id.startsWith('weighted-round-robin-')) {
     folder = 'weights';
   }
-  if (['least-connections-reuse', 'weighted-least-connections-manual', 'power-of-two-choices-pool'].includes(id)) {
+  if ([
+    'least-connections-reuse', 'weighted-least-connections-manual',
+    'power-of-two-choices-pool', 'source-hashing-pool',
+  ].includes(id)) {
     folder = 'routing';
   }
   const path = new URL(`../../../../examples/${folder}/${id}.json`, import.meta.url);
