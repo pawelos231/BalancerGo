@@ -165,6 +165,7 @@ const state = object({
     loadBalancer: object({
       algorithm: text,
       hashVirtualNodes: pointer(int64),
+      maglevTableSize: pointer(int64),
       host,
       ingress: link,
       forwardingBitsPerSecond: int64,

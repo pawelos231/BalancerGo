@@ -450,6 +450,54 @@
         "packetLoss": 0,
         "queueDrops": 0
       }
+    },
+    {
+      "name": "maglev",
+      "sourceFile": "maglev.lb",
+      "algorithm": "maglev",
+      "seed": 42,
+      "windowSeconds": 1,
+      "clientCount": 12,
+      "payloadBytesPerClient": 10000,
+      "scenarioSha256": "409355ece6925ec54fde3ff85a11f2ce9c146f3dead8537a35ce80ce54fef742",
+      "backends": [
+        {
+          "id": "api-0",
+          "name": "A",
+          "weight": 0.25,
+          "assignedClients": 5,
+          "uniqueReceivedPayloadBytes": 50000,
+          "ackConfirmedPayloadBytes": 50000,
+          "lbToBackendWireBytes": 52800,
+          "backendToLbWireBytes": 2400
+        },
+        {
+          "id": "api-1",
+          "name": "B",
+          "weight": 0.75,
+          "assignedClients": 7,
+          "uniqueReceivedPayloadBytes": 70000,
+          "ackConfirmedPayloadBytes": 70000,
+          "lbToBackendWireBytes": 73920,
+          "backendToLbWireBytes": 3360
+        }
+      ],
+      "wireBytes": {
+        "clientsToLb": 126720,
+        "lbToClients": 5760,
+        "lbToBackends": 126720,
+        "backendsToLb": 5760,
+        "sharedIngressTotal": 132480,
+        "sharedEgressTotal": 132480
+      },
+      "delivery": {
+        "successfulClients": 12,
+        "uniqueReceivedPayloadBytes": 120000,
+        "ackConfirmedPayloadBytes": 120000,
+        "retransmissions": 0,
+        "packetLoss": 0,
+        "queueDrops": 0
+      }
     }
   ]
 }

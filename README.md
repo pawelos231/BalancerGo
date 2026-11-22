@@ -296,7 +296,7 @@ parameters (see `go run . -help` for all options):
 | `-lb-ingress-packet-travel-time`        | `0s`                 | Additional virtual travel time after transmission on the shared input link.                          |
 | `-lb-ingress-queue`, `-lb-ingress-loss` | `1024`, `0`          | Waiting slots in each input FIFO (clients and backends), and the shared receiver's loss probability. |
 | `-link-queue`, `-loss`                  | `1024`, `0`          | Waiting slots and independent loss on each access or outgoing LB link.                               |
-| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices`, `sourceHashing`, `flowHashing`, `consistentHashing` or seeded `random`. |
+| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices`, `sourceHashing`, `flowHashing`, `consistentHashing`, `maglev` or seeded `random`. |
 | `-snapshot-interval`, `-speed`          | `100ms`, `1`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
 
@@ -336,6 +336,12 @@ Consistent Hashing places flow keys on a stable-ID ring. Use `algo ch` and optio
 in JSON. The first clockwise position owns a key; full backends fall back along
 the ring. Existing connections stay pinned. See the
 [guide and verified example](visualizer/docs/language/consistent-hashing.md).
+
+Maglev chooses new flows through a prebuilt table. Use `algo maglev` and optional
+`maglev-table-size 65537` in source, or `"maglev"` and `maglevTableSize` in JSON.
+Table sizes must be prime and admit every declared backend. Membership changes
+rebuild the table; existing connections remain pinned. See the
+[guide and verified example](visualizer/docs/language/maglev.md).
 
 For example, to prefill a shorter experiment in the frontend (then click Start):
 

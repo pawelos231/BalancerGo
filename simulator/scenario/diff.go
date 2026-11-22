@@ -30,7 +30,8 @@ func compareLoadBalancer(previous, next NormalizedLoadBalancerConfig) *LoadBalan
 		ForwardingChanged: previous.ForwardingBitsPerSecond != next.ForwardingBitsPerSecond,
 		HostChanged:       previous.Host != next.Host,
 		AlgorithmChanged: previous.Algorithm != next.Algorithm ||
-			(next.Algorithm == "consistentHashing" && previous.HashVirtualNodes != next.HashVirtualNodes),
+			(next.Algorithm == "consistentHashing" && previous.HashVirtualNodes != next.HashVirtualNodes) ||
+			(next.Algorithm == "maglev" && previous.MaglevTableSize != next.MaglevTableSize),
 		TimeoutsChanged: previous.HalfOpenIdleTimeout != next.HalfOpenIdleTimeout ||
 			previous.EstablishedIdleTimeout != next.EstablishedIdleTimeout ||
 			previous.ClosingIdleTimeout != next.ClosingIdleTimeout ||
@@ -38,7 +39,8 @@ func compareLoadBalancer(previous, next NormalizedLoadBalancerConfig) *LoadBalan
 	}
 
 	changed := update.IngressChanged || update.ForwardingChanged || update.HostChanged ||
-		update.AlgorithmChanged || update.TimeoutsChanged || previous.HashVirtualNodes != next.HashVirtualNodes
+		update.AlgorithmChanged || update.TimeoutsChanged || previous.HashVirtualNodes != next.HashVirtualNodes ||
+		previous.MaglevTableSize != next.MaglevTableSize
 	if !changed {
 		return nil
 	}

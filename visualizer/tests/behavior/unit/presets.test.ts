@@ -228,7 +228,7 @@ test('limits benchmark preserves unsafe integer rates through JSON export and im
 });
 
 test('catalog pins the limits benchmark and keeps unique categories and original relative order', () => {
-  assert.equal(scenarioPresets.length, 50);
+  assert.equal(scenarioPresets.length, 51);
   assert.deepEqual(scenarioPresets.slice(37).map(preset => preset.id), [
     'manual-weights', 'timeline-manual-weights',
     'capacity-cpu-bottleneck', 'capacity-asymmetric-links', 'capacity-sampled-timeline',
@@ -239,6 +239,7 @@ test('catalog pins the limits benchmark and keeps unique categories and original
     'source-hashing-pool',
     'flow-hashing-pool',
     'consistent-hashing-membership',
+    'maglev-membership',
   ]);
   assert.equal(scenarioPresets[0].id, 'simulator-limits');
   assert.equal(scenarioPresets[0].category, 'performance');
@@ -300,7 +301,7 @@ test('catalog sources contain only the states belonging to their experiment', ()
     const scenario = compileScenario(preset.source);
     assert.ok(scenario.states['0'], preset.id);
     const expectedStates = preset.id === 'capacity-sampled-timeline' ? ['0', '60000000000', '120000000000']
-      : preset.id === 'consistent-hashing-membership' ? ['0', '6000000000', '9000000000']
+      : ['consistent-hashing-membership', 'maglev-membership'].includes(preset.id) ? ['0', '6000000000', '9000000000']
       : preset.category === 'timeline' ? ['0', '30000000000', '90000000000'] : ['0'];
     assert.deepEqual(Object.keys(scenario.states), expectedStates, preset.id);
     assert.equal(BigInt(scenario.scenarioVersion), 2n, preset.id);
@@ -380,6 +381,7 @@ test('new network experiments reset unrelated loss, timing and execution default
     'source-hashing-pool',
     'flow-hashing-pool',
     'consistent-hashing-membership',
+    'maglev-membership',
   ]);
   const experiments = scenarioPresets.filter((preset) => (
     !inheritedOrPerformanceIds.has(preset.id) && !preset.id.startsWith('capacity-') && preset.category !== 'reference' &&

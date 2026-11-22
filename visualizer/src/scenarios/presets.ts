@@ -48,6 +48,7 @@ import powerOfTwoChoicesPoolSource from './presets/routing/power-of-two-choices-
 import sourceHashingPoolSource from './presets/routing/source-hashing-pool.lb?raw';
 import flowHashingPoolSource from './presets/routing/flow-hashing-pool.lb?raw';
 import consistentHashingMembershipSource from './presets/routing/consistent-hashing-membership.lb?raw';
+import maglevMembershipSource from './presets/routing/maglev-membership.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -508,5 +509,14 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       '12 held-open connections use a 64-node-per-backend ring. Add a backend at 6 s and drain ' +
       'another at 9 s; new assignments use the new pool while existing routes stay pinned.',
     source: consistentHashingMembershipSource,
+  },
+  {
+    id: 'maglev-membership',
+    category: 'routing',
+    title: 'Maglev: changing the backend pool',
+    description:
+      '12 held-open connections use a 251-slot Maglev table. Add a backend at 6 s and drain ' +
+      'another at 9 s; the table changes for new flows while existing routes stay pinned.',
+    source: maglevMembershipSource,
   },
 ];

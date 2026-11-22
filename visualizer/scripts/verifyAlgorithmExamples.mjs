@@ -38,6 +38,7 @@ const specifications = [
   { name: 'source-hashing', algorithm: 'sourceHashing', counts: [6, 6] },
   { name: 'flow-hashing', algorithm: 'flowHashing', counts: [7, 5] },
   { name: 'consistent-hashing', algorithm: 'consistentHashing', counts: [9, 3] },
+  { name: 'maglev', algorithm: 'maglev', counts: [5, 7] },
 ];
 const sum = values => values.reduce((total, value) => total + value, 0);
 

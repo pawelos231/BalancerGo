@@ -51,11 +51,12 @@ func validateLoadBalancer(config LoadBalancerStateConfig, path string) error {
 		config.Algorithm == "random" || config.Algorithm == "weightedRoundRobin" ||
 		config.Algorithm == "leastConnections" || config.Algorithm == "weightedLeastConnections" ||
 		config.Algorithm == "powerOfTwoChoices" || config.Algorithm == "sourceHashing" ||
-		config.Algorithm == "flowHashing" || config.Algorithm == "consistentHashing"
+		config.Algorithm == "flowHashing" || config.Algorithm == "consistentHashing" ||
+		config.Algorithm == "maglev"
 	if !supportedAlgorithm {
 		return fmt.Errorf(
 			"%s.algorithm: must be roundRobin, random, weightedRoundRobin, "+
-				"leastConnections, weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing or consistentHashing", path,
+				"leastConnections, weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing, consistentHashing or maglev", path,
 		)
 	}
 
@@ -64,6 +65,9 @@ func validateLoadBalancer(config LoadBalancerStateConfig, path string) error {
 	}
 	if config.HashVirtualNodes != nil && (*config.HashVirtualNodes < 1 || *config.HashVirtualNodes > algorithms.MaxHashVirtualNodes) {
 		return fmt.Errorf("%s.hashVirtualNodes: must be between 1 and 1024", path)
+	}
+	if config.MaglevTableSize != nil && !algorithms.ValidMaglevTableSize(*config.MaglevTableSize) {
+		return fmt.Errorf("%s.maglevTableSize: must be prime and between 17 and 65537", path)
 	}
 
 	return validateLink(config.Ingress, path+".ingress")

@@ -151,6 +151,8 @@ func AlgorithmLabel(algorithm string) string {
 		return "FlowHashing"
 	case "consistentHashing":
 		return "ConsistentHashing"
+	case "maglev":
+		return "Maglev"
 	default:
 		return "RoundRobin"
 	}

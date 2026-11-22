@@ -176,11 +176,14 @@ export const balancerFields: FieldRules = {
     read: token => choice(token, {
       rr: 'roundRobin', wrr: 'weightedRoundRobin', lc: 'leastConnections',
       wlc: 'weightedLeastConnections', p2c: 'powerOfTwoChoices',
-      sh: 'sourceHashing', fh: 'flowHashing', ch: 'consistentHashing', ran: 'random',
+      sh: 'sourceHashing', fh: 'flowHashing', ch: 'consistentHashing', maglev: 'maglev', ran: 'random',
     }),
   },
   'hash-virtual-nodes': {
     path: 'hashVirtualNodes', read: token => countValue(token, 1n, 1024n), nullable: true,
+  },
+  'maglev-table-size': {
+    path: 'maglevTableSize', read: token => countValue(token, 17n, 65537n), nullable: true,
   },
   ingress: { path: 'ingress', fields: linkFields, shorthand: 'link' },
   egress: { path: 'forwardingBitsPerSecond', read: bitRate },

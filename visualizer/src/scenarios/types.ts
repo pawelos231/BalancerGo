@@ -192,6 +192,7 @@ export interface ScenarioEndpointNetwork {
 export interface ScenarioLoadBalancerState {
   algorithm: string;
   hashVirtualNodes?: ExactInteger | null; // Consistent hashing only; omitted/null uses 128.
+  maglevTableSize?: ExactInteger | null; // Maglev only; omitted/null uses 65537.
   host?: ScenarioHostPatch;
   ingress: ScenarioLinkConfig;
   forwardingBitsPerSecond: ExactInteger;

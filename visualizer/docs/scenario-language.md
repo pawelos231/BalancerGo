@@ -52,6 +52,7 @@ against the current language compiler.
 | Source Hashing | [source-hashing.md](language/source-hashing.md) | [Open](/docs/language/source-hashing) |
 | Flow Hashing | [flow-hashing.md](language/flow-hashing.md) | [Open](/docs/language/flow-hashing) |
 | Consistent Hashing | [consistent-hashing.md](language/consistent-hashing.md) | [Open](/docs/language/consistent-hashing) |
+| Maglev | [maglev.md](language/maglev.md) | [Open](/docs/language/maglev) |
 | Clients and traffic | [clients.md](language/clients.md) | [Open](/docs/language/clients) |
 | Defaults, profiles and overrides | [defaults.md](language/defaults.md) | [Open](/docs/language/defaults) |
 | TCP settings | [tcp.md](language/tcp.md) | [Open](/docs/language/tcp) |

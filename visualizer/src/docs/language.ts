@@ -104,6 +104,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/consistent-hashing.md?raw').then(module => module.default),
   },
   {
+    id: 'maglev', title: 'Maglev', path: '/docs/language/maglev',
+    loadMarkdown: () => import('../../docs/language/maglev.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -214,6 +218,7 @@ export const languageNavigation = [
       navigationPage('source-hashing'),
       navigationPage('flow-hashing'),
       navigationPage('consistent-hashing'),
+      navigationPage('maglev'),
     ],
     sections: [],
   },

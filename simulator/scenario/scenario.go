@@ -64,6 +64,7 @@ type StateResourcesConfig struct {
 type LoadBalancerStateConfig struct {
 	Algorithm               string                    `json:"algorithm"`
 	HashVirtualNodes        *int                      `json:"hashVirtualNodes,omitempty"`
+	MaglevTableSize         *int                      `json:"maglevTableSize,omitempty"`
 	Host                    HostConfig                `json:"host,omitempty"`
 	Ingress                 LinkConfig                `json:"ingress"`
 	ForwardingBitsPerSecond int64                     `json:"forwardingBitsPerSecond"`

@@ -105,10 +105,10 @@ function validateState(
     && loadBalancer.algorithm !== 'leastConnections' && loadBalancer.algorithm !== 'weightedLeastConnections'
     && loadBalancer.algorithm !== 'powerOfTwoChoices' && loadBalancer.algorithm !== 'sourceHashing'
     && loadBalancer.algorithm !== 'flowHashing' && loadBalancer.algorithm !== 'consistentHashing'
-    && loadBalancer.algorithm !== 'random') {
+    && loadBalancer.algorithm !== 'maglev' && loadBalancer.algorithm !== 'random') {
     throw new Error(
       `${lbPath}.algorithm: must be roundRobin, weightedRoundRobin, leastConnections, ` +
-      'weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing, consistentHashing or random',
+      'weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing, consistentHashing, maglev or random',
     );
   }
   const virtualNodes = BigInt(loadBalancer.hashVirtualNodes ?? 128);
@@ -119,6 +119,21 @@ function validateState(
   if (loadBalancer.algorithm === 'consistentHashing'
     && BigInt(state.resources.backends.length) * virtualNodes > 2_000_000n) {
     throw new Error(`${lbPath}.hashVirtualNodes: backend count times virtual nodes must not exceed 2000000`);
+  }
+  const maglevTableSize = BigInt(loadBalancer.maglevTableSize ?? 65537);
+  if (maglevTableSize < 17n || maglevTableSize > 65537n) {
+    throw new Error(`${lbPath}.maglevTableSize: must be between 17 and 65537`);
+  }
+  if (loadBalancer.maglevTableSize != null) {
+    for (let divisor = 2n; divisor * divisor <= maglevTableSize; divisor++) {
+      if (maglevTableSize % divisor === 0n) {
+        throw new Error(`${lbPath}.maglevTableSize: must be prime`);
+      }
+    }
+  }
+  // Each backend needs a slot, including backends introduced by later states.
+  if (loadBalancer.algorithm === 'maglev' && BigInt(state.resources.backends.length) > maglevTableSize) {
+    throw new Error(`${lbPath}.maglevTableSize: must be at least the backend count`);
   }
   if (BigInt(loadBalancer.forwardingBitsPerSecond) <= 0n) {
     throw new Error(`${lbPath}.forwardingBitsPerSecond: must be positive`);

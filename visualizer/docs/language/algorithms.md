@@ -29,13 +29,14 @@ algo rr
 | `algo sh` | [Source Hashing](/docs/language/source-hashing) | Keep the same source IP on the same backend while the pool stays unchanged. |
 | `algo fh` | [Flow Hashing](/docs/language/flow-hashing) | Choose from the connection's source, destination, ports and protocol. |
 | `algo ch` | [Consistent Hashing](/docs/language/consistent-hashing) | Place flow keys on a ring to limit new assignments moving when the pool changes. |
+| `algo maglev` | [Maglev](/docs/language/maglev) | Hash a flow key into a prebuilt backend table. |
 
 Each chapter compares the same twelve-client simulation using a topology diagram
 and measured link traffic.
 
-**Invalid algorithm:** only `rr`, `wrr`, `lc`, `wlc`, `p2c`, `sh`, `fh`, `ch` and `ran` are supported.
+**Invalid algorithm:** only `rr`, `wrr`, `lc`, `wlc`, `p2c`, `sh`, `fh`, `ch`, `maglev` and `ran` are supported.
 
-```lb-invalid context=balancer error="Expected one of: rr, wrr, lc, wlc, p2c, sh, fh, ch, ran."
+```lb-invalid context=balancer error="Expected one of: rr, wrr, lc, wlc, p2c, sh, fh, ch, maglev, ran."
 algo least-connections
 ```
 

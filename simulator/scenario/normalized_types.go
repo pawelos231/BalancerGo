@@ -59,6 +59,7 @@ type NormalizedLoadBalancerConfig struct {
 	ID                      string               `json:"id"`
 	Algorithm               string               `json:"algorithm"`
 	HashVirtualNodes        int                  `json:"hashVirtualNodes,omitempty"`
+	MaglevTableSize         int                  `json:"maglevTableSize,omitempty"`
 	Host                    NormalizedHostConfig `json:"host"`
 	Ingress                 LinkConfig           `json:"ingress"`
 	ForwardingBitsPerSecond int64                `json:"forwardingBitsPerSecond"`

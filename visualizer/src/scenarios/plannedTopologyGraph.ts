@@ -80,6 +80,9 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
       ...(balancer.algorithm === 'consistentHashing' ? [{
         key: 'hashVirtualNodes', label: 'Virtual nodes / backend', value: Number(balancer.hashVirtualNodes ?? 128),
       }] : []),
+      ...(balancer.algorithm === 'maglev' ? [{
+        key: 'maglevTableSize', label: 'Maglev table slots', value: Number(balancer.maglevTableSize ?? 65537),
+      }] : []),
       ...hostMetrics(balancer.host),
     ],
   });

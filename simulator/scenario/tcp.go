@@ -238,6 +238,7 @@ func normalizeLoadBalancer(
 		ID:                      id,
 		Algorithm:               config.Algorithm,
 		HashVirtualNodes:        normalizedHashVirtualNodes(config),
+		MaglevTableSize:         normalizedMaglevTableSize(config),
 		Host:                    host,
 		Ingress:                 config.Ingress,
 		ForwardingBitsPerSecond: config.ForwardingBitsPerSecond,
@@ -255,6 +256,17 @@ func normalizedHashVirtualNodes(config LoadBalancerStateConfig) int {
 	}
 	if config.Algorithm == "consistentHashing" {
 		return algorithms.DefaultHashVirtualNodes
+	}
+	return 0
+}
+
+// normalizedMaglevTableSize keeps inactive omissions absent; an active table defaults to 65537.
+func normalizedMaglevTableSize(config LoadBalancerStateConfig) int {
+	if config.MaglevTableSize != nil {
+		return *config.MaglevTableSize
+	}
+	if config.Algorithm == "maglev" {
+		return algorithms.DefaultMaglevTableSize
 	}
 	return 0
 }

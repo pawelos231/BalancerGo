@@ -8,6 +8,7 @@ import powerOfTwoChoicesSource from '../../docs/examples/algorithms/power-of-two
 import sourceHashingSource from '../../docs/examples/algorithms/source-hashing.lb?raw';
 import flowHashingSource from '../../docs/examples/algorithms/flow-hashing.lb?raw';
 import consistentHashingSource from '../../docs/examples/algorithms/consistent-hashing.lb?raw';
+import maglevSource from '../../docs/examples/algorithms/maglev.lb?raw';
 import type { DiagramGraph, TopologyLinkConfig } from '../topology/types';
 
 const sources = {
@@ -20,6 +21,7 @@ const sources = {
   'source-hashing': sourceHashingSource,
   'flow-hashing': flowHashingSource,
   'consistent-hashing': consistentHashingSource,
+  maglev: maglevSource,
 };
 
 export type AlgorithmExamplePage = keyof typeof sources;
@@ -34,6 +36,7 @@ const algorithmTitles: Record<AlgorithmExamplePage, string> = {
   'source-hashing': 'Source Hashing',
   'flow-hashing': 'Flow Hashing',
   'consistent-hashing': 'Consistent Hashing',
+  maglev: 'Maglev',
 };
 
 interface ExampleBackend {
@@ -121,6 +124,8 @@ export function algorithmLinkRows(example: VerifiedExample): AlgorithmLinkRow[] 
       reason = `The five-field flow hash sends ${backend.assignedClients} of these ${example.clientCount} connections here.`;
     } else if (example.name === 'consistent-hashing') {
       reason = `This backend owns the next ring position for ${backend.assignedClients} of these ${example.clientCount} flow keys.`;
+    } else if (example.name === 'maglev') {
+      reason = `This backend owns the table entries selected by ${backend.assignedClients} of these ${example.clientCount} flow keys.`;
     }
     rows.push({
       path: `LB → ${backend.name}`,

@@ -176,6 +176,9 @@ func normalizeState(
 		len(input.Resources.Backends) > algorithms.MaxHashRingPoints/loadBalancer.HashVirtualNodes {
 		return NormalizedState{}, fmt.Errorf("%s.hashVirtualNodes: backend count times virtual nodes must not exceed 2000000", lbPath)
 	}
+	if loadBalancer.Algorithm == "maglev" && len(input.Resources.Backends) > loadBalancer.MaglevTableSize {
+		return NormalizedState{}, fmt.Errorf("%s.maglevTableSize: must be at least the declared backend count", lbPath)
+	}
 
 	result := NormalizedState{
 		At:           at,
