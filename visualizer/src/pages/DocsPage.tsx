@@ -214,7 +214,9 @@ function LanguageGuide({ document }: { document: LanguageDocument }) {
   // Restore section bookmarks after a lazy chart or example has loaded.
   const markPreviewReady = useCallback(() => setPreviewReady(true), []);
   const sectionContent = useMemo(() => {
-    if (document.id === 'round-robin' || document.id === 'weighted-round-robin' || document.id === 'random-routing') {
+    const algorithmExample = document.id === 'round-robin' || document.id === 'weighted-round-robin'
+      || document.id === 'random-routing' || document.id === 'least-connections';
+    if (algorithmExample) {
       return {
         'verified-example': (
           <Suspense fallback={<Typography role="status">Loading verified example…</Typography>}>

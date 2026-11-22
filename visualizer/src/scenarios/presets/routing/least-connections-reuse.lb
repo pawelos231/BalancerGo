@@ -1,0 +1,48 @@
+language 1
+# A keeps one connection open; B becomes free again between later arrivals.
+run 180s {
+    seed 51
+    speed 1
+    snapshots 100ms
+}
+defaults {
+    link 1MB
+    travel 1ms
+    queue 1024
+}
+tcp {
+    congestion reno
+    mss 1460B
+    client-idle 180s
+}
+balancer lb {
+    algo lc
+    ingress 100MB
+    egress 100MB
+    mapping-timeouts {
+        established 180s
+        closing 2s
+    }
+}
+backend api-0 {
+    name "A: one held-open connection"
+}
+backend api-1 {
+    name "B: reusable for short connections"
+}
+clients held {
+    count 1
+    payload 1000B
+    hold-open 120s
+}
+clients short {
+    count 1
+    start 1s
+    payload 1000B
+}
+clients later {
+    count 6
+    start 30s
+    every 10s
+    payload 1000B
+}

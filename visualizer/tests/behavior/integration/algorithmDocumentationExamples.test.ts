@@ -12,6 +12,7 @@ const expected = [
   ['round-robin', 'roundRobin', [6, 6]],
   ['weighted-round-robin', 'weightedRoundRobin', [3, 9]],
   ['random-routing', 'random', [4, 8]],
+  ['least-connections', 'leastConnections', [6, 6]],
 ] as const;
 
 // Normal tests protect the frozen evidence; the explicit native verifier reruns Go twice per fixture.
@@ -25,8 +26,7 @@ test('algorithm documentation freezes one complete, comparable measurement for e
     compiled.states['0'].resources.loadBalancer.algorithm = 'roundRobin';
     return compiled;
   });
-  assert.deepEqual(controls[0], controls[1]);
-  assert.deepEqual(controls[0], controls[2]);
+  for (const control of controls) assert.deepEqual(control, controls[0]);
 });
 
 for (const [name, algorithm, counts] of expected) {

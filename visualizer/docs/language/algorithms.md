@@ -23,13 +23,14 @@ algo rr
 | `algo rr` | [Round Robin](/docs/language/round-robin) | Give each backend a turn in order. |
 | `algo wrr` | [Weighted Round Robin](/docs/language/weighted-round-robin) | Give more turns to backends with larger weights. |
 | `algo ran` | [Random](/docs/language/random-routing) | Give every eligible backend an equal chance on each draw. |
+| `algo lc` | [Least Connections](/docs/language/least-connections) | Choose the backend with the fewest LB mappings. |
 
 Each chapter compares the same twelve-client simulation using a topology diagram
 and measured link traffic.
 
-**Invalid algorithm:** only `rr`, `wrr` and `ran` are supported.
+**Invalid algorithm:** only `rr`, `wrr`, `lc` and `ran` are supported.
 
-```lb-invalid context=balancer error="Expected one of: rr, wrr, ran."
+```lb-invalid context=balancer error="Expected one of: rr, wrr, lc, ran."
 algo least-connections
 ```
 
@@ -50,5 +51,5 @@ can still split unevenly.
 The algorithm chooses a backend; the policy supplies its effective weight.
 [Manual weights](/docs/language/manual-weights) use declared values, while
 [capacity weights](/docs/language/capacity-weights) estimate them from CPU and
-links. All three algorithms exclude effective zero; only Weighted Round Robin
+links. All four algorithms exclude effective zero; only Weighted Round Robin
 uses the relative sizes of positive weights.

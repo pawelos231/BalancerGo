@@ -22,7 +22,7 @@ export function parseSnapshot(value: unknown): SimulationSnapshot {
   const statuses = ['idle', 'running', 'finished', 'failed'];
   const validStatus = typeof simulation.status === 'string' && statuses.includes(simulation.status);
   const validAlgorithm = simulation.algorithm === 'roundRobin' || simulation.algorithm === 'weightedRoundRobin'
-    || simulation.algorithm === 'random';
+    || simulation.algorithm === 'leastConnections' || simulation.algorithm === 'random';
   const validRevision = typeof topology.revision === 'string' && /^(0|[1-9]\d*)$/.test(topology.revision);
   const validTime = typeof simulation.virtualTimeSeconds === 'number'
     && Number.isFinite(simulation.virtualTimeSeconds) && simulation.virtualTimeSeconds >= 0;

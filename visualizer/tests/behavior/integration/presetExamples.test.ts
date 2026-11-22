@@ -10,16 +10,19 @@ import { parseScenario, validateScenario } from '../../../src/scenarios/validati
 import type { Scenario } from '../../../src/scenarios/types.ts';
 
 function readExample(id: string): Scenario {
-  const folder = id.startsWith('capacity-') ? 'capacity'
-    : ['manual-weights', 'timeline-manual-weights'].includes(id) || id.startsWith('weighted-round-robin-')
-      ? 'weights' : 'scenarios';
+  let folder = 'scenarios';
+  if (id.startsWith('capacity-')) folder = 'capacity';
+  if (['manual-weights', 'timeline-manual-weights'].includes(id) || id.startsWith('weighted-round-robin-')) {
+    folder = 'weights';
+  }
+  if (id === 'least-connections-reuse') folder = 'routing';
   const path = new URL(`../../../../examples/${folder}/${id}.json`, import.meta.url);
   return parseScenario(readFileSync(path, 'utf8'));
 }
 
 test('catalog source text is the canonical editable lb file for every preset', () => {
   const sources = new Map<string, URL>();
-  for (const folder of ['sources', 'weights']) {
+  for (const folder of ['sources', 'weights', 'routing']) {
     const directory = new URL(`../../../src/scenarios/presets/${folder}/`, import.meta.url);
     for (const name of readdirSync(directory).filter(name => name.endsWith('.lb'))) {
       assert.equal(sources.has(name), false, `duplicate source ${name}`);

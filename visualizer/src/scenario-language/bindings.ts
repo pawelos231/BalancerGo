@@ -171,7 +171,12 @@ export const tcpFields: FieldRules = {
 };
 
 export const balancerFields: FieldRules = {
-  algo: { path: 'algorithm', read: token => choice(token, { rr: 'roundRobin', wrr: 'weightedRoundRobin', ran: 'random' }) },
+  algo: {
+    path: 'algorithm',
+    read: token => choice(token, {
+      rr: 'roundRobin', wrr: 'weightedRoundRobin', lc: 'leastConnections', ran: 'random',
+    }),
+  },
   ingress: { path: 'ingress', fields: linkFields, shorthand: 'link' },
   egress: { path: 'forwardingBitsPerSecond', read: bitRate },
   host: { path: 'host', fields: hostFields },

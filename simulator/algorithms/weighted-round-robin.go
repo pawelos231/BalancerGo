@@ -1,15 +1,11 @@
 package algorithms
 
-import (
-	"errors"
-	"sync"
-)
+import "errors"
 
 // WeightedRoundRobin spreads new mappings in proportion to the eligible weights.
 // For example, weights 0.25 and 0.75 select indexes 1, 0, 1, 1 in each cycle.
 // Its zero value is ready to use.
 type WeightedRoundRobin struct {
-	mu    sync.Mutex
 	cycle []weightedRoundRobinState
 }
 
@@ -20,9 +16,6 @@ type weightedRoundRobinState struct {
 }
 
 func (rr *WeightedRoundRobin) Pick(_ SelectionContext, candidates []Candidate) (int, error) {
-	rr.mu.Lock()
-	defer rr.mu.Unlock()
-
 	eligible := make([]int, 0, len(candidates))
 	for index, candidate := range candidates {
 		hasWeight := candidate.Weight.Value() > 0

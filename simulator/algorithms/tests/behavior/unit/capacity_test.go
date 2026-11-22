@@ -13,6 +13,7 @@ func TestSelectionRespectsMappingCapacity(t *testing.T) {
 	}{
 		{"round robin", func() algorithms.Algorithm { return &algorithms.RoundRobin{} }},
 		{"random", func() algorithms.Algorithm { return algorithms.NewRandom(7) }},
+		{"least connections", func() algorithms.Algorithm { return &algorithms.LeastConnections{} }},
 	} {
 		t.Run(algorithm.name, func(t *testing.T) {
 			for _, test := range []struct {

@@ -1,12 +1,8 @@
 package algorithms
 
-import (
-	"errors"
-	"sync"
-)
+import "errors"
 
 type RoundRobin struct {
-	mu  sync.Mutex
 	idx int
 }
 
@@ -17,8 +13,6 @@ func (rr *RoundRobin) Pick(_ SelectionContext, candidates []Candidate) (int, err
 		return -1, errors.New("no backends")
 	}
 
-	rr.mu.Lock()
-	defer rr.mu.Unlock()
 	rr.idx %= len(candidates)
 	for checked := 0; checked < len(candidates); checked++ {
 		index := rr.idx

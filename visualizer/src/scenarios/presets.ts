@@ -42,6 +42,7 @@ import capacityLinksSource from './presets/weights/capacity-asymmetric-links.lb?
 import capacityTimelineSource from './presets/weights/capacity-sampled-timeline.lb?raw';
 import weightedRoundRobinManualSource from './presets/weights/weighted-round-robin-manual.lb?raw';
 import weightedRoundRobinCapacitySource from './presets/weights/weighted-round-robin-capacity.lb?raw';
+import leastConnectionsReuseSource from './presets/routing/least-connections-reuse.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -447,5 +448,14 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'One and three CPU cores at the same packet cost produce effective weights 1/3 and 1. ' +
       'Weighted round robin gives the 12 new TCP mappings a 3:9 split.',
     source: weightedRoundRobinCapacitySource,
+  },
+  {
+    id: 'least-connections-reuse',
+    category: 'routing',
+    title: 'Least connections: reuse the free backend',
+    description:
+      'A holds one connection for 120 s. B handles a short connection, then six later arrivals ' +
+      '30–80 s into the run. Closing mappings expire after 2 s, so B becomes free between arrivals.',
+    source: leastConnectionsReuseSource,
   },
 ];

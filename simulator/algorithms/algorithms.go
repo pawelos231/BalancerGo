@@ -18,6 +18,8 @@ type Candidate struct {
 	MappedConnections uint32
 }
 
+// Algorithm chooses a backend; the simulation owner calls it from one goroutine.
+// Each simulation keeps its own algorithm instance, so no internal locks are needed.
 type Algorithm interface {
 	// Pick returns an index in the supplied candidate order; it must not reorder the slice.
 	// The LB excludes unhealthy/draining backends and zero effective weights before selection.

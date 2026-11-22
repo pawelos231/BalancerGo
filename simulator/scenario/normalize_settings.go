@@ -47,9 +47,10 @@ func validateExecution(config ExecutionConfig) error {
 func validateLoadBalancer(config LoadBalancerStateConfig, path string) error {
 
 	supportedAlgorithm := config.Algorithm == "roundRobin" ||
-		config.Algorithm == "random" || config.Algorithm == "weightedRoundRobin"
+		config.Algorithm == "random" || config.Algorithm == "weightedRoundRobin" ||
+		config.Algorithm == "leastConnections"
 	if !supportedAlgorithm {
-		return fmt.Errorf("%s.algorithm: must be roundRobin, random or weightedRoundRobin", path)
+		return fmt.Errorf("%s.algorithm: must be roundRobin, random, weightedRoundRobin or leastConnections", path)
 	}
 
 	if config.ForwardingBitsPerSecond <= 0 {

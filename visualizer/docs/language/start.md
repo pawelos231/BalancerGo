@@ -47,6 +47,7 @@
     1. [Round Robin](/docs/language/round-robin)
     2. [Weighted Round Robin](/docs/language/weighted-round-robin)
     3. [Random](/docs/language/random-routing)
+    4. [Least Connections](/docs/language/least-connections)
 6. [Clients and traffic](/docs/language/clients)
 7. [Defaults, profiles and overrides](/docs/language/defaults)
 8. [TCP settings](/docs/language/tcp)

@@ -296,7 +296,7 @@ parameters (see `go run . -help` for all options):
 | `-lb-ingress-packet-travel-time`        | `0s`                 | Additional virtual travel time after transmission on the shared input link.                          |
 | `-lb-ingress-queue`, `-lb-ingress-loss` | `1024`, `0`          | Waiting slots in each input FIFO (clients and backends), and the shared receiver's loss probability. |
 | `-link-queue`, `-loss`                  | `1024`, `0`          | Waiting slots and independent loss on each access or outgoing LB link.                               |
-| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin` or seeded `random`.                                                 |
+| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections` or seeded `random`.                             |
 | `-snapshot-interval`, `-speed`          | `100ms`, `1`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
 
@@ -304,6 +304,12 @@ Weighted round robin uses the effective manual or capacity weights for new TCP
 mappings. Select `algo wrr` in `.lb` source or `"weightedRoundRobin"` in native
 JSON; existing connections remain pinned. See the
 [scheduler contract and runnable examples](docs/weighted-round-robin.md).
+
+Least Connections selects the eligible backend with the fewest LB mappings,
+including handshakes and mappings awaiting idle cleanup. Use `algo lc` in source
+or `"leastConnections"` in JSON/CLI. Ties keep backend registration order;
+positive weights do not change the choice. See the
+[guide and verified topology example](visualizer/docs/language/least-connections.md).
 
 For example, to prefill a shorter experiment in the frontend (then click Start):
 
