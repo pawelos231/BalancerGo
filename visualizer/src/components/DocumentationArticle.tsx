@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
 import { remarkConceptBacklinks, remarkConceptLinks } from '../docs/concepts';
 import { languagePages } from '../docs/language';
+import { documentationHeadingOffset } from '../docs/readingPosition';
 import DocumentationExample from './DocumentationExample';
 
 const repositoryFiles = 'https://github.com/pawelos231/BalancerGo/blob/main/';
@@ -89,7 +90,7 @@ export default function DocumentationArticle({
         '& > :first-child': { mt: 0 },
         '& > :last-child': { mb: 0 },
         '& h1, & h2, & h3, & h4, & h5, & h6': {
-          lineHeight: 1.3, mt: 4, mb: 1.5, scrollMarginTop: 24,
+          lineHeight: 1.3, mt: 4, mb: 1.5, scrollMarginTop: documentationHeadingOffset,
         },
         '& h1': { fontSize: '2.25rem' },
         '& h2': { fontSize: '1.65rem', pb: 1, borderBottom: 1, borderColor: 'divider' },

@@ -1,0 +1,54 @@
+﻿# Load balancing algorithms
+
+## Summary
+
+An algorithm decides which backend receives each new connection.
+
+## On this page
+
+- [Choose an algorithm](#choose-an-algorithm)
+- [What a turn assigns](#what-a-turn-assigns)
+- [Choose a weight policy](#choose-a-weight-policy)
+
+## Choose an algorithm
+
+Set `algo` inside the `balancer` block; Round Robin is the default:
+
+```lb-fragment context=balancer
+algo rr
+```
+
+| Setting | Algorithm | Intuition |
+| --- | --- | --- |
+| `algo rr` | [Round Robin](/docs/language/round-robin) | Give each backend a turn in order. |
+| `algo wrr` | [Weighted Round Robin](/docs/language/weighted-round-robin) | Give more turns to backends with larger weights. |
+| `algo ran` | [Random](/docs/language/random-routing) | Give every eligible backend an equal chance on each draw. |
+
+Each chapter compares the same twelve-client simulation using a topology diagram
+and measured link traffic.
+
+**Invalid algorithm:** only `rr`, `wrr` and `ran` are supported.
+
+```lb-invalid context=balancer error="Expected one of: rr, wrr, ran."
+algo least-connections
+```
+
+## What a turn assigns
+
+A turn assigns a new TCP mapping. The connection's later packets keep using that
+backend; algorithm or weight changes affect future mappings. Eligible backends
+must be observed healthy, admit new mappings, have positive effective weight and
+have room for another mapping. See [backend availability](/docs/language/backend-availability).
+
+Counts describe connections, so different payload sizes can produce different
+byte totals even with equal turns. The examples use equal payloads to make the
+split easy to see. Random's seed reproduces an unchanged experiment; a short run
+can still split unevenly.
+
+## Choose a weight policy
+
+The algorithm chooses a backend; the policy supplies its effective weight.
+[Manual weights](/docs/language/manual-weights) use declared values, while
+[capacity weights](/docs/language/capacity-weights) estimate them from CPU and
+links. All three algorithms exclude effective zero; only Weighted Round Robin
+uses the relative sizes of positive weights.

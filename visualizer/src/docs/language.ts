@@ -20,6 +20,66 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/topology.md?raw').then(module => module.default),
   },
   {
+    id: 'backends', title: 'Declaring backends', path: '/docs/language/backends',
+    loadMarkdown: () => import('../../docs/language/backends.md?raw').then(module => module.default),
+  },
+  {
+    id: 'backend-availability', title: 'Backend availability', path: '/docs/language/backend-availability',
+    loadMarkdown: () => import('../../docs/language/backend-availability.md?raw').then(module => module.default),
+  },
+  {
+    id: 'manual-weights', title: 'Manual weights', path: '/docs/language/manual-weights',
+    loadMarkdown: () => import('../../docs/language/manual-weights.md?raw').then(module => module.default),
+  },
+  {
+    id: 'capacity-weights', title: 'Capacity weights', path: '/docs/language/capacity-weights',
+    loadMarkdown: () => import('../../docs/language/capacity-weights.md?raw').then(module => module.default),
+  },
+  {
+    id: 'endpoint-links', title: 'Endpoint links', path: '/docs/language/endpoint-links',
+    loadMarkdown: () => import('../../docs/language/endpoint-links.md?raw').then(module => module.default),
+  },
+  {
+    id: 'shared-lb-limits', title: 'Shared LB limits', path: '/docs/language/shared-lb-limits',
+    loadMarkdown: () => import('../../docs/language/shared-lb-limits.md?raw').then(module => module.default),
+  },
+  {
+    id: 'queues', title: 'Network queues', path: '/docs/language/queues',
+    loadMarkdown: () => import('../../docs/language/queues.md?raw').then(module => module.default),
+  },
+  {
+    id: 'random-network-conditions', title: 'Random network conditions', path: '/docs/language/random-network-conditions',
+    loadMarkdown: () => import('../../docs/language/random-network-conditions.md?raw').then(module => module.default),
+  },
+  {
+    id: 'initial-endpoint-classes', title: 'Initial endpoint classes', path: '/docs/language/initial-endpoint-classes',
+    loadMarkdown: () => import('../../docs/language/initial-endpoint-classes.md?raw').then(module => module.default),
+  },
+  {
+    id: 'cpu', title: 'CPU processing', path: '/docs/language/cpu',
+    loadMarkdown: () => import('../../docs/language/cpu.md?raw').then(module => module.default),
+  },
+  {
+    id: 'outside-cpu-work', title: 'Outside CPU work', path: '/docs/language/outside-cpu-work',
+    loadMarkdown: () => import('../../docs/language/outside-cpu-work.md?raw').then(module => module.default),
+  },
+  {
+    id: 'algorithms', title: 'Load balancing algorithms', path: '/docs/language/algorithms',
+    loadMarkdown: () => import('../../docs/language/algorithms.md?raw').then(module => module.default),
+  },
+  {
+    id: 'round-robin', title: 'Round Robin', path: '/docs/language/round-robin',
+    loadMarkdown: () => import('../../docs/language/round-robin.md?raw').then(module => module.default),
+  },
+  {
+    id: 'weighted-round-robin', title: 'Weighted Round Robin', path: '/docs/language/weighted-round-robin',
+    loadMarkdown: () => import('../../docs/language/weighted-round-robin.md?raw').then(module => module.default),
+  },
+  {
+    id: 'random-routing', title: 'Random', path: '/docs/language/random-routing',
+    loadMarkdown: () => import('../../docs/language/random-routing.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -78,11 +138,55 @@ const randomnessSections = [
   },
 ] as const;
 
+const topologySections = [
+  {
+    id: 'backend-settings', title: 'Backends', pages: [
+      navigationPage('backends'),
+      navigationPage('backend-availability'),
+      navigationPage('manual-weights'),
+      navigationPage('capacity-weights'),
+    ],
+  },
+  {
+    id: 'network-settings', title: 'Network', pages: [
+      navigationPage('endpoint-links'),
+      navigationPage('shared-lb-limits'),
+      navigationPage('queues'),
+      navigationPage('random-network-conditions'),
+      navigationPage('initial-endpoint-classes'),
+    ],
+  },
+  {
+    id: 'cpu-settings', title: 'CPU', pages: [
+      navigationPage('cpu'),
+      navigationPage('outside-cpu-work'),
+    ],
+  },
+] as const;
+
+// Old topology bookmarks now open the corresponding standalone chapter.
+export const movedTopologySections: ReadonlyMap<string, string> = new Map(
+  topologySections.flatMap(section => section.pages).map(page => [page.id, page.path]),
+);
+
 export const languageNavigation = [
   navigationPage('start'),
   navigationPage('syntax'),
-  { id: 'randomness', title: 'Randomness', sections: randomnessSections },
-  navigationPage('topology'),
+  { id: 'randomness', title: 'Randomness', pages: [], sections: randomnessSections },
+  {
+    id: 'topology-capacity', title: 'Topology and capacity',
+    pages: [navigationPage('topology', 'Overview')], sections: topologySections,
+  },
+  {
+    id: 'load-balancing-algorithms', title: 'Load balancing algorithms',
+    pages: [
+      navigationPage('algorithms', 'Overview'),
+      navigationPage('round-robin'),
+      navigationPage('weighted-round-robin'),
+      navigationPage('random-routing'),
+    ],
+    sections: [],
+  },
   navigationPage('clients'),
   navigationPage('defaults'),
   navigationPage('tcp'),
@@ -91,9 +195,16 @@ export const languageNavigation = [
   navigationPage('errors'),
 ] as const;
 
-export type LanguageNavigationGroupId = 'randomness' | typeof randomnessSections[number]['id'];
+export type LanguageNavigationGroupId = 'randomness' | 'topology-capacity' | 'load-balancing-algorithms'
+  | typeof randomnessSections[number]['id'] | typeof topologySections[number]['id'];
 
 export function languageNavigationAncestors(pageId?: LanguagePageId): readonly LanguageNavigationGroupId[] {
-  const section = randomnessSections.find(section => section.pages.some(page => page.id === pageId));
-  return section ? ['randomness', section.id] : [];
+  for (const item of languageNavigation) {
+    if (!('sections' in item)) continue;
+    if (item.pages.some(page => page.id === pageId)) return [item.id];
+
+    const section = item.sections.find(section => section.pages.some(page => page.id === pageId));
+    if (section) return [item.id, section.id];
+  }
+  return [];
 }

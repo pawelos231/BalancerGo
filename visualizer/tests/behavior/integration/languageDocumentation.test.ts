@@ -8,7 +8,9 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { documentationConcepts, remarkConceptBacklinks, remarkConceptLinks } from '../../../src/docs/concepts.ts';
-import { languageNavigation, languageNavigationAncestors, languagePages as languageCatalog } from '../../../src/docs/language.ts';
+import {
+  languageNavigation, languageNavigationAncestors, languagePages as languageCatalog, movedTopologySections,
+} from '../../../src/docs/language.ts';
 import { distributionPages } from '../../../src/docs/distributions.ts';
 import { buildDistributionPreview } from '../../../src/docs/distributionPreview.ts';
 import { familyBySource } from '../../../src/scenarios/randomness/registry.ts';
@@ -39,17 +41,17 @@ function headingIds(markdown: string): Set<string> {
 
 const anchors = new Map(documents.map(page => [page.path, headingIds(page.markdown)]));
 
-test('language navigation lists every chapter once and groups distribution families under Randomness', () => {
+test('language navigation lists every chapter once within its topic group', () => {
   const pages = languageNavigation.flatMap(item => 'sections' in item
-    ? item.sections.flatMap(section => section.pages)
+    ? [...item.pages, ...item.sections.flatMap(section => section.pages)]
     : [item]);
   assert.equal(new Set(pages.map(page => page.id)).size, pages.length);
   assert.deepEqual(pages.map(page => [page.id, page.path]), languageCatalog.map(page => [page.id, page.path]));
   assert.deepEqual(languageNavigation.filter(item => !('sections' in item)).map(page => page.id), [
-    'start', 'syntax', 'topology', 'clients', 'defaults', 'tcp', 'timeline', 'examples', 'errors',
+    'start', 'syntax', 'clients', 'defaults', 'tcp', 'timeline', 'examples', 'errors',
   ]);
 
-  const randomness = languageNavigation.find(item => 'sections' in item)!;
+  const randomness = languageNavigation.find(item => item.id === 'randomness')!;
   assert.equal(randomness.title, 'Randomness');
   assert.deepEqual(randomness.sections.map(section => [section.title, section.pages.map(page => page.id)]), [
     ['Continuous', ['uniform', 'normal', 'exponential', 'gamma', 'student-t', 'beta', 'lognormal', 'pareto', 'weibull', 'triangular']],
@@ -57,15 +59,36 @@ test('language navigation lists every chapter once and groups distribution famil
   ]);
   assert.equal(randomness.sections[0].pages.find(page => page.id === 'gamma')?.title, 'Gamma/Erlang');
   assert.equal(languageCatalog.find(page => page.id === 'gamma')?.title, 'Gamma distributions');
+
+  // The overview opens directly; the detailed chapters sit in three smaller groups.
+  const topology = languageNavigation.find(item => item.id === 'topology-capacity')!;
+  assert.deepEqual(topology.pages.map(page => [page.id, page.title]), [['topology', 'Overview']]);
+  assert.deepEqual(topology.sections.map(section => [section.title, section.pages.map(page => page.id)]), [
+    ['Backends', ['backends', 'backend-availability', 'manual-weights', 'capacity-weights']],
+    ['Network', ['endpoint-links', 'shared-lb-limits', 'queues', 'random-network-conditions', 'initial-endpoint-classes']],
+    ['CPU', ['cpu', 'outside-cpu-work']],
+  ]);
+
+  // Selection rules are a sibling topic, separate from backend resources and weights.
+  const algorithms = languageNavigation.find(item => item.id === 'load-balancing-algorithms')!;
+  assert.deepEqual(algorithms.pages.map(page => [page.id, page.title]), [
+    ['algorithms', 'Overview'],
+    ['round-robin', 'Round Robin'],
+    ['weighted-round-robin', 'Weighted Round Robin'],
+    ['random-routing', 'Random'],
+  ]);
 });
 
-test('direct language routes expand only the active Randomness ancestors', () => {
+test('direct language routes expand only their own topic ancestors', () => {
   assert.deepEqual(languageNavigationAncestors(), []);
   for (const item of languageNavigation) {
     if ('sections' in item) {
+      for (const page of item.pages) {
+        assert.deepEqual(languageNavigationAncestors(page.id), [item.id], page.id);
+      }
       for (const section of item.sections) {
         for (const page of section.pages) {
-          assert.deepEqual(languageNavigationAncestors(page.id), ['randomness', section.id], page.id);
+          assert.deepEqual(languageNavigationAncestors(page.id), [item.id, section.id], page.id);
         }
       }
     } else {
@@ -82,8 +105,26 @@ function assertDestination(destination: string, source: string) {
   }
 }
 
+// Bookmarks into the former long chapter still reach a published standalone page.
+test('moved topology sections resolve to their new chapters', () => {
+  const topology = languageNavigation.find(item => item.id === 'topology-capacity')!;
+  const chapters = topology.sections.flatMap(section => section.pages);
+  assert.equal(movedTopologySections.size, 11);
+  for (const page of chapters) {
+    assert.equal(movedTopologySections.get(page.id), page.path, page.id);
+    assertDestination(page.path, `moved section ${page.id}`);
+  }
+  assert.equal(movedTopologySections.get('mapping-timeouts'), undefined);
+});
+
 test('all authored language pages expose a summary and a working table of contents at the top', () => {
-  const ids = ['start', 'syntax', 'uniform', ...distributionPages.map(page => page.id), 'topology', 'clients', 'defaults', 'tcp', 'timeline', 'examples', 'errors'];
+  const ids = [
+    'start', 'syntax', 'uniform', ...distributionPages.map(page => page.id),
+    'topology', 'backends', 'backend-availability', 'manual-weights', 'capacity-weights',
+    'endpoint-links', 'shared-lb-limits', 'queues', 'random-network-conditions', 'initial-endpoint-classes',
+    'cpu', 'outside-cpu-work', 'algorithms', 'round-robin', 'weighted-round-robin', 'random-routing',
+    'clients', 'defaults', 'tcp', 'timeline', 'examples', 'errors',
+  ];
   assert.deepEqual(languagePages.map(page => page.id), ids);
   assert.deepEqual(
     readdirSync(new URL('../../../docs/language/', import.meta.url)).filter(name => name.endsWith('.md')).sort(),

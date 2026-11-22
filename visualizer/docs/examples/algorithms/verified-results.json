@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "model": "host-cpu-v1",
+  "measurement": {
+    "windowSeconds": 1,
+    "network": {
+      "endpointBandwidthBitsPerSecond": 80000000,
+      "sharedBandwidthBitsPerSecond": 800000000,
+      "packetTravelTimeNanoseconds": 1000000,
+      "queueCapacity": 1024
+    },
+    "mssBytes": 1000,
+    "cpuPacketTimeNanoseconds": 0,
+    "clientGapNanoseconds": 10000000,
+    "delayedAckEnabled": false,
+    "wireBytesInclude": "Payload, IPv4/TCP headers, SYN/FIN, ACK and any retransmitted packets.",
+    "wireLoadDefinition": "Total transmitted bytes during one virtual second; not instantaneous utilization or link capacity.",
+    "sharedIngressDefinition": "Clients-to-LB plus backends-to-LB wire bytes.",
+    "sharedEgressDefinition": "LB-to-clients plus LB-to-backends wire bytes, charged to the shared forwarding budget."
+  },
+  "fixtures": [
+    {
+      "name": "round-robin",
+      "sourceFile": "round-robin.lb",
+      "algorithm": "roundRobin",
+      "seed": 42,
+      "windowSeconds": 1,
+      "clientCount": 12,
+      "payloadBytesPerClient": 10000,
+      "scenarioSha256": "4201190aa4365df5f006f07c732adbbfe9ada1606ba287409f34c7673f4ff7fb",
+      "backends": [
+        {
+          "id": "api-0",
+          "name": "A",
+          "weight": 0.25,
+          "assignedClients": 6,
+          "uniqueReceivedPayloadBytes": 60000,
+          "ackConfirmedPayloadBytes": 60000,
+          "lbToBackendWireBytes": 63360,
+          "backendToLbWireBytes": 2880
+        },
+        {
+          "id": "api-1",
+          "name": "B",
+          "weight": 0.75,
+          "assignedClients": 6,
+          "uniqueReceivedPayloadBytes": 60000,
+          "ackConfirmedPayloadBytes": 60000,
+          "lbToBackendWireBytes": 63360,
+          "backendToLbWireBytes": 2880
+        }
+      ],
+      "wireBytes": {
+        "clientsToLb": 126720,
+        "lbToClients": 5760,
+        "lbToBackends": 126720,
+        "backendsToLb": 5760,
+        "sharedIngressTotal": 132480,
+        "sharedEgressTotal": 132480
+      },
+      "delivery": {
+        "successfulClients": 12,
+        "uniqueReceivedPayloadBytes": 120000,
+        "ackConfirmedPayloadBytes": 120000,
+        "retransmissions": 0,
+        "packetLoss": 0,
+        "queueDrops": 0
+      }
+    },
+    {
+      "name": "weighted-round-robin",
+      "sourceFile": "weighted-round-robin.lb",
+      "algorithm": "weightedRoundRobin",
+      "seed": 42,
+      "windowSeconds": 1,
+      "clientCount": 12,
+      "payloadBytesPerClient": 10000,
+      "scenarioSha256": "d509030afd4f824ba21073dd845a4e138ebc9395f08db471018e99a32fb10f83",
+      "backends": [
+        {
+          "id": "api-0",
+          "name": "A",
+          "weight": 0.25,
+          "assignedClients": 3,
+          "uniqueReceivedPayloadBytes": 30000,
+          "ackConfirmedPayloadBytes": 30000,
+          "lbToBackendWireBytes": 31680,
+          "backendToLbWireBytes": 1440
+        },
+        {
+          "id": "api-1",
+          "name": "B",
+          "weight": 0.75,
+          "assignedClients": 9,
+          "uniqueReceivedPayloadBytes": 90000,
+          "ackConfirmedPayloadBytes": 90000,
+          "lbToBackendWireBytes": 95040,
+          "backendToLbWireBytes": 4320
+        }
+      ],
+      "wireBytes": {
+        "clientsToLb": 126720,
+        "lbToClients": 5760,
+        "lbToBackends": 126720,
+        "backendsToLb": 5760,
+        "sharedIngressTotal": 132480,
+        "sharedEgressTotal": 132480
+      },
+      "delivery": {
+        "successfulClients": 12,
+        "uniqueReceivedPayloadBytes": 120000,
+        "ackConfirmedPayloadBytes": 120000,
+        "retransmissions": 0,
+        "packetLoss": 0,
+        "queueDrops": 0
+      }
+    },
+    {
+      "name": "random-routing",
+      "sourceFile": "random-routing.lb",
+      "algorithm": "random",
+      "seed": 42,
+      "windowSeconds": 1,
+      "clientCount": 12,
+      "payloadBytesPerClient": 10000,
+      "scenarioSha256": "35ed21bbb018460321c189f09665e170267f36138c3d3cae23346fdb118a15c4",
+      "backends": [
+        {
+          "id": "api-0",
+          "name": "A",
+          "weight": 0.25,
+          "assignedClients": 4,
+          "uniqueReceivedPayloadBytes": 40000,
+          "ackConfirmedPayloadBytes": 40000,
+          "lbToBackendWireBytes": 42240,
+          "backendToLbWireBytes": 1920
+        },
+        {
+          "id": "api-1",
+          "name": "B",
+          "weight": 0.75,
+          "assignedClients": 8,
+          "uniqueReceivedPayloadBytes": 80000,
+          "ackConfirmedPayloadBytes": 80000,
+          "lbToBackendWireBytes": 84480,
+          "backendToLbWireBytes": 3840
+        }
+      ],
+      "wireBytes": {
+        "clientsToLb": 126720,
+        "lbToClients": 5760,
+        "lbToBackends": 126720,
+        "backendsToLb": 5760,
+        "sharedIngressTotal": 132480,
+        "sharedEgressTotal": 132480
+      },
+      "delivery": {
+        "successfulClients": 12,
+        "uniqueReceivedPayloadBytes": 120000,
+        "ackConfirmedPayloadBytes": 120000,
+        "retransmissions": 0,
+        "packetLoss": 0,
+        "queueDrops": 0
+      }
+    }
+  ]
+}

@@ -38,27 +38,27 @@ export const documentationConcepts = [
   },
   {
     id: 'links', label: 'endpoint links',
-    overview: '/docs/simulation#links-and-packet-travel', language: '/docs/language/topology#endpoint-links',
+    overview: '/docs/simulation#links-and-packet-travel', language: '/docs/language/endpoint-links',
   },
   {
     id: 'ingress', label: 'ingress',
-    overview: '/docs/simulation#shared-ingress', language: '/docs/language/topology#shared-lb-limits',
+    overview: '/docs/simulation#shared-ingress', language: '/docs/language/shared-lb-limits',
   },
   {
     id: 'egress', label: 'egress',
-    overview: '/docs/simulation#forwarding-budget', language: '/docs/language/topology#shared-lb-limits',
+    overview: '/docs/simulation#forwarding-budget', language: '/docs/language/shared-lb-limits',
   },
   {
     id: 'queues', label: 'network queues',
-    overview: '/docs/simulation#network-queues', language: '/docs/language/topology#queues',
+    overview: '/docs/simulation#network-queues', language: '/docs/language/queues',
   },
   {
     id: 'cpu', label: 'host CPU',
-    overview: '/docs/scenarios#mutable-virtual-cpus', language: '/docs/language/topology#cpu',
+    overview: '/docs/scenarios#mutable-virtual-cpus', language: '/docs/language/cpu',
   },
   {
     id: 'backend-lifecycle', label: 'backend availability',
-    overview: '/docs/tcp#backend-availability-and-drain', language: '/docs/language/timeline#backend-availability',
+    overview: '/docs/tcp#backend-availability-and-drain', language: '/docs/language/backend-availability',
   },
   {
     id: 'virtual-time', label: 'virtual time',

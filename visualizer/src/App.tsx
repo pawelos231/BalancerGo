@@ -29,7 +29,7 @@ import SimulationPage from './pages/SimulationPage';
 import type { LoadBalancerState } from './types';
 import type { ScenarioPreview } from './scenarios/types';
 import useResults from './results/useResults';
-import { distributionPages } from './docs/distributions';
+import { languagePages } from './docs/language';
 
 const TopologyPage = lazy(() => import('./pages/TopologyPage'));
 const PlannedTopologyPage = lazy(() => import('./pages/PlannedTopologyPage'));
@@ -298,19 +298,9 @@ function App() {
               <Route path="/docs/tcp" element={<DocsPage section="tcp" />} />
               <Route path="/docs/metrics" element={<DocsPage section="metrics" />} />
               <Route path="/docs/verification" element={<DocsPage section="verification" />} />
-              <Route path="/docs/language" element={<DocsPage languagePage="start" />} />
-              <Route path="/docs/language/syntax" element={<DocsPage languagePage="syntax" />} />
-              <Route path="/docs/language/uniform" element={<DocsPage languagePage="uniform" />} />
-              {distributionPages.map(page => (
+              {languagePages.map(page => (
                 <Route key={page.id} path={page.path} element={<DocsPage languagePage={page.id} />} />
               ))}
-              <Route path="/docs/language/topology" element={<DocsPage languagePage="topology" />} />
-              <Route path="/docs/language/clients" element={<DocsPage languagePage="clients" />} />
-              <Route path="/docs/language/defaults" element={<DocsPage languagePage="defaults" />} />
-              <Route path="/docs/language/tcp" element={<DocsPage languagePage="tcp" />} />
-              <Route path="/docs/language/timeline" element={<DocsPage languagePage="timeline" />} />
-              <Route path="/docs/language/examples" element={<DocsPage languagePage="examples" />} />
-              <Route path="/docs/language/errors" element={<DocsPage languagePage="errors" />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

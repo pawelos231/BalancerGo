@@ -1,0 +1,97 @@
+# Manual weights
+
+## Summary
+
+Manual weights are the default run-wide routing policy. Declare a backend's
+`weight` as a fraction from `0` through `1`; zero prevents new mappings. Weighted
+round robin uses positive magnitudes for relative connection assignments.
+Ordinary round-robin and random selection treat positive weights alike.
+
+## On this page
+
+- [Select manual weights](#select-manual-weights)
+- [New mappings and timeline updates](#new-mappings-and-timeline-updates)
+- [Inspect declared and effective weights](#inspect-declared-and-effective-weights)
+- [Native JSON and complete states](#native-json-and-complete-states)
+- [Library examples and capacity policy](#library-examples-and-capacity-policy)
+
+## Select manual weights
+
+`weights manual` selects the run-wide policy explicitly. Leaving the declaration
+out selects the same policy. A backend's `weight` is a unitless fraction, not a
+percentage; values do not need to sum to one.
+
+| Declaration | Declared value | Used by manual policy |
+| --- | --- | --- |
+| Omit `weight`, or write `weight null` | Default `1` | `1` |
+| `weight 1` | Explicit `1` | `1` |
+| `weight 0.25` | Explicit `0.25` | `0.25` |
+| `weight 0` | Explicit `0` | Excluded from new mappings |
+
+This complete scenario declares two weights, excludes one backend at 10s and
+restores its default at 20s:
+
+```lb
+run 30s
+weights manual
+balancer lb {
+}
+backend api-0 {
+    weight 0.5
+}
+backend api-1 {
+    weight 1
+}
+at 10s {
+    set backend api-0 weight 0
+}
+at 20s {
+    set backend api-0 weight null
+}
+```
+
+## New mappings and timeline updates
+
+Zero excludes a backend from **new** mappings; existing connections stay pinned.
+`weight null` restores the omitted default `1`. The policy is fixed, but weights
+may change in [timeline blocks](/docs/language/timeline) or be assigned to added
+[backends](/docs/language/backends).
+
+Select an algorithm that uses positive weight magnitudes, such as
+[Weighted Round Robin](/docs/language/weighted-round-robin), to distribute new
+connections proportionally. [Round Robin](/docs/language/round-robin) and
+[Random](/docs/language/random-routing) treat positive weights alike.
+The [algorithm guide](/docs/language/algorithms) explains each selection rule.
+
+## Inspect declared and effective weights
+
+Planned topology, live topology and Results show both the **declared** and
+**effective** value. A default is labeled `1 (default)`, so it remains different
+from an explicit `weight 1`. JSON and XLSX exports retain this distinction.
+
+## Native JSON and complete states
+
+The native JSON fields are `fixed.weights.policy` and each state's
+`resources.backends[index].weight`. Set `fixed.weights` to
+`{"policy":"manual"}`; one backend object can include `"weight": 0.25`.
+These are field fragments, not complete scenarios.
+
+JSON states are complete: omitting a backend's weight in a later JSON state
+resolves it to default `1`. Language `at` blocks carry unchanged settings
+forward; use `set backend api-0 weight null` when you want to reset that setting.
+
+## Library examples and capacity policy
+
+Try the library presets **Manual weights: default, explicit and zero** and
+**Timeline: change manual backend weights**. Their source and runnable JSON
+files live under `examples/weights/`; each runs for 180 virtual seconds.
+**Weighted round robin: fractional manual weights** adds proportional selection:
+twelve clients create `3`, `9` and `0` mappings with weights `0.25`, `0.75` and `0`.
+
+[Keepalived's IPVS configuration](https://www.keepalived.org/documentation/keepalived-conf/)
+also accepts weights for individual backends, using integer values. Our `[0,1]`
+contract is a simulator choice, rather than a copy of that configuration format.
+This manual policy supplies values unchanged; it does not infer capacity from
+CPU or links. [Capacity weights](/docs/language/capacity-weights) select a separate
+resource-based simulator heuristic; Apply asks for confirmation before ignoring
+explicit backend weights.

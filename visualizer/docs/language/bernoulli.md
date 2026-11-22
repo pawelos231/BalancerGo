@@ -4,7 +4,7 @@
 
 A discrete distribution with values 0 and 1. Probability is the exact chance of 1; the remaining probability belongs to 0.
 
-Named declarations store definitions. This family uses plain-number outcomes, so it cannot bind to CPU packet time, which requires nanoseconds. Plain-number profiles can select initial network classes; see [initial endpoint classes](/docs/language/topology#initial-endpoint-classes). The mathematical preview does not draw random values.
+Named declarations store definitions. This family uses plain-number outcomes, so it cannot bind to CPU packet time, which requires nanoseconds. Plain-number profiles can select initial network classes; see [initial endpoint classes](/docs/language/initial-endpoint-classes). The mathematical preview does not draw random values.
 
 ## On this page
 
@@ -73,7 +73,7 @@ The scenario library uses these canonical sources. Each source has a complete sc
 
 ## Errors
 
-A probability cannot be greater than 1. Use a plain number from 0 through 1 or a percentage from 0% through 100%, and declare probability exactly once. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. CPU packet time requires a nanoseconds profile; this plain-number family can select initial network classes when its outcomes are valid indices. See [initial endpoint classes](/docs/language/topology#initial-endpoint-classes).
+A probability cannot be greater than 1. Use a plain number from 0 through 1 or a percentage from 0% through 100%, and declare probability exactly once. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. CPU packet time requires a nanoseconds profile; this plain-number family can select initial network classes when its outcomes are valid indices. See [initial endpoint classes](/docs/language/initial-endpoint-classes).
 
 ## References
 

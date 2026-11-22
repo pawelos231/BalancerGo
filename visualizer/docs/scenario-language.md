@@ -31,6 +31,21 @@ against the current language compiler.
 | Weighted discrete distributions | [weighted.md](language/weighted.md) | [Open](/docs/language/weighted) |
 | Empirical distributions | [empirical.md](language/empirical.md) | [Open](/docs/language/empirical) |
 | Topology and capacity | [topology.md](language/topology.md) | [Open](/docs/language/topology) |
+| Declaring backends | [backends.md](language/backends.md) | [Open](/docs/language/backends) |
+| Backend availability | [backend-availability.md](language/backend-availability.md) | [Open](/docs/language/backend-availability) |
+| Manual weights | [manual-weights.md](language/manual-weights.md) | [Open](/docs/language/manual-weights) |
+| Capacity weights | [capacity-weights.md](language/capacity-weights.md) | [Open](/docs/language/capacity-weights) |
+| Endpoint links | [endpoint-links.md](language/endpoint-links.md) | [Open](/docs/language/endpoint-links) |
+| Shared LB limits | [shared-lb-limits.md](language/shared-lb-limits.md) | [Open](/docs/language/shared-lb-limits) |
+| Network queues | [queues.md](language/queues.md) | [Open](/docs/language/queues) |
+| Random network conditions | [random-network-conditions.md](language/random-network-conditions.md) | [Open](/docs/language/random-network-conditions) |
+| Initial endpoint classes | [initial-endpoint-classes.md](language/initial-endpoint-classes.md) | [Open](/docs/language/initial-endpoint-classes) |
+| CPU processing | [cpu.md](language/cpu.md) | [Open](/docs/language/cpu) |
+| Outside CPU work | [outside-cpu-work.md](language/outside-cpu-work.md) | [Open](/docs/language/outside-cpu-work) |
+| Load balancing algorithms | [algorithms.md](language/algorithms.md) | [Open](/docs/language/algorithms) |
+| Round Robin | [round-robin.md](language/round-robin.md) | [Open](/docs/language/round-robin) |
+| Weighted Round Robin | [weighted-round-robin.md](language/weighted-round-robin.md) | [Open](/docs/language/weighted-round-robin) |
+| Random | [random-routing.md](language/random-routing.md) | [Open](/docs/language/random-routing) |
 | Clients and traffic | [clients.md](language/clients.md) | [Open](/docs/language/clients) |
 | Defaults, profiles and overrides | [defaults.md](language/defaults.md) | [Open](/docs/language/defaults) |
 | TCP settings | [tcp.md](language/tcp.md) | [Open](/docs/language/tcp) |

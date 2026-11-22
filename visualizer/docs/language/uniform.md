@@ -177,7 +177,7 @@ round-trip through files. They are fixed for a run. LB and backend host blocks
 can select a definition or an inline time distribution; timeline host setters
 can replace that selection. Supported travel and workload fields also accept
 profiles; their sampling moments are described under [random traffic](/docs/language/clients#random-traffic)
-and [network conditions](/docs/language/topology#random-network-conditions).
+and [network conditions](/docs/language/random-network-conditions).
 Network `profile` declarations and endpoint `use` select network
 settings, while host `packet-time use` selects a random definition.
 

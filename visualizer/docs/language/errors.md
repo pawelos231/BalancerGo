@@ -128,7 +128,7 @@ explicitly once instead. Likewise, `down backend api-0` followed by
 `Setting available overlaps an earlier value.` Keep the intended action.
 
 Initial shared and directional link fields may coexist: a directional override
-in one endpoint declaration has defined precedence. See [topology](/docs/language/topology).
+in one endpoint declaration has defined precedence. See [endpoint links](/docs/language/endpoint-links).
 
 ## Names and units
 
@@ -193,7 +193,7 @@ Supported bindings include CPU packet time, travel, traffic and recurring resour
 periods. Each field requires the correct unit and outcome range; unsupported fields
 reject named/inline distributions. See [CPU binding](/docs/language/uniform#bind-cpu-packet-time),
 [random traffic](/docs/language/clients#random-traffic) and
-[network conditions](/docs/language/topology#random-network-conditions).
+[network conditions](/docs/language/random-network-conditions).
 
 ## TCP dependencies
 

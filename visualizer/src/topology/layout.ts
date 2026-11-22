@@ -234,17 +234,20 @@ function simpleLoadBalancer(structure: Structure): StructuralNode | undefined {
   return knownNodes && starLinks ? balancer : undefined;
 }
 
-// Center each endpoint column on the taller LB while preserving source order.
+// Center endpoint columns and the LB using their full card heights.
 function placeEndpointStar(structure: Structure, balancer: StructuralNode): Map<string, NodePosition> {
   const clients = structure.nodes.filter((node) => (
     node.kind === 'client' || node.kind === 'clientGroup'
   ));
   const backends = structure.nodes.filter((node) => node.kind === 'backend');
-  const rowStep = NODE_HEIGHT + 42;
-  const columnHeight = (count: number) => count > 0 ? count * rowStep - 42 : 0;
+  const rowGap = 42;
+  const columnHeight = (nodes: StructuralNode[]) => (
+    nodes.reduce((height, node) => height + nodeHeight(node.kind), 0)
+    + Math.max(0, nodes.length - 1) * rowGap
+  );
   const totalHeight = Math.max(
-    columnHeight(clients.length),
-    columnHeight(backends.length),
+    columnHeight(clients),
+    columnHeight(backends),
     LOAD_BALANCER_HEIGHT,
   );
   const centerY = 28 + totalHeight / 2;
@@ -252,10 +255,11 @@ function placeEndpointStar(structure: Structure, balancer: StructuralNode): Map<
   const columnStep = NODE_WIDTH + 220;
 
   for (const [column, nodes] of [[0, clients], [2, backends]] as const) {
-    const top = centerY - columnHeight(nodes.length) / 2;
-    nodes.forEach((node, index) => {
-      positions.set(node.id, { x: 28 + column * columnStep, y: top + index * rowStep });
-    });
+    let top = centerY - columnHeight(nodes) / 2;
+    for (const node of nodes) {
+      positions.set(node.id, { x: 28 + column * columnStep, y: top });
+      top += nodeHeight(node.kind) + rowGap;
+    }
   }
   positions.set(balancer.id, {
     x: 28 + columnStep,

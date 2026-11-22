@@ -22,6 +22,7 @@ type Measurements = Map<string, { width: number; height: number }>;
 interface TopologyCanvasProps {
   graph: DiagramGraph;
   mode?: DiagramMode;
+  staticView?: boolean;
   selection: TopologySelection;
   onSelect: (selection: TopologySelection) => void;
   viewKey: string;
@@ -63,8 +64,9 @@ function findFocusedNodeId(selection: TopologySelection, links: DiagramLink[]) {
   return undefined;
 }
 
-function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: TopologyCanvasProps) {
+function TopologyCanvas({ graph, mode = 'live', staticView = false, selection, onSelect, viewKey }: TopologyCanvasProps) {
   const theme = useTheme();
+  const container = useRef<HTMLDivElement | null>(null);
   const instance = useRef<FlowInstance | null>(null);
   const [measurements, setMeasurements] = useState<Measurements>(() => new Map());
   const key = structureKey(graph);
@@ -73,9 +75,11 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
 
   const selectLink = useCallback(
     (id: string) => {
-      onSelect({ kind: 'link', id });
+      if (!staticView) {
+        onSelect({ kind: 'link', id });
+      }
     },
-    [onSelect]
+    [onSelect, staticView]
   );
 
   const nodes = useMemo<FlowTopologyNode[]>(
@@ -92,14 +96,14 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
           ingress: node.kind === 'loadBalancer' && singleLoadBalancer ? graph.ingress : undefined,
           domainLayout: layout.domainLayout,
         },
-        selected: selection?.kind === 'node' && selection.id === node.id,
+        selected: !staticView && selection?.kind === 'node' && selection.id === node.id,
         draggable: false,
         connectable: false,
         deletable: false,
-        ariaLabel: `${node.label}, ${kindLabel(node.kind)}. Press Enter to inspect.`,
+        ariaLabel: `${node.label}, ${kindLabel(node.kind)}.${staticView ? '' : ' Press Enter to inspect.'}`,
         style: { width: NODE_WIDTH, height: nodeHeight(node.kind) },
       })),
-    [graph.nodes, graph.ingress, mode, layout, selection, measurements, singleLoadBalancer]
+    [graph.nodes, graph.ingress, mode, staticView, layout, selection, measurements, singleLoadBalancer]
   );
 
   const edges = useMemo<FlowTopologyLink[]>(
@@ -128,10 +132,10 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
             showLabel: graph.nodes.length <= 30,
             selectLink,
           },
-          selected: selection?.kind === 'link' && selection.id === link.id,
+          selected: !staticView && selection?.kind === 'link' && selection.id === link.id,
           deletable: false,
           reconnectable: false,
-          ariaLabel: `${link.label}, ${bandwidth}${activity}. Press Enter to inspect.`,
+          ariaLabel: `${link.label}, ${bandwidth}${activity}.${staticView ? '' : ' Press Enter to inspect.'}`,
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: theme.palette.text.secondary,
@@ -140,7 +144,7 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
           },
         };
       }),
-    [graph.links, graph.nodes.length, mode, layout, selection, selectLink, theme.palette.text.secondary]
+    [graph.links, graph.nodes.length, mode, staticView, layout, selection, selectLink, theme.palette.text.secondary]
   );
 
   const focusedNodeId = findFocusedNodeId(selection, graph.links);
@@ -149,16 +153,45 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
 
   // Fit after an explicit expand/collapse; ordinary metric updates keep the view.
   useEffect(() => {
+    if (staticView) {
+      return;
+    }
     const frame = requestAnimationFrame(() => {
       void instance.current?.fitView({ padding: 0.2, minZoom: 0.08, maxZoom: 1 });
     });
     return () => cancelAnimationFrame(frame);
-  }, [viewKey]);
+  }, [staticView, viewKey]);
+
+  useEffect(() => {
+    const element = container.current;
+    if (!staticView || !element) {
+      return;
+    }
+
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (element.clientWidth > 0 && element.clientHeight > 0) {
+          void instance.current?.fitView({ padding: 0.12, minZoom: 0.01, maxZoom: 1 });
+        }
+      });
+    };
+
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    fit();
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [staticView, key, measurements]);
 
   // Only selection or placement changes may move the viewport.
   useEffect(() => {
     const flow = instance.current;
-    if (!focusedNodeId || !flow) {
+    if (staticView || !focusedNodeId || !flow) {
       return;
     }
 
@@ -172,7 +205,7 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
     const zoom = Math.max(flow.getZoom(), 0.65);
 
     void flow.setCenter(centerX, centerY, { zoom, duration: 180 });
-  }, [focusedNodeId, focusedHeight, layout]);
+  }, [staticView, focusedNodeId, focusedHeight, layout]);
 
   function handleNodesChange(changes: NodeChanges) {
     const hasMeasurements = changes.some((change) => change.type === 'dimensions' && change.dimensions);
@@ -182,7 +215,7 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
     }
 
     const picked = changes.find((change) => change.type === 'select' && change.selected);
-    if (picked?.type === 'select') {
+    if (!staticView && picked?.type === 'select') {
       onSelect({ kind: 'node', id: picked.id });
     }
   }
@@ -196,14 +229,17 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
 
   return (
     <Box
+      ref={container}
+      role={staticView ? 'img' : undefined}
+      aria-label={staticView ? `Network topology: ${graph.nodes.map((node) => node.label).join(', ')}.` : undefined}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (!staticView && event.key === 'Escape') {
           onSelect(null);
         }
       }}
       sx={{
-        height: { xs: 480, md: 'min(72vh, 800px)' },
-        minHeight: 420,
+        height: staticView ? { xs: 320, sm: 420, md: 500 } : { xs: 480, md: 'min(72vh, 800px)' },
+        minHeight: staticView ? 280 : 420,
         width: '100%',
         bgcolor: 'background.default',
         borderRadius: 2,
@@ -221,6 +257,7 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
       }}
     >
       <ReactFlow<FlowTopologyNode, FlowTopologyLink>
+        inert={staticView || undefined}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -228,27 +265,39 @@ function TopologyCanvas({ graph, mode = 'live', selection, onSelect, viewKey }: 
         onInit={(flow) => {
           instance.current = flow;
         }}
-        onNodeClick={(_, node) => onSelect({ kind: 'node', id: node.id })}
-        onEdgeClick={(_, edge) => selectLink(edge.id)}
-        onPaneClick={() => onSelect(null)}
+        onNodeClick={staticView ? undefined : (_, node) => onSelect({ kind: 'node', id: node.id })}
+        onEdgeClick={staticView ? undefined : (_, edge) => selectLink(edge.id)}
+        onPaneClick={staticView ? undefined : () => onSelect(null)}
         onNodesChange={handleNodesChange}
         onEdgesChange={handleEdgesChange}
         fitView
-        fitViewOptions={{ padding: 0.2, minZoom: 0.08, maxZoom: 1 }}
-        minZoom={0.08}
+        fitViewOptions={{ padding: staticView ? 0.12 : 0.2, minZoom: staticView ? 0.01 : 0.08, maxZoom: 1 }}
+        minZoom={staticView ? 0.01 : 0.08}
         maxZoom={2}
         nodesDraggable={false}
         nodesConnectable={false}
         edgesReconnectable={false}
-        nodesFocusable
-        edgesFocusable
+        nodesFocusable={!staticView}
+        edgesFocusable={!staticView}
+        elementsSelectable={!staticView}
+        disableKeyboardA11y={staticView}
+        zoomOnScroll={!staticView}
+        zoomOnPinch={!staticView}
+        zoomOnDoubleClick={!staticView}
+        panOnDrag={!staticView}
+        panOnScroll={false}
+        preventScrolling={!staticView}
+        selectionKeyCode={staticView ? null : undefined}
+        multiSelectionKeyCode={staticView ? null : undefined}
+        panActivationKeyCode={staticView ? null : undefined}
+        zoomActivationKeyCode={staticView ? null : undefined}
         deleteKeyCode={null}
-        onlyRenderVisibleElements
+        onlyRenderVisibleElements={!staticView}
         colorMode={theme.palette.mode}
-        aria-label="Read-only network topology. Select a node or directed link to inspect it."
+        aria-label={staticView ? undefined : 'Read-only network topology. Select a node or directed link to inspect it.'}
       >
         <Background gap={22} size={1} color={theme.palette.divider} />
-        <Controls showInteractive={false} />
+        {!staticView && <Controls showInteractive={false} />}
       </ReactFlow>
     </Box>
   );

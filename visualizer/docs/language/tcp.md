@@ -162,7 +162,7 @@ Use uppercase `ECN`. Enabling it makes transport ECN-capable; configure a
 network queue with `queue-policy threshold` to experiment with early signaling.
 That queue's `ecn-threshold` is an occupancy percentage and
 `signal-probability` is a signaling probability. Full queues can still drop.
-See [network fields](/docs/language/topology).
+See [network queues](/docs/language/queues) for early congestion signaling.
 
 Inside `tcp`, enable ECN with a compatible mode:
 
@@ -233,7 +233,7 @@ close {
 }
 ```
 
-LB mapping cleanup has separate [mapping timeouts](/docs/language/topology).
+LB mapping cleanup has separate [mapping timeouts](/docs/language/topology#mapping-timeouts).
 Reaching the run horizon does not imply every connection has left TIME_WAIT.
 [How closing works](concept:closing).
 

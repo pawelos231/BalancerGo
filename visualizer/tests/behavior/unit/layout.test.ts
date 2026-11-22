@@ -273,6 +273,31 @@ test('endpoint stars keep clients and backends on their own LB sides and ports',
   assert.ok(Math.abs(firstClient.y - secondClient.y) >= NODE_HEIGHT);
 });
 
+test('endpoint columns leave a gap between full backend cards and stay centered on the LB', () => {
+  const graph = endpointGraph();
+  graph.nodes.push(node('second-backend', 'backend'));
+  graph.links.push(
+    link('second-back-in', 'second-backend', 'middle'),
+    link('second-back-out', 'middle', 'second-backend'),
+  );
+
+  const layout = layoutTopology(structureKey(graph));
+  const balancer = layout.positions.get('middle')!;
+  const centerY = balancer.y + nodeHeight('loadBalancer') / 2;
+
+  for (const ids of [['endpoint-0', 'endpoint-1'], ['right-side', 'second-backend']]) {
+    const first = graph.nodes.find((entry) => entry.id === ids[0])!;
+    const last = graph.nodes.find((entry) => entry.id === ids[1])!;
+    const firstPosition = layout.positions.get(first.id)!;
+    const lastPosition = layout.positions.get(last.id)!;
+    const firstBottom = firstPosition.y + nodeHeight(first.kind);
+    const lastBottom = lastPosition.y + nodeHeight(last.kind);
+
+    assert.equal(lastPosition.y - firstBottom, 42);
+    assert.equal((firstPosition.y + lastBottom) / 2, centerY);
+  }
+});
+
 test('RX queue updates preserve endpoint positions and routes without relayout', () => {
   const graph = endpointGraph();
   const update = structuredClone(graph);

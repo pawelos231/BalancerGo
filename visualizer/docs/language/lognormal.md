@@ -4,7 +4,7 @@
 
 A positive, right-skewed density described by its underlying median and the standard deviation of its natural logarithm. Finite bounds select the retained interval.
 
-Named declarations store definitions. Bind a time-valued definition to LB or backend CPU with `packet-time use NAME`, or keep it unbound. Supported time, byte and rate profiles also bind to [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/topology#random-network-conditions). The mathematical preview does not draw random values.
+Named declarations store definitions. Bind a time-valued definition to LB or backend CPU with `packet-time use NAME`, or keep it unbound. Supported time, byte and rate profiles also bind to [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/random-network-conditions). The mathematical preview does not draw random values.
 
 ## On this page
 
@@ -71,7 +71,7 @@ The scenario library uses these canonical sources. Each source has a complete sc
 
 ## Errors
 
-A zero log standard deviation would collapse the continuous density. Supply all parameters in the table, keep units compatible, and check the support relation before compiling. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. LB and backend hosts accept named or inline time distributions for `packet-time`; the selected profile must use nanoseconds and pass CPU sampler preparation. See [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/topology#random-network-conditions) for other runtime bindings. See [CPU binding](/docs/language/uniform#bind-cpu-packet-time).
+A zero log standard deviation would collapse the continuous density. Supply all parameters in the table, keep units compatible, and check the support relation before compiling. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. LB and backend hosts accept named or inline time distributions for `packet-time`; the selected profile must use nanoseconds and pass CPU sampler preparation. See [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/random-network-conditions) for other runtime bindings. See [CPU binding](/docs/language/uniform#bind-cpu-packet-time).
 
 ## References
 

@@ -2,20 +2,28 @@ import {
   Alert, Box, Button, Collapse, List, ListItemButton, ListItemText, Stack, Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { lazy, memo, Suspense, useCallback, useEffect, useId, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import readme from '../../../README.md?raw';
 import DocumentationArticle from '../components/DocumentationArticle';
-import { languageNavigation, languageNavigationAncestors, languagePages } from '../docs/language';
+import {
+  languageNavigation, languageNavigationAncestors, languagePages, movedTopologySections,
+} from '../docs/language';
 import { distributionPages } from '../docs/distributions';
+import { currentReadingSection, documentationScrollTarget } from '../docs/readingPosition';
 import type { LanguageDocument, LanguageNavigationGroupId, LanguagePageId } from '../docs/language';
 import { overviewPages, splitOverview } from '../docs/overview';
 import type { OverviewDocument, OverviewPageId } from '../docs/overview';
 
 const UniformDensityPreview = lazy(() => import('../components/UniformDensityPreview'));
 const DistributionPreview = lazy(() => import('../components/DistributionPreview'));
+const DocumentationAlgorithmExample = lazy(() => import('../components/DocumentationAlgorithmExample'));
 const overviewContent = splitOverview(readme);
+const distributionPaths = new Set<string>([
+  '/docs/language/uniform',
+  ...distributionPages.map(page => page.path),
+]);
 const navigationGroups = [
   { id: 'overview', title: 'Overview' },
   { id: 'language', title: 'Language documentation' },
@@ -29,7 +37,7 @@ interface DocsPageProps {
 
 // Keep both documentation groups local and independent of backend availability.
 function DocsPage({ section = 'introduction', languagePage }: DocsPageProps) {
-  const { hash, key: locationKey } = useLocation();
+  const { pathname, hash, key: locationKey } = useLocation();
   const navigate = useNavigate();
   const navigationId = useId();
   const activeGroup = languagePage ? 'language' : 'overview';
@@ -46,6 +54,29 @@ function DocsPage({ section = 'introduction', languagePage }: DocsPageProps) {
     setExpandedLanguageGroups(groups => groups.includes(id) ? groups.filter(group => group !== id) : [...groups, id]);
   }
 
+  // Capture the outgoing article before the router replaces it, including manual scrolling.
+  function preserveDistributionSection(event: MouseEvent<HTMLElement>) {
+    const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+    if (event.defaultPrevented || event.button !== 0 || modified) return;
+    if (!distributionPaths.has(pathname) || !(event.target instanceof Element)) return;
+
+    const link = event.target.closest<HTMLAnchorElement>('a[href]');
+    if (!link || (link.target && link.target !== '_self')) return;
+    const destination = new URL(link.href);
+    if (destination.origin !== window.location.origin || destination.hash ||
+      destination.pathname === pathname || !distributionPaths.has(destination.pathname)) return;
+
+    const headings = event.currentTarget.querySelectorAll<HTMLElement>('article h2[id]');
+    const section = currentReadingSection(Array.from(headings, heading => ({
+      id: heading.id,
+      top: heading.getBoundingClientRect().top,
+    })));
+    if (!section) return;
+
+    event.preventDefault();
+    navigate(destination.pathname + destination.search, { state: { documentationSection: section } });
+  }
+
   function navigationLink(page: { id: string; title: string; path: string }, group: NavigationGroup, depth = 1) {
     const selected = activeGroup === group && activePage === page.id;
     return (
@@ -60,7 +91,14 @@ function DocsPage({ section = 'introduction', languagePage }: DocsPageProps) {
   }
 
   useEffect(() => {
-    if (languagePage) return;
+    if (languagePage) {
+      if (languagePage === 'topology') {
+        const section = documentationScrollTarget(hash, null);
+        const destination = section ? movedTopologySections.get(section) : undefined;
+        if (destination) navigate(destination, { replace: true });
+      }
+      return;
+    }
     if (!hash) {
       window.scrollTo(0, 0);
       return;
@@ -84,7 +122,7 @@ function DocsPage({ section = 'introduction', languagePage }: DocsPageProps) {
 
   return (
     <Box
-      component="main" aria-label="Documentation"
+      component="main" aria-label="Documentation" onClickCapture={preserveDistributionSection}
       sx={{
         display: 'grid', gap: 3, py: 3, maxWidth: 1480, mx: 'auto', minWidth: 0,
         gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '240px minmax(0, 1fr)' },
@@ -113,6 +151,7 @@ function DocsPage({ section = 'introduction', languagePage }: DocsPageProps) {
                   key={item.id} title={item.title} controlId={`${navigationId}-${item.id}`} depth={1}
                   expanded={expandedLanguageGroups.includes(item.id)} onToggle={() => toggleLanguageGroup(item.id)}
                 >
+                  {item.pages.map(page => navigationLink(page, 'language', 2))}
                   {item.sections.map(section => (
                     <NavigationSection
                       key={section.id} title={section.title} controlId={`${navigationId}-${section.id}`} depth={2}
@@ -161,18 +200,29 @@ function NavigationSection({ title, controlId, expanded, onToggle, children, dep
 }
 
 function LanguageGuide({ document }: { document: LanguageDocument }) {
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [previewReady, setPreviewReady] = useState(false);
+  const scrollTarget = documentationScrollTarget(hash, state);
+  const restoredTarget = useRef<string | null | undefined>(undefined);
   const index = languagePages.indexOf(document);
   const previous = languagePages[index - 1];
   const next = languagePages[index + 1];
 
-  // Loading the lazy chart can move headings below it; restore the bookmark once it mounts.
+  // Restore section bookmarks after a lazy chart or example has loaded.
   const markPreviewReady = useCallback(() => setPreviewReady(true), []);
   const sectionContent = useMemo(() => {
+    if (document.id === 'round-robin' || document.id === 'weighted-round-robin' || document.id === 'random-routing') {
+      return {
+        'verified-example': (
+          <Suspense fallback={<Typography role="status">Loading verified example…</Typography>}>
+            <DocumentationAlgorithmExample page={document.id} onReady={markPreviewReady} />
+          </Suspense>
+        ),
+      };
+    }
     const preview = document.id === 'uniform'
       ? <UniformDensityPreview onReady={markPreviewReady} />
       : distributionPages.some(page => page.id === document.id)
@@ -200,16 +250,15 @@ function LanguageGuide({ document }: { document: LanguageDocument }) {
 
   useEffect(() => {
     if (markdown === null) return;
-    if (!hash) {
+    const heading = scrollTarget ? window.document.getElementById(scrollTarget) : null;
+    if (heading) {
+      heading.scrollIntoView();
+    } else if (restoredTarget.current !== scrollTarget) {
+      // Keep the reader's scroll position when a chart finishes loading.
       window.scrollTo(0, 0);
-      return;
     }
-    try {
-      window.document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-    } catch {
-      // Ignore malformed bookmarks.
-    }
-  }, [markdown, hash, previewReady]);
+    restoredTarget.current = scrollTarget;
+  }, [markdown, scrollTarget, previewReady]);
 
   return (
     <Stack spacing={2} sx={{ minWidth: 0 }}>

@@ -4,7 +4,7 @@
 
 A power-law tail starting at a positive scale. Bounds retain a finite part of that tail, and min must be at least scale.
 
-Named declarations store definitions. Bind a time-valued definition to LB or backend CPU with `packet-time use NAME`, or keep it unbound. Supported time, byte and rate profiles also bind to [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/topology#random-network-conditions). The mathematical preview does not draw random values.
+Named declarations store definitions. Bind a time-valued definition to LB or backend CPU with `packet-time use NAME`, or keep it unbound. Supported time, byte and rate profiles also bind to [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/random-network-conditions). The mathematical preview does not draw random values.
 
 ## On this page
 
@@ -75,7 +75,7 @@ The scenario library uses these canonical sources. Each source has a complete sc
 
 ## Errors
 
-A Pareto minimum cannot lie below the scale threshold. Supply all parameters in the table, keep units compatible, and check the support relation before compiling. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. LB and backend hosts accept named or inline time distributions for `packet-time`; the selected profile must use nanoseconds and pass CPU sampler preparation. See [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/topology#random-network-conditions) for other runtime bindings. See [CPU binding](/docs/language/uniform#bind-cpu-packet-time).
+A Pareto minimum cannot lie below the scale threshold. Supply all parameters in the table, keep units compatible, and check the support relation before compiling. The invalid and missing-parameter sources above retain compiler source locations so the editor can point to the declaration or offending value. LB and backend hosts accept named or inline time distributions for `packet-time`; the selected profile must use nanoseconds and pass CPU sampler preparation. See [random traffic](/docs/language/clients#random-traffic) and [network conditions](/docs/language/random-network-conditions) for other runtime bindings. See [CPU binding](/docs/language/uniform#bind-cpu-packet-time).
 
 ## References
 

@@ -1,4 +1,5 @@
-import { Box } from '@mui/material';
+import { Alert, Box, IconButton, Snackbar, Tooltip } from '@mui/material';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 
@@ -11,7 +12,18 @@ export interface DocumentationExampleProps {
 export default function DocumentationExample(props: DocumentationExampleProps) {
   const container = useRef<HTMLDivElement>(null);
   const [Example, setExample] = useState<ComponentType<DocumentationExampleProps> | null>(null);
+  const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null);
   const height = props.source.split('\n').length * 20 + 8;
+
+  // Copy the example's source, including when the editor has not loaded yet.
+  async function copySource() {
+    try {
+      await navigator.clipboard.writeText(props.source);
+      setCopyResult('copied');
+    } catch {
+      setCopyResult('failed');
+    }
+  }
 
   useEffect(() => {
     const element = container.current;
@@ -62,7 +74,29 @@ export default function DocumentationExample(props: DocumentationExampleProps) {
         '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
       }}
     >
+      <Box
+        sx={{
+          display: 'flex', justifyContent: 'flex-end', px: 0.5,
+          borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default',
+        }}
+      >
+        <Tooltip title="Copy code">
+          <IconButton aria-label="Copy code" size="small" onClick={copySource}>
+            <ContentCopyIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </Box>
       {Example ? <Example {...props} /> : placeholder}
+      <Snackbar
+        open={copyResult !== null} autoHideDuration={2500}
+        onClose={() => setCopyResult(null)}
+      >
+        <Alert severity={copyResult === 'failed' ? 'error' : 'success'} variant="filled">
+          {copyResult === 'failed'
+            ? 'Could not copy code. Please copy it manually.'
+            : 'Code copied to clipboard.'}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }
