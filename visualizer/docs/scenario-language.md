@@ -50,6 +50,7 @@ against the current language compiler.
 | Weighted Least Connections | [weighted-least-connections.md](language/weighted-least-connections.md) | [Open](/docs/language/weighted-least-connections) |
 | Power of Two Choices | [power-of-two-choices.md](language/power-of-two-choices.md) | [Open](/docs/language/power-of-two-choices) |
 | Source Hashing | [source-hashing.md](language/source-hashing.md) | [Open](/docs/language/source-hashing) |
+| Flow Hashing | [flow-hashing.md](language/flow-hashing.md) | [Open](/docs/language/flow-hashing) |
 | Clients and traffic | [clients.md](language/clients.md) | [Open](/docs/language/clients) |
 | Defaults, profiles and overrides | [defaults.md](language/defaults.md) | [Open](/docs/language/defaults) |
 | TCP settings | [tcp.md](language/tcp.md) | [Open](/docs/language/tcp) |

@@ -175,7 +175,8 @@ export const balancerFields: FieldRules = {
     path: 'algorithm',
     read: token => choice(token, {
       rr: 'roundRobin', wrr: 'weightedRoundRobin', lc: 'leastConnections',
-      wlc: 'weightedLeastConnections', p2c: 'powerOfTwoChoices', sh: 'sourceHashing', ran: 'random',
+      wlc: 'weightedLeastConnections', p2c: 'powerOfTwoChoices',
+      sh: 'sourceHashing', fh: 'flowHashing', ran: 'random',
     }),
   },
   ingress: { path: 'ingress', fields: linkFields, shorthand: 'link' },

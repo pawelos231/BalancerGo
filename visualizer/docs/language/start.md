@@ -51,6 +51,7 @@
     5. [Weighted Least Connections](/docs/language/weighted-least-connections)
     6. [Power of Two Choices](/docs/language/power-of-two-choices)
     7. [Source Hashing](/docs/language/source-hashing)
+    8. [Flow Hashing](/docs/language/flow-hashing)
 6. [Clients and traffic](/docs/language/clients)
 7. [Defaults, profiles and overrides](/docs/language/defaults)
 8. [TCP settings](/docs/language/tcp)

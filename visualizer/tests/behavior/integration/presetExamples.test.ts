@@ -17,7 +17,7 @@ function readExample(id: string): Scenario {
   }
   if ([
     'least-connections-reuse', 'weighted-least-connections-manual',
-    'power-of-two-choices-pool', 'source-hashing-pool',
+    'power-of-two-choices-pool', 'source-hashing-pool', 'flow-hashing-pool',
   ].includes(id)) {
     folder = 'routing';
   }

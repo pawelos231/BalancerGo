@@ -296,7 +296,7 @@ parameters (see `go run . -help` for all options):
 | `-lb-ingress-packet-travel-time`        | `0s`                 | Additional virtual travel time after transmission on the shared input link.                          |
 | `-lb-ingress-queue`, `-lb-ingress-loss` | `1024`, `0`          | Waiting slots in each input FIFO (clients and backends), and the shared receiver's loss probability. |
 | `-link-queue`, `-loss`                  | `1024`, `0`          | Waiting slots and independent loss on each access or outgoing LB link.                               |
-| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices`, `sourceHashing` or seeded `random`. |
+| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices`, `sourceHashing`, `flowHashing` or seeded `random`. |
 | `-snapshot-interval`, `-speed`          | `100ms`, `1`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
 
@@ -325,6 +325,11 @@ Source Hashing uses the canonical source IP to choose from sorted backend IDs.
 Use `algo sh` in source or `"sourceHashing"` in JSON/CLI. A full backend falls back
 to the next ID with room; changing the pool can remap new sources, while existing
 connections remain pinned. See the [guide and verified example](visualizer/docs/language/source-hashing.md).
+
+Flow Hashing includes both addresses, both ports and the protocol in its key.
+Use `algo fh` in source or `"flowHashing"` in JSON/CLI. It keeps the same sorted-ID
+and full-backend fallback rules as Source Hashing; it does not promise an equal
+traffic split. See the [guide and verified example](visualizer/docs/language/flow-hashing.md).
 
 For example, to prefill a shorter experiment in the frontend (then click Start):
 

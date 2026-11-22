@@ -46,6 +46,7 @@ import leastConnectionsReuseSource from './presets/routing/least-connections-reu
 import weightedLeastConnectionsManualSource from './presets/routing/weighted-least-connections-manual.lb?raw';
 import powerOfTwoChoicesPoolSource from './presets/routing/power-of-two-choices-pool.lb?raw';
 import sourceHashingPoolSource from './presets/routing/source-hashing-pool.lb?raw';
+import flowHashingPoolSource from './presets/routing/flow-hashing-pool.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -488,5 +489,14 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       '12 held-open connections hash their source IP across three eligible backend IDs. ' +
       'Positive weight sizes are ignored; a fourth backend with weight zero receives no new mappings.',
     source: sourceHashingPoolSource,
+  },
+  {
+    id: 'flow-hashing-pool',
+    category: 'routing',
+    title: 'Flow hashing: stable five-tuple assignment',
+    description:
+      '12 held-open connections hash their source and destination addresses, ports and protocol. ' +
+      'Three eligible backend IDs form the pool; a fourth backend with weight zero is excluded.',
+    source: flowHashingPoolSource,
   },
 ];

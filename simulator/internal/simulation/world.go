@@ -133,6 +133,8 @@ func (s *World) newRoutingAlgorithm(name string) algorithms.Algorithm {
 		}
 	case "sourceHashing":
 		return &algorithms.SourceHashing{}
+	case "flowHashing":
+		return &algorithms.FlowHashing{}
 	default:
 		panic("simulation: unvalidated routing algorithm: " + name)
 	}

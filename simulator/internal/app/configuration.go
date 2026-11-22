@@ -136,7 +136,7 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 	flag.StringVar(
 		&c.algorithm, "algorithm", "roundRobin",
 		"roundRobin, random, weightedRoundRobin, leastConnections, "+
-			"weightedLeastConnections, powerOfTwoChoices or sourceHashing",
+			"weightedLeastConnections, powerOfTwoChoices, sourceHashing or flowHashing",
 	)
 	flag.Float64Var(&c.speed, "speed", 1, "virtual seconds per real second; 0 runs without pacing")
 	flag.Uint64Var(

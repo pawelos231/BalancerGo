@@ -354,6 +354,54 @@
         "packetLoss": 0,
         "queueDrops": 0
       }
+    },
+    {
+      "name": "flow-hashing",
+      "sourceFile": "flow-hashing.lb",
+      "algorithm": "flowHashing",
+      "seed": 42,
+      "windowSeconds": 1,
+      "clientCount": 12,
+      "payloadBytesPerClient": 10000,
+      "scenarioSha256": "c4e5dc424025bd6c75ed7814757fc6f7bb4ff591158692c91d446dd375e71965",
+      "backends": [
+        {
+          "id": "api-0",
+          "name": "A",
+          "weight": 0.25,
+          "assignedClients": 7,
+          "uniqueReceivedPayloadBytes": 70000,
+          "ackConfirmedPayloadBytes": 70000,
+          "lbToBackendWireBytes": 73920,
+          "backendToLbWireBytes": 3360
+        },
+        {
+          "id": "api-1",
+          "name": "B",
+          "weight": 0.75,
+          "assignedClients": 5,
+          "uniqueReceivedPayloadBytes": 50000,
+          "ackConfirmedPayloadBytes": 50000,
+          "lbToBackendWireBytes": 52800,
+          "backendToLbWireBytes": 2400
+        }
+      ],
+      "wireBytes": {
+        "clientsToLb": 126720,
+        "lbToClients": 5760,
+        "lbToBackends": 126720,
+        "backendsToLb": 5760,
+        "sharedIngressTotal": 132480,
+        "sharedEgressTotal": 132480
+      },
+      "delivery": {
+        "successfulClients": 12,
+        "uniqueReceivedPayloadBytes": 120000,
+        "ackConfirmedPayloadBytes": 120000,
+        "retransmissions": 0,
+        "packetLoss": 0,
+        "queueDrops": 0
+      }
     }
   ]
 }

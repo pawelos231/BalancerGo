@@ -147,6 +147,8 @@ func AlgorithmLabel(algorithm string) string {
 		return "PowerOfTwoChoices"
 	case "sourceHashing":
 		return "SourceHashing"
+	case "flowHashing":
+		return "FlowHashing"
 	default:
 		return "RoundRobin"
 	}

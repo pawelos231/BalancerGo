@@ -49,11 +49,12 @@ func validateLoadBalancer(config LoadBalancerStateConfig, path string) error {
 	supportedAlgorithm := config.Algorithm == "roundRobin" ||
 		config.Algorithm == "random" || config.Algorithm == "weightedRoundRobin" ||
 		config.Algorithm == "leastConnections" || config.Algorithm == "weightedLeastConnections" ||
-		config.Algorithm == "powerOfTwoChoices" || config.Algorithm == "sourceHashing"
+		config.Algorithm == "powerOfTwoChoices" || config.Algorithm == "sourceHashing" ||
+		config.Algorithm == "flowHashing"
 	if !supportedAlgorithm {
 		return fmt.Errorf(
 			"%s.algorithm: must be roundRobin, random, weightedRoundRobin, "+
-				"leastConnections, weightedLeastConnections, powerOfTwoChoices or sourceHashing", path,
+				"leastConnections, weightedLeastConnections, powerOfTwoChoices, sourceHashing or flowHashing", path,
 		)
 	}
 
