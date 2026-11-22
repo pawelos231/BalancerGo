@@ -9,7 +9,8 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { documentationConcepts, remarkConceptBacklinks, remarkConceptLinks } from '../../../src/docs/concepts.ts';
 import {
-  languageNavigation, languageNavigationAncestors, languagePages as languageCatalog, movedTopologySections,
+  hasCapacityAlgorithmExample, languageNavigation, languageNavigationAncestors,
+  languagePages as languageCatalog, movedTopologySections,
 } from '../../../src/docs/language.ts';
 import { distributionPages } from '../../../src/docs/distributions.ts';
 import { buildDistributionPreview } from '../../../src/docs/distributionPreview.ts';
@@ -103,6 +104,20 @@ test('direct language routes expand only their own topic ancestors', () => {
     } else {
       assert.deepEqual(languageNavigationAncestors(item.id), [], item.id);
     }
+  }
+});
+
+// Only algorithms that use positive weight sizes get the larger capacity-weight example.
+test('capacity examples appear only in the four weight-aware algorithm chapters', () => {
+  const expected = [
+    'weighted-round-robin', 'weighted-least-connections',
+    'shortest-expected-delay', 'never-queue',
+  ];
+  const chapters = languagePages.filter(page => headingIds(page.markdown).has('capacity-example'));
+  assert.deepEqual(chapters.map(page => page.id), expected);
+
+  for (const page of languagePages) {
+    assert.equal(hasCapacityAlgorithmExample(page.id), expected.includes(page.id), page.id);
   }
 });
 

@@ -19,10 +19,10 @@ results after changing one value; a configuration does not guarantee drops,
 completed transfers or a particular routing outcome. Planned topology shows
 configuration, while a running simulation produces observations.
 
-For named range definitions, a density preview and the seven distribution
-examples in the Scenario library, see
-[Uniform distributions](/docs/language/uniform). The **Random CPU cost** library
-example binds named CPU profiles and then switches to fixed costs. The experiments below use scalar settings.
+For named range definitions, a density preview and complete example files, see
+[Uniform distributions](/docs/language/uniform). The
+[random CPU cost example](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-cpu-cost.lb)
+binds named CPU profiles and then switches to fixed costs. The experiments below use scalar settings.
 
 ## One transfer
 

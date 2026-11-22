@@ -1,0 +1,71 @@
+language 1
+# CPU-derived weights, with no manual backend weight declarations.
+run 1s {
+    seed 42
+    speed 0
+}
+weights capacity
+defaults {
+    link 10GB
+    travel 1ms
+    queue 1024
+    loss 0%
+}
+tcp {
+    congestion reno
+    mss 1000B
+    delayed-ack {
+        enabled false
+    }
+}
+balancer lb {
+    algo sed
+    ingress 100GB
+    egress 100GB
+}
+backend api-0 {
+    name "A"
+    host {
+        cores 1
+        packet-time 100us
+        queue 1024
+    }
+}
+backend api-1 {
+    name "B"
+    host {
+        cores 2
+        packet-time 100us
+        queue 1024
+    }
+}
+backend api-2 {
+    name "C"
+    host {
+        cores 3
+        packet-time 100us
+        queue 1024
+    }
+}
+backend api-3 {
+    name "D"
+    host {
+        cores 4
+        packet-time 100us
+        queue 1024
+    }
+}
+backend api-4 {
+    name "E"
+    host {
+        cores 6
+        packet-time 100us
+        queue 1024
+    }
+}
+clients example {
+    count 64
+    every 2ms
+    payload 10000B
+    segment-gap 0ns
+}

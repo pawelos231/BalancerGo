@@ -13,7 +13,7 @@ Ordinary round-robin and random selection treat positive weights alike.
 - [New mappings and timeline updates](#new-mappings-and-timeline-updates)
 - [Inspect declared and effective weights](#inspect-declared-and-effective-weights)
 - [Native JSON and complete states](#native-json-and-complete-states)
-- [Library examples and capacity policy](#library-examples-and-capacity-policy)
+- [Example files and capacity policy](#example-files-and-capacity-policy)
 
 ## Select manual weights
 
@@ -85,12 +85,13 @@ JSON states are complete: omitting a backend's weight in a later JSON state
 resolves it to default `1`. Language `at` blocks carry unchanged settings
 forward; use `set backend api-0 weight null` when you want to reset that setting.
 
-## Library examples and capacity policy
+## Example files and capacity policy
 
-Try the library presets **Manual weights: default, explicit and zero** and
-**Timeline: change manual backend weights**. Their source and runnable JSON
-files live under `examples/weights/`; each runs for 180 virtual seconds.
-**Weighted round robin: fractional manual weights** adds proportional selection:
+The complete [manual weights](https://github.com/pawelos231/BalancerGo/blob/main/examples/weights/manual-weights.lb)
+and [timeline weight changes](https://github.com/pawelos231/BalancerGo/blob/main/examples/weights/timeline-manual-weights.lb)
+examples each run for 180 virtual seconds. Their runnable JSON files live beside
+the sources under `examples/weights/`.
+The [weighted round robin example](https://github.com/pawelos231/BalancerGo/blob/main/examples/weights/weighted-round-robin-manual.lb) adds proportional selection:
 twelve clients create `3`, `9` and `0` mappings with weights `0.25`, `0.75` and `0`.
 
 [Keepalived's IPVS configuration](https://www.keepalived.org/documentation/keepalived-conf/)

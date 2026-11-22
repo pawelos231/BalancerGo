@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture } from '../../scenarioSources.ts';
 import { parseScenario } from '../../../src/scenarios/validation.ts';
 
 const names = ['weighted-round-robin-manual', 'weighted-round-robin-capacity'];
 
 for (const name of names) {
-  test(`${name}: canonical source, library entry and native JSON stay equivalent`, () => {
-    const preset = scenarioPresets.find(entry => entry.id === name)!;
+  test(`${name}: canonical source and native JSON stay equivalent`, () => {
+    const preset = scenarioSourceFixture(name);
     const source = readFileSync(new URL(`../../../../examples/weights/${name}.lb`, import.meta.url), 'utf8');
     const document = readFileSync(new URL(`../../../../examples/weights/${name}.json`, import.meta.url), 'utf8');
     assert.equal(preset.source, source);
@@ -24,14 +24,14 @@ for (const name of names) {
 }
 
 test('manual WRR preset supplies fractional 1:3 weights and a zero-weight backend', () => {
-  const preset = scenarioPresets.find(entry => entry.id === 'weighted-round-robin-manual')!;
+  const preset = scenarioSourceFixture('weighted-round-robin-manual');
   const scenario = compileScenario(preset.source);
   assert.equal(scenario.fixed.weights?.policy, 'manual');
   assert.deepEqual(scenario.states['0'].resources.backends.map(backend => backend.weight), [0.25, 0.75, 0]);
 });
 
 test('capacity WRR preset derives relative CPU weights without explicit declarations', () => {
-  const preset = scenarioPresets.find(entry => entry.id === 'weighted-round-robin-capacity')!;
+  const preset = scenarioSourceFixture('weighted-round-robin-capacity');
   const scenario = compileScenario(preset.source);
   assert.equal(scenario.fixed.weights?.policy, 'capacity');
   const backends = scenario.states['0'].resources.backends;

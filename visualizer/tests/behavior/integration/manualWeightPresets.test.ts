@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture } from '../../scenarioSources.ts';
 import { parseScenario } from '../../../src/scenarios/validation.ts';
 
 const names = ['manual-weights', 'timeline-manual-weights'];
 
-// Every new library source is the published example and compiles to its native file exactly.
+// Each fixture is the published source and compiles to its native file exactly.
 for (const name of names) {
-  test(`${name}: library source and canonical JSON stay in sync`, () => {
-    const preset = scenarioPresets.find(preset => preset.id === name)!;
+  test(`${name}: canonical source and native JSON stay in sync`, () => {
+    const preset = scenarioSourceFixture(name);
     const source = readFileSync(new URL(`../../../../examples/weights/${name}.lb`, import.meta.url), 'utf8');
     const document = readFileSync(new URL(`../../../../examples/weights/${name}.json`, import.meta.url), 'utf8');
     assert.equal(preset.source, source);
@@ -25,7 +25,7 @@ for (const name of names) {
 
 // Defaults and explicit 1 are different declarations, even though their values match.
 test('manual weight preset keeps zero and fractional declarations', () => {
-  const preset = scenarioPresets.find(preset => preset.id === 'manual-weights')!;
+  const preset = scenarioSourceFixture('manual-weights');
   const backends = compileScenario(preset.source).states['0'].resources.backends;
   assert.equal(Object.hasOwn(backends[0], 'weight'), false);
   assert.deepEqual(backends.map(backend => backend.weight), [undefined, 1, 0.25, 0]);
@@ -33,7 +33,7 @@ test('manual weight preset keeps zero and fractional declarations', () => {
 
 // Changing admission weights leaves both backend identities and future arrivals intact.
 test('timeline weight preset swaps admission and then restores the default', () => {
-  const preset = scenarioPresets.find(preset => preset.id === 'timeline-manual-weights')!;
+  const preset = scenarioSourceFixture('timeline-manual-weights');
   const scenario = compileScenario(preset.source);
   const states = Object.values(scenario.states);
   assert.deepEqual(states.map(state => state.resources.backends.map(backend => backend.weight)), [

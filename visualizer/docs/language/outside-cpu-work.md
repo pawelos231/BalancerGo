@@ -74,5 +74,6 @@ Host availability models outside CPU work. Backend reachability has a separate
 [backend availability process](/docs/language/backend-availability), and drain and observed
 LB health are separate controls too.
 
-For a runnable scenario, open the [Scenario library](/) and choose
-**External CPU contention**.
+For a complete configuration, import the
+[external CPU contention example](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-cpu-availability.lb)
+into the Language editor.

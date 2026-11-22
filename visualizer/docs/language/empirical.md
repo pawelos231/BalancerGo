@@ -51,7 +51,7 @@ histogram, a fitted smooth curve, or a prediction of simulation behavior.
 
 ## Density preview
 
-Choose a definition from the library’s **Empirical profile definitions** example: **observed-time**, **single-time**.
+Choose a definition from this page’s **Empirical profile definitions** example: **observed-time**, **single-time**.
 
 The ECDF assigns equal mass 1/n to every observation. Duplicate values produce a larger jump. The curve stays constant between observations; open and filled markers distinguish the values before and after each jump. There is no interpolation.
 
@@ -67,7 +67,7 @@ Exact profile validation and sampler preparation are separate checks. Standalone
 
 ## Examples
 
-The scenario library uses these canonical sources. Each source has a complete scalar topology and loads as an editable draft without starting a run.
+These complete source files are documentation examples. Import one into the Language editor to inspect or edit it; invalid examples deliberately produce diagnostics.
 
 | Source | Purpose |
 | --- | --- |

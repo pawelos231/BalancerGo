@@ -47,7 +47,7 @@ Density plots describe probability per horizontal-axis unit; interval probabilit
 
 ## Density preview
 
-Choose a definition from the library’s **Student t profile definitions** example: **heavy-tail-time**, **cauchy-time**.
+Choose a definition from this page’s **Student t profile definitions** example: **heavy-tail-time**, **cauchy-time**.
 
 Both examples are centered at **10 ms**, not at the middle of the drawing.
 Their bounds are **0–30 ms**, leaving 10 ms to the left of the center and
@@ -80,7 +80,7 @@ Exact profile validation and sampler preparation are separate checks. A valid de
 
 ## Examples
 
-The scenario library uses these canonical sources. Each source has a complete scalar topology and loads as an editable draft without starting a run.
+These complete source files are documentation examples. Import one into the Language editor to inspect or edit it; invalid examples deliberately produce diagnostics.
 
 | Source | Purpose |
 | --- | --- |

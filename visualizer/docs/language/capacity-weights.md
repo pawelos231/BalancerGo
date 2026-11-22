@@ -15,7 +15,7 @@ keeps existing TCP mappings pinned.
 - [Profile means and validation](#profile-means-and-validation)
 - [Explicit weights and Apply confirmation](#explicit-weights-and-apply-confirmation)
 - [Initial profile compatibility](#initial-profile-compatibility)
-- [Library examples](#library-examples)
+- [Examples](#examples)
 
 ## Select capacity weights
 
@@ -104,11 +104,12 @@ Backend `initial-profile` selection is unsupported with capacity weights in any
 state; choose fixed backend links or a fixed profile instead. Client
 [initial profile selection](/docs/language/initial-endpoint-classes) remains supported.
 
-## Library examples
+## Examples
 
-[Open the Scenario library](/) and try **Capacity estimate: CPU cores**,
-**Capacity estimate: data and ACK paths**, or
-**Capacity estimate: sampled CPU and timeline**. Each runs for 180 virtual seconds;
+[Open the Scenario library](/) and try **Capacity estimate: sampled CPU and timeline**.
+The [CPU cores](https://github.com/pawelos231/BalancerGo/blob/main/examples/capacity/capacity-cpu-bottleneck.lb)
+and [data and ACK paths](https://github.com/pawelos231/BalancerGo/blob/main/examples/capacity/capacity-asymmetric-links.lb)
+examples remain available as files. Each runs for 180 virtual seconds;
 canonical source and native JSON pairs live under `examples/capacity/`.
 
 **Weighted round robin: CPU capacity weights** uses `algo wrr` with one and three

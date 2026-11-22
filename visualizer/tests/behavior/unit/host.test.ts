@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture, scenarioSourceFixtures } from '../../scenarioSources.ts';
 import type { ScenarioHostPatch } from '../../../src/scenarios/types.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { nodeHostState, showHostCPUWork } from '../../../src/topology/telemetry.ts';
@@ -68,7 +68,7 @@ test('host queue and core budgets are checked against the complete simulation du
 });
 
 test('CPU presets and the sampled timeline select their intended hosts', () => {
-  for (const preset of scenarioPresets) {
+  for (const preset of scenarioSourceFixtures) {
     const scenario = compileScenario(preset.source);
     if (preset.id === 'capacity-sampled-timeline') {
       assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 0);
@@ -85,7 +85,7 @@ test('CPU presets and the sampled timeline select their intended hosts', () => {
       ]);
       continue;
     }
-    if (preset.category !== 'host-cpu') {
+    if (!preset.id.includes('cpu')) {
       assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 0, preset.id);
       for (const backend of scenario.states['0'].resources.backends) {
         assert.equal(backend.host?.packetProcessingTimeNanoseconds, 0, preset.id);
@@ -93,7 +93,7 @@ test('CPU presets and the sampled timeline select their intended hosts', () => {
     }
   }
 
-  const preset = scenarioPresets.find(entry => entry.id === 'backend-cpu-bottleneck')!;
+  const preset = scenarioSourceFixture('backend-cpu-bottleneck');
   const configured = compileScenario(preset.source);
   assert.equal(configured.fixed.tcp.congestionControl?.mode, 'newReno');
   assert.equal(configured.fixed.tcp.sackEnabled, true);

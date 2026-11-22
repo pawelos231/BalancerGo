@@ -11,7 +11,16 @@ import consistentHashingSource from '../../docs/examples/algorithms/consistent-h
 import maglevSource from '../../docs/examples/algorithms/maglev.lb?raw';
 import shortestExpectedDelaySource from '../../docs/examples/algorithms/shortest-expected-delay.lb?raw';
 import neverQueueSource from '../../docs/examples/algorithms/never-queue.lb?raw';
+import capacityMeasuredResults from '../../docs/examples/algorithms/capacity/verified-results.json?raw';
+import capacityWeightedSource from '../../docs/examples/algorithms/capacity/weighted-round-robin.lb?raw';
+import capacityLeastConnectionsSource from '../../docs/examples/algorithms/capacity/weighted-least-connections.lb?raw';
+import capacityShortestDelaySource from '../../docs/examples/algorithms/capacity/shortest-expected-delay.lb?raw';
+import capacityNeverQueueSource from '../../docs/examples/algorithms/capacity/never-queue.lb?raw';
 import type { DiagramGraph, TopologyLinkConfig } from '../topology/types';
+import { formatEffectiveWeight } from '../topology/capacityFormat.ts';
+import { formatNumber } from '../topology/format.ts';
+import { hasCapacityAlgorithmExample } from './language.ts';
+import type { CapacityAlgorithmExamplePage } from './language.ts';
 
 const sources = {
   'round-robin': roundRobinSource,
@@ -29,6 +38,14 @@ const sources = {
 };
 
 export type AlgorithmExamplePage = keyof typeof sources;
+export type AlgorithmExampleVariant = 'basic' | 'capacity';
+
+const capacitySources = {
+  'weighted-round-robin': capacityWeightedSource,
+  'weighted-least-connections': capacityLeastConnectionsSource,
+  'shortest-expected-delay': capacityShortestDelaySource,
+  'never-queue': capacityNeverQueueSource,
+} satisfies Record<CapacityAlgorithmExamplePage, string>;
 
 const algorithmTitles: Record<AlgorithmExamplePage, string> = {
   'round-robin': 'Round Robin',
@@ -49,6 +66,11 @@ interface ExampleBackend {
   id: string;
   name: string;
   weight: number;
+  effectiveWeight?: number;
+  weightExplicit?: boolean;
+  cpuCores?: number;
+  cpuPacketTimeNanoseconds?: number;
+  estimatedSegmentsPerSecond?: number;
   assignedClients: number;
   uniqueReceivedPayloadBytes: number;
   lbToBackendWireBytes: number;
@@ -70,26 +92,48 @@ interface VerifiedExample {
   };
 }
 
-interface VerifiedResults {
-  measurement: {
-    windowSeconds: number;
-    network: {
-      endpointBandwidthBitsPerSecond: number;
-      sharedBandwidthBitsPerSecond: number;
-      packetTravelTimeNanoseconds: number;
-      queueCapacity: number;
-    };
+interface ExampleMeasurement {
+  windowSeconds: number;
+  network: {
+    endpointBandwidthBitsPerSecond: number;
+    sharedBandwidthBitsPerSecond: number;
+    packetTravelTimeNanoseconds: number;
+    queueCapacity: number;
   };
+}
+
+interface VerifiedResults {
+  measurement: ExampleMeasurement;
   fixtures: VerifiedExample[];
+}
+
+export interface AlgorithmDocumentationExample extends VerifiedExample {
+  source: string;
+  variant: AlgorithmExampleVariant;
+  measurement: ExampleMeasurement;
+  weightPolicy: 'manual' | 'capacity';
 }
 
 // These totals come from the native simulator; opening the docs runs no experiment.
 const results = JSON.parse(measuredResults) as VerifiedResults;
-export const algorithmExampleMeasurement = results.measurement;
+const capacityResults = JSON.parse(capacityMeasuredResults) as VerifiedResults;
 
-export function algorithmExample(page: AlgorithmExamplePage) {
-  const result = results.fixtures.find(example => example.name === page)!;
-  return { ...result, source: sources[page] };
+export function algorithmExample(
+  page: AlgorithmExamplePage,
+  variant: AlgorithmExampleVariant = 'basic',
+): AlgorithmDocumentationExample {
+  const supportsCapacity = hasCapacityAlgorithmExample(page);
+  if (variant === 'capacity' && !supportsCapacity) {
+    throw new Error(`${page} does not use relative capacity weights`);
+  }
+
+  const collection = variant === 'capacity' ? capacityResults : results;
+  const result = collection.fixtures.find(example => example.name === page)!;
+  const source = variant === 'capacity' && supportsCapacity ? capacitySources[page] : sources[page];
+  return {
+    ...result, source, variant, measurement: collection.measurement,
+    weightPolicy: variant === 'capacity' ? 'capacity' : 'manual',
+  };
 }
 
 export interface AlgorithmLinkRow {
@@ -101,7 +145,7 @@ export interface AlgorithmLinkRow {
 }
 
 // Return traffic carries TCP replies; only the client-to-backend direction uploads payload.
-export function algorithmLinkRows(example: VerifiedExample): AlgorithmLinkRow[] {
+export function algorithmLinkRows(example: AlgorithmDocumentationExample): AlgorithmLinkRow[] {
   const rows: AlgorithmLinkRow[] = [{
     path: `Clients → LB (${example.clientCount} links)`,
     connections: example.clientCount,
@@ -111,17 +155,19 @@ export function algorithmLinkRows(example: VerifiedExample): AlgorithmLinkRow[] 
   }];
 
   for (const backend of example.backends) {
+    const weight = backend.effectiveWeight ?? backend.weight;
     let reason = 'Every other connection goes here.';
     if (example.name === 'weighted-round-robin') {
-      reason = `Weight ${backend.weight} gives ${backend.assignedClients} of ${example.clientCount} connections.`;
+      reason = `Applied weight ${formatEffectiveWeight(weight)} gives `
+        + `${backend.assignedClients} of ${example.clientCount} connections.`;
     } else if (example.name === 'random-routing') {
       reason = `Seed ${example.seed} selected ${backend.assignedClients} clients for this backend.`;
     } else if (example.name === 'least-connections') {
       reason = 'Each new mapping goes to the backend with fewer mappings; ties go to A.';
     } else if (example.name === 'weighted-least-connections') {
-      const weightedMappingCount = backend.assignedClients / backend.weight;
-      reason = `${backend.assignedClients} mappings / weight ${backend.weight} = ${weightedMappingCount}; `
-        + 'both backends finish with the same count relative to weight.';
+      const weightedMappingCount = backend.assignedClients / weight;
+      reason = `${backend.assignedClients} mappings / applied weight ${formatEffectiveWeight(weight)} `
+        + `gives ${formatNumber(weightedMappingCount)}. New flows choose the smallest current ratio.`;
     } else if (example.name === 'power-of-two-choices') {
       reason = 'With only two eligible backends, every pair includes both; the smaller mapping count wins.';
     } else if (example.name === 'source-hashing') {
@@ -159,14 +205,14 @@ export function algorithmLinkRows(example: VerifiedExample): AlgorithmLinkRow[] 
     connections: example.clientCount,
     payloadBytes: 0,
     wireBytes: example.wireBytes.lbToClients,
-    reason: 'TCP replies from both backends return to the clients.',
+    reason: 'TCP replies from all backends return to the clients.',
   });
   return rows;
 }
 
 // Use the same cards and directed paths as Planned topology, with verified totals on nodes.
-export function algorithmExampleGraph(example: VerifiedExample): DiagramGraph {
-  const network = results.measurement.network;
+export function algorithmExampleGraph(example: AlgorithmDocumentationExample): DiagramGraph {
+  const network = example.measurement.network;
   const linkConfig: TopologyLinkConfig = {
     bandwidthBitsPerSecond: network.endpointBandwidthBitsPerSecond,
     packetTravelTimeMs: network.packetTravelTimeNanoseconds / 1_000_000,
@@ -183,7 +229,7 @@ export function algorithmExampleGraph(example: VerifiedExample): DiagramGraph {
       ],
     }, {
       id: 'lb', kind: 'loadBalancer', label: 'Load balancer',
-      description: algorithmTitles[example.name], weightPolicy: 'manual',
+      description: algorithmTitles[example.name], weightPolicy: example.weightPolicy,
       metrics: [
         { key: 'ingressBitsPerSecond', label: 'Shared ingress', value: network.sharedBandwidthBitsPerSecond, unit: 'bit/s' },
         { key: 'forwardingBitsPerSecond', label: 'Shared forwarding', value: network.sharedBandwidthBitsPerSecond, unit: 'bit/s' },
@@ -204,10 +250,19 @@ export function algorithmExampleGraph(example: VerifiedExample): DiagramGraph {
 
   addPaths('clients', 'Clients', example.clientCount);
   for (const backend of example.backends) {
+    let description = backend.id;
+    if (backend.cpuCores !== undefined && backend.cpuPacketTimeNanoseconds !== undefined) {
+      const cores = backend.cpuCores === 1 ? 'core' : 'cores';
+      description = `${backend.cpuCores} ${cores} · ${formatNumber(backend.cpuPacketTimeNanoseconds / 1000)} µs / packet`;
+    }
     graph.nodes.push({
       id: backend.id, kind: 'backend', label: `Backend ${backend.name}`,
-      description: backend.id,
-      routingWeight: { declared: backend.weight, effective: backend.weight, explicit: true },
+      description,
+      routingWeight: {
+        declared: backend.weight,
+        effective: backend.effectiveWeight ?? backend.weight,
+        explicit: backend.weightExplicit ?? true,
+      },
       metrics: [
         { key: 'connections', label: 'Assigned clients', value: backend.assignedClients },
         { key: 'payload', label: 'Payload received', value: backend.uniqueReceivedPayloadBytes, unit: 'bytes' },

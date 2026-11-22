@@ -9,8 +9,6 @@ import { validateEditorDocument } from '../scenarios/editor';
 import { confirmCapacityWeights } from '../scenarios/apply';
 import type { CapacityWeightConfirmation } from '../scenarios/apply';
 import { scenarioPresets } from '../scenarios/presets';
-import { sourceExamples } from '../scenarios/sourceExamples';
-import { sourceExampleNotice } from '../scenarios/library';
 import { scenarioApi } from '../scenarios/runtimeApi';
 import { validateScenario } from '../scenarios/validation';
 import type { CurrentSimulation, Scenario, ScenarioPreview, ValidatedScenario } from '../scenarios/types';
@@ -194,18 +192,6 @@ function ExperimentSetup({
         });
         setFileNotice({ severity: 'success', message: `Loaded preset: ${preset.title}.` });
       },
-    );
-  }
-
-  // Examples are editable local drafts; keep the applied scenario and discard baseline intact.
-  function loadSourceExample(id: string) {
-    if (loading || validationRef.current || pending || hasUnappliedDocument()) return;
-    const example = sourceExamples.find(entry => entry.id === id);
-    if (!example) return;
-
-    loadSourceDraft(
-      inspectLanguageSource(example.source),
-      sourceExampleNotice(example),
     );
   }
 
@@ -426,7 +412,6 @@ function ExperimentSetup({
         applied={applied}
         error={error}
         onLoad={loadPreset}
-        onLoadSourceExample={loadSourceExample}
         onRetryDefaults={reloadDefaults}
       />
 

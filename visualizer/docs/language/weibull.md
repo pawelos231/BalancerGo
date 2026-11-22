@@ -45,7 +45,7 @@ Density describes probability per horizontal-axis unit; interval probabilities a
 
 ## Density preview
 
-Choose a definition from the library’s **Weibull profile definitions** example: **peaked-time**, **early-time**.
+Choose a definition from this page’s **Weibull profile definitions** example: **peaked-time**, **early-time**.
 
 The density is conditional on [min, max): the underlying density is divided by the probability mass retained within those bounds. Its analytical area is 1.
 
@@ -63,7 +63,7 @@ Exact profile validation and sampler preparation are separate checks. A valid de
 
 ## Examples
 
-The scenario library uses these canonical sources. Each source has a complete scalar topology and loads as an editable draft without starting a run.
+These complete source files are documentation examples. Import one into the Language editor to inspect or edit it; invalid examples deliberately produce diagnostics.
 
 | Source | Purpose |
 | --- | --- |

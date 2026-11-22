@@ -33,7 +33,8 @@ travel uniform {
 ```
 
 See [uniform distributions](/docs/language/uniform) for named definitions.
-[Open the Scenario library](/) and try **Sampled packet travel time**.
+Import the [sampled packet travel time example](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-travel-time.lb)
+for a complete configuration.
 
 ## Available bandwidth
 
@@ -58,7 +59,8 @@ to-lb {
 }
 ```
 
-[Open the Scenario library](/) and try **Changing available bandwidth**.
+The [changing available bandwidth example](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-bandwidth.lb)
+provides a complete configuration.
 
 ## Correlated loss
 
@@ -80,7 +82,8 @@ to-lb {
 }
 ```
 
-[Open the Scenario library](/) and try **Correlated packet loss**.
+The [correlated packet loss example](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/bursty-packet-loss.lb)
+provides a complete configuration.
 
 ## Duplication
 
@@ -103,6 +106,6 @@ to-lb {
 }
 ```
 
-[Open the Scenario library](/) and try **Physical packet duplication**. To
+See the [physical packet duplication example](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/packet-duplication.lb). To
 disable an inherited network process, see
 [null and zero](/docs/language/defaults#null-and-zero).

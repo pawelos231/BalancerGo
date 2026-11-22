@@ -15,7 +15,7 @@ The preview shows their mathematical shape without drawing random values.
 [Read the density](#read-the-density) · [Density preview](#density-preview) ·
 [Integer and floating-point values](#integer-and-floating-point-values) ·
 [Current support](#current-support) · [Errors](#errors) ·
-[Library examples](#library-examples)
+[Example files](#example-files)
 
 ## Declare a definition
 
@@ -139,7 +139,7 @@ still matters when values are converted or represented by a sampler.
 
 ## Density preview
 
-Choose a definition from **Uniform profile definitions** in the library, or
+Choose a definition from this page's **Uniform profile definitions** example, or
 compare it with that example's current fixed backend CPU cost. The axes show
 the full support and their padding explicitly. The fixed reference is one
 point, rather than a finite-height density curve.
@@ -213,22 +213,22 @@ Names, unsupported families, negative values and bounds above the limits also
 fail validation. Diagnostics retain source locations. See
 [Fixing errors](/docs/language/errors#uniform-definitions) for the repair workflow.
 
-## Library examples
+## Example files
 
-Open **Simulation → Scenario library**, choose **Distribution examples**, and
-search for these titles. Each entry loads its canonical `.lb` source as a draft;
-loading it does not start a run.
+Import one of these complete `.lb` files into the Language editor to inspect or
+edit it. Invalid examples deliberately produce diagnostics. Importing a source
+does not start a run.
 
-| Library title | What it demonstrates |
+| Source | What it demonstrates |
 | --- | --- |
-| Uniform profile definitions | Three valid named definitions, including exact fractional bytes; scalar CPU and link settings remain in effect |
-| Uniform backend CPU declaration | Inline CPU costs from 5us up to 15us |
-| Uniform travel with mixed units | Travel time sampled when transmission begins |
-| Uniform timeline declaration | A CPU cost update at 1s; queued packets use the new definition when service starts |
-| Random CPU cost | Named CPU profiles and a fixed-cost comparison after a timeline change |
-| Uniform reversed range | `min` greater than `max` |
-| Uniform incompatible units | A time bound paired with a byte bound |
-| Uniform missing bound | An omitted `max` |
+| [Uniform profile definitions](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/uniform-profile-definitions.lb) | Three valid named definitions, including exact fractional bytes; scalar CPU and link settings remain in effect |
+| [Uniform backend CPU declaration](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/uniform-cpu-declaration.lb) | Inline CPU costs from 5us up to 15us |
+| [Uniform travel with mixed units](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/uniform-travel-declaration.lb) | Travel time sampled when transmission begins |
+| [Uniform timeline declaration](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/uniform-timeline-declaration.lb) | A CPU cost update at 1s; queued packets use the new definition when service starts |
+| [Random CPU cost](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-cpu-cost.lb) | Named CPU profiles and a fixed-cost comparison after a timeline change |
+| [Uniform reversed range](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/uniform-invalid-range.lb) | `min` greater than `max` |
+| [Uniform incompatible units](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/uniform-invalid-units.lb) | A time bound paired with a byte bound |
+| [Uniform missing bound](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/uniform-missing-bound.lb) | An omitted `max` |
 
 The named-definition example keeps its three definitions unbound and runs scalar
 settings. The CPU and timeline examples run their bound costs. Travel and invalid

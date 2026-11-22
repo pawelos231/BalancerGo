@@ -36,6 +36,14 @@ algo rr
 Each chapter compares the same twelve-client simulation using a topology diagram
 and measured link traffic.
 
+WRR, WLC, SED and NQ also include a second example: 64 clients, five different CPU
+configurations and weights calculated by `capacity`. NQ uses those weights after
+its idle-first choices. The other algorithms ignore positive weight sizes, so
+their chapters keep the shared example.
+
+In this stable capacity example, all four finish with 4, 8, 12, 16 and 24
+connections. Their selection order and behavior under changing conditions can differ.
+
 **Invalid algorithm:** only `rr`, `wrr`, `lc`, `wlc`, `p2c`, `sh`, `fh`, `ch`, `maglev`, `sed`, `nq` and `ran` are supported.
 
 ```lb-invalid context=balancer error="Expected one of: rr, wrr, lc, wlc, p2c, sh, fh, ch, maglev, sed, nq, ran."

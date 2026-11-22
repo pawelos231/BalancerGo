@@ -484,17 +484,19 @@ Invoke-RestMethod "$base/api/simulations" -Method Post -ContentType 'application
 Invoke-RestMethod "$base/api/simulations/current"
 ```
 
-The frontend **Scenario library** has 37 presets across TCP transport, links,
-queues, host CPU, loss, workloads, routing, edge cases, performance, timeline changes and reference experiments. Search or filter the catalog;
+The frontend **Scenario library** has 10 presets covering performance, different
+backend links, ingress queues, ECN, host CPU, loss, traffic bursts and capacity weights. Search or filter the catalog;
 six cards appear per page. Click **Load preset** on a card to compile its language
 source, validate the native JSON and apply both to the editor and planned topology.
 Successful loading opens Language mode; failed validation keeps the previous source,
 JSON and format. Loading a preset does not start a run; use
 the single **Start simulation** button when ready.
-The catalog lives in `visualizer/src/scenarios/presets.ts`; its 37 canonical sources
-are in `scenarios/presets/sources/`. Each source pins a repeatable configuration,
+The catalog lives in `visualizer/src/scenarios/presets.ts`; its canonical sources
+are in `visualizer/src/scenarios/presets/`. Each source pins a repeatable configuration,
 independent of fetched backend defaults. Matching JSON exports remain available to
-the CLI in `examples/scenarios/`. No JSON-to-language translator is needed.
+the CLI in `examples/scenarios/`, `examples/capacity/` and `examples/weights/`.
+Additional examples remain as documentation and test fixtures outside the visible
+library. No JSON-to-language translator is needed.
 Ordinary experiments use 180 virtual seconds, speed 1 and 1 GiB per client,
 except deliberately short or empty streams. The active run's exact configuration
 can be expanded below the catalog.
@@ -519,7 +521,7 @@ Use JSON for adding, copying, moving or removing states and resources. The plann
 topology timestamp slider and resource/link inspectors remain read-only views.
 The backend contract and simulator behavior are unchanged.
 
-Three timeline presets use ordinary complete states at 0, 30 and 90 seconds:
+Three timeline example files use complete states at 0, 30 and 90 seconds:
 
 - **Timeline: burst, then stop arrivals** adds a burst and a trickle at 30 s,
   then removes those generators at 90 s. Already-born clients keep transferring.

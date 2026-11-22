@@ -144,6 +144,17 @@ export const languagePages = [
 export type LanguagePageId = typeof languagePages[number]['id'];
 export type LanguageDocument = typeof languagePages[number];
 
+export const capacityAlgorithmExamplePages = [
+  'weighted-round-robin', 'weighted-least-connections', 'shortest-expected-delay', 'never-queue',
+] as const satisfies readonly LanguagePageId[];
+
+export type CapacityAlgorithmExamplePage = typeof capacityAlgorithmExamplePages[number];
+
+// Keep this metadata light: the source files and measurements load with the example widget.
+export function hasCapacityAlgorithmExample(page: string): page is CapacityAlgorithmExamplePage {
+  return capacityAlgorithmExamplePages.some(supported => supported === page);
+}
+
 function navigationPage(id: LanguagePageId, label?: string) {
   const page = languagePages.find(page => page.id === id)!;
   return { id: page.id, title: label ?? page.title, path: page.path };

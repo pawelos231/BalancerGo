@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixtures } from '../../scenarioSources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { scenarioFixture } from '../../scenarioFixture.ts';
 
@@ -54,7 +54,7 @@ test('a nonzero congestion-window cap requires congestion control and zero remai
 });
 
 test('delayed ACK presets pin their intended ratios and window settings', () => {
-  for (const preset of scenarioPresets) {
+  for (const preset of scenarioSourceFixtures) {
     const scenario = compileScenario(preset.source);
     if (preset.id === 'delayed-ack-small-window') {
       assert.equal(scenario.fixed.tcp.delayedAck?.enabled, true);

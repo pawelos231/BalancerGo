@@ -13,7 +13,7 @@ interface Example { id: string; preview?: Preview; error?: string }
 interface DistributionPreviewProps { family: string; onReady?: () => void }
 
 // This component belongs to the lazy documentation chunk. Each family compiles
-// its canonical library source once; selecting a preset never recompiles it.
+// its documentation example once; selecting a preset never recompiles it.
 export default function DistributionPreview({ family, onReady }: DistributionPreviewProps) {
   const examples = useMemo((): Example[] => {
     try {
@@ -206,7 +206,7 @@ export default function DistributionPreview({ family, onReady }: DistributionPre
         </Box>
       )}
       <Typography variant="body2" color="text.secondary">
-        From the library’s {family} profile definitions example. This describes the mathematical definition;
+        From the {family} profile definitions example. This describes the mathematical definition;
         it predicts no packets or simulation results.
       </Typography>
     </Stack>

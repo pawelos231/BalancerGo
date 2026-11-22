@@ -4,6 +4,7 @@ import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
 import { presetCategories, scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture, scenarioSourceFixtures } from '../../scenarioSources.ts';
 import type { ScenarioEndpointNetwork } from '../../../src/scenarios/types.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 
@@ -15,14 +16,12 @@ const originalNetworkIds = [
 ];
 
 function compilePreset(id: string) {
-  const preset = scenarioPresets.find((entry) => entry.id === id);
-  assert.ok(preset, `missing preset ${id}`);
-  return compileScenario(preset.source);
+  return compileScenario(scenarioSourceFixture(id).source);
 }
 
 test('original network sources pin their baseline and compile independent documents', () => {
-  assert.equal(new Set(scenarioPresets.map((preset) => preset.id)).size, scenarioPresets.length);
-  const networkPresets = scenarioPresets.filter((preset) => originalNetworkIds.includes(preset.id));
+  assert.equal(new Set(scenarioSourceFixtures.map((preset) => preset.id)).size, scenarioSourceFixtures.length);
+  const networkPresets = scenarioSourceFixtures.filter((preset) => originalNetworkIds.includes(preset.id));
   assert.equal(networkPresets.length, 4);
 
   for (const preset of networkPresets) {
@@ -78,8 +77,8 @@ test('preset profiles and shared limits identify four different experiments', ()
 });
 
 test('throughput source fixes bounded demand and reproducible network limits', () => {
-  const preset = scenarioPresets.find((entry) => entry.id === 'simulator-throughput')!;
-  assert.equal(preset.title, 'Simulator throughput');
+  const preset = scenarioSourceFixture('simulator-throughput');
+  assert.equal(scenarioPresets.find(entry => entry.id === preset.id)!.title, 'Simulator throughput');
   const scenario = compileScenario(preset.source);
   assert.equal(scenario.fixed.execution.durationNanoseconds, 5_000_000);
   assert.equal(scenario.fixed.execution.snapshotIntervalNanoseconds, 100_000_000);
@@ -227,51 +226,38 @@ test('limits benchmark preserves unsafe integer rates through JSON export and im
   assert.deepEqual(roundTripped, validateScenario(scenario));
 });
 
-test('catalog pins the limits benchmark and keeps unique categories and original relative order', () => {
-  assert.equal(scenarioPresets.length, 53);
-  assert.deepEqual(scenarioPresets.slice(37).map(preset => preset.id), [
-    'manual-weights', 'timeline-manual-weights',
-    'capacity-cpu-bottleneck', 'capacity-asymmetric-links', 'capacity-sampled-timeline',
-    'weighted-round-robin-manual', 'weighted-round-robin-capacity',
-    'least-connections-reuse',
-    'weighted-least-connections-manual',
-    'power-of-two-choices-pool',
-    'source-hashing-pool',
-    'flow-hashing-pool',
-    'consistent-hashing-membership',
-    'maglev-membership',
-    'shortest-expected-delay-pool',
-    'never-queue-pool',
-  ]);
+// The UI recommends ten experiments; the larger fixture corpus stays available to tests.
+test('catalog contains ten distinct runnable presets and keeps limits on the first page', () => {
+  assert.equal(scenarioPresets.length, 10);
+  assert.deepEqual(scenarioPresets.map(preset => preset.id).sort(), [
+    'simulator-limits', 'simulator-throughput', 'mixed-backends', 'ingress-bottleneck',
+    'ecn-congestion', 'backend-cpu-bottleneck', 'lossy-access', 'timeline-arrival-burst',
+    'weighted-round-robin-capacity', 'capacity-sampled-timeline',
+  ].sort());
   assert.equal(scenarioPresets[0].id, 'simulator-limits');
   assert.equal(scenarioPresets[0].category, 'performance');
-  assert.equal(new Set(scenarioPresets.map((preset) => preset.id)).size, scenarioPresets.length);
-  const remainingPresets = scenarioPresets.filter((preset) => preset.id !== 'simulator-limits');
-  assert.deepEqual(remainingPresets.slice(0, 5).map((preset) => preset.id), [
-    ...originalNetworkIds,
-    'simulator-throughput',
-  ]);
+  assert.equal(new Set(scenarioPresets.map(preset => preset.id)).size, 10);
 
-  const categories = new Set(presetCategories.map((category) => category.id));
+  const categories = new Set(presetCategories.map(category => category.id));
   assert.equal(categories.size, presetCategories.length);
-  assert.deepEqual([...categories].sort(), [
-    'edge-cases', 'host-cpu', 'links', 'loss', 'performance', 'queues', 'reference', 'routing', 'timeline', 'transport', 'workload',
-  ]);
 
   for (const category of presetCategories) {
-    assert.ok(category.label.trim(), `${category.id}: category label`);
-    assert.ok(scenarioPresets.some((preset) => preset.category === category.id), category.id);
+    assert.ok(category.label.trim(), category.id);
   }
 
   for (const preset of scenarioPresets) {
-    assert.ok(categories.has(preset.category), `${preset.id}: category`);
-    assert.ok(preset.title.trim(), `${preset.id}: title`);
-    assert.ok(preset.description.trim(), `${preset.id}: description`);
+    assert.ok(categories.has(preset.category), preset.id);
+    assert.ok(preset.title.trim(), preset.id);
+    assert.ok(preset.description.trim(), preset.id);
+    assert.equal(preset.source, scenarioSourceFixture(preset.id).source, preset.id);
   }
+
+  // Curation must not silently remove model regression cases from this suite.
+  assert.equal(scenarioSourceFixtures.length, 53);
 });
 
 test('every source compilation is deterministic and isolates nested configuration', () => {
-  for (const preset of scenarioPresets) {
+  for (const preset of scenarioSourceFixtures) {
     const first = compileScenario(preset.source);
     const second = compileScenario(preset.source);
     const expected = validateScenario(first);
@@ -299,19 +285,19 @@ test('every source compilation is deterministic and isolates nested configuratio
 });
 
 test('catalog sources contain only the states belonging to their experiment', () => {
-  for (const preset of scenarioPresets) {
+  for (const preset of scenarioSourceFixtures) {
     const scenario = compileScenario(preset.source);
     assert.ok(scenario.states['0'], preset.id);
     const expectedStates = preset.id === 'capacity-sampled-timeline' ? ['0', '60000000000', '120000000000']
       : ['consistent-hashing-membership', 'maglev-membership'].includes(preset.id) ? ['0', '6000000000', '9000000000']
-      : preset.category === 'timeline' ? ['0', '30000000000', '90000000000'] : ['0'];
+      : preset.id.startsWith('timeline-') ? ['0', '30000000000', '90000000000'] : ['0'];
     assert.deepEqual(Object.keys(scenario.states), expectedStates, preset.id);
     assert.equal(BigInt(scenario.scenarioVersion), 2n, preset.id);
   }
 });
 
 test('every preset has valid resource membership and resolvable profile references', () => {
-  for (const preset of scenarioPresets) {
+  for (const preset of scenarioSourceFixtures) {
     const scenario = compileScenario(preset.source);
     const backends = scenario.states['0'].resources.backends;
     const groups = scenario.states['0'].workload.clientGroups;
@@ -370,27 +356,13 @@ test('every preset has valid resource membership and resolvable profile referenc
 });
 
 test('new network experiments reset unrelated loss, timing and execution defaults', () => {
-  const inheritedOrPerformanceIds = new Set([
-    ...originalNetworkIds,
-    'simulator-throughput',
-    'simulator-limits',
-    'manual-weights',
-    'weighted-round-robin-manual',
-    'weighted-round-robin-capacity',
-    'least-connections-reuse',
-    'weighted-least-connections-manual',
-    'power-of-two-choices-pool',
-    'source-hashing-pool',
-    'flow-hashing-pool',
-    'consistent-hashing-membership',
-    'maglev-membership',
-    'shortest-expected-delay-pool',
-    'never-queue-pool',
-  ]);
-  const experiments = scenarioPresets.filter((preset) => (
-    !inheritedOrPerformanceIds.has(preset.id) && !preset.id.startsWith('capacity-') && preset.category !== 'reference' &&
-    preset.category !== 'host-cpu' && preset.category !== 'timeline'
-  ));
+  const experimentIDs = [
+    'asymmetric-clients', 'mixed-latency', 'slow-ack-path', 'lossy-access',
+    'blackholed-backend', 'tiny-queues', 'unbuffered-ingress', 'ecn-congestion',
+    'delayed-ack-small-window', 'staggered-arrivals', 'mixed-streams',
+    'seeded-random', 'no-backends', 'idle-network',
+  ];
+  const experiments = experimentIDs.map(scenarioSourceFixture);
   assert.equal(experiments.length, 14);
 
   for (const preset of experiments) {

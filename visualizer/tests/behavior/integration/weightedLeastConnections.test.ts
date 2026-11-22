@@ -8,7 +8,7 @@ import { resultListEntry } from '../../../src/results/presentation.ts';
 import { parseRunResultJSON } from '../../../src/results/validation.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
 import { projectPlannedTopology } from '../../../src/scenarios/plannedTopology.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture } from '../../scenarioSources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { hydrateSnapshot } from '../../../src/telemetry/hydrate.ts';
 import { parseSnapshot } from '../../../src/telemetry/parse.ts';
@@ -97,9 +97,9 @@ test('WLC telemetry and Results preserve the algorithm across hydration and JSON
 });
 
 // Held-open transfers retain all 12 mappings while arrivals build the weighted 3:9 split.
-test('WLC library preset matches its downloadable source and native JSON', () => {
+test('WLC reference example matches its downloadable source and native JSON', () => {
   const name = 'weighted-least-connections-manual';
-  const preset = scenarioPresets.find(entry => entry.id === name)!;
+  const preset = scenarioSourceFixture(name);
   const directory = new URL('../../../../examples/routing/', import.meta.url);
   const source = readFileSync(new URL(`${name}.lb`, directory), 'utf8');
   const document = readFileSync(new URL(`${name}.json`, directory), 'utf8');
@@ -107,7 +107,6 @@ test('WLC library preset matches its downloadable source and native JSON', () =>
   const initial = scenario.states['0'];
 
   assert.equal(preset.source, source);
-  assert.equal(preset.category, 'routing');
   assert.deepEqual(scenario, parseScenario(document));
   assert.equal(initial.resources.loadBalancer.algorithm, 'weightedLeastConnections');
   assert.equal(scenario.fixed.weights?.policy, 'manual');

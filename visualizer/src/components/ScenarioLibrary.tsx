@@ -14,7 +14,7 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import { presetCategories } from '../scenarios/presets';
-import { filterLibraryEntries, libraryCategories, sourceExampleBadge } from '../scenarios/library';
+import { filterLibraryEntries, libraryCategories } from '../scenarios/library';
 import type { ScenarioSummary } from '../scenarios/types';
 
 // A loaded preset identifies the applied document until another document replaces it.
@@ -33,7 +33,6 @@ interface ScenarioLibraryProps {
   applied: AppliedPreset | null;
   error: string | null;
   onLoad: (id: string) => void;
-  onLoadSourceExample: (id: string) => void;
   onRetryDefaults: () => void;
 }
 
@@ -47,18 +46,15 @@ function ScenarioLibrary({
   applied,
   error,
   onLoad,
-  onLoadSourceExample,
   onRetryDefaults,
 }: ScenarioLibraryProps) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [page, setPage] = useState(1);
-  const canLoadSource = !loading && !validating && !pending && !unappliedInput;
-  const canLoadPreset = defaultsReady && canLoadSource;
+  const canLoadPreset = defaultsReady && !loading && !validating && !pending && !unappliedInput;
   const matchingEntries = filterLibraryEntries(category, search);
-  const showingDiagnostics = category === 'diagnostics';
 
-  // Keep the configuration editor within reach as the catalog grows.
+  // Keep the configuration editor within reach below the scenario cards.
   const pageSize = 6;
   const pageCount = Math.ceil(matchingEntries.length / pageSize);
   const visibleEntries = matchingEntries.slice((page - 1) * pageSize, page * pageSize);
@@ -67,22 +63,14 @@ function ScenarioLibrary({
     <Card variant="outlined">
       <CardHeader
         title="Scenario library"
-        subheader="Load a runnable preset or inspect a source example in the Language editor below."
+        subheader="Ten runnable presets for network, CPU and routing experiments."
       />
       <CardContent>
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
-            Explore links, queues, loss, workloads, routing, reference experiments and edge cases, or run the
-            unpaced simulator throughput benchmark.
-            Loading a preset updates its language source, JSON and planned topology after validation.
-            Source examples load an editable draft for compilation, including CPU distribution scenarios.
-            Expected errors and unsupported runtime drafts are available through their separate category.
+            Load a preset to update its language source, JSON and planned topology after validation.
+            Edit the loaded configuration to try other parameters or algorithms.
           </Typography>
-
-          {showingDiagnostics && <Alert severity="info">
-            These examples deliberately produce a diagnostic. They demonstrate invalid parameters
-            or runtime bindings that are not supported yet; they cannot be applied unchanged.
-          </Alert>}
 
           {loading && (
             <Typography variant="body2">Loading backend scenario defaults…</Typography>
@@ -146,14 +134,9 @@ function ScenarioLibrary({
 
           <Grid container spacing={2}>
             {visibleEntries.map((entry) => {
-              const isSourceExample = entry.kind === 'sourceExample';
-              const isApplied = !isSourceExample && applied?.id === entry.id;
-              let entryLabel: string | undefined;
-              if (entry.kind === 'sourceExample') {
-                entryLabel = sourceExampleBadge(entry);
-              } else {
-                entryLabel = presetCategories.find(category => category.id === entry.category)?.label;
-              }
+              const isApplied = applied?.id === entry.id;
+              const categoryLabel = presetCategories.find(category => category.id === entry.category)?.label;
+
               return (
                 <Grid key={entry.id} size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
                   <Card
@@ -165,27 +148,18 @@ function ScenarioLibrary({
                   >
                     <CardContent>
                       <Stack spacing={1} alignItems="flex-start">
-                        <Chip
-                          label={entryLabel}
-                          size="small"
-                          variant="outlined"
-                        />
+                        <Chip label={categoryLabel} size="small" variant="outlined" />
                         <Typography variant="subtitle1">{entry.title}</Typography>
                         <Typography variant="body2" color="text.secondary">
                           {entry.description}
                         </Typography>
-                        {entry.kind === 'sourceExample' && entry.expectedDiagnostic && (
-                          <Typography variant="caption" color="text.secondary">
-                            Expected diagnostic: {entry.expectedDiagnostic}
-                          </Typography>
-                        )}
                         <Button
                           variant={isApplied ? 'contained' : 'outlined'}
-                          disabled={isSourceExample ? !canLoadSource : !canLoadPreset}
-                          aria-label={`${isSourceExample ? 'Load source example' : 'Load preset'}: ${entry.title}`}
-                          onClick={() => isSourceExample ? onLoadSourceExample(entry.id) : onLoad(entry.id)}
+                          disabled={!canLoadPreset}
+                          aria-label={`Load preset: ${entry.title}`}
+                          onClick={() => onLoad(entry.id)}
                         >
-                          {isSourceExample ? 'Load source example' : 'Load preset'}
+                          Load preset
                         </Button>
                       </Stack>
                     </CardContent>

@@ -45,7 +45,7 @@ Density plots describe probability per horizontal-axis unit; interval probabilit
 
 ## Density preview
 
-Choose a definition from the library’s **Normal profile definitions** example.
+Choose a definition from this page’s **Normal profile definitions** example.
 **service-time** shows the centered interval from 0us to 20us;
 **upper-tail** retains 12us to 16us from the same underlying curve.
 
@@ -74,7 +74,7 @@ Exact profile validation and sampler preparation are separate checks. A valid de
 
 ## Examples
 
-The scenario library uses these canonical sources. Each source has a complete scalar topology and loads as an editable draft without starting a run.
+These complete source files are documentation examples. Import one into the Language editor to inspect or edit it; invalid examples deliberately produce diagnostics.
 
 | Source | Purpose |
 | --- | --- |

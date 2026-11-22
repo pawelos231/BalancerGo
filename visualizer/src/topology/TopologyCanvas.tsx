@@ -23,6 +23,7 @@ interface TopologyCanvasProps {
   graph: DiagramGraph;
   mode?: DiagramMode;
   staticView?: boolean;
+  staticHeight?: number;
   selection: TopologySelection;
   onSelect: (selection: TopologySelection) => void;
   viewKey: string;
@@ -64,7 +65,9 @@ function findFocusedNodeId(selection: TopologySelection, links: DiagramLink[]) {
   return undefined;
 }
 
-function TopologyCanvas({ graph, mode = 'live', staticView = false, selection, onSelect, viewKey }: TopologyCanvasProps) {
+function TopologyCanvas({
+  graph, mode = 'live', staticView = false, staticHeight = 500, selection, onSelect, viewKey,
+}: TopologyCanvasProps) {
   const theme = useTheme();
   const container = useRef<HTMLDivElement | null>(null);
   const instance = useRef<FlowInstance | null>(null);
@@ -238,7 +241,7 @@ function TopologyCanvas({ graph, mode = 'live', staticView = false, selection, o
         }
       }}
       sx={{
-        height: staticView ? { xs: 320, sm: 420, md: 500 } : { xs: 480, md: 'min(72vh, 800px)' },
+        height: staticView ? { xs: 320, sm: 420, md: staticHeight } : { xs: 480, md: 'min(72vh, 800px)' },
         minHeight: staticView ? 280 : 420,
         width: '100%',
         bgcolor: 'background.default',

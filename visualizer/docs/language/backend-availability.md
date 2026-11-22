@@ -82,7 +82,8 @@ same incident. Members must declare identical phase settings in each state. New
 members join the current shared phase; the process stops when no members remain.
 Ungrouped hosts have independent seeded availability streams.
 
-[Open the Scenario library](/) and try **Shared backend outage periods**. Other
+The [shared backend outage example](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-backend-availability.lb)
+provides a complete configuration. Other
 random link effects are described in
 [random network conditions](/docs/language/random-network-conditions), and
 [outside CPU work](/docs/language/outside-cpu-work) models temporary CPU limits.

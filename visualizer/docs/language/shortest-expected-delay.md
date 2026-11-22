@@ -9,6 +9,7 @@ The extra one includes the new connection in the choice.
 
 - [Select Shortest Expected Delay](#select-shortest-expected-delay)
 - [Verified example](#verified-example)
+- [Capacity example](#capacity-example)
 - [Why include the next connection](#why-include-the-next-connection)
 
 ## Select Shortest Expected Delay
@@ -23,6 +24,16 @@ algo sed
 
 Twelve clients each send 10 kB. With weights 0.25 and 0.75, the score sends three
 connections and 30 kB to A, and nine connections and 90 kB to B.
+
+## Capacity example
+
+Here 64 clients share five backends with 1, 2, 3, 4 and 6 CPU cores. Each packet
+costs 100 µs; fast links leave CPU as the limit in the capacity estimate.
+`weights capacity` derives the weights automatically. No backend supplies a manual
+weight. SED then uses `(mapping count + 1) / applied weight` for each choice.
+
+The tables separate the estimated capacity from the traffic actually sent.
+See [capacity weights](/docs/language/capacity-weights) for the calculation.
 
 ## Why include the next connection
 

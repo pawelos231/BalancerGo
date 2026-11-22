@@ -49,7 +49,8 @@ clients users {
 }
 ```
 
-[Open the Scenario library](/) and try **Endpoint link classes**. The
+The [endpoint link classes example](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-endpoint-classes.lb)
+provides a complete configuration. The
 [empirical distribution chapter](/docs/language/empirical) explains the sampled
 observations used for this index.
 

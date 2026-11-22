@@ -35,6 +35,6 @@ excludes a backend. Counts include handshakes and retained closing mappings, as 
 [Least Connections](/docs/language/least-connections#what-the-counter-means).
 Existing connections keep their backend.
 
-The Scenario library preset **Power of two choices: sample a backend pair** uses
-four eligible backends to show pair selection in a larger pool. P2C has its own
+The [larger-pool example](https://github.com/pawelos231/BalancerGo/blob/main/examples/routing/power-of-two-choices-pool.lb)
+uses four eligible backends to show pair selection. P2C has its own
 seeded random stream; switching away and back resumes it without resetting it.

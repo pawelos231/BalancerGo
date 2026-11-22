@@ -8,6 +8,7 @@ Give the next connection to the backend with the fewest LB mappings relative to 
 
 - [Select Weighted Least Connections](#select-weighted-least-connections)
 - [Verified example](#verified-example)
+- [Capacity example](#capacity-example)
 - [How weights change the choice](#how-weights-change-the-choice)
 
 ## Select Weighted Least Connections
@@ -23,6 +24,17 @@ algo wlc
 Twelve clients each send 10 kB. A has weight 0.25 and B has weight 0.75.
 B can hold three times as many mappings at the same relative load: A gets three
 connections and 30 kB; B gets nine connections and 90 kB.
+
+## Capacity example
+
+Here 64 clients share five backends with 1, 2, 3, 4 and 6 CPU cores. Each packet
+costs 100 µs; links are fast enough for CPU to set the capacity estimate.
+`weights capacity` calculates all weights from those resources, with no manual
+weight declarations. WLC compares each current mapping count with its applied weight.
+
+The topology and tables show the measured split. A finite number of connections
+need not follow the weight ratios exactly. Read about
+[capacity weights](/docs/language/capacity-weights) for the calculation.
 
 ## How weights change the choice
 

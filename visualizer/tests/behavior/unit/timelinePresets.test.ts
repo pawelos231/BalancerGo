@@ -2,18 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { projectPlannedTopology } from '../../../src/scenarios/plannedTopology.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture, scenarioSourceFixtures } from '../../scenarioSources.ts';
 import { validateScenario } from '../../../src/scenarios/validation.ts';
 
 function timelinePreset(id: string) {
-  const preset = scenarioPresets.find(entry => entry.id === id);
-  assert.ok(preset, `missing preset ${id}`);
+  const preset = scenarioSourceFixture(id);
   return validateScenario(compileScenario(preset.source));
 }
 
 test('network timeline presets pin TCP and contain complete independent states through recovery', () => {
   const networkTimelineIds = ['timeline-arrival-burst', 'timeline-lb-capacity', 'timeline-cpu-scaling'];
-  const presets = scenarioPresets.filter(preset => networkTimelineIds.includes(preset.id));
+  const presets = scenarioSourceFixtures.filter(preset => networkTimelineIds.includes(preset.id));
   assert.equal(presets.length, 3);
 
   for (const preset of presets) {

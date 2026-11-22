@@ -8,7 +8,7 @@ import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import readme from '../../../README.md?raw';
 import DocumentationArticle from '../components/DocumentationArticle';
 import {
-  languageNavigation, languageNavigationAncestors, languagePages, movedTopologySections,
+  hasCapacityAlgorithmExample, languageNavigation, languageNavigationAncestors, languagePages, movedTopologySections,
 } from '../docs/language';
 import { distributionPages } from '../docs/distributions';
 import { currentReadingSection, documentationScrollTarget } from '../docs/readingPosition';
@@ -221,13 +221,21 @@ function LanguageGuide({ document }: { document: LanguageDocument }) {
       || document.id === 'consistent-hashing' || document.id === 'maglev'
       || document.id === 'shortest-expected-delay' || document.id === 'never-queue';
     if (algorithmExample) {
-      return {
+      const sections: Record<string, ReactNode> = {
         'verified-example': (
           <Suspense fallback={<Typography role="status">Loading verified example…</Typography>}>
             <DocumentationAlgorithmExample page={document.id} onReady={markPreviewReady} />
           </Suspense>
         ),
       };
+      if (hasCapacityAlgorithmExample(document.id)) {
+        sections['capacity-example'] = (
+          <Suspense fallback={<Typography role="status">Loading capacity example…</Typography>}>
+            <DocumentationAlgorithmExample page={document.id} variant="capacity" onReady={markPreviewReady} />
+          </Suspense>
+        );
+      }
+      return sections;
     }
     const preview = document.id === 'uniform'
       ? <UniformDensityPreview onReady={markPreviewReady} />

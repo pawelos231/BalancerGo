@@ -8,7 +8,7 @@ import { resultListEntry } from '../../../src/results/presentation.ts';
 import { parseRunResultJSON } from '../../../src/results/validation.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
 import { projectPlannedTopology } from '../../../src/scenarios/plannedTopology.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture } from '../../scenarioSources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { hydrateSnapshot } from '../../../src/telemetry/hydrate.ts';
 import { parseSnapshot } from '../../../src/telemetry/parse.ts';
@@ -102,10 +102,10 @@ test('Results export round trips LC telemetry and timeline metadata', async () =
   assert.throws(() => parseRunResultJSON(JSON.stringify(invalid)), /simulation.algorithm/);
 });
 
-// The visible preset and downloadable native file describe the same reuse experiment.
-test('LC library preset preserves its canonical source, JSON and connection lifetimes', () => {
+// The canonical source and downloadable native file describe the same reuse experiment.
+test('LC reference example preserves its canonical source, JSON and connection lifetimes', () => {
   const name = 'least-connections-reuse';
-  const preset = scenarioPresets.find(entry => entry.id === name)!;
+  const preset = scenarioSourceFixture(name);
   const directory = new URL('../../../../examples/routing/', import.meta.url);
   const source = readFileSync(new URL(`${name}.lb`, directory), 'utf8');
   const document = readFileSync(new URL(`${name}.json`, directory), 'utf8');
@@ -113,7 +113,6 @@ test('LC library preset preserves its canonical source, JSON and connection life
   const initial = scenario.states['0'];
 
   assert.equal(preset.source, source);
-  assert.equal(preset.category, 'routing');
   assert.deepEqual(scenario, parseScenario(document));
   assert.equal(initial.resources.loadBalancer.algorithm, 'leastConnections');
   assert.equal(initial.resources.loadBalancer.mappingTimeouts.closingIdleTimeoutNanoseconds, 2_000_000_000);

@@ -44,7 +44,7 @@ Bar heights are probabilities at individual counts. The preview is analytical; i
 
 ## Density preview
 
-Choose a definition from the library’s **Poisson profile definitions** example: **small-count**, **zero-count**.
+Choose a definition from this page’s **Poisson profile definitions** example: **small-count**, **zero-count**.
 
 The bars show the Poisson PMF conditional on the integer outcomes in [min, max). The excluded maximum has no bar. The numerical bar heights sum to 1.
 
@@ -71,7 +71,7 @@ than silently omitting outcomes from the configured interval.
 
 ## Examples
 
-The scenario library uses these canonical sources. Each source has a complete scalar topology and loads as an editable draft without starting a run.
+These complete source files are documentation examples. Import one into the Language editor to inspect or edit it; invalid examples deliberately produce diagnostics.
 
 | Source | Purpose |
 | --- | --- |

@@ -6,6 +6,7 @@ import { serializeLanguageSource, validateLanguageDocument } from '../../../src/
 import { ScenarioApi } from '../../../src/scenarios/api.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
 import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture, scenarioSourceFixtures } from '../../scenarioSources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import type { Scenario } from '../../../src/scenarios/types.ts';
 
@@ -26,31 +27,23 @@ function readExample(id: string): Scenario {
   return parseScenario(readFileSync(path, 'utf8'));
 }
 
-test('catalog source text is the canonical editable lb file for every preset', () => {
-  const sources = new Map<string, URL>();
-  for (const folder of ['sources', 'weights', 'routing']) {
-    const directory = new URL(`../../../src/scenarios/presets/${folder}/`, import.meta.url);
-    for (const name of readdirSync(directory).filter(name => name.endsWith('.lb'))) {
-      assert.equal(sources.has(name), false, `duplicate source ${name}`);
-      sources.set(name, new URL(name, directory));
-    }
+test('curated sources match canonical fixtures and every fixture source round trips', () => {
+  const ids = scenarioSourceFixtures.map(fixture => fixture.id);
+  assert.equal(new Set(ids).size, ids.length);
+
+  for (const fixture of scenarioSourceFixtures) {
+    assert.equal(serializeLanguageSource(fixture.source), fixture.source, fixture.id);
+    assert.match(fixture.source, /^language 1$/m, fixture.id);
   }
-  assert.deepEqual(
-    [...sources.keys()].sort(),
-    scenarioPresets.map(preset => `${preset.id}.lb`).sort(),
-  );
 
   for (const preset of scenarioPresets) {
-    const originalSource = readFileSync(sources.get(`${preset.id}.lb`)!, 'utf8');
-    assert.equal(preset.source, originalSource, preset.id);
-    assert.equal(serializeLanguageSource(preset.source), originalSource, preset.id);
-    assert.match(preset.source, /^language 1$/m, preset.id);
+    assert.equal(preset.source, scenarioSourceFixture(preset.id).source, preset.id);
   }
 });
 
 // Go tests separately validate the compiled examples and compare resolved configurations.
-test('downloadable examples match compiled library source', () => {
-  for (const preset of scenarioPresets) {
+test('downloadable examples match every compiled regression source', () => {
+  for (const preset of scenarioSourceFixtures) {
     const compiled = compileScenario(preset.source);
     const example = readExample(preset.id);
     assert.deepEqual(parseScenario(serializeScenario(compiled)), example, preset.id);

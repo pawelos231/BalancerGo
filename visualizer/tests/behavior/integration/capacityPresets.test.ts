@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { confirmCapacityWeights, type CapacityWeightConfirmation } from '../../../src/scenarios/apply.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture } from '../../scenarioSources.ts';
 import { parseScenario } from '../../../src/scenarios/validation.ts';
 
 const names = ['capacity-cpu-bottleneck', 'capacity-asymmetric-links', 'capacity-sampled-timeline'];
 
 for (const name of names) {
-  test(`${name}: canonical source, library entry and native JSON stay equivalent`, () => {
-    const preset = scenarioPresets.find(entry => entry.id === name)!;
+  test(`${name}: canonical source and native JSON stay equivalent`, () => {
+    const preset = scenarioSourceFixture(name);
     const source = readFileSync(new URL(`../../../../examples/capacity/${name}.lb`, import.meta.url), 'utf8');
     const document = readFileSync(new URL(`../../../../examples/capacity/${name}.json`, import.meta.url), 'utf8');
     assert.equal(preset.source, source);
@@ -20,12 +20,12 @@ for (const name of names) {
     assert.equal(scenario.fixed.execution.speed, 1);
     assert.equal(scenario.fixed.weights?.policy, 'capacity');
     assert.ok(Number(scenario.states['0'].workload.clientGroups[0].count) <= 12);
-    assert.match(preset.title, /^Capacity estimate:/);
+
   });
 }
 
 test('capacity timeline preserves declarations while changing resources, membership and drain separately', async () => {
-  const preset = scenarioPresets.find(entry => entry.id === 'capacity-sampled-timeline')!;
+  const preset = scenarioSourceFixture('capacity-sampled-timeline');
   const scenario = compileScenario(preset.source);
   const states = Object.values(scenario.states);
   assert.deepEqual(states.map(state => state.resources.backends.length), [2, 3, 3]);
@@ -49,7 +49,7 @@ test('capacity timeline preserves declarations while changing resources, members
 });
 
 test('CPU example offers sustained traffic above the slow backend CPU capacity', () => {
-  const preset = scenarioPresets.find(entry => entry.id === 'capacity-cpu-bottleneck')!;
+  const preset = scenarioSourceFixture('capacity-cpu-bottleneck');
   const scenario = compileScenario(preset.source);
   const clients = scenario.states['0'].workload.clientGroups[0];
   assert.equal(clients.count, 8);

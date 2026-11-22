@@ -43,7 +43,7 @@ not sample outcomes or predict simulation behavior.
 
 ## Density preview
 
-Choose a definition from the library’s **Bernoulli profile definitions** example: **quarter-success**, **never-success**, **always-success**.
+Choose a definition from this page’s **Bernoulli profile definitions** example: **quarter-success**, **never-success**, **always-success**.
 
 The bars show probability mass at 0 and 1, with heights 1 − probability and probability. There is no density between the two outcomes.
 
@@ -63,7 +63,7 @@ Probability 0 or 1 is deterministic and consumes no RNG draw.
 
 ## Examples
 
-The scenario library uses these canonical sources. Each source has a complete scalar topology and loads as an editable draft without starting a run.
+These complete source files are documentation examples. Import one into the Language editor to inspect or edit it; invalid examples deliberately produce diagnostics.
 
 | Source | Purpose |
 | --- | --- |

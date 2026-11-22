@@ -8,7 +8,7 @@ import { resultListEntry } from '../../../src/results/presentation.ts';
 import { parseRunResultJSON } from '../../../src/results/validation.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
 import { projectPlannedTopology } from '../../../src/scenarios/plannedTopology.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture } from '../../scenarioSources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { hydrateSnapshot } from '../../../src/telemetry/hydrate.ts';
 import { parseSnapshot } from '../../../src/telemetry/parse.ts';
@@ -101,9 +101,9 @@ test('P2C telemetry and Results preserve the algorithm through hydration and JSO
 });
 
 // Four eligible hosts exercise sampling; a fifth with weight zero stays excluded.
-test('P2C library preset matches its downloadable source and native JSON', () => {
+test('P2C reference example matches its downloadable source and native JSON', () => {
   const name = 'power-of-two-choices-pool';
-  const preset = scenarioPresets.find(entry => entry.id === name)!;
+  const preset = scenarioSourceFixture(name);
   const directory = new URL('../../../../examples/routing/', import.meta.url);
   const source = readFileSync(new URL(`${name}.lb`, directory), 'utf8');
   const document = readFileSync(new URL(`${name}.json`, directory), 'utf8');
@@ -111,7 +111,6 @@ test('P2C library preset matches its downloadable source and native JSON', () =>
   const initial = scenario.states['0'];
 
   assert.equal(preset.source, source);
-  assert.equal(preset.category, 'routing');
   assert.deepEqual(scenario, parseScenario(document));
   assert.equal(initial.resources.loadBalancer.algorithm, 'powerOfTwoChoices');
   assert.equal(scenario.fixed.weights?.policy, 'manual');

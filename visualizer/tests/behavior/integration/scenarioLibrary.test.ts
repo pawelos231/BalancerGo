@@ -3,85 +3,72 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { checkLanguageSource } from '../../../src/scenario-language/diagnostics.ts';
-import { filterLibraryEntries, libraryCategories, sourceExampleBadge, sourceExampleNotice } from '../../../src/scenarios/library.ts';
+import { filterLibraryEntries, libraryCategories } from '../../../src/scenarios/library.ts';
 import { scenarioPresets } from '../../../src/scenarios/presets.ts';
 import { sourceExamples } from '../../../src/scenarios/sourceExamples.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
 
-// Library drafts and downloadable files must describe the very same experiment.
+// Reference examples remain tested even though the UI now recommends only ten presets.
 test('runtime example sources compile to their canonical native JSON files', () => {
   const runtimeExamples = sourceExamples.filter(example =>
     example.runtimeBinding && !example.id.startsWith('uniform-'));
   const directory = new URL('../../../../examples/language/distributions/', import.meta.url);
 
   for (const example of runtimeExamples) {
-    const source = readFileSync(new URL(`${example.id}.lb`, directory), 'utf8');
-    const native = JSON.parse(readFileSync(new URL(`${example.id}.json`, directory), 'utf8'));
+    const source = readFileSync(new URL(example.id + '.lb', directory), 'utf8');
+    const native = JSON.parse(readFileSync(new URL(example.id + '.json', directory), 'utf8'));
 
-    assert.equal(example.source, source, `${example.id}: library source differs`);
+    assert.equal(example.source, source, example.id);
     assert.deepEqual(JSON.parse(serializeScenario(compileScenario(source))), native, example.id);
   }
 });
 
-// Every source offered by default must pass the same checker used in the editor.
-test('ordinary library entries all compile and pass semantic checks', () => {
+test('library contains exactly ten runnable presets without definitions or diagnostics', () => {
   const entries = filterLibraryEntries('all', '');
-  const validExamples = sourceExamples.filter(example => !example.expectedDiagnostic);
-  const definitions = validExamples.filter(example => !example.runtimeBinding);
-  assert.equal(entries.length, scenarioPresets.length + validExamples.length);
+  assert.equal(entries.length, 10);
+  assert.deepEqual(entries.map(entry => entry.id), scenarioPresets.map(preset => preset.id));
 
   for (const entry of entries) {
     assert.equal(checkLanguageSource(entry.source), null, entry.id);
     assert.doesNotThrow(() => compileScenario(entry.source), entry.id);
+    assert.equal(sourceExamples.some(example => example.id === entry.id), false, entry.id);
   }
 
-  const category = libraryCategories.find(item => item.id === 'all')!;
-  assert.equal(category.count, entries.length);
-  assert.deepEqual(
-    filterLibraryEntries('distributions', '').map(item => item.id),
-    definitions.map(item => item.id),
-  );
+  assert.equal(filterLibraryEntries('distributions', '').length, 0);
+  assert.equal(filterLibraryEntries('diagnostics', '').length, 0);
 });
 
-// Negative tests stay available, but neither default browsing nor search exposes them.
-test('rejected sources require the explicit diagnostics filter', () => {
-  const examples = sourceExamples.filter(example => example.expectedDiagnostic);
-  const diagnostics = filterLibraryEntries('diagnostics', '');
-  assert.deepEqual(diagnostics.map(item => item.id), examples.map(item => item.id));
+test('library category counts and search describe only the curated presets', () => {
+  assert.equal(libraryCategories[0].id, 'all');
+  assert.equal(libraryCategories[0].count, 10);
+
+  for (const category of libraryCategories) {
+    const entries = filterLibraryEntries(category.id, '');
+    assert.equal(category.count, entries.length, category.id);
+    assert.ok(category.count > 0, category.id);
+    if (category.id !== 'all') {
+      assert.ok(entries.every(entry => entry.category === category.id), category.id);
+    }
+  }
+
+  assert.deepEqual(
+    filterLibraryEntries('all', '  SIMULATOR-THROUGHPUT  ').map(entry => entry.id),
+    ['simulator-throughput'],
+  );
+  assert.equal(filterLibraryEntries('host-cpu', 'simulator-throughput').length, 0);
+  assert.equal(filterLibraryEntries('all', 'normal-profile-definitions').length, 0);
   assert.equal(filterLibraryEntries('all', 'invalid-parameters').length, 0);
-  assert.deepEqual(
-    filterLibraryEntries('diagnostics', 'normal-invalid-parameters').map(item => item.id),
-    ['normal-invalid-parameters', 'lognormal-invalid-parameters'],
-  );
-
-  for (const example of examples) {
-    assert.ok(checkLanguageSource(example.source)?.message.endsWith(example.expectedDiagnostic!), example.id);
-  }
 });
 
-test('loaded notices distinguish valid definitions from expected diagnostics', () => {
-  const valid = sourceExamples.find(example => example.id === 'normal-profile-definitions')!;
-  const invalid = sourceExamples.find(example => example.id === 'normal-invalid-parameters')!;
-
-  assert.match(sourceExampleNotice(valid), /Compile and apply/);
-  assert.doesNotMatch(sourceExampleNotice(valid), /not runnable|Expected diagnostic/);
-  assert.ok(sourceExampleNotice(invalid).includes(invalid.expectedDiagnostic!));
-  assert.equal(sourceExampleBadge(valid), 'Unbound definitions');
-  assert.equal(sourceExampleBadge(invalid), 'Expected diagnostic');
-});
-
-test('CPU runtime examples use the CPU category, badge and loaded notice', () => {
-  const runtime = sourceExamples.filter(example => example.runtimeBinding === 'cpu');
-  assert.deepEqual(runtime.map(example => example.id), [
-    'random-cpu-cost', 'uniform-cpu-declaration', 'uniform-timeline-declaration',
-  ]);
-  const cpuEntries = filterLibraryEntries('host-cpu', '').map(entry => entry.id);
-  const definitions = filterLibraryEntries('distributions', '').map(entry => entry.id);
-  for (const example of runtime) {
-    assert.ok(cpuEntries.includes(example.id));
-    assert.equal(definitions.includes(example.id), false);
-    assert.equal(sourceExampleBadge(example), 'CPU runtime example');
-    assert.match(sourceExampleNotice(example), /Compile and apply to sample packet-processing CPU costs/);
-    assert.doesNotMatch(sourceExampleNotice(example), /runtime settings scalar/);
+// Keep distribution compiler coverage separate from whether an example has a UI card.
+test('reference definitions and negative examples retain their semantic checks', () => {
+  for (const example of sourceExamples) {
+    const diagnostic = checkLanguageSource(example.source);
+    if (example.expectedDiagnostic) {
+      assert.ok(diagnostic?.message.endsWith(example.expectedDiagnostic), example.id);
+    } else {
+      assert.equal(diagnostic, null, example.id);
+      assert.doesNotThrow(() => compileScenario(example.source), example.id);
+    }
   }
 });

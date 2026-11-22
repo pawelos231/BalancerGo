@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixtures } from '../../scenarioSources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { scenarioFixture } from '../../scenarioFixture.ts';
 
@@ -57,8 +57,8 @@ test('MSS validates the byte threshold and congestion-window arithmetic together
 });
 
 test('scenario sources explicitly pin the reference MSS for each experiment', () => {
-  for (const preset of scenarioPresets) {
-    const usesEthernetMSS = preset.category === 'host-cpu' || preset.category === 'timeline'
+  for (const preset of scenarioSourceFixtures) {
+    const usesEthernetMSS = preset.id.includes('cpu') || preset.id.startsWith('timeline-')
       || preset.id === 'manual-weights' || preset.id.startsWith('capacity-')
       || preset.id === 'weighted-round-robin-manual' || preset.id === 'weighted-round-robin-capacity'
       || preset.id === 'least-connections-reuse' || preset.id === 'weighted-least-connections-manual'

@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixtures } from '../../scenarioSources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { scenarioFixture } from '../../scenarioFixture.ts';
 
@@ -57,7 +57,7 @@ test('threshold queue JSON preserves explicit zeroes and validates both directio
 });
 
 test('the ECN source isolates its data bottleneck and other sources retain ECN and AQM off', () => {
-  for (const preset of scenarioPresets) {
+  for (const preset of scenarioSourceFixtures) {
     const scenario = compileScenario(preset.source);
     assert.notEqual(scenario.fixed.network.defaults.queuePolicy, 'threshold', preset.id);
     assert.notEqual(scenario.states['0'].resources.loadBalancer.ingress.queuePolicy, 'threshold', preset.id);

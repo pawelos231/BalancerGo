@@ -8,7 +8,7 @@ import { resultListEntry } from '../../../src/results/presentation.ts';
 import { parseRunResultJSON } from '../../../src/results/validation.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
 import { projectPlannedTopology } from '../../../src/scenarios/plannedTopology.ts';
-import { scenarioPresets } from '../../../src/scenarios/presets.ts';
+import { scenarioSourceFixture } from '../../scenarioSources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { hydrateSnapshot } from '../../../src/telemetry/hydrate.ts';
 import { parseSnapshot } from '../../../src/telemetry/parse.ts';
@@ -98,17 +98,16 @@ test('flow hashing telemetry and Results round trip without losing the algorithm
   assert.throws(() => parseRunResultJSON(JSON.stringify(invalid)), /simulation.algorithm/);
 });
 
-// The downloadable input and library source describe the same five-tuple experiment.
+// The downloadable input and fixture source describe the same five-tuple experiment.
 test('flow hashing preset mirrors its native JSON and excludes a zero-weight backend', () => {
   const name = 'flow-hashing-pool';
-  const preset = scenarioPresets.find(entry => entry.id === name)!;
+  const preset = scenarioSourceFixture(name);
   const directory = new URL('../../../../examples/routing/', import.meta.url);
   const source = readFileSync(new URL(`${name}.lb`, directory), 'utf8');
   const scenario = compileScenario(source);
   const initial = scenario.states['0'];
 
   assert.equal(preset.source, source);
-  assert.equal(preset.category, 'routing');
   assert.deepEqual(scenario, parseScenario(readFileSync(new URL(`${name}.json`, directory), 'utf8')));
   assert.equal(initial.resources.loadBalancer.algorithm, 'flowHashing');
   assert.deepEqual(initial.resources.backends.map(backend => backend.weight), [1, 0.25, 1, 0]);

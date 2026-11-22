@@ -168,8 +168,10 @@ once for each new data segment; ACKs, retransmissions and UI refreshes do not
 draw another value. The profile names remain in Results and exports. Network,
 CPU and traffic use separate seeded streams.
 
-Library examples: **Sampled client arrivals**, **Sampled transfer sizes** and
-**Source active and idle periods**.
+Complete sources:
+[sampled client arrivals](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-arrivals.lb),
+[sampled transfer sizes](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-transfer-sizes.lb) and
+[source active and idle periods](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-source-pauses.lb).
 
 ## Source activity
 
@@ -223,4 +225,6 @@ disconnect-after uniform {
 }
 ```
 
-Library examples: **Keep TCP open after transfer** and **Client disappears without FIN**.
+Complete sources:
+[keep TCP open after transfer](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/connection-idle-hold.lb) and
+[client disappears without FIN](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-client-disconnect.lb).

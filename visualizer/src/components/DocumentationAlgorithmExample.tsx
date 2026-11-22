@@ -5,25 +5,30 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useEffect, useMemo } from 'react';
 import {
-  algorithmExample, algorithmExampleGraph, algorithmExampleMeasurement, algorithmLinkRows,
+  algorithmExample, algorithmExampleGraph, algorithmLinkRows,
 } from '../docs/algorithmExamples';
-import type { AlgorithmExamplePage } from '../docs/algorithmExamples';
+import type { AlgorithmExamplePage, AlgorithmExampleVariant } from '../docs/algorithmExamples';
 import TopologyCanvas from '../topology/TopologyCanvas';
-import { formatBandwidth, formatBytes } from '../topology/format';
+import { formatBandwidth, formatBytes, formatNumber } from '../topology/format';
+import { formatEffectiveWeight } from '../topology/capacityFormat';
 import DocumentationExample from './DocumentationExample';
 
 const ignoreSelection = () => {};
 
 interface DocumentationAlgorithmExampleProps {
   page: AlgorithmExamplePage;
+  variant?: AlgorithmExampleVariant;
   onReady: () => void;
 }
 
 // Display one saved experiment, with no Start button or dependency on a running backend.
-export default function DocumentationAlgorithmExample({ page, onReady }: DocumentationAlgorithmExampleProps) {
-  const example = useMemo(() => algorithmExample(page), [page]);
+export default function DocumentationAlgorithmExample({
+  page, variant = 'basic', onReady,
+}: DocumentationAlgorithmExampleProps) {
+  const example = useMemo(() => algorithmExample(page, variant), [page, variant]);
   const graph = useMemo(() => algorithmExampleGraph(example), [example]);
   const rows = useMemo(() => algorithmLinkRows(example), [example]);
+  const measurement = example.measurement;
 
   useEffect(() => onReady(), [onReady]);
 
@@ -31,20 +36,59 @@ export default function DocumentationAlgorithmExample({ page, onReady }: Documen
     <Stack spacing={2} sx={{ my: 2 }}>
       <Typography variant="body2">
         Simulator-verified run: {example.clientCount} clients send {formatBytes(example.payloadBytesPerClient)} each.
-        {' '}Duration: {algorithmExampleMeasurement.windowSeconds} virtual second · Seed: {example.seed}.
+        {' '}Duration: {measurement.windowSeconds} virtual second · Seed: {example.seed}.
       </Typography>
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
         <TopologyCanvas
           graph={graph} mode="planned" staticView
-          selection={null} onSelect={ignoreSelection} viewKey={`documentation:${page}`}
+          staticHeight={variant === 'capacity' ? 1100 : undefined}
+          selection={null} onSelect={ignoreSelection} viewKey={`documentation:${page}:${variant}`}
         />
       </Box>
       <Typography variant="caption" color="text.secondary">
-        Each endpoint link allows {formatBandwidth(algorithmExampleMeasurement.network.endpointBandwidthBitsPerSecond)}.
-        {' '}The LB shares {formatBandwidth(algorithmExampleMeasurement.network.sharedBandwidthBitsPerSecond)} on ingress
+        Each endpoint link allows {formatBandwidth(measurement.network.endpointBandwidthBitsPerSecond)}.
+        {' '}The LB shares {formatBandwidth(measurement.network.sharedBandwidthBitsPerSecond)} on ingress
         {' '}and the same budget on egress. Cards show assigned clients and received payload; arrows show limits.
         {' '}The client bundle represents {example.clientCount} independent links in each direction.
       </Typography>
+      {example.weightPolicy === 'capacity' && (
+        <Stack spacing={1}>
+          <Typography variant="body2">
+            No backend declares a weight. Fast links leave CPU as the capacity limit;
+            the policy divides each capacity estimate by the largest one.
+            These estimates are not measured throughput.
+          </Typography>
+          <TableContainer>
+            <Table size="small" aria-label="CPU resources and automatically applied weights">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Backend</TableCell>
+                  <TableCell>CPU</TableCell>
+                  <TableCell align="right">Estimated capacity</TableCell>
+                  <TableCell align="right">Applied weight</TableCell>
+                  <TableCell align="right">Connections</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {example.backends.map(backend => (
+                  <TableRow key={backend.id}>
+                    <TableCell component="th" scope="row">{backend.name}</TableCell>
+                    <TableCell>
+                      {backend.cpuCores} {backend.cpuCores === 1 ? 'core' : 'cores'}
+                      {' · '}{formatNumber(Number(backend.cpuPacketTimeNanoseconds) / 1000)} µs / packet
+                    </TableCell>
+                    <TableCell align="right">
+                      {formatNumber(Number(backend.estimatedSegmentsPerSecond), 0)} segments/s
+                    </TableCell>
+                    <TableCell align="right">{formatEffectiveWeight(Number(backend.effectiveWeight))}</TableCell>
+                    <TableCell align="right">{backend.assignedClients}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Stack>
+      )}
       <TableContainer>
         <Table size="small" aria-label="Verified traffic on each link">
           <TableHead>
@@ -70,7 +114,7 @@ export default function DocumentationAlgorithmExample({ page, onReady }: Documen
         </Table>
       </TableContainer>
       <Typography variant="body2" color="text.secondary">
-        Totals over {algorithmExampleMeasurement.windowSeconds} virtual second.
+        Totals over {measurement.windowSeconds} virtual second.
         {' '}“All bytes” includes payload, TCP/IP headers and connection control.
         {' '}The shared LB ingress carried {formatBytes(example.wireBytes.sharedIngressTotal)};
         {' '}egress forwarded {formatBytes(example.wireBytes.sharedEgressTotal)}. All transfers completed without packet loss or retransmissions.

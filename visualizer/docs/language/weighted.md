@@ -58,7 +58,7 @@ analytical; it does not sample outcomes or predict simulation behavior.
 
 ## Density preview
 
-Choose a definition from the library’s **Weighted discrete profile definitions** example: **two-time-values**, **zero-weight-time**.
+Choose a definition from this page’s **Weighted discrete profile definitions** example: **two-time-values**, **zero-weight-time**.
 
 The bars show probability mass after exact weight normalization. Repeated values combine into one bar; zero weights contribute no probability. Exact labels remain fractions.
 
@@ -74,7 +74,7 @@ Exact profile validation and sampler preparation are separate checks. Standalone
 
 ## Examples
 
-The scenario library uses these canonical sources. Each source has a complete scalar topology and loads as an editable draft without starting a run.
+These complete source files are documentation examples. Import one into the Language editor to inspect or edit it; invalid examples deliberately produce diagnostics.
 
 | Source | Purpose |
 | --- | --- |
