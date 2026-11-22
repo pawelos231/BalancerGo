@@ -54,6 +54,7 @@ against the current language compiler.
 | Consistent Hashing | [consistent-hashing.md](language/consistent-hashing.md) | [Open](/docs/language/consistent-hashing) |
 | Maglev | [maglev.md](language/maglev.md) | [Open](/docs/language/maglev) |
 | Shortest Expected Delay | [shortest-expected-delay.md](language/shortest-expected-delay.md) | [Open](/docs/language/shortest-expected-delay) |
+| Never Queue | [never-queue.md](language/never-queue.md) | [Open](/docs/language/never-queue) |
 | Clients and traffic | [clients.md](language/clients.md) | [Open](/docs/language/clients) |
 | Defaults, profiles and overrides | [defaults.md](language/defaults.md) | [Open](/docs/language/defaults) |
 | TCP settings | [tcp.md](language/tcp.md) | [Open](/docs/language/tcp) |

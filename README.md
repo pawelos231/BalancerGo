@@ -296,7 +296,7 @@ parameters (see `go run . -help` for all options):
 | `-lb-ingress-packet-travel-time`        | `0s`                 | Additional virtual travel time after transmission on the shared input link.                          |
 | `-lb-ingress-queue`, `-lb-ingress-loss` | `1024`, `0`          | Waiting slots in each input FIFO (clients and backends), and the shared receiver's loss probability. |
 | `-link-queue`, `-loss`                  | `1024`, `0`          | Waiting slots and independent loss on each access or outgoing LB link.                               |
-| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices`, `sourceHashing`, `flowHashing`, `consistentHashing`, `maglev`, `shortestExpectedDelay` or seeded `random`. |
+| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices`, `sourceHashing`, `flowHashing`, `consistentHashing`, `maglev`, `shortestExpectedDelay`, `neverQueue` or seeded `random`. |
 | `-snapshot-interval`, `-speed`          | `100ms`, `1`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
 
@@ -347,6 +347,11 @@ Shortest Expected Delay compares `(LB mapping count + 1) / effective weight`.
 Use `algo sed` in source or `"shortestExpectedDelay"` in JSON/CLI. The score includes
 the incoming connection and is a relative-load heuristic, not a measured time.
 See the [guide and verified example](visualizer/docs/language/shortest-expected-delay.md).
+
+Never Queue chooses a backend with no LB mappings first, falling back to SED
+when every eligible backend is busy. Use `algo nq` in source or `"neverQueue"`
+in JSON/CLI. This mapping rule does not guarantee empty CPU or network queues.
+See the [guide and verified example](visualizer/docs/language/never-queue.md).
 
 For example, to prefill a shorter experiment in the frontend (then click Start):
 

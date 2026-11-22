@@ -64,6 +64,8 @@ balances the current mapping counts relative to these weights. [Round Robin](/do
 [Random](/docs/language/random-routing) treat positive weights alike.
 For a score that also includes the incoming connection, use
 [Shortest Expected Delay](/docs/language/shortest-expected-delay).
+[Never Queue](/docs/language/never-queue) uses that weighted score only when no
+eligible backend has zero mappings.
 The [algorithm guide](/docs/language/algorithms) explains each selection rule.
 
 ## Inspect declared and effective weights

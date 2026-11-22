@@ -67,6 +67,8 @@ algorithms ignore positive magnitudes. [Weighted Least Connections](/docs/langua
 uses them to compare mapping counts relative to estimated capacity.
 [Shortest Expected Delay](/docs/language/shortest-expected-delay) adds the next
 connection before comparing that count against the weight.
+[Never Queue](/docs/language/never-queue) uses the weighted SED choice only after
+every eligible backend has a mapping.
 Effective zero still blocks new mappings;
 existing connections remain pinned. A proportional mapping count does not
 guarantee proportional bytes or achieved throughput. See the

@@ -106,11 +106,11 @@ function validateState(
     && loadBalancer.algorithm !== 'powerOfTwoChoices' && loadBalancer.algorithm !== 'sourceHashing'
     && loadBalancer.algorithm !== 'flowHashing' && loadBalancer.algorithm !== 'consistentHashing'
     && loadBalancer.algorithm !== 'maglev' && loadBalancer.algorithm !== 'shortestExpectedDelay'
-    && loadBalancer.algorithm !== 'random') {
+    && loadBalancer.algorithm !== 'neverQueue' && loadBalancer.algorithm !== 'random') {
     throw new Error(
       `${lbPath}.algorithm: must be roundRobin, weightedRoundRobin, leastConnections, ` +
       'weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing, consistentHashing, ' +
-      'maglev, shortestExpectedDelay or random',
+      'maglev, shortestExpectedDelay, neverQueue or random',
     );
   }
   const virtualNodes = BigInt(loadBalancer.hashVirtualNodes ?? 128);

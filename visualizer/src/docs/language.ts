@@ -112,6 +112,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/shortest-expected-delay.md?raw').then(module => module.default),
   },
   {
+    id: 'never-queue', title: 'Never Queue', path: '/docs/language/never-queue',
+    loadMarkdown: () => import('../../docs/language/never-queue.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -224,6 +228,7 @@ export const languageNavigation = [
       navigationPage('consistent-hashing'),
       navigationPage('maglev'),
       navigationPage('shortest-expected-delay'),
+      navigationPage('never-queue'),
     ],
     sections: [],
   },

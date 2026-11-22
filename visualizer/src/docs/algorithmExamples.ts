@@ -10,6 +10,7 @@ import flowHashingSource from '../../docs/examples/algorithms/flow-hashing.lb?ra
 import consistentHashingSource from '../../docs/examples/algorithms/consistent-hashing.lb?raw';
 import maglevSource from '../../docs/examples/algorithms/maglev.lb?raw';
 import shortestExpectedDelaySource from '../../docs/examples/algorithms/shortest-expected-delay.lb?raw';
+import neverQueueSource from '../../docs/examples/algorithms/never-queue.lb?raw';
 import type { DiagramGraph, TopologyLinkConfig } from '../topology/types';
 
 const sources = {
@@ -24,6 +25,7 @@ const sources = {
   'consistent-hashing': consistentHashingSource,
   maglev: maglevSource,
   'shortest-expected-delay': shortestExpectedDelaySource,
+  'never-queue': neverQueueSource,
 };
 
 export type AlgorithmExamplePage = keyof typeof sources;
@@ -40,6 +42,7 @@ const algorithmTitles: Record<AlgorithmExamplePage, string> = {
   'consistent-hashing': 'Consistent Hashing',
   maglev: 'Maglev',
   'shortest-expected-delay': 'Shortest Expected Delay',
+  'never-queue': 'Never Queue',
 };
 
 interface ExampleBackend {
@@ -131,6 +134,9 @@ export function algorithmLinkRows(example: VerifiedExample): AlgorithmLinkRow[] 
       reason = `This backend owns the table entries selected by ${backend.assignedClients} of these ${example.clientCount} flow keys.`;
     } else if (example.name === 'shortest-expected-delay') {
       reason = 'The next-mapping score, (count + 1) / weight, assigned '
+        + `${backend.assignedClients} of these ${example.clientCount} connections here.`;
+    } else if (example.name === 'never-queue') {
+      reason = 'Idle backends get a first connection; then the weighted SED score gives '
         + `${backend.assignedClients} of these ${example.clientCount} connections here.`;
     }
     rows.push({

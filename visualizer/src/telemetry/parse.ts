@@ -26,7 +26,7 @@ export function parseSnapshot(value: unknown): SimulationSnapshot {
     || simulation.algorithm === 'powerOfTwoChoices' || simulation.algorithm === 'sourceHashing'
     || simulation.algorithm === 'flowHashing' || simulation.algorithm === 'consistentHashing'
     || simulation.algorithm === 'maglev' || simulation.algorithm === 'shortestExpectedDelay'
-    || simulation.algorithm === 'random';
+    || simulation.algorithm === 'neverQueue' || simulation.algorithm === 'random';
   const validRevision = typeof topology.revision === 'string' && /^(0|[1-9]\d*)$/.test(topology.revision);
   const validTime = typeof simulation.virtualTimeSeconds === 'number'
     && Number.isFinite(simulation.virtualTimeSeconds) && simulation.virtualTimeSeconds >= 0;

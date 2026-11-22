@@ -141,6 +141,8 @@ func (s *World) newRoutingAlgorithm(config scenario.NormalizedLoadBalancerConfig
 		return &algorithms.Maglev{TableSize: config.MaglevTableSize}
 	case "shortestExpectedDelay":
 		return &algorithms.ShortestExpectedDelay{}
+	case "neverQueue":
+		return &algorithms.NeverQueue{}
 	default:
 		panic("simulation: unvalidated routing algorithm: " + config.Algorithm)
 	}

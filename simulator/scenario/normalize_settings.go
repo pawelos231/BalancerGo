@@ -52,12 +52,13 @@ func validateLoadBalancer(config LoadBalancerStateConfig, path string) error {
 		config.Algorithm == "leastConnections" || config.Algorithm == "weightedLeastConnections" ||
 		config.Algorithm == "powerOfTwoChoices" || config.Algorithm == "sourceHashing" ||
 		config.Algorithm == "flowHashing" || config.Algorithm == "consistentHashing" ||
-		config.Algorithm == "maglev" || config.Algorithm == "shortestExpectedDelay"
+		config.Algorithm == "maglev" || config.Algorithm == "shortestExpectedDelay" ||
+		config.Algorithm == "neverQueue"
 	if !supportedAlgorithm {
 		return fmt.Errorf(
 			"%s.algorithm: must be roundRobin, random, weightedRoundRobin, "+
 				"leastConnections, weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing, "+
-				"consistentHashing, maglev or shortestExpectedDelay", path,
+				"consistentHashing, maglev, shortestExpectedDelay or neverQueue", path,
 		)
 	}
 

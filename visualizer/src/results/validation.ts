@@ -409,7 +409,7 @@ function snapshot(value: unknown, path: string, runId: unknown): ObjectValue {
   oneOf(simulation.algorithm, `${path}.simulation.algorithm`, [
     'roundRobin', 'weightedRoundRobin', 'leastConnections',
     'weightedLeastConnections', 'powerOfTwoChoices', 'sourceHashing', 'flowHashing',
-    'consistentHashing', 'maglev', 'shortestExpectedDelay', 'random',
+    'consistentHashing', 'maglev', 'shortestExpectedDelay', 'neverQueue', 'random',
   ]);
   publication(simulation.publicationSequence, `${path}.simulation.publicationSequence`);
   nonnegative(simulation.virtualTimeSeconds, `${path}.simulation.virtualTimeSeconds`);

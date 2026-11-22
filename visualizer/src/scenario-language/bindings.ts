@@ -177,7 +177,7 @@ export const balancerFields: FieldRules = {
       rr: 'roundRobin', wrr: 'weightedRoundRobin', lc: 'leastConnections',
       wlc: 'weightedLeastConnections', p2c: 'powerOfTwoChoices',
       sh: 'sourceHashing', fh: 'flowHashing', ch: 'consistentHashing',
-      maglev: 'maglev', sed: 'shortestExpectedDelay', ran: 'random',
+      maglev: 'maglev', sed: 'shortestExpectedDelay', nq: 'neverQueue', ran: 'random',
     }),
   },
   'hash-virtual-nodes': {

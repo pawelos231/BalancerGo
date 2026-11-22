@@ -50,6 +50,7 @@ import flowHashingPoolSource from './presets/routing/flow-hashing-pool.lb?raw';
 import consistentHashingMembershipSource from './presets/routing/consistent-hashing-membership.lb?raw';
 import maglevMembershipSource from './presets/routing/maglev-membership.lb?raw';
 import shortestExpectedDelayPoolSource from './presets/routing/shortest-expected-delay-pool.lb?raw';
+import neverQueuePoolSource from './presets/routing/never-queue-pool.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -528,5 +529,14 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       '18 held-open connections compare (LB mappings + 1) / weight for weights 0.25, 0.75 and 0.5. ' +
       'This is a routing heuristic, not measured CPU or network delay. A zero-weight fourth backend is excluded.',
     source: shortestExpectedDelayPoolSource,
+  },
+  {
+    id: 'never-queue-pool',
+    category: 'routing',
+    title: 'Never queue: prefer an idle backend',
+    description:
+      '12 held-open connections first use eligible backends with no LB mappings, then use SED. ' +
+      'Weights are 0.25, 0.75 and 0.5; a fourth backend is excluded. This does not guarantee empty CPU or link queues.',
+    source: neverQueuePoolSource,
   },
 ];

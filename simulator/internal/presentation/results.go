@@ -155,6 +155,8 @@ func AlgorithmLabel(algorithm string) string {
 		return "Maglev"
 	case "shortestExpectedDelay":
 		return "ShortestExpectedDelay"
+	case "neverQueue":
+		return "NeverQueue"
 	default:
 		return "RoundRobin"
 	}

@@ -31,13 +31,14 @@ algo rr
 | `algo ch` | [Consistent Hashing](/docs/language/consistent-hashing) | Place flow keys on a ring to limit new assignments moving when the pool changes. |
 | `algo maglev` | [Maglev](/docs/language/maglev) | Hash a flow key into a prebuilt backend table. |
 | `algo sed` | [Shortest Expected Delay](/docs/language/shortest-expected-delay) | Compare mapping counts plus the next connection against each backend's weight. |
+| `algo nq` | [Never Queue](/docs/language/never-queue) | Prefer a backend with no LB mappings; otherwise use SED. |
 
 Each chapter compares the same twelve-client simulation using a topology diagram
 and measured link traffic.
 
-**Invalid algorithm:** only `rr`, `wrr`, `lc`, `wlc`, `p2c`, `sh`, `fh`, `ch`, `maglev`, `sed` and `ran` are supported.
+**Invalid algorithm:** only `rr`, `wrr`, `lc`, `wlc`, `p2c`, `sh`, `fh`, `ch`, `maglev`, `sed`, `nq` and `ran` are supported.
 
-```lb-invalid context=balancer error="Expected one of: rr, wrr, lc, wlc, p2c, sh, fh, ch, maglev, sed, ran."
+```lb-invalid context=balancer error="Expected one of: rr, wrr, lc, wlc, p2c, sh, fh, ch, maglev, sed, nq, ran."
 algo least-connections
 ```
 
@@ -60,4 +61,5 @@ The algorithm chooses a backend; the policy supplies its effective weight.
 [capacity weights](/docs/language/capacity-weights) estimate them from CPU and
 links. All algorithms exclude effective zero. Weighted Round Robin, Weighted
 Least Connections and Shortest Expected Delay also use the relative sizes of
-positive weights.
+positive weights. Never Queue uses those sizes only when every eligible backend
+already has a mapping and it falls back to SED.

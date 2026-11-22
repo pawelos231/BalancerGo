@@ -219,7 +219,7 @@ function LanguageGuide({ document }: { document: LanguageDocument }) {
       || document.id === 'weighted-least-connections' || document.id === 'power-of-two-choices'
       || document.id === 'source-hashing' || document.id === 'flow-hashing'
       || document.id === 'consistent-hashing' || document.id === 'maglev'
-      || document.id === 'shortest-expected-delay';
+      || document.id === 'shortest-expected-delay' || document.id === 'never-queue';
     if (algorithmExample) {
       return {
         'verified-example': (
