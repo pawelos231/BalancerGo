@@ -15,7 +15,7 @@ function readExample(id: string): Scenario {
   if (['manual-weights', 'timeline-manual-weights'].includes(id) || id.startsWith('weighted-round-robin-')) {
     folder = 'weights';
   }
-  if (id === 'least-connections-reuse') folder = 'routing';
+  if (id === 'least-connections-reuse' || id === 'weighted-least-connections-manual') folder = 'routing';
   const path = new URL(`../../../../examples/${folder}/${id}.json`, import.meta.url);
   return parseScenario(readFileSync(path, 'utf8'));
 }

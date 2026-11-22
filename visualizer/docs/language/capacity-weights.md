@@ -63,7 +63,9 @@ produce a different packet mix.
 
 Select `algo wrr` to distribute new TCP mappings according to these effective
 weights with smooth weighted round robin. Ordinary round-robin and random
-algorithms ignore positive magnitudes. Effective zero still blocks new mappings;
+algorithms ignore positive magnitudes. [Weighted Least Connections](/docs/language/weighted-least-connections)
+uses them to compare mapping counts relative to estimated capacity.
+Effective zero still blocks new mappings;
 existing connections remain pinned. A proportional mapping count does not
 guarantee proportional bytes or achieved throughput. See the
 [Weighted Round Robin selection rule](/docs/language/weighted-round-robin).

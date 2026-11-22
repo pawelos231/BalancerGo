@@ -59,7 +59,8 @@ may change in [timeline blocks](/docs/language/timeline) or be assigned to added
 
 Select an algorithm that uses positive weight magnitudes, such as
 [Weighted Round Robin](/docs/language/weighted-round-robin), to distribute new
-connections proportionally. [Round Robin](/docs/language/round-robin) and
+connections proportionally. [Weighted Least Connections](/docs/language/weighted-least-connections)
+balances the current mapping counts relative to these weights. [Round Robin](/docs/language/round-robin) and
 [Random](/docs/language/random-routing) treat positive weights alike.
 The [algorithm guide](/docs/language/algorithms) explains each selection rule.
 

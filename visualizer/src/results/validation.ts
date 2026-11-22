@@ -407,7 +407,7 @@ function snapshot(value: unknown, path: string, runId: unknown): ObjectValue {
   if (simulation.runId !== runId) invalid(`${path}.simulation.runId`);
   oneOf(simulation.status, `${path}.simulation.status`, ['running', 'finished', 'failed']);
   oneOf(simulation.algorithm, `${path}.simulation.algorithm`, [
-    'roundRobin', 'weightedRoundRobin', 'leastConnections', 'random',
+    'roundRobin', 'weightedRoundRobin', 'leastConnections', 'weightedLeastConnections', 'random',
   ]);
   publication(simulation.publicationSequence, `${path}.simulation.publicationSequence`);
   nonnegative(simulation.virtualTimeSeconds, `${path}.simulation.virtualTimeSeconds`);

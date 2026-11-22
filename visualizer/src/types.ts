@@ -100,7 +100,8 @@ export interface LoadBalancerState {
   topology?: TopologyGraph;
 }
 
-export type AlgorithmName = 'roundRobin' | 'weightedRoundRobin' | 'leastConnections' | 'random';
+export type AlgorithmName = 'roundRobin' | 'weightedRoundRobin' | 'leastConnections'
+  | 'weightedLeastConnections' | 'random';
 
 export type SimulationCommand = {
   Type: CommandType.StopSimulation;

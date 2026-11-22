@@ -33,6 +33,7 @@ const specifications = [
   { name: 'weighted-round-robin', algorithm: 'weightedRoundRobin', counts: [3, 9] },
   { name: 'random-routing', algorithm: 'random', counts: [4, 8] },
   { name: 'least-connections', algorithm: 'leastConnections', counts: [6, 6] },
+  { name: 'weighted-least-connections', algorithm: 'weightedLeastConnections', counts: [3, 9] },
 ];
 const sum = values => values.reduce((total, value) => total + value, 0);
 

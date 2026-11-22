@@ -1,0 +1,39 @@
+language 1
+# Documentation fixture: twelve equal TCP transfers through two equal links.
+run 1s {
+    seed 42
+    speed 0
+}
+weights manual
+defaults {
+    link 10MB
+    travel 1ms
+    queue 1024
+    loss 0%
+}
+tcp {
+    congestion reno
+    mss 1000B
+    delayed-ack {
+        enabled false
+    }
+}
+balancer lb {
+    algo wlc
+    ingress 100MB
+    egress 100MB
+}
+backend api-0 {
+    name "A"
+    weight 0.25
+}
+backend api-1 {
+    name "B"
+    weight 0.75
+}
+clients example {
+    count 12
+    every 10ms
+    payload 10000B
+    segment-gap 0ns
+}

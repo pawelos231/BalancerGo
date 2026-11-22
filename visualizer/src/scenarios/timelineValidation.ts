@@ -102,8 +102,12 @@ function validateState(
   const loadBalancer = state.resources.loadBalancer;
 
   if (loadBalancer.algorithm !== 'roundRobin' && loadBalancer.algorithm !== 'weightedRoundRobin'
-    && loadBalancer.algorithm !== 'leastConnections' && loadBalancer.algorithm !== 'random') {
-    throw new Error(`${lbPath}.algorithm: must be roundRobin, weightedRoundRobin, leastConnections or random`);
+    && loadBalancer.algorithm !== 'leastConnections' && loadBalancer.algorithm !== 'weightedLeastConnections'
+    && loadBalancer.algorithm !== 'random') {
+    throw new Error(
+      `${lbPath}.algorithm: must be roundRobin, weightedRoundRobin, leastConnections, ` +
+      'weightedLeastConnections or random',
+    );
   }
   if (BigInt(loadBalancer.forwardingBitsPerSecond) <= 0n) {
     throw new Error(`${lbPath}.forwardingBitsPerSecond: must be positive`);

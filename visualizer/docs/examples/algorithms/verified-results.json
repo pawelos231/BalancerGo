@@ -210,6 +210,54 @@
         "packetLoss": 0,
         "queueDrops": 0
       }
+    },
+    {
+      "name": "weighted-least-connections",
+      "sourceFile": "weighted-least-connections.lb",
+      "algorithm": "weightedLeastConnections",
+      "seed": 42,
+      "windowSeconds": 1,
+      "clientCount": 12,
+      "payloadBytesPerClient": 10000,
+      "scenarioSha256": "5b596093adf61fa99208ae2ddf44ff62c1e0871a426a5afb88533f37b4277bd6",
+      "backends": [
+        {
+          "id": "api-0",
+          "name": "A",
+          "weight": 0.25,
+          "assignedClients": 3,
+          "uniqueReceivedPayloadBytes": 30000,
+          "ackConfirmedPayloadBytes": 30000,
+          "lbToBackendWireBytes": 31680,
+          "backendToLbWireBytes": 1440
+        },
+        {
+          "id": "api-1",
+          "name": "B",
+          "weight": 0.75,
+          "assignedClients": 9,
+          "uniqueReceivedPayloadBytes": 90000,
+          "ackConfirmedPayloadBytes": 90000,
+          "lbToBackendWireBytes": 95040,
+          "backendToLbWireBytes": 4320
+        }
+      ],
+      "wireBytes": {
+        "clientsToLb": 126720,
+        "lbToClients": 5760,
+        "lbToBackends": 126720,
+        "backendsToLb": 5760,
+        "sharedIngressTotal": 132480,
+        "sharedEgressTotal": 132480
+      },
+      "delivery": {
+        "successfulClients": 12,
+        "uniqueReceivedPayloadBytes": 120000,
+        "ackConfirmedPayloadBytes": 120000,
+        "retransmissions": 0,
+        "packetLoss": 0,
+        "queueDrops": 0
+      }
     }
   ]
 }

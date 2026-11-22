@@ -84,6 +84,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/least-connections.md?raw').then(module => module.default),
   },
   {
+    id: 'weighted-least-connections', title: 'Weighted Least Connections', path: '/docs/language/weighted-least-connections',
+    loadMarkdown: () => import('../../docs/language/weighted-least-connections.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -189,6 +193,7 @@ export const languageNavigation = [
       navigationPage('weighted-round-robin'),
       navigationPage('random-routing'),
       navigationPage('least-connections'),
+      navigationPage('weighted-least-connections'),
     ],
     sections: [],
   },

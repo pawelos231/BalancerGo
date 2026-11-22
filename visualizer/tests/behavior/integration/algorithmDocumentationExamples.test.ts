@@ -13,6 +13,7 @@ const expected = [
   ['weighted-round-robin', 'weightedRoundRobin', [3, 9]],
   ['random-routing', 'random', [4, 8]],
   ['least-connections', 'leastConnections', [6, 6]],
+  ['weighted-least-connections', 'weightedLeastConnections', [3, 9]],
 ] as const;
 
 // Normal tests protect the frozen evidence; the explicit native verifier reruns Go twice per fixture.

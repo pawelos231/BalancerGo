@@ -296,7 +296,7 @@ parameters (see `go run . -help` for all options):
 | `-lb-ingress-packet-travel-time`        | `0s`                 | Additional virtual travel time after transmission on the shared input link.                          |
 | `-lb-ingress-queue`, `-lb-ingress-loss` | `1024`, `0`          | Waiting slots in each input FIFO (clients and backends), and the shared receiver's loss probability. |
 | `-link-queue`, `-loss`                  | `1024`, `0`          | Waiting slots and independent loss on each access or outgoing LB link.                               |
-| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections` or seeded `random`.                             |
+| `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections` or seeded `random`. |
 | `-snapshot-interval`, `-speed`          | `100ms`, `1`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
 
@@ -310,6 +310,10 @@ including handshakes and mappings awaiting idle cleanup. Use `algo lc` in source
 or `"leastConnections"` in JSON/CLI. Ties keep backend registration order;
 positive weights do not change the choice. See the
 [guide and verified topology example](visualizer/docs/language/least-connections.md).
+
+Weighted Least Connections compares `LB mapping count / effective weight`. Use
+`algo wlc` in source or `"weightedLeastConnections"` in JSON/CLI; ties keep backend
+registration order. See its [guide and verified example](visualizer/docs/language/weighted-least-connections.md).
 
 For example, to prefill a shorter experiment in the frontend (then click Start):
 

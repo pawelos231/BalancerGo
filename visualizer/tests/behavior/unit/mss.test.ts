@@ -61,7 +61,7 @@ test('scenario sources explicitly pin the reference MSS for each experiment', ()
     const usesEthernetMSS = preset.category === 'host-cpu' || preset.category === 'timeline'
       || preset.id === 'manual-weights' || preset.id.startsWith('capacity-')
       || preset.id === 'weighted-round-robin-manual' || preset.id === 'weighted-round-robin-capacity'
-      || preset.id === 'least-connections-reuse';
+      || preset.id === 'least-connections-reuse' || preset.id === 'weighted-least-connections-manual';
     const expected = usesEthernetMSS ? 1460 : 1024;
     assert.equal(compileScenario(preset.source).fixed.tcp.mssBytes, expected, preset.id);
   }

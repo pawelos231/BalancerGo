@@ -3,6 +3,7 @@ import roundRobinSource from '../../docs/examples/algorithms/round-robin.lb?raw'
 import weightedSource from '../../docs/examples/algorithms/weighted-round-robin.lb?raw';
 import randomSource from '../../docs/examples/algorithms/random-routing.lb?raw';
 import leastConnectionsSource from '../../docs/examples/algorithms/least-connections.lb?raw';
+import weightedLeastConnectionsSource from '../../docs/examples/algorithms/weighted-least-connections.lb?raw';
 import type { DiagramGraph, TopologyLinkConfig } from '../topology/types';
 
 const sources = {
@@ -10,6 +11,7 @@ const sources = {
   'weighted-round-robin': weightedSource,
   'random-routing': randomSource,
   'least-connections': leastConnectionsSource,
+  'weighted-least-connections': weightedLeastConnectionsSource,
 };
 
 export type AlgorithmExamplePage = keyof typeof sources;
@@ -19,6 +21,7 @@ const algorithmTitles: Record<AlgorithmExamplePage, string> = {
   'weighted-round-robin': 'Weighted Round Robin',
   'random-routing': 'Random',
   'least-connections': 'Least Connections',
+  'weighted-least-connections': 'Weighted Least Connections',
 };
 
 interface ExampleBackend {
@@ -94,6 +97,10 @@ export function algorithmLinkRows(example: VerifiedExample): AlgorithmLinkRow[] 
       reason = `Seed ${example.seed} selected ${backend.assignedClients} clients for this backend.`;
     } else if (example.name === 'least-connections') {
       reason = 'Each new mapping goes to the backend with fewer mappings; ties go to A.';
+    } else if (example.name === 'weighted-least-connections') {
+      const weightedMappingCount = backend.assignedClients / backend.weight;
+      reason = `${backend.assignedClients} mappings / weight ${backend.weight} = ${weightedMappingCount}; `
+        + 'both backends finish with the same count relative to weight.';
     }
     rows.push({
       path: `LB → ${backend.name}`,

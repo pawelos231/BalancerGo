@@ -43,6 +43,7 @@ import capacityTimelineSource from './presets/weights/capacity-sampled-timeline.
 import weightedRoundRobinManualSource from './presets/weights/weighted-round-robin-manual.lb?raw';
 import weightedRoundRobinCapacitySource from './presets/weights/weighted-round-robin-capacity.lb?raw';
 import leastConnectionsReuseSource from './presets/routing/least-connections-reuse.lb?raw';
+import weightedLeastConnectionsManualSource from './presets/routing/weighted-least-connections-manual.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -457,5 +458,14 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'A holds one connection for 120 s. B handles a short connection, then six later arrivals ' +
       '30–80 s into the run. Closing mappings expire after 2 s, so B becomes free between arrivals.',
     source: leastConnectionsReuseSource,
+  },
+  {
+    id: 'weighted-least-connections-manual',
+    category: 'routing',
+    title: 'Weighted least connections: fractional manual weights',
+    description:
+      '12 held-open connections compare current LB mapping counts against weights 0.25 and 0.75. ' +
+      'They split 3:9; a third backend with weight zero receives no new mappings.',
+    source: weightedLeastConnectionsManualSource,
   },
 ];

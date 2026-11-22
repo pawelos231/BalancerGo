@@ -125,6 +125,8 @@ func (s *World) newRoutingAlgorithm(name string) algorithms.Algorithm {
 		return &algorithms.WeightedRoundRobin{}
 	case "leastConnections":
 		return &algorithms.LeastConnections{}
+	case "weightedLeastConnections":
+		return &algorithms.WeightedLeastConnections{}
 	default:
 		panic("simulation: unvalidated routing algorithm: " + name)
 	}

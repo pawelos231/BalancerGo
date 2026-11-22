@@ -141,6 +141,8 @@ func AlgorithmLabel(algorithm string) string {
 		return "WeightedRoundRobin"
 	case "leastConnections":
 		return "LeastConnections"
+	case "weightedLeastConnections":
+		return "WeightedLeastConnections"
 	default:
 		return "RoundRobin"
 	}

@@ -215,7 +215,8 @@ function LanguageGuide({ document }: { document: LanguageDocument }) {
   const markPreviewReady = useCallback(() => setPreviewReady(true), []);
   const sectionContent = useMemo(() => {
     const algorithmExample = document.id === 'round-robin' || document.id === 'weighted-round-robin'
-      || document.id === 'random-routing' || document.id === 'least-connections';
+      || document.id === 'random-routing' || document.id === 'least-connections'
+      || document.id === 'weighted-least-connections';
     if (algorithmExample) {
       return {
         'verified-example': (

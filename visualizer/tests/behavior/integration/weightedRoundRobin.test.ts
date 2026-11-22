@@ -60,7 +60,7 @@ at 3s { set balancer algo rr }
     invalid.states['1000000000'].resources.loadBalancer.algorithm = algorithm;
     assert.throws(() => validateScenario(invalid), /states\["1000000000"\].*algorithm/);
   }
-  assert.throws(() => compileScenario(source.replace('algo wrr', 'algo weightedRoundRobin')), /Expected one of: rr, wrr, lc, ran/);
+  assert.throws(() => compileScenario(source.replace('algo wrr', 'algo weightedRoundRobin')), /Expected one of: rr, wrr, lc, wlc, ran/);
 });
 
 test('live telemetry accepts WRR and retains the presented algorithm while preserving RR and Random', () => {

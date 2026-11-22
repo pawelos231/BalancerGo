@@ -47,6 +47,7 @@ against the current language compiler.
 | Weighted Round Robin | [weighted-round-robin.md](language/weighted-round-robin.md) | [Open](/docs/language/weighted-round-robin) |
 | Random | [random-routing.md](language/random-routing.md) | [Open](/docs/language/random-routing) |
 | Least Connections | [least-connections.md](language/least-connections.md) | [Open](/docs/language/least-connections) |
+| Weighted Least Connections | [weighted-least-connections.md](language/weighted-least-connections.md) | [Open](/docs/language/weighted-least-connections) |
 | Clients and traffic | [clients.md](language/clients.md) | [Open](/docs/language/clients) |
 | Defaults, profiles and overrides | [defaults.md](language/defaults.md) | [Open](/docs/language/defaults) |
 | TCP settings | [tcp.md](language/tcp.md) | [Open](/docs/language/tcp) |
