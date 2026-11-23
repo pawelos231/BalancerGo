@@ -2,7 +2,7 @@ language 1
 # Each mapping remains present while later clients arrive.
 run 180s {
     seed 52
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights manual

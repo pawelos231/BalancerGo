@@ -130,8 +130,9 @@ The backend starts in an idle state and sends the Go configuration defaults to
 the frontend. Edit the complete scenario JSON, choose **Apply JSON**, then click
 **Start simulation** to create and run an
 experiment. The default is 200 clients, 10 backends, 10000 segments per client,
-120 virtual seconds and speed 1. Set `fixed.execution.speed` to `0` in the JSON
-to run without pacing.
+120 virtual seconds and speed 0, running as fast as the simulator can calculate.
+Set a positive `fixed.execution.speed` for slower observation; `1` targets one
+virtual second per real second.
 Go runtime tracing is optional: `go run . -trace trace.out`.
 
 The UI shows idle, running, finished or failed status and the virtual clock.
@@ -297,7 +298,7 @@ parameters (see `go run . -help` for all options):
 | `-lb-ingress-queue`, `-lb-ingress-loss` | `1024`, `0`          | Waiting slots in each input FIFO (clients and backends), and the shared receiver's loss probability. |
 | `-link-queue`, `-loss`                  | `1024`, `0`          | Waiting slots and independent loss on each access or outgoing LB link.                               |
 | `-algorithm`                            | `roundRobin`         | `roundRobin`, `weightedRoundRobin`, `leastConnections`, `weightedLeastConnections`, `powerOfTwoChoices`, `sourceHashing`, `flowHashing`, `consistentHashing`, `maglev`, `shortestExpectedDelay`, `neverQueue` or seeded `random`. |
-| `-snapshot-interval`, `-speed`          | `100ms`, `1`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
+| `-snapshot-interval`, `-speed`          | `100ms`, `0`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
 
 Weighted round robin uses the effective manual or capacity weights for new TCP
@@ -353,7 +354,8 @@ when every eligible backend is busy. Use `algo nq` in source or `"neverQueue"`
 in JSON/CLI. This mapping rule does not guarantee empty CPU or network queues.
 See the [guide and verified example](visualizer/docs/language/never-queue.md).
 
-For example, to prefill a shorter experiment in the frontend (then click Start):
+For example, to prefill a shorter experiment with one virtual second per real
+second in the frontend (then click Start):
 
 ```sh
 go run . -clients 20 -servers 2 -packets 500 -duration 15s -speed 1
@@ -533,8 +535,8 @@ Each card's **View Docs** opens its source, topology mapping and simplifications
 in the frontend documentation. The library can grow without replacing existing presets.
 **LVS/GridFTP: burst and scale-out** starts with six 10 Gbit/s backends, creates 5000
 1 MiB transfers, and adds six backends at 40 virtual ms. The 500 ms experiment
-uses slow playback (`speed 0.01`) so the compressed burst is visible. CPU costs
-are disabled; client and LB limits are explicit assumptions. See the
+runs unpaced (`speed 0`). CPU costs are disabled; client and LB limits are
+explicit assumptions. See the
 [source, hardware and modeling notes](examples/reference/README.md) and
 [CLI configuration](examples/reference/lvs-gridftp-burst-scaleout.json).
 **IPVS: rolling backend replacement** adds and drains backends during continuous
@@ -543,9 +545,11 @@ TCP arrivals, with long transfers continuing through the drain period.
 two-core to one-core reduction. Both have dedicated guides under **Real scenarios**
 and CLI configurations in `examples/reference/`; their timings and processing
 costs are simulation assumptions, rather than calibrated production measurements.
-Ordinary experiments use 180 virtual seconds, speed 1 and 1 GiB per client,
-except deliberately short or empty streams. The active run's exact configuration
-can be expanded below the catalog.
+All presets run unpaced (`speed 0`). Set a positive speed manually to observe
+changes more slowly; this preserves virtual link rates, CPU costs and timelines.
+Ordinary experiments use 180 virtual seconds and 1 GiB per client, except
+deliberately short or empty streams. The active run's exact configuration can be
+expanded below the catalog.
 The [reference matrix](examples/scenarios/REFERENCE_EXPERIMENTS.md) contains eight
 60-second cases with two backends: backend 2 varies between 4/40 ms base travel
 RTT and a 1 Gbit/s/64 kbit/s return link, with 16 KiB/1 MiB per client.
@@ -610,7 +614,8 @@ The **Simulation performance** card shows LB packets and engine events per real
 second, elapsed wall time and total work. Packets are counted once at LB output
 transmission start, including ACKs, control packets and retransmissions. Rates
 are cumulative averages from model creation through run execution, including
-setup, pacing and snapshot work. Finished and failed runs freeze the elapsed
+setup, snapshot work and any waiting requested by a positive playback speed.
+Finished and failed runs freeze the elapsed
 time; Stop clears the measurement. These are simulator throughput measurements,
 not a modeled CPU capacity of the load balancer or a kernel benchmark.
 

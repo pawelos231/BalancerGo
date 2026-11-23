@@ -5,7 +5,7 @@
       "durationNanoseconds": 60000000000,
       "snapshotIntervalNanoseconds": 100000000,
       "seed": 1,
-      "speed": 1,
+      "speed": 0,
       "maxEvents": 50000000
     },
     "tcp": {

@@ -39,6 +39,10 @@ no CPU calibration.
 | 8 s | Physically shut down `api-0` after its grace period. |
 | 12 s | End observation after 1416 births offering 95.25 MiB. |
 
+The preset uses `speed 0` and runs as fast as the simulator can calculate. Set a
+positive speed manually to observe the handoff more slowly without changing
+the virtual timeline.
+
 Watch old mappings stay pinned, transfers finish, and new arrivals reach
 `api-1` and `api-2`. For the abrupt baseline, replace `drain backend api-0` with
 `down backend api-0` in the 4-second block; the 8-second shutdown then repeats

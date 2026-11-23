@@ -108,9 +108,12 @@ discarding an example restores the previous source. Canonical files live in
 `src/scenarios/examples/sources/`, and the same sources drive their tests.
 Each preset is a standalone `.lb` file in `src/scenarios/presets/sources/`.
 Its explicit settings keep the experiment independent of fetched Go defaults.
-The matching native exports live in `../examples/scenarios/`. Ordinary experiments run
-for 180 virtual seconds at speed 1, with 1 GiB per client unless their workload
-deliberately includes short or empty streams.
+The matching native exports live in `../examples/scenarios/`. All presets use
+speed 0 and run as fast as the simulator can calculate. New editor scenarios and
+omitted language speeds also default to 0. Set a positive speed manually for
+slower observation without changing virtual rates or timelines. Ordinary
+experiments run for 180 virtual seconds, with 1 GiB per client unless their
+workload deliberately includes short or empty streams.
 
 **Reference experiments** contains eight 60-second cases crossing backend 2's
 4/40 ms base travel RTT, 1 Gbit/s/64 kbit/s return link and 16 KiB/1 MiB payload
@@ -151,8 +154,9 @@ speed. The final state is published immediately when a run ends.
 
 `SimulationPerformance.tsx` appears on both pages when the backend supplies
 `simulation.performance`. It shows cumulative LB packets and DES events per real
-second, wall time and work totals. The backend includes setup, pacing and snapshot
-work in the measurement and freezes it after completion or failure. Stop clears
+second, wall time and work totals. The backend includes setup, snapshot work and
+any waiting requested by a positive playback speed in the measurement, and
+freezes it after completion or failure. Stop clears
 it. These rates measure simulator execution, independently of virtual-time TX/RX.
 With the throughput preset, transmission durations reach the model's 1 ns floor;
 the large configured bitrates do not represent literal unlimited bandwidth.

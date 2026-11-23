@@ -36,8 +36,9 @@ The burst, compressed timing and expansion are our extensions.
 | 500 ms | Observation ends; transfers may remain incomplete. |
 
 5000 births does not mean 5000 simultaneous active connections. Later arrivals
-give new backends work. `speed 0.01` requests at least 50 seconds of playback for
-500 virtual ms; a busy engine can take longer. CLI execution ignores playback speed.
+give new backends work. The preset uses `speed 0` to execute 500 virtual ms as
+fast as the simulator can calculate. Set a positive speed manually for slower
+observation; CLI execution always runs without pacing.
 
 ## What to observe
 

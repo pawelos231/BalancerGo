@@ -4,9 +4,18 @@ import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { parseScenario } from '../../../src/scenarios/validation.ts';
 import { resolveNetwork } from '../../../src/scenarios/settings.ts';
+import { initialLanguageSource } from '../../../src/scenario-language/editor.ts';
 
 const fixture = (name: string) => readFileSync(new URL(`../../../../examples/language/${name}`, import.meta.url), 'utf8');
 const minimal = 'run 1s\nbalancer lb {}\nbackend api-0 {}';
+
+// A new scenario runs freely; slowing playback requires an explicit speed.
+test('default and starter scenarios are unpaced while explicit playback remains available', () => {
+  assert.equal(compileScenario(minimal).fixed.execution.speed, 0);
+  assert.equal(compileScenario(initialLanguageSource).fixed.execution.speed, 0);
+  const paced = minimal.replace('run 1s', 'run 1s speed 0.25');
+  assert.equal(compileScenario(paced).fixed.execution.speed, 0.25);
+});
 
 // The documented source must produce the documented native JSON, including pinned TCP defaults.
 test('language compiler emits the exact validated static specification fixture', () => {

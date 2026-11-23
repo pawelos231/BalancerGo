@@ -5,7 +5,7 @@ language 1
 # Rates, capacities, payloads and timing below are illustrative assumptions.
 run 12s {
     seed 2333
-    speed 1
+    speed 0
     snapshots 100ms
     max-events 100000000
 }

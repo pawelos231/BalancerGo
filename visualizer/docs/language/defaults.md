@@ -194,7 +194,7 @@ These version-1 values are independent of server CLI flags:
 | Workload payload / packets / segment gap | `-1` / 10000 / 0ns |
 | Client count / start / birth gap | 1 / 0ns / 0ns |
 | Backend physical availability / admin | `true` / `active` |
-| Seed / speed / snapshots / event limit | 1 / 1 / 100ms real time / 5,000,000,000 |
+| Seed / speed / snapshots / event limit | 1 / 0 (unpaced) / 100ms real time / 5,000,000,000 |
 | Mapping idle: half-open / established / closing / reset | 5s / 50s / 120s / 10s |
 
 See [TCP defaults](/docs/language/tcp) for transport settings and [timeline mutability](/docs/language/timeline#fixed-and-mutable-settings) for what can change.

@@ -2,7 +2,7 @@ language 1
 # Flow hashing uses both addresses, ports and protocol with stable backend identities.
 run 180s {
     seed 55
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights manual

@@ -30,7 +30,7 @@ test('original network sources pin their baseline and compile independent docume
       durationNanoseconds: 180_000_000_000,
       snapshotIntervalNanoseconds: 100_000_000,
       seed: 1,
-      speed: 1,
+      speed: 0,
       maxEvents: 5_000_000_000,
     }, preset.id);
     assert.equal(result.fixed.network.defaults.packetTravelTimeNanoseconds, 1_000_000);
@@ -253,6 +253,7 @@ test('catalog retains its core experiments and keeps limits on the first page', 
     assert.ok(preset.title.trim(), preset.id);
     assert.ok(preset.description.trim(), preset.id);
     assert.equal(preset.source, scenarioSourceFixture(preset.id).source, preset.id);
+    assert.equal(compileScenario(preset.source).fixed.execution.speed, 0, preset.id);
   }
 
   // Curation must not silently remove model regression cases from this suite.
@@ -375,7 +376,7 @@ test('new network experiments reset unrelated loss, timing and execution default
     const scenario = compileScenario(preset.source);
 
     assert.equal(scenario.fixed.execution.durationNanoseconds, 180_000_000_000, preset.id);
-    assert.equal(scenario.fixed.execution.speed, 1, preset.id);
+    assert.equal(scenario.fixed.execution.speed, 0, preset.id);
     assert.equal(scenario.fixed.workload.defaults.bytes, 1_073_741_824, preset.id);
     assert.equal(scenario.fixed.network.defaults.lossRate, 0, preset.id);
     assert.equal(scenario.fixed.network.defaults.packetTravelTimeNanoseconds, 1_000_000, preset.id);

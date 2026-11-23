@@ -2,7 +2,7 @@ language 1
 # Positive weights remain relative settings; RR ignores their magnitudes.
 run 180s {
     seed 31
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights manual

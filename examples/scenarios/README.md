@@ -76,7 +76,8 @@ All eight cases run for 60 virtual seconds with the same seed and round robin.
 See [the reference guide](REFERENCE_EXPERIMENTS.md) for the files, fixed settings,
 RTT calculation and current measurement limits.
 
-Ordinary catalog presets run for 180 virtual seconds at speed 1 with 1 GiB per
+All presets run without pacing (`speed 0`); set a positive speed manually for
+slower observation. Ordinary catalog presets run for 180 virtual seconds with 1 GiB per
 client, except deliberate short/empty stream overrides. They may finish with
 incomplete streams or clients scheduled beyond the horizon. The throughput example uses speed 0,
 a 5 ms virtual horizon, 100 real ms snapshots and 4096-slot queues. Its client
@@ -108,7 +109,7 @@ The blackholed case simulates a failed directed link, without changing backend
 health or implementing failover. Tail drops in the queue cases come from a
 simultaneous SYN burst and bounded ingress admission. They are not inferred
 from the sum of configured client bitrates. For quicker E2E automation, use an
-independent copy with `speed: 0`, a bounded horizon and smaller stream sizes;
+independent copy with a bounded horizon and smaller stream sizes;
 keep delayed start times and the behavior being tested in mind.
 
 ## Delayed acknowledgements
@@ -133,7 +134,7 @@ CLI options are `-tcp-delayed-ack`, `-tcp-delayed-ack-segments`,
 
 ## ECN and threshold signaling
 
-The **ECN at a forward bottleneck** preset runs for 180 virtual seconds at speed 1
+The **ECN at a forward bottleneck** preset runs for 180 virtual seconds without pacing (`speed 0`)
 with 1 GiB per client. Only the two LB-to-backend links use threshold signaling:
 each has 64 waiting slots, a 25% threshold and signal probability 1. Client links,
 LB ingress and ACK return links remain at 1 Gbit/s with zero random loss. This

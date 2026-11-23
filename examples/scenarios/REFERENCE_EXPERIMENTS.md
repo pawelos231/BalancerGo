@@ -24,7 +24,7 @@ Comparing two rows that differ in one column isolates that configured factor.
 
 - Two backends, 16 simultaneous clients, one connection and one stream per client.
 - Round robin assigns eight clients to each backend; existing connections stay pinned.
-- Seed 1, 60 virtual seconds, speed 1, 100 ms snapshots and a 50-million-event limit.
+- Seed 1, 60 virtual seconds, speed 0, 100 ms snapshots and a 50-million-event limit.
 - Client links and LB-to-backend links at 1 Gbit/s.
 - Independent shared LB ingress and forwarding limits of 1 Gbit/s each.
 - Zero random loss, 1024 waiting slots per queue and no client or segment pauses.
@@ -32,9 +32,9 @@ Comparing two rows that differ in one column isolates that configured factor.
 - All client directions have 1 ms travel time; shared ingress adds zero travel time.
 - The present packet handlers have zero modeled CPU cost.
 
-For an unpaced comparison, set **speed to 0 in every compared document**.
-Keep the remaining execution settings and native documents the same. The JSON
-files intentionally retain speed 1 for inspection in the topology view.
+All eight documents use `speed 0` for an unpaced comparison. Keep execution
+settings consistent across compared documents. Set a positive speed manually
+for slower inspection in the topology view; virtual timing and rates stay the same.
 
 ## RTT and the return path
 

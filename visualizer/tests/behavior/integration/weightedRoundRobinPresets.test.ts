@@ -16,7 +16,7 @@ for (const name of names) {
     const scenario = compileScenario(source);
     assert.deepEqual(scenario, parseScenario(document));
     assert.equal(scenario.fixed.execution.durationNanoseconds, 180_000_000_000);
-    assert.equal(scenario.fixed.execution.speed, 1);
+    assert.equal(scenario.fixed.execution.speed, 0);
     assert.equal(scenario.states['0'].resources.loadBalancer.algorithm, 'weightedRoundRobin');
     assert.equal(scenario.states['0'].workload.clientGroups[0].count, 12);
     assert.equal(scenario.states['0'].workload.clientGroups[0].clientGapNanoseconds, 2_000_000_000);

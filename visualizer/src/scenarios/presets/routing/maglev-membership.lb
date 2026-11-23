@@ -2,7 +2,7 @@ language 1
 # New flows use a rebuilt Maglev table; existing routes survive pool changes.
 run 180s {
     seed 57
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights manual

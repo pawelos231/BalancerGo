@@ -139,7 +139,7 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 			"weightedLeastConnections, powerOfTwoChoices, sourceHashing, flowHashing, "+
 			"consistentHashing, maglev, shortestExpectedDelay or neverQueue",
 	)
-	flag.Float64Var(&c.speed, "speed", 1, "virtual seconds per real second; 0 runs without pacing")
+	flag.Float64Var(&c.speed, "speed", 0, "virtual seconds per real second; 0 runs without pacing (default)")
 	flag.Uint64Var(
 		&c.maxEvents,
 		"max-events",

@@ -7,6 +7,10 @@ timeline events we added.
 Open **Scenario library → Real scenarios**, choose a preset, then use **View Docs**
 to read its guide. Load the preset to inspect or change its source before running it.
 
+All presets use `speed 0` and run as fast as the simulator can calculate. Set a
+positive speed manually for slower observation; virtual rates and timelines stay
+the same. Real-time performance measurements include any resulting pacing waits.
+
 ## Available scenarios
 
 | Scenario | What to observe |

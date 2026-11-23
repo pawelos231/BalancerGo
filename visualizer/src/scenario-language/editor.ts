@@ -8,7 +8,7 @@ import { LanguageError } from './source.ts';
 // A small editable example, independent of whichever JSON preset is currently applied.
 export const initialLanguageSource = `run 180s {
     seed 1
-    speed 1
+    speed 0
 }
 defaults {
     link 1GB

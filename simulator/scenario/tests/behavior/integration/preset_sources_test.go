@@ -21,8 +21,9 @@ type presetBaseline struct {
 }
 
 type presetFingerprint struct {
-	NormalizedSHA256 string `json:"normalizedSha256"`
-	SelectorsSHA256  string `json:"selectorsSha256"`
+	NormalizedSHA256      string  `json:"normalizedSha256"`
+	SelectorsSHA256       string  `json:"selectorsSha256"`
+	OriginalPlaybackSpeed float64 `json:"originalPlaybackSpeed"`
 }
 
 // The fixture was frozen from the actual UI factories at 72ba400, before their
@@ -72,6 +73,9 @@ func TestPresetSourcesPreserveNativeConfiguration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if input.Fixed.Execution.Speed != 0 {
+				t.Fatal("preset playback must run without pacing by default")
+			}
 			resolved, err := scenario.Normalize(input)
 			if err != nil {
 				t.Fatal(err)
@@ -81,7 +85,8 @@ func TestPresetSourcesPreserveNativeConfiguration(t *testing.T) {
 				t.Fatal(err)
 			}
 			expected := baseline.Presets[id]
-			if actual := presetSHA256(originalPresetShape(t, encoded)); actual != expected.NormalizedSHA256 {
+			historicalShape := originalPresetShape(t, encoded, expected.OriginalPlaybackSpeed)
+			if actual := presetSHA256(historicalShape); actual != expected.NormalizedSHA256 {
 				t.Errorf("complete normalized configuration changed from %s: SHA256 %s, want %s", baseline.BaselineRevision, actual, expected.NormalizedSHA256)
 			}
 
@@ -99,7 +104,7 @@ func TestPresetSourcesPreserveNativeConfiguration(t *testing.T) {
 }
 
 // These presets predate weights. Check their new defaults before comparing the frozen format.
-func originalPresetShape(t *testing.T, document []byte) []byte {
+func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) []byte {
 	t.Helper()
 	decoder := json.NewDecoder(bytes.NewReader(document))
 	decoder.UseNumber()
@@ -109,6 +114,9 @@ func originalPresetShape(t *testing.T, document []byte) []byte {
 	}
 
 	fixed := object["fixed"].(map[string]any)
+	// Playback now defaults to zero. Keep the original speed only for the frozen hash.
+	// Every network, TCP and workload setting still has to match the old experiment.
+	fixed["execution"].(map[string]any)["speed"] = originalSpeed
 	weights := fixed["weights"].(map[string]any)
 	if len(weights) != 1 || weights["policy"] != "manual" {
 		t.Fatal("a historical preset changed its default weight policy")

@@ -46,6 +46,8 @@ The burst, timing, recovery and workload sizes below are our assumptions.
 
 Watch backend CPU busy time, queue occupancy, CPU drops and TCP progress around
 both core changes. Existing connections retain their backend. Seed 2333 makes
-the run repeatable; 100 ms snapshots show each phase. `speed 0.02` requests at
-least 50 seconds of playback; CLI execution ignores this setting. This scenario
-illustrates the mechanism rather than reproducing the paper's latency results.
+the run repeatable. The preset uses `speed 0` to run as fast as the simulator can
+calculate; 100 ms snapshots sample its progress in real time. Set a positive speed
+manually to observe the phases more slowly. CLI execution always runs without
+pacing. This scenario illustrates the mechanism rather than reproducing the
+paper's latency results.

@@ -15,7 +15,7 @@ test('LVS/GridFTP preset separates measured backend rates from the assumed acces
   assert.equal(preset.category, 'real-scenarios');
   assert.match(preset.description, /our extensions/);
   assert.equal(scenario.fixed.execution.durationNanoseconds, 500_000_000);
-  assert.equal(scenario.fixed.execution.speed, 0.01);
+  assert.equal(scenario.fixed.execution.speed, 0);
   assert.equal(scenario.fixed.execution.snapshotIntervalNanoseconds, 100_000_000);
   assert.equal(initial.backends.length, 6);
   assert.equal(burst.backends.length, 6);

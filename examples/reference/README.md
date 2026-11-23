@@ -64,11 +64,11 @@ cohort can offer up to 500 Gbit/s; the expanded pool has 120 Gbit/s nominal
 capacity. TCP windows, serialization, queues and losses determine actual rates.
 Full queues can drop packets even though random loss is disabled.
 
-The timeline is compressed to keep the packet workload bounded. `speed 0.01`
-requests 1 virtual millisecond per 100 real milliseconds, so 500 virtual ms take
-at least 50 real seconds. Execution can take longer when the engine is busy.
-Snapshots are published every 100 real ms. For the CLI, playback speed is ignored:
-the same virtual experiment runs as fast as the engine can execute it.
+The timeline is compressed to keep the packet workload bounded. Like all presets,
+it uses `speed 0` and runs as fast as the engine can execute it. Snapshots target
+every 100 real ms, with the final state published when execution ends. Set a
+positive speed manually for slower observation; virtual timing and rates stay
+the same. CLI execution always runs without pacing.
 
 The 500 ms horizon permits some timeout recovery, but the initial 1 s SYN RTO
 may fall beyond the window. The preset is intended for observing admission,

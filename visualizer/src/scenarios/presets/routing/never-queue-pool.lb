@@ -2,7 +2,7 @@ language 1
 # NQ first prefers zero LB mappings; it does not guarantee empty resource queues.
 run 180s {
     seed 59
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights manual

@@ -2,7 +2,8 @@
 
 These examples are available in the frontend Scenario library. Each `.lb` file
 matches its library source, and the compiler produces the neighboring `.json`
-file exactly. All scenarios run for 180 virtual seconds at speed 1.
+file exactly. All scenarios run for 180 virtual seconds without pacing (`speed 0`).
+Set a positive speed manually for slower observation.
 
 - `manual-weights`: omitted `1`, explicit `1`, fractional `0.25` and explicit
   zero across four backends. Eight clients send 256 MB each over 2 MB/s links.

@@ -4,7 +4,7 @@ language 1
 # Link units are decimal bytes/s; 125MB is 1 Gbit/s.
 run 180s {
     seed 9007199254740993
-    speed 1
+    speed 0
     snapshots 100ms
     max-events 50000000
 }

@@ -2,7 +2,7 @@ language 1
 # CPU-derived weights 1/3 and 1 split twelve new TCP mappings 3:9.
 run 180s {
     seed 52
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights capacity

@@ -2,7 +2,7 @@ language 1
 # Twelve new TCP mappings split 3:9:0 with fractional relative weights.
 run 180s {
     seed 51
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights manual

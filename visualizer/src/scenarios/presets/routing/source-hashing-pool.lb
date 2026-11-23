@@ -2,7 +2,7 @@ language 1
 # Source hashing depends on the source IP and stable backend identities.
 run 180s {
     seed 54
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights manual

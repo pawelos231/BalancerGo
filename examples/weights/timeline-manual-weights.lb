@@ -2,7 +2,7 @@ language 1
 # Existing flows stay pinned while new clients follow the current eligible pool.
 run 180s {
     seed 32
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights manual

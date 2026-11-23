@@ -2,7 +2,7 @@ language 1
 # Compare nominal CPU capacity; round robin still treats positive weights alike.
 run 180s {
     seed 41
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights capacity

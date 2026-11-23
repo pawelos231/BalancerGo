@@ -95,7 +95,7 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
     description:
       "Inspired by six 10 Gbit/s GridFTP backends. 5,000 transfers arrive in bursts; at 40 ms " +
       "add six backends. Uses assumed 100 Mbit/s clients, 1 Tbit/s LB and no CPU cost. " +
-      "500 virtual ms, speed 0.01; the timeline and scale-out are our extensions.",
+      "500 virtual ms, unpaced; the timeline and scale-out are our extensions.",
     source: lvsGridftpBurstSource,
     documentationPath: '/docs/real-scenarios/lvs-gridftp-burst-scaleout',
   },

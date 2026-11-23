@@ -2,7 +2,7 @@ language 1
 # A keeps one connection open; B becomes free again between later arrivals.
 run 180s {
     seed 51
-    speed 1
+    speed 0
     snapshots 100ms
 }
 defaults {

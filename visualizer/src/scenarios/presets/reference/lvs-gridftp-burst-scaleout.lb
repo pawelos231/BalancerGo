@@ -5,7 +5,7 @@ language 1
 # See examples/reference/README.md for measured hardware and modeling assumptions.
 run 500ms {
     seed 2333
-    speed 0.01
+    speed 0
     snapshots 100ms
     max-events 100000000
 }

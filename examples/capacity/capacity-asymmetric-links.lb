@@ -2,7 +2,7 @@ language 1
 # Data and ACK paths constrain different backends; CPU processing is ideal.
 run 180s {
     seed 43
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights capacity

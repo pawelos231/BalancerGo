@@ -28,7 +28,7 @@ export function scenarioDefaults(duration: ExactInteger): Scenario {
         durationNanoseconds: duration,
         snapshotIntervalNanoseconds: 100_000_000,
         seed: 1,
-        speed: 1,
+        speed: 0,
         maxEvents: 5_000_000_000,
       },
       tcp: {

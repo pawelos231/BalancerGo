@@ -67,7 +67,7 @@ test('the ECN source isolates its data bottleneck and other sources retain ECN a
     }
     assert.equal(scenario.fixed.tcp.ECNenabled, true);
     assert.equal(scenario.fixed.execution.durationNanoseconds, 180_000_000_000);
-    assert.equal(scenario.fixed.execution.speed, 1);
+    assert.equal(scenario.fixed.execution.speed, 0);
     assert.equal(scenario.fixed.workload.defaults.bytes, 1_073_741_824);
     for (const backend of scenario.states['0'].resources.backends) {
       assert.equal(backend.network.fromLoadBalancer.queuePolicy, 'threshold');

@@ -2,7 +2,7 @@ language 1
 # Explicit zero and one remain visible declarations; capacity ignores both.
 run 180s {
     seed 47
-    speed 1
+    speed 0
     snapshots 100ms
 }
 weights capacity
