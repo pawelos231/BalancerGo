@@ -65,7 +65,8 @@ test('scenario sources explicitly pin the reference MSS for each experiment', ()
       || preset.id === 'power-of-two-choices-pool' || preset.id === 'source-hashing-pool'
       || preset.id === 'flow-hashing-pool' || preset.id === 'consistent-hashing-membership'
       || preset.id === 'maglev-membership' || preset.id === 'shortest-expected-delay-pool'
-      || preset.id === 'never-queue-pool';
+      || preset.id === 'never-queue-pool' || preset.id === 'lvs-gridftp-burst-scaleout'
+      || preset.id === 'ipvs-rolling-update' || preset.id === 'knapsacklb-noisy-neighbor';
     const expected = usesEthernetMSS ? 1460 : 1024;
     assert.equal(compileScenario(preset.source).fixed.tcp.mssBytes, expected, preset.id);
   }

@@ -15,6 +15,8 @@ import { currentReadingSection, documentationScrollTarget } from '../docs/readin
 import type { LanguageDocument, LanguageNavigationGroupId, LanguagePageId } from '../docs/language';
 import { overviewPages, splitOverview } from '../docs/overview';
 import type { OverviewDocument, OverviewPageId } from '../docs/overview';
+import { realScenarioPages } from '../docs/realScenarios';
+import type { RealScenarioDocument, RealScenarioPageId } from '../docs/realScenarios';
 
 const UniformDensityPreview = lazy(() => import('../components/UniformDensityPreview'));
 const DistributionPreview = lazy(() => import('../components/DistributionPreview'));
@@ -27,21 +29,23 @@ const distributionPaths = new Set<string>([
 const navigationGroups = [
   { id: 'overview', title: 'Overview' },
   { id: 'language', title: 'Language documentation' },
+  { id: 'real-scenarios', title: 'Real scenarios' },
 ] as const;
 type NavigationGroup = typeof navigationGroups[number]['id'];
 
 interface DocsPageProps {
   section?: OverviewPageId;
   languagePage?: LanguagePageId;
+  realScenarioPage?: RealScenarioPageId;
 }
 
-// Keep both documentation groups local and independent of backend availability.
-function DocsPage({ section = 'introduction', languagePage }: DocsPageProps) {
+// Keep documentation local and independent of backend availability.
+function DocsPage({ section = 'introduction', languagePage, realScenarioPage }: DocsPageProps) {
   const { pathname, hash, key: locationKey } = useLocation();
   const navigate = useNavigate();
   const navigationId = useId();
-  const activeGroup = languagePage ? 'language' : 'overview';
-  const activePage = languagePage ?? section;
+  const activeGroup = realScenarioPage ? 'real-scenarios' : languagePage ? 'language' : 'overview';
+  const activePage = realScenarioPage ?? languagePage ?? section;
   const [expandedGroup, setExpandedGroup] = useState<NavigationGroup | null>(activeGroup);
   const [expandedLanguageGroups, setExpandedLanguageGroups] = useState(() => languageNavigationAncestors(languagePage));
 
@@ -90,7 +94,30 @@ function DocsPage({ section = 'introduction', languagePage }: DocsPageProps) {
     );
   }
 
+  function navigationContent(group: NavigationGroup) {
+    if (group === 'overview') return overviewPages.map(page => navigationLink(page, group));
+    if (group === 'real-scenarios') return realScenarioPages.map(page => navigationLink(page, group));
+
+    return languageNavigation.map(item => 'sections' in item ? (
+      <NavigationSection
+        key={item.id} title={item.title} controlId={`${navigationId}-${item.id}`} depth={1}
+        expanded={expandedLanguageGroups.includes(item.id)} onToggle={() => toggleLanguageGroup(item.id)}
+      >
+        {item.pages.map(page => navigationLink(page, 'language', 2))}
+        {item.sections.map(section => (
+          <NavigationSection
+            key={section.id} title={section.title} controlId={`${navigationId}-${section.id}`} depth={2}
+            expanded={expandedLanguageGroups.includes(section.id)} onToggle={() => toggleLanguageGroup(section.id)}
+          >
+            {section.pages.map(page => navigationLink(page, 'language', 3))}
+          </NavigationSection>
+        ))}
+      </NavigationSection>
+    ) : navigationLink(item, 'language'));
+  }
+
   useEffect(() => {
+    if (realScenarioPage) return;
     if (languagePage) {
       if (languagePage === 'topology') {
         const section = documentationScrollTarget(hash, null);
@@ -118,7 +145,18 @@ function DocsPage({ section = 'introduction', languagePage }: DocsPageProps) {
     // Old README bookmarks can now belong to another Overview page.
     const destination = overviewContent.anchorLinks.get(anchorId);
     if (destination) navigate(destination, { replace: true });
-  }, [hash, section, languagePage, navigate]);
+  }, [hash, section, languagePage, realScenarioPage, navigate]);
+
+  let article: ReactNode;
+  if (realScenarioPage) {
+    const document = realScenarioPages.find(page => page.id === realScenarioPage)!;
+    article = <RealScenarioGuide key={realScenarioPage} document={document} />;
+  } else if (languagePage) {
+    const document = languagePages.find(page => page.id === languagePage)!;
+    article = <LanguageGuide key={languagePage} document={document} />;
+  } else {
+    article = <DocsOverview document={overviewContent.pages.find(page => page.id === section)!} />;
+  }
 
   return (
     <Box
@@ -145,32 +183,11 @@ function DocsPage({ section = 'introduction', languagePage }: DocsPageProps) {
             expanded={expandedGroup === group.id}
             onToggle={() => setExpandedGroup(expandedGroup === group.id ? null : group.id)}
           >
-            {group.id === 'overview' ? overviewPages.map(page => navigationLink(page, group.id)) : (
-              languageNavigation.map(item => 'sections' in item ? (
-                <NavigationSection
-                  key={item.id} title={item.title} controlId={`${navigationId}-${item.id}`} depth={1}
-                  expanded={expandedLanguageGroups.includes(item.id)} onToggle={() => toggleLanguageGroup(item.id)}
-                >
-                  {item.pages.map(page => navigationLink(page, 'language', 2))}
-                  {item.sections.map(section => (
-                    <NavigationSection
-                      key={section.id} title={section.title} controlId={`${navigationId}-${section.id}`} depth={2}
-                      expanded={expandedLanguageGroups.includes(section.id)} onToggle={() => toggleLanguageGroup(section.id)}
-                    >
-                      {section.pages.map(page => navigationLink(page, 'language', 3))}
-                    </NavigationSection>
-                  ))}
-                </NavigationSection>
-              ) : navigationLink(item, 'language'))
-            )}
+            {navigationContent(group.id)}
           </NavigationSection>
         ))}
       </Box>
-      {languagePage ? (
-        <LanguageGuide key={languagePage} document={languagePages.find(page => page.id === languagePage)!} />
-      ) : (
-        <DocsOverview document={overviewContent.pages.find(page => page.id === section)!} />
-      )}
+      {article}
     </Box>
   );
 }
@@ -312,6 +329,56 @@ function DocsOverview({ document }: { document: OverviewDocument }) {
         </Typography>
       </Box>
       <DocumentationArticle title={document.title} markdown={document.markdown} overviewPath={document.path} />
+    </Stack>
+  );
+}
+
+function RealScenarioGuide({ document }: { document: RealScenarioDocument }) {
+  const { hash } = useLocation();
+  const [markdown, setMarkdown] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const index = realScenarioPages.indexOf(document);
+  const previous = realScenarioPages[index - 1];
+  const next = realScenarioPages[index + 1];
+
+  useEffect(() => {
+    let current = true;
+    document.loadMarkdown().then(
+      source => { if (current) setMarkdown(source); },
+      () => { if (current) setFailed(true); },
+    );
+    return () => { current = false; };
+  }, [document, attempt]);
+
+  useEffect(() => {
+    if (markdown === null) return;
+    const target = documentationScrollTarget(hash, null);
+    const heading = target ? window.document.getElementById(target) : null;
+    if (heading) heading.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [markdown, hash]);
+
+  function retry() {
+    setFailed(false);
+    setAttempt(value => value + 1);
+  }
+
+  return (
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      {markdown !== null ? (
+        <DocumentationArticle title={document.title} markdown={markdown} />
+      ) : failed ? (
+        <Alert severity="error" action={<Button color="inherit" onClick={retry}>Try again</Button>}>
+          Unable to load {document.title}.
+        </Alert>
+      ) : (
+        <Typography role="status" color="text.secondary">Loading {document.title}…</Typography>
+      )}
+      <Stack direction="row" spacing={1} justifyContent="space-between">
+        {previous && <Button component={RouterLink} to={previous.path}>← {previous.title}</Button>}
+        {next && <Button component={RouterLink} to={next.path} sx={{ ml: 'auto' }}>{next.title} →</Button>}
+      </Stack>
     </Stack>
   );
 }

@@ -1,0 +1,94 @@
+language 1
+
+# Inspired by Kubernetes issue #81775: replace a backend under short-connection load.
+# This models L4 drain and shutdown, not the historical IPVS port-reuse bug.
+# Rates, capacities, payloads and timing below are illustrative assumptions.
+run 12s {
+    seed 2333
+    speed 1
+    snapshots 100ms
+    max-events 100000000
+}
+
+defaults {
+    link 12.5MB # 100 Mbit/s per short-transfer client.
+    travel 100us
+    queue 4096 # Absorb the handoff burst without making queue loss the experiment.
+    loss 0%
+    queue-policy tail-drop
+    payload 16384B # One 16 KiB transfer per new TCP connection.
+    segment-gap 0ns
+}
+
+tcp {
+    congestion newreno
+    mss 1460B
+    receive-buffer 65535B
+    SACK true
+    ECN false
+    client-idle 0ns
+    backend-half-open-idle 0ns
+    backend-established-idle 0ns
+}
+
+balancer lb {
+    algo rr
+    ingress 1.25GB # 10 Gbit/s shared ingress and egress.
+    egress 1.25GB
+    host {
+        cores 1
+        packet-time 0ns # No measured per-packet CPU cost; disable CPU modeling.
+    }
+}
+
+backend api-0 {
+    name "Old backend: drain at 4 s, down at 8 s"
+    link 125MB # 1 Gbit/s backend path.
+    host {
+        cores 1
+        packet-time 0ns
+    }
+}
+
+backend api-1 {
+    name "Continuing backend"
+    link 125MB
+    host {
+        cores 1
+        packet-time 0ns
+    }
+}
+
+clients arrivals {
+    count 1200
+    every 10ms # 100 new TCP flows/s, ending at 11.99 s.
+}
+
+clients long-lived {
+    count 16
+    start 2s
+    every 0ns
+    payload 4194304B # 4 MiB takes over 3 s at this access-link limit.
+    link 1.25MB # 10 Mbit/s; keep transfers alive across the 4 s handoff.
+}
+
+at 4s {
+    add backend api-2 {
+        name "Replacement backend"
+        link 125MB
+        host {
+            cores 1
+            packet-time 0ns
+        }
+    }
+    drain backend api-0 # Stops new assignments; existing flows keep their route.
+    add clients burst {
+        count 200
+        every 0ns
+        payload 65536B
+    }
+}
+
+at 8s {
+    down backend api-0 # Four seconds of grace after admission stops.
+}

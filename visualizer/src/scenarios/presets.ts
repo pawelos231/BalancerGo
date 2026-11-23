@@ -6,6 +6,9 @@ import lossyAccessSource from './presets/sources/lossy-access.lb?raw';
 import ecnCongestionSource from './presets/sources/ecn-congestion.lb?raw';
 import backendCpuBottleneckSource from './presets/sources/backend-cpu-bottleneck.lb?raw';
 import timelineArrivalBurstSource from './presets/sources/timeline-arrival-burst.lb?raw';
+import lvsGridftpBurstSource from './presets/reference/lvs-gridftp-burst-scaleout.lb?raw';
+import ipvsRollingUpdateSource from './presets/reference/ipvs-rolling-update.lb?raw';
+import knapsackNoisyNeighborSource from './presets/reference/knapsacklb-noisy-neighbor.lb?raw';
 import capacityTimelineSource from './presets/weights/capacity-sampled-timeline.lb?raw';
 import weightedRoundRobinCapacitySource from './presets/weights/weighted-round-robin-capacity.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
@@ -13,7 +16,7 @@ import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 export { presetCategories } from './scenarioPresetTypes.ts';
 export type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
-// Ten runnable presets cover the main network, CPU and routing experiments.
+// Runnable presets cover network, CPU, routing and experiments inspired by real systems.
 export const scenarioPresets: readonly ScenarioPreset[] = [
   {
     id: "simulator-limits",
@@ -84,6 +87,39 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       "budget at one arrival/s. At 90 s remove the added generators; clients already born keep " +
       "transferring.",
     source: timelineArrivalBurstSource,
+  },
+  {
+    id: "lvs-gridftp-burst-scaleout",
+    category: "real-scenarios",
+    title: "LVS/GridFTP: burst and scale-out",
+    description:
+      "Inspired by six 10 Gbit/s GridFTP backends. 5,000 transfers arrive in bursts; at 40 ms " +
+      "add six backends. Uses assumed 100 Mbit/s clients, 1 Tbit/s LB and no CPU cost. " +
+      "500 virtual ms, speed 0.01; the timeline and scale-out are our extensions.",
+    source: lvsGridftpBurstSource,
+    documentationPath: '/docs/real-scenarios/lvs-gridftp-burst-scaleout',
+  },
+  {
+    id: 'ipvs-rolling-update',
+    category: 'real-scenarios',
+    title: 'IPVS: rolling backend replacement',
+    description:
+      'Keep TCP traffic running while adding a replacement, draining the old backend at 4 s, ' +
+      'and shutting it down at 8 s. Long transfers overlap the drain; new connections use ' +
+      'the remaining pool. Inspired by a historical Kubernetes/IPVS report.',
+    source: ipvsRollingUpdateSource,
+    documentationPath: '/docs/real-scenarios/ipvs-rolling-update',
+  },
+  {
+    id: 'knapsacklb-noisy-neighbor',
+    category: 'real-scenarios',
+    title: 'KnapsackLB: temporary backend CPU loss',
+    description:
+      'A traffic burst reaches four two-core backends. At 300 ms one loses a core; at 700 ms ' +
+      'it recovers. Static round robin exposes CPU queues and losses. Inspired by KnapsackLB ' +
+      'capacity experiments; no adaptive controller is modeled.',
+    source: knapsackNoisyNeighborSource,
+    documentationPath: '/docs/real-scenarios/knapsacklb-noisy-neighbor',
   },
   {
     id: 'weighted-round-robin-capacity',

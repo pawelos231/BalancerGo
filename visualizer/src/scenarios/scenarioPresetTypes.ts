@@ -9,7 +9,7 @@ export const presetCategories = [
   { id: 'routing', label: 'Routing' },
   { id: 'edge-cases', label: 'Edge cases' },
   { id: 'performance', label: 'Simulator performance' },
-  { id: 'reference', label: 'Reference experiments' },
+  { id: 'real-scenarios', label: 'Real scenarios' },
   { id: 'timeline', label: 'Timeline changes' },
 ] as const;
 
@@ -22,4 +22,5 @@ export interface ScenarioPreset {
   title: string;
   description: string;
   source: string;
+  documentationPath?: string; // A real scenario explains its source and modeling assumptions here.
 }

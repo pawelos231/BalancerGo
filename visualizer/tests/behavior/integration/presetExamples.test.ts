@@ -13,6 +13,9 @@ import type { Scenario } from '../../../src/scenarios/types.ts';
 function readExample(id: string): Scenario {
   let folder = 'scenarios';
   if (id.startsWith('capacity-')) folder = 'capacity';
+  if (['lvs-gridftp-burst-scaleout', 'ipvs-rolling-update', 'knapsacklb-noisy-neighbor'].includes(id)) {
+    folder = 'reference';
+  }
   if (['manual-weights', 'timeline-manual-weights'].includes(id) || id.startsWith('weighted-round-robin-')) {
     folder = 'weights';
   }

@@ -514,7 +514,7 @@ Invoke-RestMethod "$base/api/simulations" -Method Post -ContentType 'application
 Invoke-RestMethod "$base/api/simulations/current"
 ```
 
-The frontend **Scenario library** has 10 presets covering performance, different
+The frontend **Scenario library** has presets covering performance, different
 backend links, ingress queues, ECN, host CPU, loss, traffic bursts and capacity weights. Search or filter the catalog;
 six cards appear per page. Click **Load preset** on a card to compile its language
 source, validate the native JSON and apply both to the editor and planned topology.
@@ -527,6 +527,22 @@ independent of fetched backend defaults. Matching JSON exports remain available 
 the CLI in `examples/scenarios/`, `examples/capacity/` and `examples/weights/`.
 Additional examples remain as documentation and test fixtures outside the visible
 library. No JSON-to-language translator is needed.
+
+The **Real scenarios** category groups experiments inspired by real systems.
+Each card's **View Docs** opens its source, topology mapping and simplifications
+in the frontend documentation. The library can grow without replacing existing presets.
+**LVS/GridFTP: burst and scale-out** starts with six 10 Gbit/s backends, creates 5000
+1 MiB transfers, and adds six backends at 40 virtual ms. The 500 ms experiment
+uses slow playback (`speed 0.01`) so the compressed burst is visible. CPU costs
+are disabled; client and LB limits are explicit assumptions. See the
+[source, hardware and modeling notes](examples/reference/README.md) and
+[CLI configuration](examples/reference/lvs-gridftp-burst-scaleout.json).
+**IPVS: rolling backend replacement** adds and drains backends during continuous
+TCP arrivals, with long transfers continuing through the drain period.
+**KnapsackLB: temporary backend CPU loss** combines a burst with a temporary
+two-core to one-core reduction. Both have dedicated guides under **Real scenarios**
+and CLI configurations in `examples/reference/`; their timings and processing
+costs are simulation assumptions, rather than calibrated production measurements.
 Ordinary experiments use 180 virtual seconds, speed 1 and 1 GiB per client,
 except deliberately short or empty streams. The active run's exact configuration
 can be expanded below the catalog.

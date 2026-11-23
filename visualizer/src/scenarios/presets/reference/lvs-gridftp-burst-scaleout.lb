@@ -1,0 +1,80 @@
+language 1
+
+# Inspired by the LVS/GridFTP experiment: six 10 Gbit/s backends, 1000-5000 jobs.
+# The burst, compressed timeline and 6-to-12 scale-out are our extensions.
+# See examples/reference/README.md for measured hardware and modeling assumptions.
+run 500ms {
+    seed 2333
+    speed 0.01
+    snapshots 100ms
+    max-events 100000000
+}
+
+defaults {
+    link 12.5MB # 100 Mbit/s per client, assumed rather than measured.
+    travel 100us
+    queue 1024
+    loss 0%
+    queue-policy tail-drop
+    payload 1048576B # 1 MiB per transfer; 5000 transfers offer about 5 GiB.
+    segment-gap 0ns
+}
+
+tcp {
+    congestion newreno
+    mss 1460B
+    receive-buffer 65535B
+    SACK true
+    ECN false
+    client-idle 0ns
+    backend-half-open-idle 0ns
+    backend-established-idle 0ns
+}
+
+balancer lb {
+    algo rr
+    # GridFTP data bypassed the real director. Keep our forwarding path unconstrained.
+    ingress 125GB # 1 Tbit/s, assumed for this adaptation.
+    egress 125GB
+    host {
+        cores 8
+        packet-time 0ns # No published per-packet CPU cost; disable CPU modeling.
+    }
+}
+
+backends grid {
+    count 6
+    link 1.25GB # 10 Gbit/s on each independent backend path.
+    host {
+        cores 8
+        packet-time 0ns
+    }
+}
+
+clients baseline {
+    count 1000
+    every 0ns
+}
+
+at 20ms {
+    add clients burst {
+        count 1000
+        every 0ns
+    }
+    add clients arrivals {
+        count 3000
+        every 20us # Arrivals continue until 79.98 ms, after scale-out.
+    }
+}
+
+at 40ms {
+    add backends grid {
+        count 6
+        from 6
+        link 1.25GB
+        host {
+            cores 8
+            packet-time 0ns
+        }
+    }
+}

@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
 import { remarkConceptBacklinks, remarkConceptLinks } from '../docs/concepts';
 import { languagePages } from '../docs/language';
+import { realScenarioPages } from '../docs/realScenarios';
 import { documentationHeadingOffset } from '../docs/readingPosition';
 import DocumentationExample from './DocumentationExample';
 
@@ -14,6 +15,8 @@ const repositoryFiles = 'https://github.com/pawelos231/BalancerGo/blob/main/';
 const documentationSources = new Map<string, string>([
   ['visualizer/docs/scenario-language.md', '/docs/language'],
   ...languagePages.map(page => [`visualizer/docs/language/${page.id}.md`, page.path] as const),
+  ...realScenarioPages.map(page => [`visualizer/docs/real-scenarios/${page.id}.md`, page.path] as const),
+  ['examples/reference/README.md', '/docs/real-scenarios/lvs-gridftp-burst-scaleout'],
 ]);
 
 const markdownComponents: Components = {

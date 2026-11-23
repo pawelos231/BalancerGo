@@ -226,17 +226,20 @@ test('limits benchmark preserves unsafe integer rates through JSON export and im
   assert.deepEqual(roundTripped, validateScenario(scenario));
 });
 
-// The UI recommends ten experiments; the larger fixture corpus stays available to tests.
-test('catalog contains ten distinct runnable presets and keeps limits on the first page', () => {
-  assert.equal(scenarioPresets.length, 10);
-  assert.deepEqual(scenarioPresets.map(preset => preset.id).sort(), [
+// Keep useful presets when the library grows; do not impose a fixed catalog size.
+test('catalog retains its core experiments and keeps limits on the first page', () => {
+  const ids = new Set(scenarioPresets.map(preset => preset.id));
+  for (const id of [
     'simulator-limits', 'simulator-throughput', 'mixed-backends', 'ingress-bottleneck',
-    'ecn-congestion', 'backend-cpu-bottleneck', 'lossy-access', 'timeline-arrival-burst',
-    'weighted-round-robin-capacity', 'capacity-sampled-timeline',
-  ].sort());
+    'ecn-congestion', 'backend-cpu-bottleneck', 'lossy-access', 'lvs-gridftp-burst-scaleout',
+    'weighted-round-robin-capacity', 'capacity-sampled-timeline', 'timeline-arrival-burst',
+    'ipvs-rolling-update', 'knapsacklb-noisy-neighbor',
+  ]) {
+    assert.ok(ids.has(id), id);
+  }
   assert.equal(scenarioPresets[0].id, 'simulator-limits');
   assert.equal(scenarioPresets[0].category, 'performance');
-  assert.equal(new Set(scenarioPresets.map(preset => preset.id)).size, 10);
+  assert.equal(ids.size, scenarioPresets.length);
 
   const categories = new Set(presetCategories.map(category => category.id));
   assert.equal(categories.size, presetCategories.length);
@@ -253,7 +256,7 @@ test('catalog contains ten distinct runnable presets and keeps limits on the fir
   }
 
   // Curation must not silently remove model regression cases from this suite.
-  assert.equal(scenarioSourceFixtures.length, 53);
+  assert.equal(scenarioSourceFixtures.length, 56);
 });
 
 test('every source compilation is deterministic and isolates nested configuration', () => {
@@ -288,7 +291,10 @@ test('catalog sources contain only the states belonging to their experiment', ()
   for (const preset of scenarioSourceFixtures) {
     const scenario = compileScenario(preset.source);
     assert.ok(scenario.states['0'], preset.id);
-    const expectedStates = preset.id === 'capacity-sampled-timeline' ? ['0', '60000000000', '120000000000']
+    const expectedStates = preset.id === 'lvs-gridftp-burst-scaleout' ? ['0', '20000000', '40000000']
+      : preset.id === 'ipvs-rolling-update' ? ['0', '4000000000', '8000000000']
+      : preset.id === 'knapsacklb-noisy-neighbor' ? ['0', '200000000', '300000000', '700000000']
+      : preset.id === 'capacity-sampled-timeline' ? ['0', '60000000000', '120000000000']
       : ['consistent-hashing-membership', 'maglev-membership'].includes(preset.id) ? ['0', '6000000000', '9000000000']
       : preset.id.startsWith('timeline-') ? ['0', '30000000000', '90000000000'] : ['0'];
     assert.deepEqual(Object.keys(scenario.states), expectedStates, preset.id);

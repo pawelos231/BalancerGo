@@ -30,6 +30,7 @@ import type { LoadBalancerState } from './types';
 import type { ScenarioPreview } from './scenarios/types';
 import useResults from './results/useResults';
 import { languagePages } from './docs/language';
+import { realScenarioPages } from './docs/realScenarios';
 
 const TopologyPage = lazy(() => import('./pages/TopologyPage'));
 const PlannedTopologyPage = lazy(() => import('./pages/PlannedTopologyPage'));
@@ -306,6 +307,9 @@ function App() {
               <Route path="/docs/verification" element={<DocsPage section="verification" />} />
               {languagePages.map(page => (
                 <Route key={page.id} path={page.path} element={<DocsPage languagePage={page.id} />} />
+              ))}
+              {realScenarioPages.map(page => (
+                <Route key={page.id} path={page.path} element={<DocsPage realScenarioPage={page.id} />} />
               ))}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

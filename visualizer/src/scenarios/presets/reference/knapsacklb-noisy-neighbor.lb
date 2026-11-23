@@ -1,0 +1,85 @@
+language 1
+
+# Inspired by KnapsackLB section 6.4: temporary backend CPU contention.
+# The four-node pool, traffic burst, 50% core loss and restoration are our model.
+# See docs/real-scenarios/knapsacklb-noisy-neighbor for source and assumptions.
+run 1s {
+    seed 2333
+    speed 0.02
+    snapshots 100ms
+    max-events 100000000
+}
+
+weights manual
+
+defaults {
+    link 125MB # Assumed 1 Gbit/s client access.
+    travel 100us
+    queue 1024
+    loss 0%
+    queue-policy tail-drop
+    payload 1048576B
+    segment-gap 0ns
+}
+
+tcp {
+    congestion newreno
+    mss 1460B
+    receive-buffer 65535B
+    SACK true
+    ECN false
+    client-idle 0ns
+    backend-half-open-idle 0ns
+    backend-established-idle 0ns
+}
+
+balancer lb {
+    algo rr # Static policy: no KnapsackLB controller or latency feedback.
+    ingress 12.5GB # Assumed 100 Gbit/s; backend CPU is the intended limit.
+    egress 12.5GB
+    host {
+        cores 8
+        packet-time 0ns
+    }
+}
+
+backends api {
+    count 4
+    link 1.25GB # Assumed 10 Gbit/s on each independent backend path.
+    weight 1
+    host {
+        cores 2
+        packet-time 10us # Assumed packet service cost, not a paper calibration.
+        queue 128
+    }
+}
+
+clients baseline {
+    count 64
+    every 0ns
+}
+
+at 200ms {
+    add clients burst {
+        count 64
+        every 0ns
+        payload 8388608B
+    }
+    add clients arrivals {
+        count 64
+        every 10ms # The last client arrives at 830 ms, after CPU restoration.
+        payload 8388608B
+    }
+}
+
+at 300ms {
+    set backend api-0 host {
+        cores 1 # A deterministic proxy for outside work consuming one core.
+    }
+}
+
+at 700ms {
+    set backend api-0 host {
+        cores 2
+    }
+}

@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { presetCategories } from '../scenarios/presets';
 import { filterLibraryEntries, libraryCategories } from '../scenarios/library';
 import type { ScenarioSummary } from '../scenarios/types';
+import DocumentationLink from './DocumentationLink';
 
 // A loaded preset identifies the applied document until another document replaces it.
 export interface AppliedPreset {
@@ -63,7 +64,7 @@ function ScenarioLibrary({
     <Card variant="outlined">
       <CardHeader
         title="Scenario library"
-        subheader="Ten runnable presets for network, CPU and routing experiments."
+        subheader="Runnable presets for network, CPU, routing and real scenarios."
       />
       <CardContent>
         <Stack spacing={2}>
@@ -153,14 +154,17 @@ function ScenarioLibrary({
                         <Typography variant="body2" color="text.secondary">
                           {entry.description}
                         </Typography>
-                        <Button
-                          variant={isApplied ? 'contained' : 'outlined'}
-                          disabled={!canLoadPreset}
-                          aria-label={`Load preset: ${entry.title}`}
-                          onClick={() => onLoad(entry.id)}
-                        >
-                          Load preset
-                        </Button>
+                        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                          <Button
+                            variant={isApplied ? 'contained' : 'outlined'}
+                            disabled={!canLoadPreset}
+                            aria-label={`Load preset: ${entry.title}`}
+                            onClick={() => onLoad(entry.id)}
+                          >
+                            Load preset
+                          </Button>
+                          {entry.documentationPath && <DocumentationLink to={entry.documentationPath} />}
+                        </Stack>
                       </Stack>
                     </CardContent>
                   </Card>

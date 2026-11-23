@@ -8,7 +8,7 @@ import { scenarioPresets } from '../../../src/scenarios/presets.ts';
 import { sourceExamples } from '../../../src/scenarios/sourceExamples.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
 
-// Reference examples remain tested even though the UI now recommends only ten presets.
+// Reference examples remain tested independently of the presets shown in the UI.
 test('runtime example sources compile to their canonical native JSON files', () => {
   const runtimeExamples = sourceExamples.filter(example =>
     example.runtimeBinding && !example.id.startsWith('uniform-'));
@@ -23,9 +23,8 @@ test('runtime example sources compile to their canonical native JSON files', () 
   }
 });
 
-test('library contains exactly ten runnable presets without definitions or diagnostics', () => {
+test('library contains runnable presets without definitions or diagnostics', () => {
   const entries = filterLibraryEntries('all', '');
-  assert.equal(entries.length, 10);
   assert.deepEqual(entries.map(entry => entry.id), scenarioPresets.map(preset => preset.id));
 
   for (const entry of entries) {
@@ -40,7 +39,7 @@ test('library contains exactly ten runnable presets without definitions or diagn
 
 test('library category counts and search describe only the curated presets', () => {
   assert.equal(libraryCategories[0].id, 'all');
-  assert.equal(libraryCategories[0].count, 10);
+  assert.equal(libraryCategories[0].count, scenarioPresets.length);
 
   for (const category of libraryCategories) {
     const entries = filterLibraryEntries(category.id, '');
@@ -58,6 +57,11 @@ test('library category counts and search describe only the curated presets', () 
   assert.equal(filterLibraryEntries('host-cpu', 'simulator-throughput').length, 0);
   assert.equal(filterLibraryEntries('all', 'normal-profile-definitions').length, 0);
   assert.equal(filterLibraryEntries('all', 'invalid-parameters').length, 0);
+  assert.deepEqual(
+    filterLibraryEntries('real-scenarios', '').map(entry => entry.id),
+    ['lvs-gridftp-burst-scaleout', 'ipvs-rolling-update', 'knapsacklb-noisy-neighbor'],
+  );
+  assert.ok(filterLibraryEntries('timeline', '').some(entry => entry.id === 'timeline-arrival-burst'));
 });
 
 // Keep distribution compiler coverage separate from whether an example has a UI card.
