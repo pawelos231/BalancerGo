@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Box, Card, CardContent,
   Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
@@ -10,11 +10,12 @@ import type { DurationSummary } from '../types';
 import type { RunResult } from './types';
 import {
   approximateValue, coverageNotes, exactValue, publicationRange, resultDate,
-  resultListEntry, sourceExecutionError, virtualRange,
+  resultAlgorithm, resultDuration, resultListEntry, sourceExecutionError, virtualRange,
 } from './presentation';
 import ResultResources from './ResultResources';
-import ResultCharts from './ResultCharts';
 import ResultExports from './ResultExports';
+import ResultOverview from './ResultOverview';
+import { buildResultOverview, type OverviewTotals } from './overviewData';
 
 interface Metric {
   label: string;
@@ -59,6 +60,26 @@ function Section({ title, children }: { title: string; children: React.ReactNode
         {children}
       </CardContent>
     </Card>
+  );
+}
+
+function DetailGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  return (
+    <Accordion
+      disableGutters variant="outlined" expanded={expanded}
+      onChange={(_, value) => setExpanded(value)}
+      sx={{ '&:before': { display: 'none' } }}
+    >
+      <AccordionSummary expandIcon={<ExpandMoreIcon />} id={`${id}-heading`} aria-controls={`${id}-content`}>
+        <Typography component="h3" variant="subtitle1">{title}</Typography>
+      </AccordionSummary>
+      <AccordionDetails id={`${id}-content`}>
+        {/* Resource tables mount only when requested. */}
+        {expanded && children}
+      </AccordionDetails>
+    </Accordion>
   );
 }
 
@@ -299,21 +320,65 @@ function Context({ result }: { result: RunResult }) {
   );
 }
 
-export default function ResultDetails({ result }: { result: RunResult }) {
-  const executionError = sourceExecutionError(result);
+function PacketDropDetails({ totals }: { totals: OverviewTotals }) {
   return (
     <Stack spacing={2}>
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-        <Typography variant="h5" component="h2" sx={{ overflowWrap: 'anywhere' }}>Run {result.runId}</Typography>
-        <Chip label={result.completion.reason === 'finished' ? 'Finished' : 'Stopped'} size="small" />
+      <Metrics values={[
+        { label: 'Total packet drops', value: exactValue(totals.droppedPackets) },
+        { label: 'Network drops', value: exactValue(totals.networkDrops) },
+        { label: 'CPU queue drops', value: exactValue(totals.cpuDrops) },
+        { label: 'Packet attempts', value: exactValue(totals.packetAttempts) },
+      ]} />
+      <Typography variant="body2" color="text.secondary">
+        Drop percentage divides total drops by all TCP packet attempts since the run began,
+        including ACKs, retries and packet copies. Each dropped packet is counted once.
+        Network drops include queue drops and link loss. Repeated samples are not added together.
+      </Typography>
+      {totals.dropHistoryIncomplete && (
+        <Typography variant="body2" color="text.secondary">
+          Removed resources no longer report their link and CPU counters. The remaining counters
+          do not cover the whole run, so cumulative drop totals and percentages are unavailable.
+        </Typography>
+      )}
+    </Stack>
+  );
+}
+
+export default function ResultDetails({ result }: { result: RunResult }) {
+  const overview = useMemo(() => buildResultOverview(result), [result]);
+  const executionError = sourceExecutionError(result);
+  const row = resultListEntry(result);
+  const partial = !result.coverage.complete || result.summary.basis !== 'terminal';
+  const warnings: string[] = [];
+  if (partial) warnings.push('Partial data: some samples or run details are missing.');
+  if (result.summary.basis === 'lastObservation') warnings.push('Totals use the last recorded sample.');
+  if (result.summary.basis === 'unavailable') warnings.push('No summary sample is available.');
+  if (overview.totals.dropHistoryIncomplete) {
+    warnings.push('Drop totals are unavailable after resources were removed.');
+  }
+  return (
+    <Stack spacing={3}>
+      <Stack spacing={1}>
+        <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Typography variant="h5" component="h2">Run summary</Typography>
+          <Chip label={result.completion.reason === 'finished' ? 'Finished' : 'Stopped'} size="small" />
+        </Stack>
+        <Typography variant="body2" color="text.secondary">
+          {resultAlgorithm(row.algorithm)} · {resultDate(result.completion.receivedAt)}
+          {' · '}{resultDuration(result.summary.observation?.virtualTimeSeconds)} virtual time
+        </Typography>
       </Stack>
       {executionError && <Alert severity="error">Source execution error: {executionError}</Alert>}
       <ResultExports result={result} />
-      <Summary result={result} />
-      <Coverage result={result} />
-      <ResultCharts result={result} />
-      <ResultResources result={result} />
-      <Context result={result} />
+      {warnings.length > 0 && <Alert severity="warning">{warnings.join(' ')}</Alert>}
+      <ResultOverview overview={overview} />
+      <Stack spacing={1.5}>
+        <DetailGroup title="Transfers and performance"><Summary result={result} /></DetailGroup>
+        <DetailGroup title="Packet drop details"><PacketDropDetails totals={overview.totals} /></DetailGroup>
+        <DetailGroup title="Resources"><ResultResources result={result} /></DetailGroup>
+        <DetailGroup title="Data quality"><Coverage result={result} /></DetailGroup>
+        <DetailGroup title="Configuration and run details"><Context result={result} /></DetailGroup>
+      </Stack>
     </Stack>
   );
 }

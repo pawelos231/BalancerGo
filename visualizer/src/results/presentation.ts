@@ -35,6 +35,44 @@ export function approximateValue(value: number | string | null | undefined, unit
   return `≈ ${formatted}${unit ? ` ${unit}` : ''}`;
 }
 
+// Compact labels are for presentation; stored counters and exports stay exact.
+export function resultCount(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || !/^\d+$/.test(String(value))) return 'Unavailable';
+  const counter = BigInt(value);
+  return new Intl.NumberFormat('en-US', {
+    notation: counter < 10_000n ? 'standard' : 'compact',
+    maximumFractionDigits: 1,
+  }).format(counter).replace('K', 'k');
+}
+
+export function resultDuration(seconds: number | string | null | undefined): string {
+  if (seconds === null || seconds === undefined) return 'Unavailable';
+  const value = Number(seconds);
+  if (!Number.isFinite(value) || value < 0) return 'Unavailable';
+  const format = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
+  if (value > 0 && value < 1) {
+    if (value < 1e-9) return '<1 ns';
+    if (value < 1e-6) return `${format.format(value * 1e9)} ns`;
+    if (value < 1e-3) return `${format.format(value * 1e6)} µs`;
+    return `${format.format(value * 1e3)} ms`;
+  }
+  if (value < 60) return `${format.format(value)} s`;
+  if (value < 3600) {
+    const minutes = Math.floor(value / 60);
+    const remainder = Math.floor(value % 60);
+    return `${minutes} min${remainder ? ` ${remainder} s` : ''}`;
+  }
+  const hours = Math.floor(value / 3600);
+  const minutes = Math.floor(value % 3600 / 60);
+  return `${hours} h${minutes ? ` ${minutes} min` : ''}`;
+}
+
+export function resultAlgorithm(value: string | null | undefined): string {
+  if (!value) return 'Algorithm unavailable';
+  const label = value.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 export function clientTransferDurationValue(
   transfer: unknown,
   field: 'handshakeDurationSeconds' | 'payloadDurationSeconds',

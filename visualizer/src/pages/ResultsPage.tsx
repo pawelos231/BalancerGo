@@ -7,7 +7,7 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import type { ResultsHistory, ResultsHistoryState } from '../results/history';
 import type { ResultIndexEntry } from '../results/repository';
 import type { RunResult } from '../results/types';
-import { exactValue, resultDate, resultListEntry, virtualRange } from '../results/presentation';
+import { resultAlgorithm, resultDate, resultDuration, resultListEntry } from '../results/presentation';
 import ResultDetails from '../results/ResultDetails';
 
 interface ResultsPageProps {
@@ -38,15 +38,14 @@ function HistoryList({
       <TableContainer>
         <Table
           size="small"
-          sx={{ minWidth: 780 }}
+          sx={{ minWidth: 640 }}
           aria-label={unsaved ? 'Unsaved results' : 'Saved results'}
         >
           <TableHead>
             <TableRow>
-              <TableCell>Run / scenario context</TableCell>
-              <TableCell>Completed</TableCell>
-              <TableCell>Observed virtual time</TableCell>
-              <TableCell>Coverage / samples</TableCell>
+              <TableCell>Simulation</TableCell>
+              <TableCell>Virtual time</TableCell>
+              <TableCell>Saved on</TableCell>
               <TableCell align="right">Actions</TableCell>
             </TableRow>
           </TableHead>
@@ -55,40 +54,26 @@ function HistoryList({
               <TableRow key={entry.id} selected={entry.id === selectedId}>
                 {entry.status === 'ready' ? (
                   <>
-                    <TableCell sx={{ maxWidth: 340, overflowWrap: 'anywhere' }}>
-                      <Typography variant="subtitle2">Run {entry.runId}</Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {entry.algorithm ?? 'Algorithm unavailable'} · Seed {exactValue(entry.seed)}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">Local ID: {entry.id}</Typography>
+                    <TableCell>
+                      <Typography variant="subtitle2">{resultAlgorithm(entry.algorithm)}</Typography>
+                      <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
+                        <Chip
+                          size="small"
+                          label={entry.completionReason === 'finished' ? 'Finished' : 'Stopped'}
+                        />
+                        {!entry.complete && <Chip size="small" color="warning" label="Partial data" />}
+                      </Stack>
                       {saveErrors[entry.id] && (
                         <Typography variant="body2" color="error.main" sx={{ mt: 0.5 }}>
                           {saveErrors[entry.id]}
                         </Typography>
                       )}
                     </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">{resultDate(entry.receivedAt)}</Typography>
-                      <Chip
-                        size="small"
-                        label={entry.completionReason === 'finished' ? 'Finished' : 'Stopped'}
-                        sx={{ mt: 0.5 }}
-                      />
-                    </TableCell>
-                    <TableCell>{virtualRange(entry.virtualTimeStartSeconds, entry.virtualTimeEndSeconds)}</TableCell>
-                    <TableCell>
-                      <Chip
-                        size="small"
-                        color={entry.complete ? 'success' : 'warning'}
-                        label={entry.complete ? 'Complete' : 'Partial'}
-                      />
-                      <Typography variant="body2" sx={{ mt: 0.5 }}>
-                        {entry.sampleCount} {entry.sampleCount === 1 ? 'sample' : 'samples'}
-                      </Typography>
-                    </TableCell>
+                    <TableCell>{resultDuration(entry.virtualTimeEndSeconds)}</TableCell>
+                    <TableCell>{resultDate(entry.receivedAt)}</TableCell>
                   </>
                 ) : (
-                  <TableCell colSpan={4} sx={{ overflowWrap: 'anywhere' }}>
+                  <TableCell colSpan={3} sx={{ overflowWrap: 'anywhere' }}>
                     <Typography variant="subtitle2">Local result {entry.id}</Typography>
                     <Typography variant="body2" color="warning.main">{entry.warning}</Typography>
                     <Typography variant="caption" color="text.secondary">

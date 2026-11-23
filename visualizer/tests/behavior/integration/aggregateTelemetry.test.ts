@@ -3,7 +3,6 @@ import test from 'node:test';
 import { hydrateSnapshot } from '../../../src/telemetry/hydrate.ts';
 import { ResultsCollection } from '../../../src/results/collection.ts';
 import { assembleRunResult } from '../../../src/results/assembly.ts';
-import { buildResultChartSamples, chartBackends } from '../../../src/results/chartData.ts';
 import { topologyDefinition, telemetryFrame, linkStats } from '../../telemetryFixture.ts';
 
 // Fifty thousand independent endpoints remain one group in the browser graph.
@@ -48,7 +47,7 @@ test('aggregate hydration keeps client counts and directional bitrate ranges wit
 });
 
 // Results needs scalar backend/CPU measurements, not the backend's 50,000 client records.
-test('aggregate-only results retain backend choices, CPU, p95 and queue charts', () => {
+test('aggregate-only results retain backend CPU and queue metrics without client records', () => {
   const definition = topologyDefinition();
   definition.nodes = definition.nodes.filter(node => node.kind !== 'client');
   definition.nodes[1].resourceId = 'srv';
@@ -91,7 +90,7 @@ test('aggregate-only results retain backend choices, CPU, p95 and queue charts',
   frame.topology.ingress!.queues[1].stats.queuedPackets = 2;
   frame.topology.ingress!.queues[1].stats.queueDroppedPackets = 1;
 
-  // Exercise the real collection and summary assembly, then feed the saved record to charts.
+  // Exercise the real collection and summary assembly, then inspect the saved record.
   const collection = new ResultsCollection();
   collection.definition(definition, 1);
   collection.snapshot(frame, 2, true);
@@ -99,21 +98,11 @@ test('aggregate-only results retain backend choices, CPU, p95 and queue charts',
     id: 'aggregate-result', completion: { reason: 'finished', receivedAt: 3 },
   });
 
-  assert.deepEqual(chartBackends(result), [{ id: 'srv', label: 'Original backend' }]);
-  const sample = buildResultChartSamples(result, 'srv')[0];
-  const expected = {
-    lbCPU: 25, backendCPU: 75, backendP95: 12,
-    clientQueued: 3, backendQueued: 2, outputQueued: 6,
-    lbCPUQueued: 4, backendCPUQueued: 8,
-    clientDrops: 7, backendDrops: 1, outputDrops: 9,
-    lbCPUDrops: 5, backendCPUDrops: 10,
-  };
-  for (const [key, value] of Object.entries(expected)) {
-    assert.equal(sample.values[key], value, key);
-  }
-
   const archived = result.collection.samples[0].snapshot;
   assert.deepEqual(archived.servers[0].clients, []);
+  assert.equal(archived.servers[0].latencyP95Milli, 12);
+  assert.equal(archived.topology.nodes.find(node => node.id === 'backend')?.metrics.hostQueuedPackets, 8);
+  assert.equal(archived.topology.ingress?.queues[0].stats.queuedPackets, 3);
   assert.equal(archived.topology.nodes.length, 3);
   assert.equal(result.collection.definitions[0].nodes.some(node => node.kind === 'client'), false);
   assert.equal(result.summary.resources.clients.length, 0);

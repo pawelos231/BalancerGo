@@ -4,7 +4,7 @@ import { assembleRunResult } from '../../../src/results/assembly.ts';
 import { ResultsCollection } from '../../../src/results/collection.ts';
 import {
   approximateValue, clientTransferDurationValue, coverageNotes, exactValue, finishedResultSaveState, publicationRange, resultDate,
-  resultListEntry, sourceExecutionError, virtualRange,
+  resultCount, resultDuration, resultListEntry, sourceExecutionError, virtualRange,
 } from '../../../src/results/presentation.ts';
 import { scenarioFixture, experimentFixture } from '../../scenarioFixture.ts';
 import { telemetryFrame, topologyDefinition } from '../../telemetryFixture.ts';
@@ -78,6 +78,22 @@ test('unavailable values remain distinct from measured zero, false and very shor
   assert.equal(virtualRange(0, 2), '≈ 0 – ≈ 2 virtual s');
   assert.equal(resultDate(null), 'Unavailable');
   assert.equal(resultDate(NaN), 'Unavailable');
+});
+
+test('simple result labels retain small counts and readable subsecond durations', () => {
+  assert.equal(resultCount(null), 'Unavailable');
+  assert.equal(resultCount(0), '0');
+  assert.equal(resultCount('1234'), '1,234');
+  assert.equal(resultCount('10000'), '10k');
+  assert.equal(resultCount('1500000'), '1.5M');
+  assert.equal(resultDuration(null), 'Unavailable');
+  assert.equal(resultDuration(0), '0 s');
+  assert.equal(resultDuration(0.002), '2 ms');
+  assert.equal(resultDuration(0.000002), '2 µs');
+  assert.equal(resultDuration(0.0000000025), '2.5 ns');
+  assert.equal(resultDuration(1e-12), '<1 ns');
+  assert.equal(resultDuration(90), '1 min 30 s');
+  assert.equal(resultDuration(3660), '1 h 1 min');
 });
 
 test('client durations require completion evidence while successful zero remains a measurement', () => {
