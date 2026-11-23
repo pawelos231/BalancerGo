@@ -116,6 +116,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/never-queue.md?raw').then(module => module.default),
   },
   {
+    id: 'routing-comparisons', title: 'Comparing routing algorithms', path: '/docs/language/routing-comparisons',
+    loadMarkdown: () => import('../../docs/language/routing-comparisons.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -240,6 +244,7 @@ export const languageNavigation = [
       navigationPage('maglev'),
       navigationPage('shortest-expected-delay'),
       navigationPage('never-queue'),
+      navigationPage('routing-comparisons'),
     ],
     sections: [],
   },

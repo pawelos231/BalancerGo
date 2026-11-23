@@ -56,6 +56,7 @@
     10. [Maglev](/docs/language/maglev)
     11. [Shortest Expected Delay](/docs/language/shortest-expected-delay)
     12. [Never Queue](/docs/language/never-queue)
+    13. [Comparing routing algorithms](/docs/language/routing-comparisons)
 6. [Clients and traffic](/docs/language/clients)
 7. [Defaults, profiles and overrides](/docs/language/defaults)
 8. [TCP settings](/docs/language/tcp)

@@ -11,6 +11,9 @@ import ipvsRollingUpdateSource from './presets/reference/ipvs-rolling-update.lb?
 import knapsackNoisyNeighborSource from './presets/reference/knapsacklb-noisy-neighbor.lb?raw';
 import capacityTimelineSource from './presets/weights/capacity-sampled-timeline.lb?raw';
 import weightedRoundRobinCapacitySource from './presets/weights/weighted-round-robin-capacity.lb?raw';
+import weightedBackendsSource from './presets/comparisons/routing-weighted-backends.lb?raw';
+import capacityBackendsSource from './presets/comparisons/routing-capacity-backends.lb?raw';
+import weightTransitionSource from './presets/comparisons/routing-weight-transition.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -138,5 +141,35 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       '12 clients arrive over time. At 60 s grow CPU and add a backend; at 120 s use a fixed CPU ' +
       'cost and drain another backend. Apply confirms ignored explicit weights 0 and 1.',
     source: capacityTimelineSource,
+  },
+  {
+    id: 'routing-weighted-backends',
+    category: 'routing',
+    title: 'Routing comparison: unequal manual weights',
+    description:
+      '96 TCP transfers reach one-core and three-core backends with weights 0.25 and 0.75. ' +
+      'A zero-weight backend stays excluded. Compare connection placement and CPU pressure.',
+    source: weightedBackendsSource,
+    documentationPath: '/docs/language/routing-comparisons#unequal-backends',
+  },
+  {
+    id: 'routing-capacity-backends',
+    category: 'routing',
+    title: 'Routing comparison: capacity weights',
+    description:
+      'The same CPU-limited workload uses computed weights 1/3 and 1. The third backend ' +
+      'is administratively draining, so it receives no new mappings.',
+    source: capacityBackendsSource,
+    documentationPath: '/docs/language/routing-comparisons#capacity-weights',
+  },
+  {
+    id: 'routing-weight-transition',
+    category: 'routing',
+    title: 'Routing comparison: weights over time',
+    description:
+      'Three cohorts arrive before and after weight changes at 1 s and 2 s. Existing TCP ' +
+      'flows stay pinned; zero weight stops new mappings while old data keeps flowing.',
+    source: weightTransitionSource,
+    documentationPath: '/docs/language/routing-comparisons#weights-over-time',
   },
 ];

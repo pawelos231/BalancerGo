@@ -1,0 +1,5045 @@
+{
+  "comparisonVersion": 1,
+  "extractedOn": "2026-11-23",
+  "status": "finished",
+  "scope": "Historical single-seed real-scenario evidence; separate from the new 108-run three-seed matrix.",
+  "seeds": [
+    "2333"
+  ],
+  "algorithms": [
+    "roundRobin",
+    "random",
+    "weightedRoundRobin",
+    "leastConnections",
+    "weightedLeastConnections",
+    "powerOfTwoChoices",
+    "sourceHashing",
+    "flowHashing",
+    "consistentHashing",
+    "maglev",
+    "shortestExpectedDelay",
+    "neverQueue"
+  ],
+  "provenance": {
+    "rawReportsDirectory": ".repo-backups/real-scenarios-algorithms-13ee005",
+    "reportVersion": 1,
+    "model": "host-cpu-v1",
+    "randomnessModel": "resource-phenomenon-v1",
+    "build": {
+      "goVersion": "go1.23.2",
+      "moduleVersion": "(devel)",
+      "goos": "windows",
+      "goarch": "amd64",
+      "vcsRevision": "13ee0059d03586d4adaa89d2fbd6c1404e7c030d",
+      "vcsModified": true
+    },
+    "execution": {
+      "headless": true,
+      "speed": 0,
+      "traceEnabled": false
+    },
+    "inputVerification": {
+      "referenceRevision": "462f8ffe37f35860aaddac93786a99a2e7e60353",
+      "checkedRuns": 36,
+      "algorithmMatchesEveryState": true,
+      "seedMatchesManifestAndResult": true,
+      "allReachedConfiguredHorizon": true,
+      "normalizations": [
+        "Set requested playback speed to 0 on both sides; historical headless effective speed was already 0.",
+        "Treat omitted fixed.weights as {policy:manual}.",
+        "Treat omitted fixed.network.profiles as [].",
+        "Treat omitted backend.name and endpoint network.profile as empty strings.",
+        "Treat omitted client-group overrides as []."
+      ],
+      "comparison": "Full scenario deep equality against current examples/reference/<case>.json with the recorded algorithm in every state, after only the listed normalizations.",
+      "unexpectedDifferences": [],
+      "allRecordedBackendWeightsAreManualOne": true
+    }
+  },
+  "definitions": {
+    "goodput": "Unique payload bytes divided by configured virtual seconds; received and ACKed rates shown separately. Decimal MB/s divides bytes/s by 1000000.",
+    "completion": "Succeeded transfers; inProgress remains pending at the observation horizon and is not counted as failed.",
+    "networkQueueDrops": "Ingress.QueueDroppedPackets + sum(Links.QueueDroppedPackets); forwarding and ingress-queue summaries overlap; congestion drops are a subset.",
+    "cpuQueueDrops": "Queue drops of enabled load-balancer and backend CPU models.",
+    "cpuUtilization": "Busy core time / available core time; null when CPU processing is bypassed.",
+    "retainedMappings": "Final State.servers[].clients.length; retained mappings, not historical assignment counts.",
+    "scenarioSha256": "Original manifest scenario hash, preserved without replacing the requested playback speed.",
+    "normalizedScenarioSha256": "SHA-256 of recursively key-sorted JSON after the explicitly listed input normalizations; matches the current reference algorithm variant.",
+    "reportSha256": "SHA-256 of the complete original report file bytes.",
+    "ranges": "Case summaries show min/max across twelve algorithms at seed 2333, not repeated-seed variability or confidence intervals."
+  },
+  "sources": [
+    {
+      "id": "lvs-gridftp-burst-scaleout",
+      "path": "examples/reference/lvs-gridftp-burst-scaleout.json",
+      "sha256": "831297231aa5cf96fed2c4aff6c074bb8e4216aa34f55d62978c4c6749e46825",
+      "sourcePath": "visualizer/src/scenarios/presets/reference/lvs-gridftp-burst-scaleout.lb",
+      "sourceSha256": "f3fa4ab306f37904ae517a315ff70cf294b37fd34a541aaabe7899bfb01071ff",
+      "originalRequestedPlaybackSpeed": 0.01,
+      "currentRequestedPlaybackSpeed": 0,
+      "effectiveHeadlessPlaybackSpeed": 0,
+      "functionalInputDifference": "Requested playback speed only; historical headless execution already used speed 0. Go optional-field omissions are normalized as listed above."
+    },
+    {
+      "id": "ipvs-rolling-update",
+      "path": "examples/reference/ipvs-rolling-update.json",
+      "sha256": "166a7404ee06546dbb2a0d2f320c974706e5ba7df28a8db12f5c130b49b0933e",
+      "sourcePath": "visualizer/src/scenarios/presets/reference/ipvs-rolling-update.lb",
+      "sourceSha256": "0b6a091b89583774759302edebb2908f038a5edadcf1b93a894f041c7466120a",
+      "originalRequestedPlaybackSpeed": 1,
+      "currentRequestedPlaybackSpeed": 0,
+      "effectiveHeadlessPlaybackSpeed": 0,
+      "functionalInputDifference": "Requested playback speed only; historical headless execution already used speed 0. Go optional-field omissions are normalized as listed above."
+    },
+    {
+      "id": "knapsacklb-noisy-neighbor",
+      "path": "examples/reference/knapsacklb-noisy-neighbor.json",
+      "sha256": "e22d78da0becb50cb5d3476b99825adeb7ffb8fd1a161a598c95069ffe411791",
+      "sourcePath": "visualizer/src/scenarios/presets/reference/knapsacklb-noisy-neighbor.lb",
+      "sourceSha256": "2f68fdfec28a1c4ab24508cd0e225aeabf6a6d4b6b4cd853a1a0c72d944249b7",
+      "originalRequestedPlaybackSpeed": 0.02,
+      "currentRequestedPlaybackSpeed": 0,
+      "effectiveHeadlessPlaybackSpeed": 0,
+      "functionalInputDifference": "Requested playback speed only; historical headless execution already used speed 0. Go optional-field omissions are normalized as listed above."
+    }
+  ],
+  "runs": [
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "roundRobin",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/roundRobin-report.json",
+      "reportSha256": "c6c25bf05e1681f547ddcfb9ecb73c24d58fdaab5e9200023f98641952262876",
+      "scenarioSha256": "b456b6d1f50d8578ab97e35bfc8cd125e69c661fe648b63b4ff86b7d2e25ea13",
+      "normalizedScenarioSha256": "7bdd0f25b0c2644cc98e3bad7bc896dcebee14d697758f9403e30e89db6b3fd3",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2286,
+      "failed": 0,
+      "inProgress": 2714,
+      "receivedPayloadBytes": 2627355508,
+      "acknowledgedPayloadBytes": 2604430520,
+      "receivedGoodputBytesPerVirtualSecond": 5254711016,
+      "acknowledgedGoodputBytesPerVirtualSecond": 5208861040,
+      "networkQueueDroppedPackets": 62808,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 54065,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 319117078,
+          "retainedMappings": 667,
+          "activeConnections": 206,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 294849719,
+          "retainedMappings": 667,
+          "activeConnections": 271,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 287168879,
+          "retainedMappings": 666,
+          "activeConnections": 232,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 328021608,
+          "retainedMappings": 666,
+          "activeConnections": 213,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 306632083,
+          "retainedMappings": 666,
+          "activeConnections": 219,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 301376024,
+          "retainedMappings": 666,
+          "activeConnections": 236,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 137657085,
+          "retainedMappings": 167,
+          "activeConnections": 35,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 128203834,
+          "retainedMappings": 167,
+          "activeConnections": 46,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 127833638,
+          "retainedMappings": 167,
+          "activeConnections": 46,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 132770648,
+          "retainedMappings": 167,
+          "activeConnections": 41,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 131427498,
+          "retainedMappings": 167,
+          "activeConnections": 40,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 132297414,
+          "retainedMappings": 167,
+          "activeConnections": 42,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "random",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/random-report.json",
+      "reportSha256": "ce3c5e003d1e28c9116f8d69c140ffb2b65cc18ccefc8004127ac449ea9bdae3",
+      "scenarioSha256": "4c808d3667288ff204e78f04caeb15a21be01e344d2cc062bd879783b82ed85c",
+      "normalizedScenarioSha256": "d16ab1429c6c83c0ad7ebb18ba4e01eba191e0c70b84279e394effd7dc641d3f",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2236,
+      "failed": 0,
+      "inProgress": 2764,
+      "receivedPayloadBytes": 2589629507,
+      "acknowledgedPayloadBytes": 2563814620,
+      "receivedGoodputBytesPerVirtualSecond": 5179259014,
+      "acknowledgedGoodputBytesPerVirtualSecond": 5127629240,
+      "networkQueueDroppedPackets": 58625,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 48867,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 312525844,
+          "retainedMappings": 663,
+          "activeConnections": 194,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 321127065,
+          "retainedMappings": 693,
+          "activeConnections": 238,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 288422959,
+          "retainedMappings": 629,
+          "activeConnections": 212,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 297087112,
+          "retainedMappings": 673,
+          "activeConnections": 228,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 314270755,
+          "retainedMappings": 681,
+          "activeConnections": 230,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 279986947,
+          "retainedMappings": 643,
+          "activeConnections": 239,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 125298314,
+          "retainedMappings": 156,
+          "activeConnections": 40,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 140083934,
+          "retainedMappings": 187,
+          "activeConnections": 55,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 129766101,
+          "retainedMappings": 171,
+          "activeConnections": 56,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 123434746,
+          "retainedMappings": 157,
+          "activeConnections": 48,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 123457322,
+          "retainedMappings": 165,
+          "activeConnections": 48,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 134168408,
+          "retainedMappings": 182,
+          "activeConnections": 55,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "weightedRoundRobin",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/weightedRoundRobin-report.json",
+      "reportSha256": "fb185c21596566b40ed856dce5b9aa2bd6703cc7bbc021aff50cecf3f0f61ed9",
+      "scenarioSha256": "eaf850461aba6c46e6cd14332f81942320a497f480777e794d1115be44d5bbac",
+      "normalizedScenarioSha256": "2ee257b590170826419c89b4e53b2e907c2d33cef860b33f2468803fe5b8bfa3",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2300,
+      "failed": 0,
+      "inProgress": 2700,
+      "receivedPayloadBytes": 2635251284,
+      "acknowledgedPayloadBytes": 2615125529,
+      "receivedGoodputBytesPerVirtualSecond": 5270502568,
+      "acknowledgedGoodputBytesPerVirtualSecond": 5230251058,
+      "networkQueueDroppedPackets": 60716,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 52086,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 315407667,
+          "retainedMappings": 668,
+          "activeConnections": 209,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 299789519,
+          "retainedMappings": 666,
+          "activeConnections": 264,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 291285022,
+          "retainedMappings": 666,
+          "activeConnections": 245,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 338232511,
+          "retainedMappings": 666,
+          "activeConnections": 197,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 309518184,
+          "retainedMappings": 666,
+          "activeConnections": 217,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 299870660,
+          "retainedMappings": 666,
+          "activeConnections": 227,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 131646758,
+          "retainedMappings": 167,
+          "activeConnections": 41,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 126785557,
+          "retainedMappings": 167,
+          "activeConnections": 46,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 128562820,
+          "retainedMappings": 167,
+          "activeConnections": 44,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 134612411,
+          "retainedMappings": 167,
+          "activeConnections": 40,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 127296146,
+          "retainedMappings": 167,
+          "activeConnections": 46,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 132244029,
+          "retainedMappings": 167,
+          "activeConnections": 40,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "leastConnections",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/leastConnections-report.json",
+      "reportSha256": "58c0814bbb9dae2e9d129bcf1b9dae6693b652582712e85d91e58db06dd091c4",
+      "scenarioSha256": "b7d3cbeb8ed2127a5f0cfed26d7be9804a70866a58d1420e01f2981a735af821",
+      "normalizedScenarioSha256": "931dab627ee8b470e864445920527328d5889d9ba706766be51b1c019d815789",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2054,
+      "failed": 0,
+      "inProgress": 2946,
+      "receivedPayloadBytes": 2336476793,
+      "acknowledgedPayloadBytes": 2311475474,
+      "receivedGoodputBytesPerVirtualSecond": 4672953586,
+      "acknowledgedGoodputBytesPerVirtualSecond": 4622950948,
+      "networkQueueDroppedPackets": 61331,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 45735,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 198862823,
+          "retainedMappings": 500,
+          "activeConnections": 145,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 182144512,
+          "retainedMappings": 499,
+          "activeConnections": 189,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 166197185,
+          "retainedMappings": 499,
+          "activeConnections": 186,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 221544109,
+          "retainedMappings": 499,
+          "activeConnections": 130,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 188513136,
+          "retainedMappings": 499,
+          "activeConnections": 160,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 187317649,
+          "retainedMappings": 499,
+          "activeConnections": 156,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 193906407,
+          "retainedMappings": 335,
+          "activeConnections": 114,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 204437352,
+          "retainedMappings": 334,
+          "activeConnections": 107,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 197984398,
+          "retainedMappings": 334,
+          "activeConnections": 125,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 207851561,
+          "retainedMappings": 334,
+          "activeConnections": 119,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 193250696,
+          "retainedMappings": 334,
+          "activeConnections": 112,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 194466965,
+          "retainedMappings": 334,
+          "activeConnections": 132,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "weightedLeastConnections",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/weightedLeastConnections-report.json",
+      "reportSha256": "d01cf63e9b60faed92a115bdb7814442c626fe4903fd51109749f4a1124a3a22",
+      "scenarioSha256": "7d72d39f689b047c64e21c9d8da48f8cfd8fa5539c3e1b7725b44712700b0876",
+      "normalizedScenarioSha256": "039da48d6735b47dd89d1cedb28a77d112ed4984bbec1ca9b8249c3ca15d0a5b",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2054,
+      "failed": 0,
+      "inProgress": 2946,
+      "receivedPayloadBytes": 2336476793,
+      "acknowledgedPayloadBytes": 2311475474,
+      "receivedGoodputBytesPerVirtualSecond": 4672953586,
+      "acknowledgedGoodputBytesPerVirtualSecond": 4622950948,
+      "networkQueueDroppedPackets": 61331,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 45735,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 198862823,
+          "retainedMappings": 500,
+          "activeConnections": 145,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 182144512,
+          "retainedMappings": 499,
+          "activeConnections": 189,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 166197185,
+          "retainedMappings": 499,
+          "activeConnections": 186,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 221544109,
+          "retainedMappings": 499,
+          "activeConnections": 130,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 188513136,
+          "retainedMappings": 499,
+          "activeConnections": 160,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 187317649,
+          "retainedMappings": 499,
+          "activeConnections": 156,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 193906407,
+          "retainedMappings": 335,
+          "activeConnections": 114,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 204437352,
+          "retainedMappings": 334,
+          "activeConnections": 107,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 197984398,
+          "retainedMappings": 334,
+          "activeConnections": 125,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 207851561,
+          "retainedMappings": 334,
+          "activeConnections": 119,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 193250696,
+          "retainedMappings": 334,
+          "activeConnections": 112,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 194466965,
+          "retainedMappings": 334,
+          "activeConnections": 132,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "powerOfTwoChoices",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/powerOfTwoChoices-report.json",
+      "reportSha256": "d9397404f4aad81744d0d3bb2349f36dc6d2df866a30f69076b2125c52dd025f",
+      "scenarioSha256": "4ecd0d2aeb8986bc93c28fddbfdfb110443c8e468b6d21c187719cf0ff5b485d",
+      "normalizedScenarioSha256": "5c58422f9c081f0d70fd5341437f08521133724deaabc61f4d8fd4f685703db8",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2233,
+      "failed": 0,
+      "inProgress": 2767,
+      "receivedPayloadBytes": 2539193311,
+      "acknowledgedPayloadBytes": 2510958953,
+      "receivedGoodputBytesPerVirtualSecond": 5078386622,
+      "acknowledgedGoodputBytesPerVirtualSecond": 5021917906,
+      "networkQueueDroppedPackets": 62043,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 53147,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 243321217,
+          "retainedMappings": 571,
+          "activeConnections": 193,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 257658690,
+          "retainedMappings": 570,
+          "activeConnections": 164,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 239709386,
+          "retainedMappings": 572,
+          "activeConnections": 196,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 236005814,
+          "retainedMappings": 571,
+          "activeConnections": 191,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 245274049,
+          "retainedMappings": 571,
+          "activeConnections": 174,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 250104422,
+          "retainedMappings": 572,
+          "activeConnections": 181,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 172885149,
+          "retainedMappings": 259,
+          "activeConnections": 95,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 177427424,
+          "retainedMappings": 261,
+          "activeConnections": 91,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 174926752,
+          "retainedMappings": 262,
+          "activeConnections": 88,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 177635834,
+          "retainedMappings": 265,
+          "activeConnections": 94,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 175284811,
+          "retainedMappings": 260,
+          "activeConnections": 92,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 188959763,
+          "retainedMappings": 266,
+          "activeConnections": 88,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "sourceHashing",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/sourceHashing-report.json",
+      "reportSha256": "bbe6eabd1d597ff2454bb0485cd5f0c51712c2a5a9d4cfcc96a006e2f37db760",
+      "scenarioSha256": "516d2d3b8ac4dcb27ea2692c88162d1e577580963a7d8cb8e76eb441d4ac7437",
+      "normalizedScenarioSha256": "e17e5c34e95dbe454f5a0b00735fac5a271f24f3498f6697ced4b41e03e37ddd",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2267,
+      "failed": 0,
+      "inProgress": 2733,
+      "receivedPayloadBytes": 2617864254,
+      "acknowledgedPayloadBytes": 2593328724,
+      "receivedGoodputBytesPerVirtualSecond": 5235728508,
+      "acknowledgedGoodputBytesPerVirtualSecond": 5186657448,
+      "networkQueueDroppedPackets": 57842,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 48124,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 306286115,
+          "retainedMappings": 668,
+          "activeConnections": 226,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 305893345,
+          "retainedMappings": 669,
+          "activeConnections": 222,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 303234216,
+          "retainedMappings": 674,
+          "activeConnections": 224,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 309440511,
+          "retainedMappings": 681,
+          "activeConnections": 209,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 310380837,
+          "retainedMappings": 648,
+          "activeConnections": 231,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 309960644,
+          "retainedMappings": 648,
+          "activeConnections": 230,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 133214542,
+          "retainedMappings": 168,
+          "activeConnections": 43,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 128561502,
+          "retainedMappings": 172,
+          "activeConnections": 49,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 131539502,
+          "retainedMappings": 172,
+          "activeConnections": 44,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 129389358,
+          "retainedMappings": 167,
+          "activeConnections": 47,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 126180624,
+          "retainedMappings": 169,
+          "activeConnections": 50,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 123783058,
+          "retainedMappings": 164,
+          "activeConnections": 49,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "flowHashing",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/flowHashing-report.json",
+      "reportSha256": "9f511f71fd2a62518eae3d7eb0d57d038e0ba45bef72cba7d4576df4cf568947",
+      "scenarioSha256": "69dc2e7be6d9e1fa34e43a89f0d7339f0468d0aa1df8743b4d1613025592047e",
+      "normalizedScenarioSha256": "293be8ccecd10a2f88dc72d279a50a7723ae1b78c63f95d68c68eb2acb661ae8",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2252,
+      "failed": 0,
+      "inProgress": 2748,
+      "receivedPayloadBytes": 2603755594,
+      "acknowledgedPayloadBytes": 2580645484,
+      "receivedGoodputBytesPerVirtualSecond": 5207511188,
+      "acknowledgedGoodputBytesPerVirtualSecond": 5161290968,
+      "networkQueueDroppedPackets": 58135,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 48169,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 317521371,
+          "retainedMappings": 630,
+          "activeConnections": 212,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 305781670,
+          "retainedMappings": 670,
+          "activeConnections": 227,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 308219895,
+          "retainedMappings": 686,
+          "activeConnections": 236,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 300720635,
+          "retainedMappings": 665,
+          "activeConnections": 250,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 313971559,
+          "retainedMappings": 666,
+          "activeConnections": 219,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 289948288,
+          "retainedMappings": 687,
+          "activeConnections": 227,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 122841525,
+          "retainedMappings": 175,
+          "activeConnections": 62,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 122859036,
+          "retainedMappings": 158,
+          "activeConnections": 42,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 138815273,
+          "retainedMappings": 169,
+          "activeConnections": 42,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 124811679,
+          "retainedMappings": 160,
+          "activeConnections": 43,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 124449270,
+          "retainedMappings": 165,
+          "activeConnections": 43,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 133815393,
+          "retainedMappings": 169,
+          "activeConnections": 42,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "consistentHashing",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/consistentHashing-report.json",
+      "reportSha256": "54fe29bd00161a7bb63ae50c3055d5c52fb34cde9df3a6574c8a3722131cd978",
+      "scenarioSha256": "4e644af04e8fa85f68ef2a4937097bd71e1bd47e24a98c16cd1085b61ab1cd83",
+      "normalizedScenarioSha256": "ac802b0f079c64830d60f362e05ab0965a98cc067c35ccc66b5897033e2aeaac",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2244,
+      "failed": 0,
+      "inProgress": 2756,
+      "receivedPayloadBytes": 2581424734,
+      "acknowledgedPayloadBytes": 2558054029,
+      "receivedGoodputBytesPerVirtualSecond": 5162849468,
+      "acknowledgedGoodputBytesPerVirtualSecond": 5116108058,
+      "networkQueueDroppedPackets": 55978,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 46266,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 268884893,
+          "retainedMappings": 575,
+          "activeConnections": 187,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 322457551,
+          "retainedMappings": 762,
+          "activeConnections": 276,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 300052889,
+          "retainedMappings": 607,
+          "activeConnections": 222,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 321323972,
+          "retainedMappings": 757,
+          "activeConnections": 237,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 261633039,
+          "retainedMappings": 582,
+          "activeConnections": 188,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 331482559,
+          "retainedMappings": 710,
+          "activeConnections": 222,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 121040421,
+          "retainedMappings": 156,
+          "activeConnections": 45,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 134270097,
+          "retainedMappings": 174,
+          "activeConnections": 45,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 121048381,
+          "retainedMappings": 156,
+          "activeConnections": 41,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 127928443,
+          "retainedMappings": 164,
+          "activeConnections": 44,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 147378150,
+          "retainedMappings": 198,
+          "activeConnections": 62,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 123924339,
+          "retainedMappings": 159,
+          "activeConnections": 42,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "maglev",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/maglev-report.json",
+      "reportSha256": "9db2462451fcf1df036d79abd2242b3500381fec6e3894eda859ad3dd6055269",
+      "scenarioSha256": "d1faf267d27f16a6af20416fc8a1c4a296d5ddd741f2db5b957387707608a6c3",
+      "normalizedScenarioSha256": "34a6acfe3fd7b6a9471056e99ef1acae9d452213430083a2d7f0ab8783fd66bf",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2237,
+      "failed": 0,
+      "inProgress": 2763,
+      "receivedPayloadBytes": 2582477690,
+      "acknowledgedPayloadBytes": 2558837421,
+      "receivedGoodputBytesPerVirtualSecond": 5164955380,
+      "acknowledgedGoodputBytesPerVirtualSecond": 5117674842,
+      "networkQueueDroppedPackets": 56849,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 47301,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 304329188,
+          "retainedMappings": 660,
+          "activeConnections": 207,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 319457470,
+          "retainedMappings": 663,
+          "activeConnections": 220,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 285001905,
+          "retainedMappings": 637,
+          "activeConnections": 218,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 303150060,
+          "retainedMappings": 652,
+          "activeConnections": 231,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 291943411,
+          "retainedMappings": 668,
+          "activeConnections": 224,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 304224952,
+          "retainedMappings": 682,
+          "activeConnections": 232,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 122728133,
+          "retainedMappings": 169,
+          "activeConnections": 58,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 128908157,
+          "retainedMappings": 170,
+          "activeConnections": 47,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 135634049,
+          "retainedMappings": 175,
+          "activeConnections": 46,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 122812357,
+          "retainedMappings": 169,
+          "activeConnections": 50,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 129261954,
+          "retainedMappings": 177,
+          "activeConnections": 47,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 135026054,
+          "retainedMappings": 178,
+          "activeConnections": 44,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "shortestExpectedDelay",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/shortestExpectedDelay-report.json",
+      "reportSha256": "87d7f8312b468fb1eeb2b9093659e73fc0ebcc8f176beacfae1650a02ac87f21",
+      "scenarioSha256": "321bd1adc04b67d9ed8fa379c4166e3da5074345ed7cab04b69350e1a3152223",
+      "normalizedScenarioSha256": "9cf8694ff6396ca29bb96a65937a27c9ac737fa63058d6a781eb39a1205de9cd",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2054,
+      "failed": 0,
+      "inProgress": 2946,
+      "receivedPayloadBytes": 2336476793,
+      "acknowledgedPayloadBytes": 2311475474,
+      "receivedGoodputBytesPerVirtualSecond": 4672953586,
+      "acknowledgedGoodputBytesPerVirtualSecond": 4622950948,
+      "networkQueueDroppedPackets": 61331,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 45735,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 198862823,
+          "retainedMappings": 500,
+          "activeConnections": 145,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 182144512,
+          "retainedMappings": 499,
+          "activeConnections": 189,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 166197185,
+          "retainedMappings": 499,
+          "activeConnections": 186,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 221544109,
+          "retainedMappings": 499,
+          "activeConnections": 130,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 188513136,
+          "retainedMappings": 499,
+          "activeConnections": 160,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 187317649,
+          "retainedMappings": 499,
+          "activeConnections": 156,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 193906407,
+          "retainedMappings": 335,
+          "activeConnections": 114,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 204437352,
+          "retainedMappings": 334,
+          "activeConnections": 107,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 197984398,
+          "retainedMappings": 334,
+          "activeConnections": 125,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 207851561,
+          "retainedMappings": 334,
+          "activeConnections": 119,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 193250696,
+          "retainedMappings": 334,
+          "activeConnections": 112,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 194466965,
+          "retainedMappings": 334,
+          "activeConnections": 132,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithm": "neverQueue",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/lvs-gridftp-burst-scaleout/neverQueue-report.json",
+      "reportSha256": "8d53e95016295de416ca40681fb71561e957f8f4780883b6c237a8f8153a446d",
+      "scenarioSha256": "5065f5ada68c07fae5eba4af73e9b990be22710bd21176ab9a77120b4bcd926b",
+      "normalizedScenarioSha256": "2531473fc6e08c2693ff11d0b4856a6f8192391f7b0e6b8cc4534e074e89d930",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.01,
+      "configuredDurationSeconds": 0.5,
+      "virtualTimeSeconds": 0.5,
+      "scheduledClients": 5000,
+      "createdClients": 5000,
+      "started": 5000,
+      "notStarted": 0,
+      "succeeded": 2054,
+      "failed": 0,
+      "inProgress": 2946,
+      "receivedPayloadBytes": 2336476793,
+      "acknowledgedPayloadBytes": 2311475474,
+      "receivedGoodputBytesPerVirtualSecond": 4672953586,
+      "acknowledgedGoodputBytesPerVirtualSecond": 4622950948,
+      "networkQueueDroppedPackets": 61331,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 0,
+      "dataRetries": 45735,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "grid-0",
+          "receivedPayloadBytes": 198862823,
+          "retainedMappings": 500,
+          "activeConnections": 145,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-1",
+          "receivedPayloadBytes": 182144512,
+          "retainedMappings": 499,
+          "activeConnections": 189,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-2",
+          "receivedPayloadBytes": 166197185,
+          "retainedMappings": 499,
+          "activeConnections": 186,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-3",
+          "receivedPayloadBytes": 221544109,
+          "retainedMappings": 499,
+          "activeConnections": 130,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-4",
+          "receivedPayloadBytes": 188513136,
+          "retainedMappings": 499,
+          "activeConnections": 160,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-5",
+          "receivedPayloadBytes": 187317649,
+          "retainedMappings": 499,
+          "activeConnections": 156,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-10",
+          "receivedPayloadBytes": 193906407,
+          "retainedMappings": 335,
+          "activeConnections": 114,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-11",
+          "receivedPayloadBytes": 204437352,
+          "retainedMappings": 334,
+          "activeConnections": 107,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-6",
+          "receivedPayloadBytes": 197984398,
+          "retainedMappings": 334,
+          "activeConnections": 125,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-7",
+          "receivedPayloadBytes": 207851561,
+          "retainedMappings": 334,
+          "activeConnections": 119,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-8",
+          "receivedPayloadBytes": 193250696,
+          "retainedMappings": 334,
+          "activeConnections": 112,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "grid-9",
+          "receivedPayloadBytes": 194466965,
+          "retainedMappings": 334,
+          "activeConnections": 132,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "roundRobin",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/roundRobin-report.json",
+      "reportSha256": "8740912864dde20e802fc4985a96c320c81693485a5e3fa561dad933016c5f4f",
+      "scenarioSha256": "c469af8f39adb636bb685c17d29963e1305c4d37a22b478841655aac9b0ffed4",
+      "normalizedScenarioSha256": "d982cf7f2d2a1cfa621d70b8127fe4cd255d441a73707102a73afcc37a5c3fdf",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 1,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 36831232,
+          "retainedMappings": 208,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 49938432,
+          "retainedMappings": 708,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 13107200,
+          "retainedMappings": 500,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "random",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/random-report.json",
+      "reportSha256": "e0d843981ab238b2153bde3a8b72889b4d6fa2c7f65a40820febb609c6977c2c",
+      "scenarioSha256": "c5baca523f99887f242342af182bcc9ad30e7c764917ceeba357ab351482ff77",
+      "normalizedScenarioSha256": "356f063eb7ad4bb6aeb021685e8bdeb801c928b6fc8d0ef91fcfab06f8fa0e2b",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 10,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 32391168,
+          "retainedMappings": 192,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 54886400,
+          "retainedMappings": 725,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 12599296,
+          "retainedMappings": 499,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "weightedRoundRobin",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/weightedRoundRobin-report.json",
+      "reportSha256": "f08947b0384fe89ee82cc47ea3645bd7c2993b31d088812f56eec31b0c9c97c3",
+      "scenarioSha256": "7c36facd7570d3b12f743d7e642db9e5f66612f6b9a140b8894bdaceef873f31",
+      "normalizedScenarioSha256": "67efb2d5245bc5af2f8d817651d05111c57b401e75318da4960aec81616fee22",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 1,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 36831232,
+          "retainedMappings": 208,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 49938432,
+          "retainedMappings": 708,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 13107200,
+          "retainedMappings": 500,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "leastConnections",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/leastConnections-report.json",
+      "reportSha256": "3b7779d3bfd6b3fb7ac2b5c6778b72fcb33730b298042c733c9a8d479ba6db8c",
+      "scenarioSha256": "aa1505a386de704e6de8c6f3acf533b9c672408d65bbbdb0705e8fc694be9253",
+      "normalizedScenarioSha256": "cffa23894810f1394d9f0b346f8162d68efdaf32c1ec21670ad2fdf551c377df",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 102,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 36831232,
+          "retainedMappings": 208,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 43319296,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 19726336,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "weightedLeastConnections",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/weightedLeastConnections-report.json",
+      "reportSha256": "9978bfcbba11194899928fe949ad7afdb7656a94f7e472d257b23231afa7e400",
+      "scenarioSha256": "a693ed37a1299e741f25bb1256ef61369f712f06310445064d23e665729bfec0",
+      "normalizedScenarioSha256": "1a5d9699867ae001221774dc4f9b10b5edaf7e84781b16d1b0acd338567ef4db",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 102,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 36831232,
+          "retainedMappings": 208,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 43319296,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 19726336,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "powerOfTwoChoices",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/powerOfTwoChoices-report.json",
+      "reportSha256": "ba74c12b963ec70b9dd0eac6776f4375d36fc28d9922ac4c376464055457fbb0",
+      "scenarioSha256": "adab7d04c621fa28c5dc59d810b27a11fe5d0cc7b28151b868f26873d59d7baa",
+      "normalizedScenarioSha256": "50c5deb14803e9997803c313f6dad020bc93577d171342616ec8b555be0ae2a7",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 103,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 36831232,
+          "retainedMappings": 208,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 43319296,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 19726336,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "sourceHashing",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/sourceHashing-report.json",
+      "reportSha256": "2aa13b6a6a029413c9ac7d995656ded6887b4063d967c26917134cb6feb06473",
+      "scenarioSha256": "dba91856ec4e2725ba098877048544139d56c97c6f5eaca1eb0e2c58e527af2c",
+      "normalizedScenarioSha256": "5f1f15e4733bc4d91992a1e8b7ec7dea8a85645e32fc9fd5828328ab8d902842",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 1,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 32636928,
+          "retainedMappings": 207,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 54132736,
+          "retainedMappings": 709,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 13107200,
+          "retainedMappings": 500,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "flowHashing",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/flowHashing-report.json",
+      "reportSha256": "dca2b64dc8140fa67011495cb010dc012339d0fd0de4ce384131ffee3a289aa1",
+      "scenarioSha256": "5b2fca828f83cedb3d49fbc91e728b4b28caac5f7dd87b0a0da9310f9447931b",
+      "normalizedScenarioSha256": "7476083128423433a4ada6461996f56a49dabe4173ccc1b55d60c47945ad19d0",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 5,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 36929536,
+          "retainedMappings": 214,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 50053120,
+          "retainedMappings": 700,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 12894208,
+          "retainedMappings": 502,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "consistentHashing",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/consistentHashing-report.json",
+      "reportSha256": "9d62adc37388c6ad23f478e4749c6dd5481f64ccd1d07d5f3c8fbc6b456aabd7",
+      "scenarioSha256": "b14d06d5b75f468c0a65d2e821adf94ecdbbe82579b745af260af39fde345eb2",
+      "normalizedScenarioSha256": "0fc8e2fac005e6c6a0f62d57ab8f782c3392ac0ed08fc5f9d2433be6da171a52",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 12,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 37339136,
+          "retainedMappings": 239,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 48398336,
+          "retainedMappings": 650,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 14139392,
+          "retainedMappings": 527,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "maglev",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/maglev-report.json",
+      "reportSha256": "ba9ee3c0bc333a713bd43e264f78ff3b7d2f16cc55329616e60762c5a0545b73",
+      "scenarioSha256": "d53d0a4cd5834837b3c090612d348b84cea048a983706872495fe5315101112d",
+      "normalizedScenarioSha256": "a29ad2578c3352025409704a95ae9da022bf2d164af5341257a6d52a73866714",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 6,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 32636928,
+          "retainedMappings": 207,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 53805056,
+          "retainedMappings": 707,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 13434880,
+          "retainedMappings": 502,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "shortestExpectedDelay",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/shortestExpectedDelay-report.json",
+      "reportSha256": "cc9c6f57a7aed3ef8a721dd5d0e7b9b929c78e4585736ef78f08012d01091dbd",
+      "scenarioSha256": "3357b9f2bd733082d38441db286cc69a32321af7e362ba344bc6136ca27ea299",
+      "normalizedScenarioSha256": "d23e13f1e2e038e925c78a3c7d47191ccded33952f3c10998e309982b359a8f6",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 102,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 36831232,
+          "retainedMappings": 208,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 43319296,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 19726336,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithm": "neverQueue",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/ipvs-rolling-update/neverQueue-report.json",
+      "reportSha256": "2d01a821798707decbb1a04f7b6af661d1781f1b3640ea97c55ef016c7797db6",
+      "scenarioSha256": "02b536219ff2acae2565075f3db1c5a5373be0b46be7e883cc971febeb933275",
+      "normalizedScenarioSha256": "8b8da7da6817d8051ee7fd9d73e50f46b8d1b643cb829a8326f3a6bc73343207",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 1,
+      "configuredDurationSeconds": 12,
+      "virtualTimeSeconds": 12,
+      "scheduledClients": 1416,
+      "createdClients": 1416,
+      "started": 1416,
+      "notStarted": 0,
+      "succeeded": 1416,
+      "failed": 0,
+      "inProgress": 0,
+      "receivedPayloadBytes": 99876864,
+      "acknowledgedPayloadBytes": 99876864,
+      "receivedGoodputBytesPerVirtualSecond": 8323072,
+      "acknowledgedGoodputBytesPerVirtualSecond": 8323072,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 0,
+      "synRetries": 102,
+      "dataRetries": 0,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 36831232,
+          "retainedMappings": 208,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 43319296,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 19726336,
+          "retainedMappings": 604,
+          "activeConnections": 0,
+          "cpuEnabled": false,
+          "cpuUtilization": null,
+          "cpuQueueDroppedPackets": 0,
+          "meanQueueWaitSeconds": null,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": false,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "roundRobin",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/roundRobin-report.json",
+      "reportSha256": "8fdfa96c81ac42d16b5b70f98a67d1f1d70194ed8e4fc7a4dc444cfbdec87505",
+      "scenarioSha256": "73a34207f00c4b0e11a7ef8f6cbdd429ae1e814ed5914a58b46899cd1782fa2c",
+      "normalizedScenarioSha256": "0056211a5114e77b9f7a30ca1abf333f75e291d614d3ed16583a60bed96055f5",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 126,
+      "failed": 0,
+      "inProgress": 66,
+      "receivedPayloadBytes": 898058387,
+      "acknowledgedPayloadBytes": 897374677,
+      "receivedGoodputBytesPerVirtualSecond": 898058387,
+      "acknowledgedGoodputBytesPerVirtualSecond": 897374677,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 13149,
+      "synRetries": 0,
+      "dataRetries": 13133,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 182899247,
+          "retainedMappings": 48,
+          "activeConnections": 27,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.8199414970492226,
+          "cpuQueueDroppedPackets": 3072,
+          "meanQueueWaitSeconds": 0.0006757859589764698,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 240071744,
+          "retainedMappings": 48,
+          "activeConnections": 12,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855932464,
+          "cpuQueueDroppedPackets": 3387,
+          "meanQueueWaitSeconds": 0.0005065892156109073,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 236306247,
+          "retainedMappings": 48,
+          "activeConnections": 10,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.842305,
+          "cpuQueueDroppedPackets": 3122,
+          "meanQueueWaitSeconds": 0.0004975867991701343,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 238781149,
+          "retainedMappings": 48,
+          "activeConnections": 17,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.852507224,
+          "cpuQueueDroppedPackets": 3568,
+          "meanQueueWaitSeconds": 0.0005075543588030709,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "random",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/random-report.json",
+      "reportSha256": "5394e89be938073c9443bd7d0cac2daf7ce82d9bebbab0de8945785f96e20edc",
+      "scenarioSha256": "1ab11700f17c78f1f375370608adcfa099c8518736466628c180280bf900fe02",
+      "normalizedScenarioSha256": "dc4e3d6db220af408442c8ab4c775f61d9d450ea20e6a8dce9cfdf9090627306",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 125,
+      "failed": 0,
+      "inProgress": 67,
+      "receivedPayloadBytes": 900021464,
+      "acknowledgedPayloadBytes": 899479841,
+      "receivedGoodputBytesPerVirtualSecond": 900021464,
+      "acknowledgedGoodputBytesPerVirtualSecond": 899479841,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 13266,
+      "synRetries": 0,
+      "dataRetries": 13243,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 177957840,
+          "retainedMappings": 34,
+          "activeConnections": 13,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.7952353522973992,
+          "cpuQueueDroppedPackets": 2463,
+          "meanQueueWaitSeconds": 0.0006756571358849418,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 241073144,
+          "retainedMappings": 56,
+          "activeConnections": 24,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.863098838,
+          "cpuQueueDroppedPackets": 3766,
+          "meanQueueWaitSeconds": 0.0005067382786293593,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 236910921,
+          "retainedMappings": 43,
+          "activeConnections": 6,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.84233151,
+          "cpuQueueDroppedPackets": 2910,
+          "meanQueueWaitSeconds": 0.0004904876432535749,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 244079559,
+          "retainedMappings": 59,
+          "activeConnections": 22,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.875888834,
+          "cpuQueueDroppedPackets": 4127,
+          "meanQueueWaitSeconds": 0.000511868154557079,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "weightedRoundRobin",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/weightedRoundRobin-report.json",
+      "reportSha256": "dc2450420ab839be2bdc6fd833a82579c55774fe18bad655dca8679917d02877",
+      "scenarioSha256": "5d69aafb5a537ee4834c14ff64499b029c6e253fbb9d89552784896147cc5fc1",
+      "normalizedScenarioSha256": "275480b90022722a1812dbe6c4d4788e1dce8e5906ad09c4e8c7a91ba2824dbd",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 126,
+      "failed": 0,
+      "inProgress": 66,
+      "receivedPayloadBytes": 898058387,
+      "acknowledgedPayloadBytes": 897374677,
+      "receivedGoodputBytesPerVirtualSecond": 898058387,
+      "acknowledgedGoodputBytesPerVirtualSecond": 897374677,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 13149,
+      "synRetries": 0,
+      "dataRetries": 13133,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 182899247,
+          "retainedMappings": 48,
+          "activeConnections": 27,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.8199414970492226,
+          "cpuQueueDroppedPackets": 3072,
+          "meanQueueWaitSeconds": 0.0006757859589764698,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 240071744,
+          "retainedMappings": 48,
+          "activeConnections": 12,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855932464,
+          "cpuQueueDroppedPackets": 3387,
+          "meanQueueWaitSeconds": 0.0005065892156109073,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 236306247,
+          "retainedMappings": 48,
+          "activeConnections": 10,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.842305,
+          "cpuQueueDroppedPackets": 3122,
+          "meanQueueWaitSeconds": 0.0004975867991701343,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 238781149,
+          "retainedMappings": 48,
+          "activeConnections": 17,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.852507224,
+          "cpuQueueDroppedPackets": 3568,
+          "meanQueueWaitSeconds": 0.0005075543588030709,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "leastConnections",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/leastConnections-report.json",
+      "reportSha256": "231198e6db8a9c7c0b1cf58086a6da3503ebd625981e3d5e14f1813ceaccdda3",
+      "scenarioSha256": "444e5e9be1e1ba2ebc580d9932059ecc81c59d63a9193f8693304a73f1503873",
+      "normalizedScenarioSha256": "21aa9449e7e929cac32dd0e71100bf4b6d8ed57ca0121b0d85daa1a97df8a967",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 126,
+      "failed": 0,
+      "inProgress": 66,
+      "receivedPayloadBytes": 898058387,
+      "acknowledgedPayloadBytes": 897374677,
+      "receivedGoodputBytesPerVirtualSecond": 898058387,
+      "acknowledgedGoodputBytesPerVirtualSecond": 897374677,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 13149,
+      "synRetries": 0,
+      "dataRetries": 13133,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 182899247,
+          "retainedMappings": 48,
+          "activeConnections": 27,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.8199414970492226,
+          "cpuQueueDroppedPackets": 3072,
+          "meanQueueWaitSeconds": 0.0006757859589764698,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 240071744,
+          "retainedMappings": 48,
+          "activeConnections": 12,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855932464,
+          "cpuQueueDroppedPackets": 3387,
+          "meanQueueWaitSeconds": 0.0005065892156109073,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 236306247,
+          "retainedMappings": 48,
+          "activeConnections": 10,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.842305,
+          "cpuQueueDroppedPackets": 3122,
+          "meanQueueWaitSeconds": 0.0004975867991701343,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 238781149,
+          "retainedMappings": 48,
+          "activeConnections": 17,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.852507224,
+          "cpuQueueDroppedPackets": 3568,
+          "meanQueueWaitSeconds": 0.0005075543588030709,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "weightedLeastConnections",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/weightedLeastConnections-report.json",
+      "reportSha256": "c6a969d7e476283ade312185f3c1109c3e419d288b42ff04370318a0faf0ac97",
+      "scenarioSha256": "e8d82f1c5781d3f9303c39e2bc41aa1a02c7cf6d0331eed9943c075237876a90",
+      "normalizedScenarioSha256": "9534cf1da27bdc00e12130f51ea3fcbef3211e42b6c0c9f033f804f098ed9e19",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 126,
+      "failed": 0,
+      "inProgress": 66,
+      "receivedPayloadBytes": 898058387,
+      "acknowledgedPayloadBytes": 897374677,
+      "receivedGoodputBytesPerVirtualSecond": 898058387,
+      "acknowledgedGoodputBytesPerVirtualSecond": 897374677,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 13149,
+      "synRetries": 0,
+      "dataRetries": 13133,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 182899247,
+          "retainedMappings": 48,
+          "activeConnections": 27,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.8199414970492226,
+          "cpuQueueDroppedPackets": 3072,
+          "meanQueueWaitSeconds": 0.0006757859589764698,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 240071744,
+          "retainedMappings": 48,
+          "activeConnections": 12,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855932464,
+          "cpuQueueDroppedPackets": 3387,
+          "meanQueueWaitSeconds": 0.0005065892156109073,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 236306247,
+          "retainedMappings": 48,
+          "activeConnections": 10,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.842305,
+          "cpuQueueDroppedPackets": 3122,
+          "meanQueueWaitSeconds": 0.0004975867991701343,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 238781149,
+          "retainedMappings": 48,
+          "activeConnections": 17,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.852507224,
+          "cpuQueueDroppedPackets": 3568,
+          "meanQueueWaitSeconds": 0.0005075543588030709,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "powerOfTwoChoices",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/powerOfTwoChoices-report.json",
+      "reportSha256": "1393f7318d6d553472c080c12c7c38e0b62acaeb35cb85d6c4ad407a91abbbaf",
+      "scenarioSha256": "90f9959c0cbb18f0fbd7e05ae4c778fab84b694014b5199575d813f87ad4bc33",
+      "normalizedScenarioSha256": "04e61fd5d981f97752d81a940d817ad4464ee153881aed9831a5081d18f23395",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 125,
+      "failed": 0,
+      "inProgress": 67,
+      "receivedPayloadBytes": 901986140,
+      "acknowledgedPayloadBytes": 901154162,
+      "receivedGoodputBytesPerVirtualSecond": 901986140,
+      "acknowledgedGoodputBytesPerVirtualSecond": 901154162,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 12607,
+      "synRetries": 0,
+      "dataRetries": 12589,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 183036048,
+          "retainedMappings": 48,
+          "activeConnections": 27,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.8199533145163872,
+          "cpuQueueDroppedPackets": 2965,
+          "meanQueueWaitSeconds": 0.0006766728885170929,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 238664183,
+          "retainedMappings": 47,
+          "activeConnections": 12,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.852507584,
+          "cpuQueueDroppedPackets": 3241,
+          "meanQueueWaitSeconds": 0.0004970145698550758,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 240207839,
+          "retainedMappings": 49,
+          "activeConnections": 14,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855707464,
+          "cpuQueueDroppedPackets": 3181,
+          "meanQueueWaitSeconds": 0.0005050301872644514,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 240078070,
+          "retainedMappings": 48,
+          "activeConnections": 14,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855922344,
+          "cpuQueueDroppedPackets": 3220,
+          "meanQueueWaitSeconds": 0.000507411376859089,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "sourceHashing",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/sourceHashing-report.json",
+      "reportSha256": "fb782e2b8c1dab1826481bd131c74fb75a622445ffc513af609eb79a166a01fa",
+      "scenarioSha256": "bafad37ac2766247f6e55e2f908eccc67396f4c0851f01c961dfa47770f74a2e",
+      "normalizedScenarioSha256": "51799a4a6f3eeb6490c5273f300d69ed12367df7c845e3724a3f6bb764ccbea7",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 124,
+      "failed": 0,
+      "inProgress": 68,
+      "receivedPayloadBytes": 901942853,
+      "acknowledgedPayloadBytes": 900897985,
+      "receivedGoodputBytesPerVirtualSecond": 901942853,
+      "acknowledgedGoodputBytesPerVirtualSecond": 900897985,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 13156,
+      "synRetries": 0,
+      "dataRetries": 13133,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 182833555,
+          "retainedMappings": 49,
+          "activeConnections": 29,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.8198974742521385,
+          "cpuQueueDroppedPackets": 3263,
+          "meanQueueWaitSeconds": 0.0006785950176467001,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 240521283,
+          "retainedMappings": 48,
+          "activeConnections": 11,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.856167584,
+          "cpuQueueDroppedPackets": 2979,
+          "meanQueueWaitSeconds": 0.0004964415633486144,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 239803723,
+          "retainedMappings": 47,
+          "activeConnections": 13,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855822464,
+          "cpuQueueDroppedPackets": 3221,
+          "meanQueueWaitSeconds": 0.0005065202787002092,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 238784292,
+          "retainedMappings": 48,
+          "activeConnections": 15,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.854977224,
+          "cpuQueueDroppedPackets": 3693,
+          "meanQueueWaitSeconds": 0.0005081211400609367,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "flowHashing",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/flowHashing-report.json",
+      "reportSha256": "734005ade31889b09db56f506dde49c036f07cf71c92aa8cf5577dcae23398a5",
+      "scenarioSha256": "f7551be013702f787ecb709ec093a50c6e00c855e97dd942c000fea6fe6e4503",
+      "normalizedScenarioSha256": "fcb7c11da8a123e4dcfe2066d7b8e42c02757eb0d7c6dfa61ad8b655fb4de38f",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 118,
+      "failed": 0,
+      "inProgress": 74,
+      "receivedPayloadBytes": 885049947,
+      "acknowledgedPayloadBytes": 884621447,
+      "receivedGoodputBytesPerVirtualSecond": 885049947,
+      "acknowledgedGoodputBytesPerVirtualSecond": 884621447,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 13277,
+      "synRetries": 0,
+      "dataRetries": 13230,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 176537293,
+          "retainedMappings": 42,
+          "activeConnections": 32,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.7908283151986354,
+          "cpuQueueDroppedPackets": 3200,
+          "meanQueueWaitSeconds": 0.0006799083407910855,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 244999481,
+          "retainedMappings": 58,
+          "activeConnections": 22,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.875582584,
+          "cpuQueueDroppedPackets": 3695,
+          "meanQueueWaitSeconds": 0.0005100327107264816,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 238881807,
+          "retainedMappings": 47,
+          "activeConnections": 10,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855318834,
+          "cpuQueueDroppedPackets": 3520,
+          "meanQueueWaitSeconds": 0.0005097933212774166,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 224631366,
+          "retainedMappings": 45,
+          "activeConnections": 5,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.80113,
+          "cpuQueueDroppedPackets": 2862,
+          "meanQueueWaitSeconds": 0.00048112153691036414,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "consistentHashing",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/consistentHashing-report.json",
+      "reportSha256": "06a9623887d76689a379bad7b7f27376c6cff13cb5505de1458203c9d61905f8",
+      "scenarioSha256": "7f10332b1e7dfd15d43bcac354f8416a416b01467d7a478a0fc946e647da01c5",
+      "normalizedScenarioSha256": "f91bd2a6b309e93e01d37d2db44c67da988672cc0ed35b9e8ebdb26bc0d8eef8",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 120,
+      "failed": 0,
+      "inProgress": 72,
+      "receivedPayloadBytes": 848997336,
+      "acknowledgedPayloadBytes": 848593749,
+      "receivedGoodputBytesPerVirtualSecond": 848997336,
+      "acknowledgedGoodputBytesPerVirtualSecond": 848593749,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 12149,
+      "synRetries": 0,
+      "dataRetries": 12117,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 177757138,
+          "retainedMappings": 46,
+          "activeConnections": 34,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.7951725832889077,
+          "cpuQueueDroppedPackets": 3207,
+          "meanQueueWaitSeconds": 0.000684763731619901,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 185597952,
+          "retainedMappings": 30,
+          "activeConnections": 0,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.65404,
+          "cpuQueueDroppedPackets": 1385,
+          "meanQueueWaitSeconds": 0.00043769357956699895,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 240344021,
+          "retainedMappings": 50,
+          "activeConnections": 12,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.859913826,
+          "cpuQueueDroppedPackets": 3625,
+          "meanQueueWaitSeconds": 0.0005067259052755214,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 245298225,
+          "retainedMappings": 66,
+          "activeConnections": 24,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.880473842,
+          "cpuQueueDroppedPackets": 3932,
+          "meanQueueWaitSeconds": 0.0005062377123200545,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "maglev",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/maglev-report.json",
+      "reportSha256": "d62a5b728b3999f28599e38e3974ede93d2e3b0a0176f71692dde25d80f6ec0c",
+      "scenarioSha256": "bde5372aaeee3cfaf51665338356de3e51f22337b50db92cb202ab2fbcf7eba7",
+      "normalizedScenarioSha256": "a253203d8788f24ba6e84b892d2d2c6127b7d0b5de59ca5190dfcd588ee4b9cc",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 121,
+      "failed": 0,
+      "inProgress": 71,
+      "receivedPayloadBytes": 901470164,
+      "acknowledgedPayloadBytes": 901037235,
+      "receivedGoodputBytesPerVirtualSecond": 901470164,
+      "acknowledgedGoodputBytesPerVirtualSecond": 901037235,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 11921,
+      "synRetries": 0,
+      "dataRetries": 11900,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 186197846,
+          "retainedMappings": 55,
+          "activeConnections": 27,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.834773624354452,
+          "cpuQueueDroppedPackets": 3310,
+          "meanQueueWaitSeconds": 0.0006741563175083293,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 235623669,
+          "retainedMappings": 50,
+          "activeConnections": 22,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.844823842,
+          "cpuQueueDroppedPackets": 3801,
+          "meanQueueWaitSeconds": 0.0005121184168673986,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 237611003,
+          "retainedMappings": 42,
+          "activeConnections": 9,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.844147464,
+          "cpuQueueDroppedPackets": 2697,
+          "meanQueueWaitSeconds": 0.0004942988732223347,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 242037646,
+          "retainedMappings": 45,
+          "activeConnections": 9,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855562344,
+          "cpuQueueDroppedPackets": 2113,
+          "meanQueueWaitSeconds": 0.0004944989081489533,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "shortestExpectedDelay",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/shortestExpectedDelay-report.json",
+      "reportSha256": "40037697517185cda3ede09895e2bbc3290c17784f7a5ccba5ef0d724bbf0798",
+      "scenarioSha256": "a29218321c7cacc6d345c16caabaa36b87b0bd962d9b86c574fc4ec71431dfb0",
+      "normalizedScenarioSha256": "361422382f56cb0aef09799a6b81d77f255cdeb4d7428c34107c5bbbc0d7017a",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 126,
+      "failed": 0,
+      "inProgress": 66,
+      "receivedPayloadBytes": 898058387,
+      "acknowledgedPayloadBytes": 897374677,
+      "receivedGoodputBytesPerVirtualSecond": 898058387,
+      "acknowledgedGoodputBytesPerVirtualSecond": 897374677,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 13149,
+      "synRetries": 0,
+      "dataRetries": 13133,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 182899247,
+          "retainedMappings": 48,
+          "activeConnections": 27,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.8199414970492226,
+          "cpuQueueDroppedPackets": 3072,
+          "meanQueueWaitSeconds": 0.0006757859589764698,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 240071744,
+          "retainedMappings": 48,
+          "activeConnections": 12,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855932464,
+          "cpuQueueDroppedPackets": 3387,
+          "meanQueueWaitSeconds": 0.0005065892156109073,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 236306247,
+          "retainedMappings": 48,
+          "activeConnections": 10,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.842305,
+          "cpuQueueDroppedPackets": 3122,
+          "meanQueueWaitSeconds": 0.0004975867991701343,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 238781149,
+          "retainedMappings": 48,
+          "activeConnections": 17,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.852507224,
+          "cpuQueueDroppedPackets": 3568,
+          "meanQueueWaitSeconds": 0.0005075543588030709,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithm": "neverQueue",
+      "seed": "2333",
+      "status": "finished",
+      "sourceReport": ".repo-backups/real-scenarios-algorithms-13ee005/knapsacklb-noisy-neighbor/neverQueue-report.json",
+      "reportSha256": "f0247384a36e8347ede84fa7664625c274f2292388c31dca0126abddaa3c1d39",
+      "scenarioSha256": "5e4c74057e9d631f8cf783b1eb9871994a4875c423cb02957eb94476a69abb73",
+      "normalizedScenarioSha256": "9c8aa4508260a5e4c859a28944a52b83483ab53c1eb9c2f794e24260361121de",
+      "matchesCurrentReferenceAfterNormalization": true,
+      "requestedPlaybackSpeed": 0.02,
+      "configuredDurationSeconds": 1,
+      "virtualTimeSeconds": 1,
+      "scheduledClients": 192,
+      "createdClients": 192,
+      "started": 192,
+      "notStarted": 0,
+      "succeeded": 126,
+      "failed": 0,
+      "inProgress": 66,
+      "receivedPayloadBytes": 898058387,
+      "acknowledgedPayloadBytes": 897374677,
+      "receivedGoodputBytesPerVirtualSecond": 898058387,
+      "acknowledgedGoodputBytesPerVirtualSecond": 897374677,
+      "networkQueueDroppedPackets": 0,
+      "networkLostPackets": 0,
+      "cpuQueueDroppedPackets": 13149,
+      "synRetries": 0,
+      "dataRetries": 13133,
+      "loadBalancerHost": {
+        "cpuEnabled": false,
+        "cpuUtilization": null,
+        "cpuQueueDroppedPackets": 0,
+        "meanQueueWaitSeconds": null
+      },
+      "backends": [
+        {
+          "backendId": "api-0",
+          "receivedPayloadBytes": 182899247,
+          "retainedMappings": 48,
+          "activeConnections": 27,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.8199414970492226,
+          "cpuQueueDroppedPackets": 3072,
+          "meanQueueWaitSeconds": 0.0006757859589764698,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-1",
+          "receivedPayloadBytes": 240071744,
+          "retainedMappings": 48,
+          "activeConnections": 12,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.855932464,
+          "cpuQueueDroppedPackets": 3387,
+          "meanQueueWaitSeconds": 0.0005065892156109073,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-2",
+          "receivedPayloadBytes": 236306247,
+          "retainedMappings": 48,
+          "activeConnections": 10,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.842305,
+          "cpuQueueDroppedPackets": 3122,
+          "meanQueueWaitSeconds": 0.0004975867991701343,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        },
+        {
+          "backendId": "api-3",
+          "receivedPayloadBytes": 238781149,
+          "retainedMappings": 48,
+          "activeConnections": 17,
+          "cpuEnabled": true,
+          "cpuUtilization": 0.852507224,
+          "cpuQueueDroppedPackets": 3568,
+          "meanQueueWaitSeconds": 0.0005075543588030709,
+          "routingWeight": {
+            "declared": 1,
+            "explicit": true,
+            "effective": 1
+          }
+        }
+      ]
+    }
+  ],
+  "caseSummaries": [
+    {
+      "case": "lvs-gridftp-burst-scaleout",
+      "algorithmCount": 12,
+      "seed": "2333",
+      "configuredDurationSeconds": 0.5,
+      "createdClients": 5000,
+      "backendsReceivingPayload": {
+        "min": 12,
+        "max": 12
+      },
+      "ranges": {
+        "receivedGoodputBytesPerVirtualSecond": {
+          "min": 4672953586,
+          "max": 5270502568
+        },
+        "acknowledgedGoodputBytesPerVirtualSecond": {
+          "min": 4622950948,
+          "max": 5230251058
+        },
+        "succeeded": {
+          "min": 2054,
+          "max": 2300
+        },
+        "inProgress": {
+          "min": 2700,
+          "max": 2946
+        },
+        "failed": {
+          "min": 0,
+          "max": 0
+        },
+        "networkQueueDroppedPackets": {
+          "min": 55978,
+          "max": 62808
+        },
+        "cpuQueueDroppedPackets": {
+          "min": 0,
+          "max": 0
+        },
+        "synRetries": {
+          "min": 0,
+          "max": 0
+        },
+        "dataRetries": {
+          "min": 45735,
+          "max": 54065
+        }
+      }
+    },
+    {
+      "case": "ipvs-rolling-update",
+      "algorithmCount": 12,
+      "seed": "2333",
+      "configuredDurationSeconds": 12,
+      "createdClients": 1416,
+      "backendsReceivingPayload": {
+        "min": 3,
+        "max": 3
+      },
+      "ranges": {
+        "receivedGoodputBytesPerVirtualSecond": {
+          "min": 8323072,
+          "max": 8323072
+        },
+        "acknowledgedGoodputBytesPerVirtualSecond": {
+          "min": 8323072,
+          "max": 8323072
+        },
+        "succeeded": {
+          "min": 1416,
+          "max": 1416
+        },
+        "inProgress": {
+          "min": 0,
+          "max": 0
+        },
+        "failed": {
+          "min": 0,
+          "max": 0
+        },
+        "networkQueueDroppedPackets": {
+          "min": 0,
+          "max": 0
+        },
+        "cpuQueueDroppedPackets": {
+          "min": 0,
+          "max": 0
+        },
+        "synRetries": {
+          "min": 1,
+          "max": 103
+        },
+        "dataRetries": {
+          "min": 0,
+          "max": 0
+        }
+      }
+    },
+    {
+      "case": "knapsacklb-noisy-neighbor",
+      "algorithmCount": 12,
+      "seed": "2333",
+      "configuredDurationSeconds": 1,
+      "createdClients": 192,
+      "backendsReceivingPayload": {
+        "min": 4,
+        "max": 4
+      },
+      "ranges": {
+        "receivedGoodputBytesPerVirtualSecond": {
+          "min": 848997336,
+          "max": 901986140
+        },
+        "acknowledgedGoodputBytesPerVirtualSecond": {
+          "min": 848593749,
+          "max": 901154162
+        },
+        "succeeded": {
+          "min": 118,
+          "max": 126
+        },
+        "inProgress": {
+          "min": 66,
+          "max": 74
+        },
+        "failed": {
+          "min": 0,
+          "max": 0
+        },
+        "networkQueueDroppedPackets": {
+          "min": 0,
+          "max": 0
+        },
+        "cpuQueueDroppedPackets": {
+          "min": 11921,
+          "max": 13277
+        },
+        "synRetries": {
+          "min": 0,
+          "max": 0
+        },
+        "dataRetries": {
+          "min": 11900,
+          "max": 13243
+        }
+      }
+    }
+  ]
+}

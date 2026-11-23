@@ -547,6 +547,13 @@ and CLI configurations in `examples/reference/`; their timings and processing
 costs are simulation assumptions, rather than calibrated production measurements.
 All presets run unpaced (`speed 0`). Set a positive speed manually to observe
 changes more slowly; this preserves virtual link rates, CPU costs and timelines.
+The **Routing** category also contains three comparison presets: unequal manual
+weights, computed capacity weights and weights changing over time. Their
+**View Docs** links open the comparison guide. The
+[reproduction instructions and measured results](examples/comparisons/README.md)
+cover all twelve algorithms and three paired seeds, using the existing CLI
+series runner through `scripts/compare-routing.mjs`. These compare model behavior;
+profiling and simulator performance optimization remain a separate stage.
 Ordinary experiments use 180 virtual seconds and 1 GiB per client, except
 deliberately short or empty streams. The active run's exact configuration can be
 expanded below the catalog.

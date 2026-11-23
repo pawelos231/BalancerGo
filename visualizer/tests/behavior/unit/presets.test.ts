@@ -257,7 +257,7 @@ test('catalog retains its core experiments and keeps limits on the first page', 
   }
 
   // Curation must not silently remove model regression cases from this suite.
-  assert.equal(scenarioSourceFixtures.length, 56);
+  assert.equal(scenarioSourceFixtures.length, 59);
 });
 
 test('every source compilation is deterministic and isolates nested configuration', () => {
@@ -293,6 +293,7 @@ test('catalog sources contain only the states belonging to their experiment', ()
     const scenario = compileScenario(preset.source);
     assert.ok(scenario.states['0'], preset.id);
     const expectedStates = preset.id === 'lvs-gridftp-burst-scaleout' ? ['0', '20000000', '40000000']
+      : preset.id === 'routing-weight-transition' ? ['0', '1000000000', '2000000000']
       : preset.id === 'ipvs-rolling-update' ? ['0', '4000000000', '8000000000']
       : preset.id === 'knapsacklb-noisy-neighbor' ? ['0', '200000000', '300000000', '700000000']
       : preset.id === 'capacity-sampled-timeline' ? ['0', '60000000000', '120000000000']

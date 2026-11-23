@@ -44,6 +44,9 @@ their chapters keep the shared example.
 In this stable capacity example, all four finish with 4, 8, 12, 16 and 24
 connections. Their selection order and behavior under changing conditions can differ.
 
+For a shared experiment with unequal CPU resources and changing weights, see
+[Comparing routing algorithms](/docs/language/routing-comparisons).
+
 **Invalid algorithm:** only `rr`, `wrr`, `lc`, `wlc`, `p2c`, `sh`, `fh`, `ch`, `maglev`, `sed`, `nq` and `ran` are supported.
 
 ```lb-invalid context=balancer error="Expected one of: rr, wrr, lc, wlc, p2c, sh, fh, ch, maglev, sed, nq, ran."
