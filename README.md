@@ -138,8 +138,10 @@ Go runtime tracing is optional: `go run . -trace trace.out`.
 The UI shows idle, running, finished or failed status and the virtual clock.
 After completion, the final snapshot remains available and another Start creates
 a fresh experiment. **Stop and clear** interrupts a run and discards its event
-queue, links, connections and counters. It also clears a finished experiment;
-the applied scenario draft is preserved for the next Start.
+queue, links, connections and counters; the applied scenario draft is preserved
+for the next Start. After successful completion, Stop actions are replaced by
+**Saved to Results**. If the automatic local save failed, **Save to Results**
+retries that write without stopping or clearing the experiment.
 Reconnecting or refreshing the page restores the current
 state without starting or restarting the simulation.
 

@@ -29,6 +29,7 @@ import SimulationPage from './pages/SimulationPage';
 import type { LoadBalancerState } from './types';
 import type { ScenarioPreview } from './scenarios/types';
 import useResults from './results/useResults';
+import { finishedResultSaveState } from './results/presentation';
 import { languagePages } from './docs/language';
 import { realScenarioPages } from './docs/realScenarios';
 
@@ -95,6 +96,7 @@ function App() {
   }, []);
 
   const simulation = data?.simulation ?? null;
+  const resultSaveState = finishedResultSaveState(simulation?.runId, results.state);
   const topology = getTopology(data);
   const showSimulation = pathname === '/';
   const activeTab = pathname.startsWith('/docs') ? false
@@ -109,6 +111,14 @@ function App() {
 
   function retryUnsavedResults() {
     for (const candidate of results.state.candidates) results.history.retry(candidate.id);
+  }
+
+  function saveFinishedResult() {
+    // Retry the retained result locally; a completed run needs no Stop command.
+    const candidate = results.history.getSnapshot().candidates.find(result => (
+      result.runId === simulation?.runId
+    ));
+    if (candidate) results.history.retry(candidate.id);
   }
 
   const theme = useMemo(
@@ -253,6 +263,8 @@ function App() {
               commandError={commandError}
               sendMessage={sendMessage}
               onStopAndSave={stopAndSaveResults}
+              resultSaveState={resultSaveState}
+              onSaveResult={saveFinishedResult}
             >
               <ExperimentSetup
                 connected={connected}

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { assembleRunResult } from '../../../src/results/assembly.ts';
 import { ResultsCollection } from '../../../src/results/collection.ts';
 import {
-  approximateValue, clientTransferDurationValue, coverageNotes, exactValue, publicationRange, resultDate,
+  approximateValue, clientTransferDurationValue, coverageNotes, exactValue, finishedResultSaveState, publicationRange, resultDate,
   resultListEntry, sourceExecutionError, virtualRange,
 } from '../../../src/results/presentation.ts';
 import { scenarioFixture, experimentFixture } from '../../scenarioFixture.ts';
@@ -25,6 +25,35 @@ function collectedResult() {
     id: 'local-1', completion: { reason: 'stopped', receivedAt: 40 },
   });
 }
+
+// Save tracks the displayed run, even when another run has unsaved results.
+test('finished result distinguishes preparation, a local retry and an already saved run', () => {
+  const candidate = collectedResult();
+  const history = {
+    candidates: [candidate],
+    preparing: ['preparing-run'],
+    entries: [resultListEntry({ ...candidate, runId: 'saved-run' })],
+  };
+
+  assert.equal(finishedResultSaveState(candidate.runId, history), 'ready');
+  assert.equal(finishedResultSaveState('preparing-run', history), 'preparing');
+  assert.equal(finishedResultSaveState('saved-run', history), 'saved');
+  assert.equal(finishedResultSaveState('another-run', history), 'unavailable');
+  assert.equal(finishedResultSaveState(undefined, history), 'unavailable');
+});
+
+// An index write may fail after the record was written; the retry must stay available.
+test('a pending save takes priority over a stored entry for the same run', () => {
+  const candidate = collectedResult();
+  const history = {
+    candidates: [candidate],
+    preparing: [],
+    entries: [resultListEntry(candidate)],
+  };
+
+  assert.equal(finishedResultSaveState(candidate.runId, history), 'ready');
+  assert.equal(finishedResultSaveState(candidate.runId, { ...history, candidates: [] }), 'saved');
+});
 
 test('display preserves counter, seed and publication digits beyond JavaScript precision', () => {
   assert.equal(exactValue('18446744073709551615'), '18446744073709551615');

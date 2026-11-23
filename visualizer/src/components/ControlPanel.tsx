@@ -8,6 +8,7 @@ import {
 } from '@mui/material';
 import type { ReactNode } from 'react';
 import { CommandType } from '../commands';
+import type { FinishedResultSaveState } from '../results/presentation';
 import type {
   SimulationCommand,
   SimulationMetadata,
@@ -22,6 +23,8 @@ interface ControlPanelProps {
   commandError: string | null;
   sendMessage: (command: SimulationCommand) => boolean;
   onStopAndSave: () => boolean;
+  resultSaveState: FinishedResultSaveState;
+  onSaveResult: () => void;
   children: ReactNode;
 }
 
@@ -30,6 +33,13 @@ const statusLabels: Record<SimulationMetadata['status'], string> = {
   running: 'Simulation running',
   finished: 'Simulation finished',
   failed: 'Simulation failed',
+};
+
+const finishedSaveLabels: Record<FinishedResultSaveState, string> = {
+  unavailable: 'Save to Results',
+  preparing: 'Saving to Results…',
+  ready: 'Save to Results',
+  saved: 'Saved to Results',
 };
 
 function statusColor(status: SimulationMetadata['status']) {
@@ -52,11 +62,14 @@ function ControlPanel({
   commandError,
   sendMessage,
   onStopAndSave,
+  resultSaveState,
+  onSaveResult,
   children,
 }: ControlPanelProps) {
   const lifecyclePending = startPending || stopPending;
   const canStop = connected && simulation !== null
-    && simulation.status !== 'idle' && !lifecyclePending;
+    && simulation.status !== 'idle' && simulation.status !== 'finished'
+    && !lifecyclePending;
 
   const virtualTime = simulation?.virtualTimeSeconds.toLocaleString('en-US', {
     maximumFractionDigits: 3,
@@ -105,36 +118,56 @@ function ControlPanel({
               </HelpTooltip>
             </Stack>
 
-            <Stack direction="row" spacing={0.5} alignItems="center">
-              <Button
-                variant="outlined"
-                color="warning"
-                disabled={!canStop}
-                onClick={stopSimulation}
-              >
-                {stopLabel}
-              </Button>
+            {simulation.status === 'finished' ? (
+              <Stack direction="row" spacing={0.5} alignItems="center">
+                <Button
+                  variant="contained"
+                  disabled={resultSaveState !== 'ready'}
+                  onClick={onSaveResult}
+                >
+                  {finishedSaveLabels[resultSaveState]}
+                </Button>
 
-              <HelpTooltip label="About stopping and clearing">
-                Clear queued events and packets, link and TCP connection state,
-                and counters. Reset virtual time to 0; keep your configuration draft.
-              </HelpTooltip>
-            </Stack>
+                <HelpTooltip label="About saving a finished run">
+                  Successful runs are saved automatically in this browser.
+                  If saving fails, Save to Results retries the local write
+                  without stopping or clearing the run.
+                </HelpTooltip>
+              </Stack>
+            ) : (
+              <>
+                <Stack direction="row" spacing={0.5} alignItems="center">
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    disabled={!canStop}
+                    onClick={stopSimulation}
+                  >
+                    {stopLabel}
+                  </Button>
 
-            <Stack direction="row" spacing={0.5} alignItems="center">
-              <Button
-                variant="contained"
-                disabled={!canStop}
-                onClick={onStopAndSave}
-              >
-                Stop and save to Results
-              </Button>
+                  <HelpTooltip label="About stopping and clearing">
+                    Clear queued events and packets, link and TCP connection state,
+                    and counters. Reset virtual time to 0; keep your configuration draft.
+                  </HelpTooltip>
+                </Stack>
 
-              <HelpTooltip label="About stopping with a result">
-                Stop this run and keep its observed metrics, including unfinished
-                transfers. Ordinary Stop and clear does not save a result.
-              </HelpTooltip>
-            </Stack>
+                <Stack direction="row" spacing={0.5} alignItems="center">
+                  <Button
+                    variant="contained"
+                    disabled={!canStop}
+                    onClick={onStopAndSave}
+                  >
+                    Stop and save to Results
+                  </Button>
+
+                  <HelpTooltip label="About stopping with a result">
+                    Stop this run and keep its observed metrics, including unfinished
+                    transfers. Ordinary Stop and clear does not save a result.
+                  </HelpTooltip>
+                </Stack>
+              </>
+            )}
           </Stack>
         )}
 

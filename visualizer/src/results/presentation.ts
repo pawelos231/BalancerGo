@@ -1,7 +1,24 @@
 import type { ReadyResultEntry } from './repository.ts';
+import type { ResultsHistoryState } from './history.ts';
 import type { PublicationRange, ResultCoverage, RunResult } from './types.ts';
 
 export type DisplayValue = number | string | boolean | null | undefined;
+export type FinishedResultSaveState = 'unavailable' | 'preparing' | 'ready' | 'saved';
+
+// An unfinished storage write may leave both an index entry and a retry candidate.
+// Keep Save available until that candidate has been saved successfully.
+export function finishedResultSaveState(
+  runId: string | undefined,
+  history: Pick<ResultsHistoryState, 'candidates' | 'preparing' | 'entries'>,
+): FinishedResultSaveState {
+  if (!runId) return 'unavailable';
+
+  if (history.candidates.some(candidate => candidate.runId === runId)) return 'ready';
+  if (history.preparing.includes(runId)) return 'preparing';
+
+  const saved = history.entries.some(entry => entry.status === 'ready' && entry.runId === runId);
+  return saved ? 'saved' : 'unavailable';
+}
 
 // Decimal counter strings never pass through Number or locale formatting.
 export function exactValue(value: DisplayValue): string {
