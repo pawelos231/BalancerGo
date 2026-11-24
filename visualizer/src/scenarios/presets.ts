@@ -21,6 +21,7 @@ import healthCPUOverloadSource from './presets/health-checks/health-check-cpu-ov
 import healthReturnLinkSource from './presets/health-checks/health-check-return-link.lb?raw';
 import controlStaticTimelineSource from './presets/control-plane/control-static-timeline.lb?raw';
 import controlLatencyThresholdSource from './presets/control-plane/control-latency-threshold.lb?raw';
+import controlLoadThresholdSource from './presets/control-plane/control-load-threshold.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -251,5 +252,15 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'Three high probe RTTs reduce its proposed weight; three low RTTs restore it. Existing flows stay pinned.',
     source: controlLatencyThresholdSource,
     documentationPath: '/docs/language/latency-threshold#slower-path-example',
+  },
+  {
+    id: 'control-load-threshold',
+    category: 'control-plane',
+    title: 'Load thresholds: a busy healthy backend',
+    description:
+      '1,000 transfers arrive over 30 virtual seconds. api-1 stays healthy while its CPU slows from 5 s to 15 s. ' +
+      'Delivered load reports reduce its proposed weight, then restore it. Existing flows stay pinned.',
+    source: controlLoadThresholdSource,
+    documentationPath: '/docs/language/load-threshold#busy-cpu-example',
   },
 ];

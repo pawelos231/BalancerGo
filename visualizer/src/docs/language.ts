@@ -132,6 +132,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/latency-threshold.md?raw').then(module => module.default),
   },
   {
+    id: 'load-threshold', title: 'Load thresholds', path: '/docs/language/load-threshold',
+    loadMarkdown: () => import('../../docs/language/load-threshold.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -262,7 +266,10 @@ export const languageNavigation = [
   },
   {
     id: 'control-plane-policies', title: 'Control plane',
-    pages: [navigationPage('control-plane', 'Overview'), navigationPage('static-controller'), navigationPage('latency-threshold')],
+    pages: [
+      navigationPage('control-plane', 'Overview'), navigationPage('static-controller'),
+      navigationPage('latency-threshold'), navigationPage('load-threshold'),
+    ],
     sections: [],
   },
   navigationPage('clients'),

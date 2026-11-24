@@ -7,9 +7,9 @@ plane proposes the weights used by that choice. These are separate settings:
 `base-weights manual` or `auto` supplies the starting values, while
 `control_plane` selects how those values may be adjusted.
 
-Choose `static` to keep base weights, or `latency-threshold` to adjust them from
-probe response times. Health and drain checks still prevent new assignments to
-excluded backends. Other adaptive policies are planned.
+Choose `static` to keep base weights, `latency-threshold` to react to probe
+response times, or `load-threshold` to react to delivered resource reports.
+Health and drain checks still prevent new assignments to excluded backends.
 
 The [static weights example](/docs/language/static-controller#timeline-example)
 shows a complete library experiment with edited base weights and drain.
@@ -64,6 +64,7 @@ does not turn on adaptive control. See [manual base weights](/docs/language/manu
 | --- | --- | --- |
 | [Static weights](/docs/language/static-controller) | No extra resource reports; health checks remain active. | Keep the configured base values. |
 | [Latency thresholds](/docs/language/latency-threshold) | Delivered probe results and response times. | Reduce or restore proposed weights after consecutive high or low results. |
+| [Load thresholds](/docs/language/load-threshold) | Delivered backend CPU, queue and rejection measurements. | Reduce or restore proposed weights after consecutive high or low load reports. |
 
 Adaptive control requires `wrr`, `wlc`, `sed` or `nq` in every timeline state.
 These routing algorithms use weight magnitudes. Static control also works with
@@ -79,7 +80,7 @@ the algorithms that treat positive weights alike.
 
 For example, a controller could request `0.4` from a base of `1`. If the backend
 is draining, the applied weight is `0`: **base `1` → proposed `0.4` → applied `0`**.
-Static proposes the base value; latency thresholds can propose a reduced value.
+Static proposes the base value; threshold policies can propose a reduced value.
 
 The declared backend `weight` is separate input metadata. With `auto`, that
 declaration may differ from the base weight. It is not a fourth control stage.
@@ -135,8 +136,9 @@ Packet transmission, CPU service and TCP timers still use virtual time.
 ## Delivered measurements
 
 [Health probes](/docs/language/backend-availability#probe-traffic) always use the
-same CPU pools and physical links as client traffic. Future resource-based
-policies also receive backend reports about CPU, queues, traffic and drops.
+same CPU pools and physical links as client traffic. Resource-based policies
+such as [load thresholds](/docs/language/load-threshold) also receive backend
+reports about CPU, queues, traffic and drops.
 Collection and delivery have a cost and may be delayed or lost.
 
 The controller consumes delivered observations, not fresh hidden backend state.
@@ -145,8 +147,9 @@ data is distinct from measured zero load; the current proposal is retained
 until usable data arrives. Health and drain restrictions apply independently.
 Repeated decisions on the same cached sample must not count as new evidence.
 
-`static` requests no backend resource reports. Its weights come from the
-configuration, with availability checks applied locally.
+`static` and `latency-threshold` request no backend resource reports. Static
+weights come from configuration; latency thresholds use delivered probes.
+Load thresholds enable report collection and transport automatically.
 
 ## Validation examples
 

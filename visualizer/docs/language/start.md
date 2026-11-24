@@ -60,6 +60,7 @@
 6. [Control plane](/docs/language/control-plane)
     1. [Static weights](/docs/language/static-controller)
     2. [Latency thresholds](/docs/language/latency-threshold)
+    3. [Load thresholds](/docs/language/load-threshold)
 7. [Clients and traffic](/docs/language/clients)
 8. [Defaults, profiles and overrides](/docs/language/defaults)
 9. [TCP settings](/docs/language/tcp)

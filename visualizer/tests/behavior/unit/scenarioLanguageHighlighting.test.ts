@@ -47,6 +47,16 @@ test('latency-threshold is a selected value and a nested field in their respecti
   ]);
 });
 
+test('load-threshold keeps a value color after policy and a keyword color for its block', () => {
+  const source = 'control_plane { policy load-threshold load-threshold { high 0.8 low 0.5 } }';
+  assert.deepEqual(highlighted(source), [
+    { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },
+    { text: 'load-threshold', style: 'name' }, { text: 'load-threshold', style: 'keyword' },
+    { text: 'high', style: 'keyword' }, { text: '0.8', style: 'number' },
+    { text: 'low', style: 'keyword' }, { text: '0.5', style: 'number' },
+  ]);
+});
+
 // The global probe block and its field fragments share the editor's keyword colors.
 test('health check declarations highlight settings and nullable scalar values', () => {
   const fields = 'interval 2s\ntimeout 1s\nfailures 3\nsuccesses null';

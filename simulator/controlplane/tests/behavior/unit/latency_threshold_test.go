@@ -24,7 +24,7 @@ func latencyPolicy(t *testing.T) controlplane.Policy {
 	return policy
 }
 
-func latencyBackend(id string, base float64) controlplane.Backend {
+func policyBackend(id string, base float64) controlplane.Backend {
 	return controlplane.Backend{
 		ID: id, NodeLifetime: 1, BaseWeight: base, ProposedWeight: base, ProbeFresh: true,
 		Probe: telemetry.ProbeObservation{ObservedHealthy: true},
@@ -39,14 +39,14 @@ func probeReply(backend *controlplane.Backend, response time.Duration) {
 }
 
 // No timestamps change in these tests: counters alone distinguish new probe outcomes.
-func decideLatency(policy controlplane.Policy, backends ...controlplane.Backend) []controlplane.Proposal {
+func decidePolicy(policy controlplane.Policy, backends ...controlplane.Backend) []controlplane.Proposal {
 	return policy.Decide(controlplane.Observation{Backends: backends})
 }
 
 // Equal thresholds count on their own side; the middle band and opposite side break streaks.
 func TestLatencyThresholdUsesConsecutiveSamplesAndHysteresis(t *testing.T) {
 	policy := latencyPolicy(t)
-	backend := latencyBackend("a", 0.5)
+	backend := policyBackend("a", 0.5)
 	for index, step := range []struct {
 		response time.Duration
 		timeout  bool
@@ -71,12 +71,12 @@ func TestLatencyThresholdUsesConsecutiveSamplesAndHysteresis(t *testing.T) {
 		} else {
 			probeReply(&backend, step.response)
 		}
-		proposals := decideLatency(policy, backend)
+		proposals := decidePolicy(policy, backend)
 		if len(proposals) != 1 || proposals[0].BackendID != "a" || proposals[0].Weight != step.want {
 			t.Fatalf("outcome %d proposed %+v, want weight %g", index+1, proposals, step.want)
 		}
 		backend.ProposedWeight = step.want
-		if duplicates := decideLatency(policy, backend); len(duplicates) != 0 {
+		if duplicates := decidePolicy(policy, backend); len(duplicates) != 0 {
 			t.Fatal("an unchanged cached outcome advanced the controller twice")
 		}
 	}
@@ -85,23 +85,23 @@ func TestLatencyThresholdUsesConsecutiveSamplesAndHysteresis(t *testing.T) {
 // A different backend's receipt and a stale observation cannot consume A's next high result.
 func TestLatencyThresholdIsolatesBackendsAndIgnoresMissingOrStaleSamples(t *testing.T) {
 	policy := latencyPolicy(t)
-	a, b := latencyBackend("a", 1), latencyBackend("b", 1)
-	if got := decideLatency(policy, a, b); len(got) != 0 {
+	a, b := policyBackend("a", 1), policyBackend("b", 1)
+	if got := decidePolicy(policy, a, b); len(got) != 0 {
 		t.Fatal("optimistic initial health was consumed as a latency measurement")
 	}
 	probeReply(&a, 50*time.Millisecond)
-	decideLatency(policy, a, b)
+	decidePolicy(policy, a, b)
 	probeReply(&b, 50*time.Millisecond)
-	if got := decideLatency(policy, a, b); len(got) != 1 || got[0].BackendID != "b" || got[0].Weight != 1 {
+	if got := decidePolicy(policy, a, b); len(got) != 1 || got[0].BackendID != "b" || got[0].Weight != 1 {
 		t.Fatal("B's new receipt advanced A's cached high result")
 	}
 	probeReply(&a, 50*time.Millisecond)
 	a.ProbeFresh = false
-	if got := decideLatency(policy, a, b); len(got) != 0 {
+	if got := decidePolicy(policy, a, b); len(got) != 0 {
 		t.Fatal("a stale outcome produced a weight proposal")
 	}
 	a.ProbeFresh = true
-	if got := decideLatency(policy, a, b); len(got) != 1 || got[0].BackendID != "a" || got[0].Weight != 0.25 {
+	if got := decidePolicy(policy, a, b); len(got) != 1 || got[0].BackendID != "a" || got[0].Weight != 0.25 {
 		t.Fatal("stale processing consumed the fresh token or reset its previous valid streak")
 	}
 }
@@ -109,33 +109,33 @@ func TestLatencyThresholdIsolatesBackendsAndIgnoresMissingOrStaleSamples(t *test
 // A base edit resets the regime without replaying its already-consumed cached outcome.
 func TestLatencyThresholdResetsOnBaseAndLifetimeChangesAndPrunesRemovedMembers(t *testing.T) {
 	policy := latencyPolicy(t)
-	backend := latencyBackend("a", 0.5)
+	backend := policyBackend("a", 0.5)
 	probeReply(&backend, 50*time.Millisecond)
-	decideLatency(policy, backend)
+	decidePolicy(policy, backend)
 	probeReply(&backend, 50*time.Millisecond)
-	decideLatency(policy, backend)
+	decidePolicy(policy, backend)
 	backend.BaseWeight, backend.ProposedWeight = 0.75, 0.75
-	if got := decideLatency(policy, backend); len(got) != 0 {
+	if got := decidePolicy(policy, backend); len(got) != 0 {
 		t.Fatal("base edit replayed an already-consumed probe token")
 	}
 	probeReply(&backend, 50*time.Millisecond)
-	if got := decideLatency(policy, backend); len(got) != 1 || got[0].Weight != 0.75 {
+	if got := decidePolicy(policy, backend); len(got) != 1 || got[0].Weight != 0.75 {
 		t.Fatal("base edit retained the reduced regime or its old high streak")
 	}
 	backend.NodeLifetime++
 	backend.Probe.ReplyCount = 1
-	if got := decideLatency(policy, backend); len(got) != 1 || got[0].Weight != 0.75 {
+	if got := decidePolicy(policy, backend); len(got) != 1 || got[0].Weight != 0.75 {
 		t.Fatal("replacement lifetime inherited a high streak or consumed token")
 	}
-	decideLatency(policy)
-	if got := decideLatency(policy, backend); len(got) != 1 || got[0].Weight != 0.75 {
+	decidePolicy(policy)
+	if got := decidePolicy(policy, backend); len(got) != 1 || got[0].Weight != 0.75 {
 		t.Fatal("removed membership retained its controller state")
 	}
 	backend.BaseWeight, backend.ProposedWeight = 0, 0
 	probeReply(&backend, 50*time.Millisecond)
-	decideLatency(policy, backend)
+	decidePolicy(policy, backend)
 	probeReply(&backend, 50*time.Millisecond)
-	if got := decideLatency(policy, backend); len(got) != 1 || got[0].Weight != 0 {
+	if got := decidePolicy(policy, backend); len(got) != 1 || got[0].Weight != 0 {
 		t.Fatal("a reduced factor enabled a zero base weight")
 	}
 }
@@ -143,24 +143,24 @@ func TestLatencyThresholdResetsOnBaseAndLifetimeChangesAndPrunesRemovedMembers(t
 // A stale base round trip resets the old regime even when its final numeric value matches.
 func TestLatencyThresholdResetsBaseRoundTripsWhileProbeDataIsStale(t *testing.T) {
 	policy := latencyPolicy(t)
-	backend := latencyBackend("a", 1)
+	backend := policyBackend("a", 1)
 	for range 2 {
 		probeReply(&backend, 50*time.Millisecond)
-		decideLatency(policy, backend)
+		decidePolicy(policy, backend)
 	}
 	backend.ProbeFresh = false
 	for _, base := range []float64{0.5, 1} {
 		backend.BaseWeight, backend.ProposedWeight = base, base
-		if got := decideLatency(policy, backend); len(got) != 0 {
+		if got := decidePolicy(policy, backend); len(got) != 0 {
 			t.Fatal("stale configuration bookkeeping consumed a latency result")
 		}
 	}
 	backend.ProbeFresh = true
-	if got := decideLatency(policy, backend); len(got) != 0 {
+	if got := decidePolicy(policy, backend); len(got) != 0 {
 		t.Fatal("base bookkeeping replayed its previously consumed token")
 	}
 	probeReply(&backend, 35*time.Millisecond)
-	if got := decideLatency(policy, backend); len(got) != 1 || got[0].Weight != 1 {
+	if got := decidePolicy(policy, backend); len(got) != 1 || got[0].Weight != 1 {
 		t.Fatal("a fresh in-band result restored an obsolete reduced regime after the stale base round trip")
 	}
 }

@@ -211,12 +211,25 @@ function isResolvedControlPlane(value: unknown, scenario: Scenario): boolean {
       .every(field => isExactInteger(value[field]) && BigInt(value[field]) === BigInt(expected[field]));
   if (!common) return false;
 
-  const threshold = expected.latencyThreshold;
-  if (!threshold) return value.latencyThreshold === undefined;
-  const actual = value.latencyThreshold;
-  return isRecord(actual) && actual.reducedFactor === threshold.reducedFactor
-    && (['highNanoseconds', 'lowNanoseconds', 'highSamples', 'lowSamples'] as const)
-      .every(field => isExactInteger(actual[field]) && BigInt(actual[field]) === BigInt(threshold[field]));
+  // Only the selected parameter block may appear in a resolved response.
+  if (!expected.latencyThreshold && value.latencyThreshold !== undefined) return false;
+  if (!expected.loadThreshold && value.loadThreshold !== undefined) return false;
+  if (expected.latencyThreshold) {
+    const threshold = expected.latencyThreshold;
+    const actual = value.latencyThreshold;
+    return isRecord(actual) && actual.reducedFactor === threshold.reducedFactor
+      && (['highNanoseconds', 'lowNanoseconds', 'highSamples', 'lowSamples'] as const)
+        .every(field => isExactInteger(actual[field]) && BigInt(actual[field]) === BigInt(threshold[field]));
+  }
+  if (expected.loadThreshold) {
+    const threshold = expected.loadThreshold;
+    const actual = value.loadThreshold;
+    return isRecord(actual) && actual.high === threshold.high && actual.low === threshold.low
+      && actual.reducedFactor === threshold.reducedFactor
+      && (['highSamples', 'lowSamples'] as const)
+        .every(field => isExactInteger(actual[field]) && BigInt(actual[field]) === BigInt(threshold[field]));
+  }
+  return true;
 }
 
 function isResolvedBackend(value: unknown): boolean {

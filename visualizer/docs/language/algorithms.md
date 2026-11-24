@@ -86,12 +86,12 @@ already has a mapping and it falls back to SED.
 checks still limit new connections. The [control-plane guide](/docs/language/control-plane)
 explains its settings and the base → proposed → applied stages.
 
-[Latency thresholds](/docs/language/latency-threshold) also support adaptive
-weights based on delivered probe results. Use `wrr`, `wlc`, `sed` or `nq` in
-every state so their weight magnitudes affect new selections.
+[Latency thresholds](/docs/language/latency-threshold) use delivered probe
+results; [load thresholds](/docs/language/load-threshold) use resource reports.
+Use `wrr`, `wlc`, `sed` or `nq` in every state so their weight magnitudes affect
+new selections.
 
-Adaptive control is planned. The following additional policy names are not
-supported configuration yet:
+The following additional policy names are not supported configuration yet:
 
 The selected policy will determine which telemetry is collected and sent;
 there will be no separate telemetry-profile selector.
@@ -99,7 +99,6 @@ there will be no separate telemetry-profile selector.
 | Planned policy | Required observations | Reaction |
 | --- | --- | --- |
 | `latency-feedback` | Probe outcomes, response times and measurement age. | Gradually adjust weights using response-time observations. |
-| `load-threshold` | Backend CPU use, queue occupancy, traffic and drops, in addition to probes. | Reduce or restore weights after crossing load thresholds. |
 | `load-feedback` | Backend CPU use, queue occupancy, traffic and drops, in addition to probes. | Gradually adjust weights using reported load. |
 
 Reporting frequency will remain configurable. Resource reports must travel

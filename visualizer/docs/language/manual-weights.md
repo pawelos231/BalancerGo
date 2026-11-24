@@ -11,7 +11,8 @@ Ordinary round-robin and random selection treat positive weights alike.
 startup and when the timeline changes their configuration. They do not choose
 how a controller reacts to measured load. The separate [control plane](/docs/language/control-plane)
 keeps those values with `static`, or can reduce them using
-[latency thresholds](/docs/language/latency-threshold).
+[latency thresholds](/docs/language/latency-threshold) or
+[load thresholds](/docs/language/load-threshold).
 
 ## On this page
 

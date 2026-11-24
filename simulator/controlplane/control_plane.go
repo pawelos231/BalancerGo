@@ -46,6 +46,7 @@ type Proposal struct {
 type PolicyConfig struct {
 	Name             string
 	LatencyThreshold *LatencyThresholdConfig
+	LoadThreshold    *LoadThresholdConfig
 }
 
 // Requirements selects inputs needed by a policy, separately from decision clock settings.
@@ -56,11 +57,14 @@ type Requirements struct {
 
 // New constructs a policy and declares the measurements it needs.
 func New(config PolicyConfig) (Policy, Requirements, error) {
+	if config.LatencyThreshold != nil && config.Name != "latency-threshold" {
+		return nil, Requirements{}, fmt.Errorf("controlplane: latency-threshold settings require that policy")
+	}
+	if config.LoadThreshold != nil && config.Name != "load-threshold" {
+		return nil, Requirements{}, fmt.Errorf("controlplane: load-threshold settings require that policy")
+	}
 	switch config.Name {
 	case "static":
-		if config.LatencyThreshold != nil {
-			return nil, Requirements{}, fmt.Errorf("controlplane: latency-threshold settings require that policy")
-		}
 		return StaticPolicy{}, Requirements{}, nil
 	case "latency-threshold":
 		parameters := DefaultLatencyThresholdConfig()
@@ -72,6 +76,16 @@ func New(config PolicyConfig) (Policy, Requirements, error) {
 		}
 		policy := &latencyThresholdPolicy{config: parameters, backends: make(map[string]*latencyThresholdState)}
 		return policy, Requirements{ProbeResults: true}, nil
+	case "load-threshold":
+		parameters := DefaultLoadThresholdConfig()
+		if config.LoadThreshold != nil {
+			parameters = *config.LoadThreshold
+		}
+		if err := parameters.Validate(); err != nil {
+			return nil, Requirements{}, err
+		}
+		policy := &loadThresholdPolicy{config: parameters, backends: make(map[string]*loadThresholdState)}
+		return policy, Requirements{ResourceReports: true}, nil
 	default:
 		return nil, Requirements{}, fmt.Errorf("controlplane: unsupported policy %q", config.Name)
 	}

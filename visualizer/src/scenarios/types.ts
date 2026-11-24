@@ -146,12 +146,13 @@ export interface ScenarioBaseWeightConfig {
 // Control-plane settings are independent of the algorithm that selects a backend.
 // Omitted or null fields keep the defaults without changing the source document.
 export interface ScenarioControlPlaneConfig {
-  policy?: 'static' | 'latency-threshold' | null;
+  policy?: 'static' | 'latency-threshold' | 'load-threshold' | null;
   reportIntervalNanoseconds?: ExactInteger | null;
   decisionClock?: 'virtual' | 'real' | null;
   decisionIntervalNanoseconds?: ExactInteger | null;
   freshnessWindowNanoseconds?: ExactInteger | null;
   latencyThreshold?: ScenarioLatencyThresholdConfig | null;
+  loadThreshold?: ScenarioLoadThresholdConfig | null;
 }
 
 // Consecutive high/low probe results reduce or restore a fraction of the base weight.
@@ -171,14 +172,32 @@ export interface ResolvedLatencyThresholdConfig {
   reducedFactor: number;
 }
 
+// Load pressure is a fraction: 0.8 means 80% CPU use or queue occupancy.
+export interface ScenarioLoadThresholdConfig {
+  high?: number | null;
+  low?: number | null;
+  highSamples?: ExactInteger | null;
+  lowSamples?: ExactInteger | null;
+  reducedFactor?: number | null;
+}
+
+export interface ResolvedLoadThresholdConfig {
+  high: number;
+  low: number;
+  highSamples: ExactInteger;
+  lowSamples: ExactInteger;
+  reducedFactor: number;
+}
+
 // Concrete controller settings returned by authoritative scenario validation.
 export interface ResolvedControlPlaneConfig {
-  policy: 'static' | 'latency-threshold';
+  policy: 'static' | 'latency-threshold' | 'load-threshold';
   reportIntervalNanoseconds: ExactInteger;
   decisionClock: 'virtual' | 'real';
   decisionIntervalNanoseconds: ExactInteger;
   freshnessWindowNanoseconds: ExactInteger;
   latencyThreshold?: ResolvedLatencyThresholdConfig;
+  loadThreshold?: ResolvedLoadThresholdConfig;
 }
 
 // Omitted and null values use the run-wide backend probe defaults.

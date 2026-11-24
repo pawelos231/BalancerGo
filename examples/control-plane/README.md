@@ -72,6 +72,44 @@ do not promise a corresponding payload-byte or goodput ratio.
 go run . -scenario ../examples/control-plane/control-latency-threshold.json
 ```
 
+## Load threshold
+
+`control-load-threshold.lb` and its JSON select `policy load-threshold`, collecting
+native resource reports every 500 ms. The 30-second run creates 1000 regular
+64 KB clients every 20 ms. Both manual bases remain one. Backend B's processing
+cost increases from 5 microseconds to 1 millisecond at 5 seconds, then returns to
+5 microseconds at 15 seconds. The other backend and shared LB retain their fast
+CPU and 100 MB/s links.
+
+The example uses high `0.8`, low `0.2`, three reports on each side and reduced
+factor `0.25`. Its low threshold deliberately differs from the default `0.5`:
+after steering reduces B's assignments, its measured pressure remains around
+`0.48`, inside the example's band. With low `0.5`, that lower pressure can instead
+restore its weight while the CPU is still slow, producing repeated re-entry.
+
+The checked run has B's proposal reduced to `0.25` by 7 seconds and restored to
+one by 17 seconds. Delivered pressure is high during initial saturation, then
+in-band while reduced, and low after the CPU is restored. Every resolved probe
+remains healthy throughout, with no timeouts; health exclusion does not account
+for the changed mapping shares.
+
+| Checked arrival window | Proposed A / B | Verified new mappings A / B |
+| --- | --- | --- |
+| 0–4 s | 1 / 1 | 100 / 100 |
+| 8–14 s | 1 / 0.25 | 240 / 60 |
+| 18–20 s | 1 / 1 | 50 / 50 |
+
+All 1000 streams complete in the checked-in run; the final mapping totals are
+650 to A and 350 to B. Earlier mappings stay pinned. Report collection, transport,
+receipt and decisions use the same CPUs and physical paths as other work, and
+the shared LB CPU remains below ten percent utilization without queue drops.
+Report windows and delivery times remain separate; local CPU counters are not a
+shortcut for a missing report.
+
+```sh
+go run . -scenario ../examples/control-plane/control-load-threshold.json
+```
+
 Run the native example from `simulator/`:
 
 ```sh

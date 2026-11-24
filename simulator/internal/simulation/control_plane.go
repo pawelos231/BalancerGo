@@ -33,6 +33,13 @@ func (s *World) startControlPlane() {
 			ReducedFactor: parameters.ReducedFactor,
 		}
 	}
+	if parameters := s.fixed.ControlPlane.LoadThreshold; parameters != nil {
+		config.LoadThreshold = &controlplane.LoadThresholdConfig{
+			High: parameters.High, Low: parameters.Low,
+			HighSamples: parameters.HighSamples, LowSamples: parameters.LowSamples,
+			ReducedFactor: parameters.ReducedFactor,
+		}
+	}
 	policy, requirements, err := controlplane.New(config)
 	if err != nil {
 		panic(err) // Admission checked the policy before constructing this world.

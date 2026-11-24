@@ -201,6 +201,13 @@ const scenario = object({
         lowSamples: pointer(int64),
         reducedFactor: pointer(float),
       })),
+        loadThreshold: pointer(object({
+          high: pointer(float),
+          low: pointer(float),
+          highSamples: pointer(int64),
+          lowSamples: pointer(int64),
+          reducedFactor: pointer(float),
+        })),
     })),
     healthChecks: pointer(object({
       intervalNanoseconds: pointer(int64),

@@ -325,6 +325,10 @@ reduce and restore relative proposals, while probe health independently controls
 availability. It requires a weight-aware selector throughout the timeline; its
 [runnable example](examples/control-plane/README.md#latency-threshold) keeps both
 backends healthy while changing one path's latency.
+The `load-threshold` controller instead consumes native delivered CPU and queue
+reports. Its [CPU slowdown example](examples/control-plane/README.md#load-threshold)
+reduces and restores new mapping shares while probe health remains true; report
+collection, transport and decisions all pay modeled resource costs.
 
 Least Connections selects the eligible backend with the fewest LB mappings,
 including handshakes and mappings awaiting idle cleanup. Use `algo lc` in source

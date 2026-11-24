@@ -3,7 +3,8 @@
 The control plane proposes relative weights for new TCP mappings. It uses a
 separate policy from the connection selector: `static` supplies nominal base
 weights, while algorithms such as weighted round robin choose among eligible
-backends. The available policies are `static` and `latency-threshold`.
+backends. The available policies are `static`, `latency-threshold` and
+`load-threshold`.
 
 Each backend has three current numeric values:
 
@@ -105,6 +106,77 @@ is an end-to-end control-path measurement, rather than TCP payload latency or a
 direct measure of application demand. Relative weight changes redistribute new
 mappings and leave existing flows pinned.
 
+## Load-threshold controller
+
+`load-threshold` consumes delivered backend resource reports. It requires the
+same four weight-aware algorithms as latency threshold in every timeline state.
+It requests reports at the common report interval, without requiring fresh probe
+RTT observations for its pressure calculation. Probe health independently masks
+the applied weight when a backend becomes unhealthy.
+
+The optional selected parameter block has these defaults:
+
+```json
+{
+  "policy": "load-threshold",
+  "loadThreshold": {
+    "high": 0.8,
+    "low": 0.5,
+    "highSamples": 3,
+    "lowSamples": 3,
+    "reducedFactor": 0.25
+  }
+}
+```
+
+High and low must be finite with `0 <= low < high <= 1`. Sample counts use the
+same `1..1000000` limit and the factor must be finite in `[0,1]`. Omitted or null
+selected fields inherit their defaults. Other policies reject a nonnull
+`loadThreshold` block, and load threshold rejects latency-specific parameters.
+
+Pressure is the maximum known ratio below, clamped to `[0,1]`:
+
+| Ratio | Measurement |
+| --- | --- |
+| CPU utilization | Busy core-time divided by available core-time over the report window. |
+| CPU queue occupancy | Waiting packet-time divided by queue-capacity-time over the window. |
+| Return queue occupancy | Queue depth divided by capacity at collection time. |
+| CPU queue rejection | CPU queue drops divided by offered CPU work over the window. |
+| Return queue rejection | Return queue drops divided by offered return packets over the window. |
+
+A zero denominator makes that component unknown. Measured zero is valid and can
+advance recovery; wholly unknown pressure retains the previous proposal without
+consuming its report sequence. Zero-capacity queue full-time does not substitute
+for normalized occupancy. A queue shrink can produce raw occupancy above one;
+the report retains it and the policy clamps only its pressure value. The report's
+CPU-enabled flag describes its final instant and does not invalidate a known
+utilization ratio measured over that window.
+
+Wire-byte rates and loss deltas remain diagnostics, rather than invented link
+utilization or physical loss probabilities. The backend report does not expose
+the LB-owned forwarding FIFO. Pressure is a resource heuristic, not a count of
+application requests or an estimate of shared LB load.
+
+At or above high, a fresh report advances the high streak; at or below low, it
+advances the low streak. The middle band clears both streaks while retaining the
+current regime. Reaching a streak threshold proposes `base * reducedFactor` or
+restores base. The policy consumes a report sequence at most once for a backend
+lifetime; stale, missing or reordered data never advances its metric state.
+Base-value revisions and lifetime resets follow the same bookkeeping rules as
+latency threshold, including resets while reports are stale and coalesced base
+round trips behind a pending CPU job.
+
+Collection costs one shared backend CPU job and a 256-byte report on its return
+link and shared LB ingress. Receipt and a resulting decision each cost one shared
+LB CPU job. A completed local sample cannot affect steering before its report
+arrives and the decision finishes. See [resource-report timing](RESOURCE_REPORTS.md).
+
+The [load-threshold example](../examples/control-plane/README.md#load-threshold)
+keeps both backends probe-healthy while temporarily increasing one CPU's cost.
+Its wider low threshold holds the reduced regime until resources recover.
+With other settings, steering can itself lower pressure enough for re-entry
+before a physical slowdown ends; this is a consequence of the feedback loop.
+
 ## Common configuration
 
 All fields of native `fixed.controlPlane` are optional. Omitted and null fields
@@ -153,7 +225,7 @@ configuration phase, for either cadence.
 ## Ownership, measurement and cost
 
 The standalone `controlplane` package contains the policy interface, detached
-observations, proposals and static policy. It has no server, network, engine or
+observations, proposals and policy implementations. It has no server, network, engine or
 queue references. Each backend observation contains its registration lifetime,
 the three weight stages, LB-owned probe results and the most recent delivered
 [resource report](RESOURCE_REPORTS.md). Probe outcome counters identify new

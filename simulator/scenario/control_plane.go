@@ -14,6 +14,7 @@ type ControlPlaneConfig struct {
 	DecisionInterval *time.Duration          `json:"decisionIntervalNanoseconds,omitempty"`
 	FreshnessWindow  *time.Duration          `json:"freshnessWindowNanoseconds,omitempty"`
 	LatencyThreshold *LatencyThresholdConfig `json:"latencyThreshold,omitempty"`
+	LoadThreshold    *LoadThresholdConfig    `json:"loadThreshold,omitempty"`
 }
 
 // normalizeControlPlane fills defaults and checks the selected decision clock's timing.
@@ -41,8 +42,10 @@ func normalizeControlPlane(input *ControlPlaneConfig) (NormalizedControlPlaneCon
 			resolved.FreshnessWindow = *input.FreshnessWindow
 		}
 	}
-	if resolved.Policy != "static" && resolved.Policy != "latency-threshold" {
-		return NormalizedControlPlaneConfig{}, fmt.Errorf("fixed.controlPlane.policy: must be static or latency-threshold")
+	if resolved.Policy != "static" && resolved.Policy != "latency-threshold" && resolved.Policy != "load-threshold" {
+		return NormalizedControlPlaneConfig{}, fmt.Errorf(
+			"fixed.controlPlane.policy: must be static, latency-threshold or load-threshold",
+		)
 	}
 	if resolved.ReportInterval <= 0 {
 		return NormalizedControlPlaneConfig{}, fmt.Errorf("fixed.controlPlane.reportIntervalNanoseconds: must be positive")
@@ -61,16 +64,31 @@ func normalizeControlPlane(input *ControlPlaneConfig) (NormalizedControlPlaneCon
 	if resolved.FreshnessWindow <= 0 {
 		return NormalizedControlPlaneConfig{}, fmt.Errorf("fixed.controlPlane.freshnessWindowNanoseconds: must be positive")
 	}
-	if resolved.Policy == "latency-threshold" {
+	if input != nil {
+		if input.LatencyThreshold != nil && resolved.Policy != "latency-threshold" {
+			return NormalizedControlPlaneConfig{}, fmt.Errorf(
+				"fixed.controlPlane.latencyThreshold: requires the latency-threshold policy",
+			)
+		}
+		if input.LoadThreshold != nil && resolved.Policy != "load-threshold" {
+			return NormalizedControlPlaneConfig{}, fmt.Errorf(
+				"fixed.controlPlane.loadThreshold: requires the load-threshold policy",
+			)
+		}
+	}
+	switch resolved.Policy {
+	case "latency-threshold":
 		parameters, err := normalizeLatencyThreshold(input.LatencyThreshold)
 		if err != nil {
 			return NormalizedControlPlaneConfig{}, err
 		}
 		resolved.LatencyThreshold = &parameters
-	} else if input != nil && input.LatencyThreshold != nil {
-		return NormalizedControlPlaneConfig{}, fmt.Errorf(
-			"fixed.controlPlane.latencyThreshold: requires the latency-threshold policy",
-		)
+	case "load-threshold":
+		parameters, err := normalizeLoadThreshold(input.LoadThreshold)
+		if err != nil {
+			return NormalizedControlPlaneConfig{}, err
+		}
+		resolved.LoadThreshold = &parameters
 	}
 	return resolved, nil
 }

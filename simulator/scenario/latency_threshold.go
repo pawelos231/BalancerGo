@@ -2,7 +2,6 @@ package scenario
 
 import (
 	"fmt"
-	"math"
 	"time"
 
 	"load-balancer/controlplane"
@@ -49,19 +48,8 @@ func normalizeLatencyThreshold(input *LatencyThresholdConfig) (NormalizedLatency
 	if resolved.High <= resolved.Low {
 		return NormalizedLatencyThresholdConfig{}, fmt.Errorf("%shighNanoseconds: must be greater than lowNanoseconds", path)
 	}
-	if resolved.HighSamples <= 0 || resolved.HighSamples > controlplane.MaxThresholdSamples {
-		return NormalizedLatencyThresholdConfig{}, fmt.Errorf(
-			"%shighSamples: must be between 1 and %d", path, controlplane.MaxThresholdSamples,
-		)
-	}
-	if resolved.LowSamples <= 0 || resolved.LowSamples > controlplane.MaxThresholdSamples {
-		return NormalizedLatencyThresholdConfig{}, fmt.Errorf(
-			"%slowSamples: must be between 1 and %d", path, controlplane.MaxThresholdSamples,
-		)
-	}
-	if math.IsNaN(resolved.ReducedFactor) || math.IsInf(resolved.ReducedFactor, 0) ||
-		resolved.ReducedFactor < 0 || resolved.ReducedFactor > 1 {
-		return NormalizedLatencyThresholdConfig{}, fmt.Errorf("%sreducedFactor: must be finite and in 0..1", path)
+	if err := validateThresholdSamplesAndFactor(resolved.HighSamples, resolved.LowSamples, resolved.ReducedFactor, path); err != nil {
+		return NormalizedLatencyThresholdConfig{}, err
 	}
 	return resolved, nil
 }
