@@ -11,6 +11,9 @@ The current policy is `static`: keep the base weights. Health and drain checks
 still prevent new assignments to excluded backends. Adaptive policies are
 planned; their names and parameters are not accepted yet.
 
+The [static weights example](/docs/language/static-controller#timeline-example)
+shows a complete library experiment with edited base weights and drain.
+
 ## On this page
 
 - [Start with static weights](#start-with-static-weights)

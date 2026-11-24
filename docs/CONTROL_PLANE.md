@@ -19,6 +19,29 @@ Health and drain preserve the proposal, so recovery restores it. Existing TCP
 mappings remain pinned when any weight changes. A committed timeline base edit
 resets the affected proposal to its new base before requesting a new decision.
 
+## Static controller
+
+`static` is the default and accepts every supported connection selector. It
+proposes the current base unchanged. Weighted round robin, weighted least
+connections, shortest expected delay and Never Queue use positive weight
+magnitudes; ordinary round robin and other unweighted selectors still use zero
+as an exclusion for new mappings.
+
+With `base-weights auto`, the source estimates nominal capacity from configured
+CPU and link settings. Timeline resource edits can change that estimate. Static
+does not adapt to delivered load measurements, queue occupancy or probe response
+time. Probe thresholds independently control health exclusion. Scaling every
+backend's positive weight by the same factor does not impose global admission
+control or resolve a shared LB bottleneck.
+
+The runnable [static timeline example](../examples/control-plane/README.md) uses
+continuous new arrivals, an administrative drain and two manual base edits.
+Its verified mapping windows distinguish the retained base/proposal from the
+health-and-drain mask, while existing mappings remain pinned. Default and
+explicit static configuration produce identical virtual results and CPU/link
+counters. Optional periodic static decisions still pay ordinary shared LB CPU
+cost, although their proposal remains the configured base.
+
 ## Common configuration
 
 All fields of native `fixed.controlPlane` are optional. Omitted and null fields

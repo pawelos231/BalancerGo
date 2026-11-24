@@ -58,6 +58,7 @@
     12. [Never Queue](/docs/language/never-queue)
     13. [Comparing routing algorithms](/docs/language/routing-comparisons)
 6. [Control plane](/docs/language/control-plane)
+    1. [Static weights](/docs/language/static-controller)
 7. [Clients and traffic](/docs/language/clients)
 8. [Defaults, profiles and overrides](/docs/language/defaults)
 9. [TCP settings](/docs/language/tcp)

@@ -1,0 +1,49 @@
+# Control-plane examples
+
+`control-static-timeline.lb` is the canonical source for the **Control plane**
+library example. Its compiler output is the neighboring JSON file; both execute
+the same complete timeline. The run covers 20 virtual seconds without pacing
+(`speed 0`), with UI snapshots every 100 real milliseconds. Set `speed 1` to
+observe the changes more slowly.
+
+The static controller proposes each configured base weight. This example uses
+manual bases and weighted round robin, with 1000 clients arriving every 20 ms
+and offering 64 KB each. All links default to 100 MB/s and 1 ms travel; shared
+and backend CPUs cost 5 microseconds per processing job.
+
+| Arrival window | Base A / B | Applied A / B | Verified new mappings A / B |
+| --- | --- | --- | --- |
+| 0–6 s | 0.5 / 1 | 0.5 / 1 | 100 / 200 |
+| 6–10 s | 0.5 / 1 | 0.5 / 0 | 200 / 0 |
+| 10–12 s | 0.25 / 1 | 0.25 / 0 | 100 / 0 |
+| 12–16 s | 0.25 / 1 | 0.25 / 1 | 40 / 160 |
+| 16–20 s | 1 / 1 | 1 / 1 | 100 / 100 |
+
+Backend B drains from 6 to 12 seconds. It remains physically available and
+probe-healthy throughout; drain changes its applied weight to zero while its
+base and proposed weights stay one. Backend A's manual edits update its base and
+proposal together. Earlier mappings remain pinned, including mappings to B
+during drain. Mapping ratios describe new connections, rather than a guaranteed
+byte or throughput split. The last client arrives at 19.98 s, so completion of
+every transfer before the 20 s horizon is not an acceptance condition.
+
+Omitting `control_plane` produces the same full virtual results and CPU/link
+counters as the explicit `policy static` block. Static requests no resource
+reports or decisions on probe results. Ordinary health probes still use their
+physical paths and CPUs, and each configuration commit requests one shared LB
+CPU decision. An explicitly configured periodic decision interval adds that
+same modeled processing cost on its chosen clock.
+
+Static also supports `base-weights auto`: that source estimates capacity from
+configured resources and recomputes on relevant configuration changes. It does
+not adapt to measured load, queue occupancy or probe RTT. The
+[control-plane contract](../../docs/CONTROL_PLANE.md) explains the three stages,
+freshness and optional clock settings.
+
+Run the native example from `simulator/`:
+
+```sh
+go run . -scenario ../examples/control-plane/control-static-timeline.json
+```
+
+The CLI accepts JSON; the browser compiles `.lb` source.

@@ -28,6 +28,12 @@ func TestCapacityMembershipCommitIsAtomicAndKeepsMappings(t *testing.T) {
 	next.Resources.Backends = append(next.Resources.Backends, third)
 	definition.States["100000000"] = next
 	world := newTimelineWorld(t, definition)
+	world.VisitBackends(func(backend BackendObservation) {
+		if backend.Capacity == nil || backend.ProposedWeight != backend.BaseWeight ||
+			backend.AppliedWeight != backend.BaseWeight {
+			t.Fatal("static did not initialize proposed and applied weights from the automatic base")
+		}
+	})
 	backends := world.lb.GetServers()
 	if selected, err := world.lb.Route(timelinePolicyClient(t, world, 0)); err != nil || selected != backends[0] {
 		t.Fatal("the ignored zero declaration excluded a capacity backend")
@@ -60,6 +66,9 @@ func TestCapacityMembershipCommitIsAtomicAndKeepsMappings(t *testing.T) {
 			t.Fatal("a capacity update replaced an existing TCP mapping")
 		}
 		world.VisitBackends(func(backend BackendObservation) {
+			if backend.ProposedWeight != backend.BaseWeight || backend.AppliedWeight != backend.BaseWeight {
+				t.Fatal("the automatic timeline edit left obsolete static weight stages")
+			}
 			if backend.State.ID == backends[0].ID && (!backend.DeclaredWeight.IsExplicit() || backend.DeclaredWeight.Value() != 0 || backend.BaseWeight != .1) {
 				t.Fatal("the committed declaration and effective weight diverged")
 			}

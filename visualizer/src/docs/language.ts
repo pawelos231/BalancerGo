@@ -124,6 +124,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/control-plane.md?raw').then(module => module.default),
   },
   {
+    id: 'static-controller', title: 'Static weights', path: '/docs/language/static-controller',
+    loadMarkdown: () => import('../../docs/language/static-controller.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -252,7 +256,11 @@ export const languageNavigation = [
     ],
     sections: [],
   },
-  navigationPage('control-plane'),
+  {
+    id: 'control-plane-policies', title: 'Control plane',
+    pages: [navigationPage('control-plane', 'Overview'), navigationPage('static-controller')],
+    sections: [],
+  },
   navigationPage('clients'),
   navigationPage('defaults'),
   navigationPage('tcp'),
@@ -261,7 +269,7 @@ export const languageNavigation = [
   navigationPage('errors'),
 ] as const;
 
-export type LanguageNavigationGroupId = 'randomness' | 'topology-capacity' | 'load-balancing-algorithms'
+export type LanguageNavigationGroupId = 'randomness' | 'topology-capacity' | 'load-balancing-algorithms' | 'control-plane-policies'
   | typeof randomnessSections[number]['id'] | typeof topologySections[number]['id'];
 
 export function languageNavigationAncestors(pageId?: LanguagePageId): readonly LanguageNavigationGroupId[] {

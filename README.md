@@ -541,7 +541,8 @@ the single **Start simulation** button when ready.
 The catalog lives in `visualizer/src/scenarios/presets.ts`; its canonical sources
 are in `visualizer/src/scenarios/presets/`. Each source pins a repeatable configuration,
 independent of fetched backend defaults. Matching JSON exports remain available to
-the CLI in `examples/scenarios/`, `examples/capacity/` and `examples/weights/`.
+the CLI in `examples/scenarios/`, `examples/capacity/`, `examples/weights/`,
+`examples/health-checks/` and `examples/control-plane/`.
 Additional examples remain as documentation and test fixtures outside the visible
 library. No JSON-to-language translator is needed.
 
@@ -576,6 +577,12 @@ weights, computed capacity weights and weights changing over time. Their
 cover all twelve algorithms and three paired seeds, using the existing CLI
 series runner through `scripts/compare-routing.mjs`. These compare model behavior;
 profiling and simulator performance optimization remain a separate stage.
+The **Control plane** category starts with a static timeline: 1000 clients arrive
+through manual base edits and a backend drain. Base and proposed weights stay
+separate from the applied eligibility mask; existing mappings remain pinned.
+Its [canonical source, native JSON and verified mapping windows](examples/control-plane/README.md)
+also explain why automatic capacity bases remain configured estimates rather
+than measured feedback.
 Ordinary experiments use 180 virtual seconds and 1 GiB per client, except
 deliberately short or empty streams. The active run's exact configuration can be
 expanded below the catalog.

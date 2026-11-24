@@ -19,6 +19,7 @@ import weightTransitionSource from './presets/comparisons/routing-weight-transit
 import healthFailureRecoverySource from './presets/health-checks/health-check-failure-recovery.lb?raw';
 import healthCPUOverloadSource from './presets/health-checks/health-check-cpu-overload.lb?raw';
 import healthReturnLinkSource from './presets/health-checks/health-check-return-link.lb?raw';
+import controlStaticTimelineSource from './presets/control-plane/control-static-timeline.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -229,5 +230,15 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'new connections use the remaining healthy backend until probe replies recover.',
     source: healthReturnLinkSource,
     documentationPath: '/docs/language/backend-availability#examples',
+  },
+  {
+    id: 'control-static-timeline',
+    category: 'control-plane',
+    title: 'Static weights: timeline edits and drain',
+    description:
+      '1,000 transfers arrive over 20 virtual seconds. Keep static control while editing api-0 base weights ' +
+      'and draining api-1 from 6 s to 12 s. New mappings follow the current weights; earlier flows stay pinned.',
+    source: controlStaticTimelineSource,
+    documentationPath: '/docs/language/static-controller#timeline-example',
   },
 ];
