@@ -36,6 +36,7 @@ type NormalizedControlPlaneConfig struct {
 	LatencyThreshold *NormalizedLatencyThresholdConfig `json:"latencyThreshold,omitempty"`
 	LoadThreshold    *NormalizedLoadThresholdConfig    `json:"loadThreshold,omitempty"`
 	LatencyFeedback  *NormalizedLatencyFeedbackConfig  `json:"latencyFeedback,omitempty"`
+	LoadFeedback     *NormalizedLoadFeedbackConfig     `json:"loadFeedback,omitempty"`
 }
 
 // NormalizedLatencyThresholdConfig contains the selected policy's concrete RTT boundaries.
@@ -61,6 +62,13 @@ type NormalizedLatencyFeedbackConfig struct {
 	Reference     time.Duration `json:"referenceNanoseconds"`
 	Smoothing     float64       `json:"smoothing"`
 	MinimumFactor float64       `json:"minimumFactor"`
+}
+
+// NormalizedLoadFeedbackConfig contains the selected policy's pressure target and smoothing.
+type NormalizedLoadFeedbackConfig struct {
+	TargetPressure float64 `json:"targetPressure"`
+	Smoothing      float64 `json:"smoothing"`
+	MinimumFactor  float64 `json:"minimumFactor"`
 }
 
 // NormalizedHealthCheckConfig records the concrete virtual probe timings and streaks.

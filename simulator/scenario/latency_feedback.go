@@ -2,7 +2,6 @@ package scenario
 
 import (
 	"fmt"
-	"math"
 	"time"
 
 	"load-balancer/controlplane"
@@ -37,12 +36,8 @@ func normalizeLatencyFeedback(input *LatencyFeedbackConfig) (NormalizedLatencyFe
 	if resolved.Reference <= 0 {
 		return NormalizedLatencyFeedbackConfig{}, fmt.Errorf("%sreferenceNanoseconds: must be positive", path)
 	}
-	if math.IsNaN(resolved.Smoothing) || math.IsInf(resolved.Smoothing, 0) || resolved.Smoothing <= 0 || resolved.Smoothing > 1 {
-		return NormalizedLatencyFeedbackConfig{}, fmt.Errorf("%ssmoothing: must be finite and in (0,1]", path)
-	}
-	if math.IsNaN(resolved.MinimumFactor) || math.IsInf(resolved.MinimumFactor, 0) ||
-		resolved.MinimumFactor < 0 || resolved.MinimumFactor > 1 {
-		return NormalizedLatencyFeedbackConfig{}, fmt.Errorf("%sminimumFactor: must be finite and in 0..1", path)
+	if err := validateFeedbackGains(resolved.Smoothing, resolved.MinimumFactor, path); err != nil {
+		return NormalizedLatencyFeedbackConfig{}, err
 	}
 	return resolved, nil
 }

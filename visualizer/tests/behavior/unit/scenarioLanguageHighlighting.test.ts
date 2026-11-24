@@ -67,6 +67,16 @@ test('latency-feedback distinguishes the selected value from its property block'
   ]);
 });
 
+test('load-feedback colors a selected policy as a value and its parameter block as keywords', () => {
+  const source = 'control_plane { policy load-feedback load-feedback { target-pressure 0.7 smoothing 0.2 } }';
+  assert.deepEqual(highlighted(source), [
+    { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },
+    { text: 'load-feedback', style: 'name' }, { text: 'load-feedback', style: 'keyword' },
+    { text: 'target-pressure', style: 'keyword' }, { text: '0.7', style: 'number' },
+    { text: 'smoothing', style: 'keyword' }, { text: '0.2', style: 'number' },
+  ]);
+});
+
 // The global probe block and its field fragments share the editor's keyword colors.
 test('health check declarations highlight settings and nullable scalar values', () => {
   const fields = 'interval 2s\ntimeout 1s\nfailures 3\nsuccesses null';

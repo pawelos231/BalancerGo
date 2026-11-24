@@ -75,7 +75,7 @@ func TestControlPlaneRejectsUnsupportedPoliciesAndInvalidCadences(t *testing.T) 
 		field  string
 	}{
 		{scenario.ControlPlaneConfig{Policy: pointer("")}, "policy"},
-		{scenario.ControlPlaneConfig{Policy: pointer("load-feedback")}, "policy"},
+		{scenario.ControlPlaneConfig{Policy: pointer("unsupported")}, "policy"},
 		{scenario.ControlPlaneConfig{ReportInterval: pointer(time.Duration(0))}, "reportIntervalNanoseconds"},
 		{scenario.ControlPlaneConfig{DecisionClock: pointer("wall")}, "decisionClock"},
 		{scenario.ControlPlaneConfig{DecisionInterval: pointer(-time.Nanosecond)}, "decisionIntervalNanoseconds"},

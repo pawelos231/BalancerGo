@@ -1,5 +1,6 @@
 import type {
-  ResolvedControlPlaneConfig, ResolvedLoadThresholdConfig, ScenarioControlPlaneConfig,
+  ResolvedControlPlaneConfig, ResolvedLoadFeedbackConfig,
+  ResolvedLoadThresholdConfig, ScenarioControlPlaneConfig,
 } from './types.ts';
 
 // Resolve for validation and comparisons; the editable document retains omitted values.
@@ -35,18 +36,30 @@ export function resolveControlPlane(config?: ScenarioControlPlaneConfig | null):
         minimumFactor: config.latencyFeedback?.minimumFactor ?? 0.1,
       },
     } : {}),
+    ...(config?.policy === 'load-feedback' ? {
+      loadFeedback: {
+        targetPressure: config.loadFeedback?.targetPressure ?? 0.7,
+        smoothing: config.loadFeedback?.smoothing ?? 0.2,
+        minimumFactor: config.loadFeedback?.minimumFactor ?? 0.1,
+      },
+    } : {}),
   };
 }
 
 // Real decisions require a positive cadence; zero virtual cadence reacts to fresh delivery.
 export function validateControlPlane(config?: ScenarioControlPlaneConfig | null): void {
   const resolved = resolveControlPlane(config);
-  if (!['static', 'latency-threshold', 'load-threshold', 'latency-feedback'].includes(resolved.policy)) {
-    throw new Error('fixed.controlPlane.policy: must be static, latency-threshold, load-threshold or latency-feedback');
+  if (![
+    'static', 'latency-threshold', 'load-threshold', 'latency-feedback', 'load-feedback',
+  ].includes(resolved.policy)) {
+    throw new Error(
+      'fixed.controlPlane.policy: must be static, latency-threshold, load-threshold, latency-feedback or load-feedback',
+    );
   }
   for (const [field, policy] of [
     ['latencyThreshold', 'latency-threshold'], ['loadThreshold', 'load-threshold'],
     ['latencyFeedback', 'latency-feedback'],
+    ['loadFeedback', 'load-feedback'],
   ] as const) {
     if (resolved.policy !== policy && config?.[field] != null) {
       throw new Error(`fixed.controlPlane.${field}: requires ${policy} policy`);
@@ -79,16 +92,32 @@ export function validateControlPlane(config?: ScenarioControlPlaneConfig | null)
     validateThresholdResponse(resolved.loadThreshold, 'loadThreshold');
   }
   if (resolved.latencyFeedback) {
-    const { referenceNanoseconds, smoothing, minimumFactor } = resolved.latencyFeedback;
+    const { referenceNanoseconds } = resolved.latencyFeedback;
     if (BigInt(referenceNanoseconds) <= 0n) {
       throw new Error('fixed.controlPlane.latencyFeedback.referenceNanoseconds: must be positive');
     }
-    if (!Number.isFinite(smoothing) || smoothing <= 0 || smoothing > 1) {
-      throw new Error('fixed.controlPlane.latencyFeedback.smoothing: must be finite, greater than 0 and at most 1');
+    validateFeedbackStep(resolved.latencyFeedback, 'latencyFeedback');
+  }
+  if (resolved.loadFeedback) {
+    const { targetPressure } = resolved.loadFeedback;
+    if (!Number.isFinite(targetPressure) || targetPressure <= 0 || targetPressure > 1) {
+      throw new Error('fixed.controlPlane.loadFeedback.targetPressure: must be finite, greater than 0 and at most 1');
     }
-    if (!Number.isFinite(minimumFactor) || minimumFactor < 0 || minimumFactor > 1) {
-      throw new Error('fixed.controlPlane.latencyFeedback.minimumFactor: must be finite and between 0 and 1');
-    }
+    validateFeedbackStep(resolved.loadFeedback, 'loadFeedback');
+  }
+}
+
+// A positive step responds to measurements, while the minimum desired fraction may be zero.
+function validateFeedbackStep(
+  config: Pick<ResolvedLoadFeedbackConfig, 'smoothing' | 'minimumFactor'>,
+  parameterBlock: 'latencyFeedback' | 'loadFeedback',
+): void {
+  const { smoothing, minimumFactor } = config;
+  if (!Number.isFinite(smoothing) || smoothing <= 0 || smoothing > 1) {
+    throw new Error(`fixed.controlPlane.${parameterBlock}.smoothing: must be finite, greater than 0 and at most 1`);
+  }
+  if (!Number.isFinite(minimumFactor) || minimumFactor < 0 || minimumFactor > 1) {
+    throw new Error(`fixed.controlPlane.${parameterBlock}.minimumFactor: must be finite and between 0 and 1`);
   }
 }
 

@@ -47,6 +47,13 @@ func (s *World) startControlPlane() {
 			MinimumFactor: parameters.MinimumFactor,
 		}
 	}
+	if parameters := s.fixed.ControlPlane.LoadFeedback; parameters != nil {
+		config.LoadFeedback = &controlplane.LoadFeedbackConfig{
+			TargetPressure: parameters.TargetPressure,
+			Smoothing:      parameters.Smoothing,
+			MinimumFactor:  parameters.MinimumFactor,
+		}
+	}
 	policy, requirements, err := controlplane.New(config)
 	if err != nil {
 		panic(err) // Admission checked the policy before constructing this world.

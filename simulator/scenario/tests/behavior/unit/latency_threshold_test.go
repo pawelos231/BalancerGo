@@ -117,7 +117,8 @@ func TestStaticRejectsLatencyThresholdParameters(t *testing.T) {
 		}
 		encoded, err := scenario.EncodeNormalizedDocument(resolved)
 		if err != nil || strings.Contains(string(encoded), "latencyThreshold") ||
-			strings.Contains(string(encoded), "loadThreshold") || strings.Contains(string(encoded), "latencyFeedback") {
+			strings.Contains(string(encoded), "loadThreshold") || strings.Contains(string(encoded), "latencyFeedback") ||
+			strings.Contains(string(encoded), "loadFeedback") {
 			t.Fatalf("static gained synthetic policy parameters: %s, %v", encoded, err)
 		}
 	}

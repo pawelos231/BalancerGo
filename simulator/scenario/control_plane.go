@@ -16,6 +16,7 @@ type ControlPlaneConfig struct {
 	LatencyThreshold *LatencyThresholdConfig `json:"latencyThreshold,omitempty"`
 	LoadThreshold    *LoadThresholdConfig    `json:"loadThreshold,omitempty"`
 	LatencyFeedback  *LatencyFeedbackConfig  `json:"latencyFeedback,omitempty"`
+	LoadFeedback     *LoadFeedbackConfig     `json:"loadFeedback,omitempty"`
 }
 
 // normalizeControlPlane fills defaults and checks the selected decision clock's timing.
@@ -44,10 +45,10 @@ func normalizeControlPlane(input *ControlPlaneConfig) (NormalizedControlPlaneCon
 		}
 	}
 	switch resolved.Policy {
-	case "static", "latency-threshold", "load-threshold", "latency-feedback":
+	case "static", "latency-threshold", "load-threshold", "latency-feedback", "load-feedback":
 	default:
 		return NormalizedControlPlaneConfig{}, fmt.Errorf(
-			"fixed.controlPlane.policy: must be static, latency-threshold, load-threshold or latency-feedback",
+			"fixed.controlPlane.policy: must be static, latency-threshold, load-threshold, latency-feedback or load-feedback",
 		)
 	}
 	if resolved.ReportInterval <= 0 {
@@ -83,6 +84,11 @@ func normalizeControlPlane(input *ControlPlaneConfig) (NormalizedControlPlaneCon
 				"fixed.controlPlane.latencyFeedback: requires the latency-feedback policy",
 			)
 		}
+		if input.LoadFeedback != nil && resolved.Policy != "load-feedback" {
+			return NormalizedControlPlaneConfig{}, fmt.Errorf(
+				"fixed.controlPlane.loadFeedback: requires the load-feedback policy",
+			)
+		}
 	}
 	switch resolved.Policy {
 	case "latency-threshold":
@@ -103,6 +109,12 @@ func normalizeControlPlane(input *ControlPlaneConfig) (NormalizedControlPlaneCon
 			return NormalizedControlPlaneConfig{}, err
 		}
 		resolved.LatencyFeedback = &parameters
+	case "load-feedback":
+		parameters, err := normalizeLoadFeedback(input.LoadFeedback)
+		if err != nil {
+			return NormalizedControlPlaneConfig{}, err
+		}
+		resolved.LoadFeedback = &parameters
 	}
 	return resolved, nil
 }

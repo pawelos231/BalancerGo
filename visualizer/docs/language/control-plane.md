@@ -8,7 +8,7 @@ plane proposes the weights used by that choice. These are separate settings:
 `control_plane` selects how those values may be adjusted.
 
 Choose `static` to keep base weights, a threshold policy for two-level changes,
-or `latency-feedback` for gradual adjustments from delivered probe responses.
+or a feedback policy for gradual adjustments from delivered observations.
 Health and drain checks still prevent new assignments to excluded backends.
 
 The [static weights example](/docs/language/static-controller#timeline-example)
@@ -66,6 +66,7 @@ does not turn on adaptive control. See [manual base weights](/docs/language/manu
 | [Latency thresholds](/docs/language/latency-threshold) | Delivered probe results and response times. | Reduce or restore proposed weights after consecutive high or low results. |
 | [Load thresholds](/docs/language/load-threshold) | Delivered backend CPU, queue and rejection measurements. | Reduce or restore proposed weights after consecutive high or low load reports. |
 | [Latency feedback](/docs/language/latency-feedback) | Delivered probe results and response times. | Move gradually toward a desired fraction based on a reference RTT. |
+| [Load feedback](/docs/language/load-feedback) | Delivered backend CPU, queue and rejection measurements. | Gradually correct the current proposal toward a target pressure. |
 
 Adaptive control requires `wrr`, `wlc`, `sed` or `nq` in every timeline state.
 These routing algorithms use weight magnitudes. Static control also works with
@@ -138,7 +139,8 @@ Packet transmission, CPU service and TCP timers still use virtual time.
 
 [Health probes](/docs/language/backend-availability#probe-traffic) always use the
 same CPU pools and physical links as client traffic. Resource-based policies
-such as [load thresholds](/docs/language/load-threshold) also receive backend
+such as [load thresholds](/docs/language/load-threshold) and
+[load feedback](/docs/language/load-feedback) also receive backend
 reports about CPU, queues, traffic and drops.
 Collection and delivery have a cost and may be delayed or lost.
 
@@ -150,7 +152,7 @@ Repeated decisions on the same cached sample must not count as new evidence.
 
 `static`, `latency-threshold` and `latency-feedback` request no backend resource
 reports. Static weights come from configuration; latency policies use delivered probes.
-Load thresholds enable report collection and transport automatically.
+Load policies enable report collection and transport automatically.
 
 ## Validation examples
 

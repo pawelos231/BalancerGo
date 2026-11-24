@@ -333,6 +333,11 @@ The `latency-feedback` controller gradually smooths a reference-latency score
 from native probe results. Its [verified example](examples/control-plane/README.md#latency-feedback)
 shows gradual decline and recovery without promising that path RTT will meet a
 target; finite smoothing can leave the proposal below one at the run horizon.
+The `load-feedback` controller incrementally corrects the accepted weight from
+delivered pressure, then smooths toward that bounded desired value. Its
+[CPU slowdown example](examples/control-plane/README.md#load-feedback) verifies
+gradual correction and recovery while probes stay healthy; target pressure is
+not a guaranteed SLO or a remedy for shared overload.
 
 Least Connections selects the eligible backend with the fewest LB mappings,
 including handshakes and mappings awaiting idle cleanup. Use `algo lc` in source

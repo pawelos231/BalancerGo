@@ -62,6 +62,7 @@
     2. [Latency thresholds](/docs/language/latency-threshold)
     3. [Load thresholds](/docs/language/load-threshold)
     4. [Latency feedback](/docs/language/latency-feedback)
+    5. [Load feedback](/docs/language/load-feedback)
 7. [Clients and traffic](/docs/language/clients)
 8. [Defaults, profiles and overrides](/docs/language/defaults)
 9. [TCP settings](/docs/language/tcp)

@@ -213,6 +213,11 @@ const scenario = object({
           smoothing: pointer(float),
           minimumFactor: pointer(float),
         })),
+        loadFeedback: pointer(object({
+          targetPressure: pointer(float),
+          smoothing: pointer(float),
+          minimumFactor: pointer(float),
+        })),
     })),
     healthChecks: pointer(object({
       intervalNanoseconds: pointer(int64),

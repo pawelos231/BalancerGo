@@ -13,7 +13,8 @@ how a controller reacts to measured load. The separate [control plane](/docs/lan
 keeps those values with `static`, or can reduce them using
 [latency thresholds](/docs/language/latency-threshold) or
 [load thresholds](/docs/language/load-threshold), or adjust them gradually with
-[latency feedback](/docs/language/latency-feedback).
+[latency feedback](/docs/language/latency-feedback) and
+[load feedback](/docs/language/load-feedback).
 
 ## On this page
 

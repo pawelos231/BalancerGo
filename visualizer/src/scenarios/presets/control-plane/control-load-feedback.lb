@@ -1,0 +1,78 @@
+language 1
+# Delivered pressure gradually corrects steering while probe health stays true.
+run 30s {
+    seed 85
+    speed 0
+    snapshots 100ms
+    max-events 5000000
+}
+base-weights manual
+control_plane {
+    policy load-feedback
+    report-interval 500ms
+    load-feedback {
+        target-pressure 0.7
+        smoothing 0.2
+        minimum-factor 0.1
+    }
+}
+health_checks {
+    interval 1s
+    timeout 500ms
+    failures 5
+    successes 2
+}
+defaults {
+    link 100MB
+    travel 1ms
+    queue 256
+}
+tcp {
+    congestion reno
+    mss 1460B
+    SACK true
+    client-idle 300s
+}
+balancer lb {
+    algo wrr
+    ingress 100MB
+    egress 100MB
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-0 {
+    name "Available CPU capacity"
+    weight 1
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-1 {
+    name "Slower CPU from 5 to 15 seconds"
+    weight 1
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+clients regular {
+    count 1000
+    every 20ms
+    payload 64KB
+}
+at 5s {
+    set backend api-1 host {
+        packet-time 1ms
+    }
+}
+at 15s {
+    set backend api-1 host {
+        packet-time 5us
+    }
+}

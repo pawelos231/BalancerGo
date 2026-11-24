@@ -23,6 +23,7 @@ import controlStaticTimelineSource from './presets/control-plane/control-static-
 import controlLatencyThresholdSource from './presets/control-plane/control-latency-threshold.lb?raw';
 import controlLoadThresholdSource from './presets/control-plane/control-load-threshold.lb?raw';
 import controlLatencyFeedbackSource from './presets/control-plane/control-latency-feedback.lb?raw';
+import controlLoadFeedbackSource from './presets/control-plane/control-load-feedback.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -273,5 +274,15 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'Probe response times gradually reduce its proposed share, then raise it after recovery.',
     source: controlLatencyFeedbackSource,
     documentationPath: '/docs/language/latency-feedback#slower-path-example',
+  },
+  {
+    id: 'control-load-feedback',
+    category: 'control-plane',
+    title: 'Load feedback: gradual CPU steering',
+    description:
+      '1,000 transfers arrive over 30 virtual seconds. api-1 stays healthy while its CPU slows from 5 s to 15 s. ' +
+      'Delivered resource pressure gradually changes its proposed share, then permits recovery.',
+    source: controlLoadFeedbackSource,
+    documentationPath: '/docs/language/load-feedback#busy-cpu-example',
   },
 ];

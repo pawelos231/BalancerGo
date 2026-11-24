@@ -4,7 +4,7 @@ The control plane proposes relative weights for new TCP mappings. It uses a
 separate policy from the connection selector: `static` supplies nominal base
 weights, while algorithms such as weighted round robin choose among eligible
 backends. The available policies are `static`, `latency-threshold`,
-`load-threshold` and `latency-feedback`.
+`load-threshold`, `latency-feedback` and `load-feedback`.
 
 Each backend has three current numeric values:
 
@@ -229,6 +229,63 @@ uses a 10 ms reference and 0.2 smoothing. Its physically available, healthy back
 gradually receives fewer new mappings as its path slows, then gradually recovers.
 Finite smoothing generally leaves its proposal below one at the run horizon.
 Earlier TCP mappings remain pinned, and the policy requests no resource reports.
+
+## Load-feedback controller
+
+`load-feedback` incrementally adjusts the accepted weight using delivered
+resource pressure. It uses the same report-only source, pressure definition and
+weight-aware selectors as load threshold. Its selected optional parameters
+default to:
+
+```json
+{
+  "policy": "load-feedback",
+  "loadFeedback": {
+    "targetPressure": 0.7,
+    "smoothing": 0.2,
+    "minimumFactor": 0.1
+  }
+}
+```
+
+Target pressure and smoothing must be finite in `(0,1]`; minimum factor must be
+finite in `[0,1]`. Omitted or null selected fields inherit defaults, while other
+policies reject a nonnull `loadFeedback` block. This policy rejects their
+parameter blocks as well.
+
+For each fresh, known positive pressure, the desired weight is:
+
+```text
+seed = proposed
+if seed == 0 and base > 0: seed = base
+desiredWeight = clamp(seed * targetPressure / pressure, base * minimumFactor, base)
+nextWeight = proposed + smoothing * (desiredWeight - proposed)
+```
+
+Known zero pressure requests the base. A zero base stays zero. Base-seeding a zero
+proposal permits recovery even when the minimum factor is zero; smoothing still
+starts from the actual accepted proposal. The floor constrains the desired
+weight, and recovery from zero can initially be below that desired floor.
+
+Unlike the latency reference score, each correction scales the accepted weight.
+Repeated pressure above target therefore continues reducing its desired value
+until pressure falls or the configured floor limits correction. This can approach
+the requested pressure when other backends have spare capacity. Delayed and noisy
+report windows, relative routing shares and floors prevent a guaranteed target
+or SLO; uniformly reducing all weights cannot relieve shared overload.
+
+The accepted LB proposal is the only smoothing state. The policy stores only a
+backend lifetime and consumed report sequence per present ID. Duplicate, older,
+stale, missing and wholly unknown reports add no smoothing step. The owner resets
+the accepted proposal on numeric base changes while preserving consumed tokens;
+replacement and removal reset sample identity. Reports and decisions retain the
+shared resource costs described above.
+
+The [load-feedback example](../examples/control-plane/README.md#load-feedback)
+keeps probe health true while one backend's CPU temporarily slows. Its pressure
+and proposal decline gradually, followed by gradual recovery while new clients
+are still arriving. The proposal remains below one at the run horizon, and all
+earlier mappings stay pinned.
 
 ## Common configuration
 

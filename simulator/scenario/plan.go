@@ -75,6 +75,10 @@ func cloneFixed(fixed NormalizedFixedConfig) NormalizedFixedConfig {
 		parameters := *fixed.ControlPlane.LatencyFeedback
 		fixed.ControlPlane.LatencyFeedback = &parameters
 	}
+	if fixed.ControlPlane.LoadFeedback != nil {
+		parameters := *fixed.ControlPlane.LoadFeedback
+		fixed.ControlPlane.LoadFeedback = &parameters
+	}
 	return fixed
 }
 

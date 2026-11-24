@@ -215,6 +215,7 @@ function isResolvedControlPlane(value: unknown, scenario: Scenario): boolean {
   if (!expected.latencyThreshold && value.latencyThreshold !== undefined) return false;
   if (!expected.loadThreshold && value.loadThreshold !== undefined) return false;
   if (!expected.latencyFeedback && value.latencyFeedback !== undefined) return false;
+  if (!expected.loadFeedback && value.loadFeedback !== undefined) return false;
   if (expected.latencyThreshold) {
     const threshold = expected.latencyThreshold;
     const actual = value.latencyThreshold;
@@ -236,6 +237,12 @@ function isResolvedControlPlane(value: unknown, scenario: Scenario): boolean {
     return isRecord(actual) && actual.smoothing === feedback.smoothing && actual.minimumFactor === feedback.minimumFactor
       && isExactInteger(actual.referenceNanoseconds)
       && BigInt(actual.referenceNanoseconds) === BigInt(feedback.referenceNanoseconds);
+  }
+  if (expected.loadFeedback) {
+    const feedback = expected.loadFeedback;
+    const actual = value.loadFeedback;
+    return isRecord(actual) && actual.targetPressure === feedback.targetPressure
+      && actual.smoothing === feedback.smoothing && actual.minimumFactor === feedback.minimumFactor;
   }
   return true;
 }

@@ -28,6 +28,7 @@ export const controlPlaneFields: FieldRules = {
     read: token => choice(token, {
       static: 'static', 'latency-threshold': 'latency-threshold', 'load-threshold': 'load-threshold',
       'latency-feedback': 'latency-feedback',
+      'load-feedback': 'load-feedback',
     }),
     nullable: true,
   },
@@ -62,6 +63,15 @@ export const controlPlaneFields: FieldRules = {
     nullable: true,
     fields: {
       reference: { path: 'referenceNanoseconds', read: token => timeValue(token, 1n), nullable: true },
+      smoothing: { path: 'smoothing', read: weightValue, nullable: true },
+      'minimum-factor': { path: 'minimumFactor', read: weightValue, nullable: true },
+    },
+  },
+  'load-feedback': {
+    path: 'loadFeedback',
+    nullable: true,
+    fields: {
+      'target-pressure': { path: 'targetPressure', read: weightValue, nullable: true },
       smoothing: { path: 'smoothing', read: weightValue, nullable: true },
       'minimum-factor': { path: 'minimumFactor', read: weightValue, nullable: true },
     },

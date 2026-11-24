@@ -33,6 +33,7 @@ const keywords = new Set([
   'policy', 'report-interval', 'decision-clock', 'decision-interval', 'freshness-window',
   'latency-threshold', 'load-threshold', 'high', 'low', 'high-samples', 'low-samples', 'reduced-factor',
   'latency-feedback', 'reference', 'smoothing', 'minimum-factor',
+  'load-feedback', 'target-pressure',
 ]);
 
 type Role = 'statement' | 'field' | 'value' | 'name' | 'target';

@@ -39,7 +39,7 @@ func TestStaticPolicyUsesOnlyBaseWeightsAndReturnsIndependentProposals(t *testin
 
 // The factory rejects selectors that have no implemented policy.
 func TestPolicyFactoryRejectsUnsupportedNames(t *testing.T) {
-	for _, name := range []string{"", "Static", "load-feedback"} {
+	for _, name := range []string{"", "Static", "load_feedback"} {
 		if policy, _, err := controlplane.New(controlplane.PolicyConfig{Name: name}); err == nil || policy != nil {
 			t.Fatalf("unsupported policy %q constructed an implementation: %v", name, err)
 		}

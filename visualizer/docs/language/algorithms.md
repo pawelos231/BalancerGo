@@ -88,26 +88,21 @@ explains its settings and the base → proposed → applied stages.
 
 [Latency thresholds](/docs/language/latency-threshold) and
 [latency feedback](/docs/language/latency-feedback) use delivered probe results;
-[load thresholds](/docs/language/load-threshold) use resource reports.
+[load thresholds](/docs/language/load-threshold) and
+[load feedback](/docs/language/load-feedback) use resource reports.
 Use `wrr`, `wlc`, `sed` or `nq` in every state so their weight magnitudes affect
 new selections.
 
-The following additional policy names are not supported configuration yet:
+The selected policy determines which telemetry is collected and sent;
+there is no separate telemetry-profile selector.
 
-The selected policy will determine which telemetry is collected and sent;
-there will be no separate telemetry-profile selector.
-
-| Planned policy | Required observations | Reaction |
-| --- | --- | --- |
-| `load-feedback` | Backend CPU use, queue occupancy, traffic and drops, in addition to probes. | Gradually adjust weights using reported load. |
-
-Reporting frequency will remain configurable. Resource reports must travel
+Reporting frequency is configurable. Resource reports travel
 through the modeled network and CPU queues, so collecting and processing more
 information has a cost. Missing or stale reports are distinct from measured
-zero load. Each policy's documentation will explain its required measurements,
+zero load. Each policy's documentation explains its required measurements,
 units, reporting cost and behavior when observations are unavailable.
 
-The initial control plane will offer predefined policies. Running user-supplied
+The control plane offers predefined policies. Running user-supplied
 controller code is a future extension. For comparison, IPVS exposes a control
 interface which an external program can use; Keepalived supplies checker logic
 and updates IPVS through its wrapper. IPVS itself is not a programmable learning

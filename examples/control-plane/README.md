@@ -146,6 +146,51 @@ mappings remain pinned, and no resource reports are requested.
 go run . -scenario ../examples/control-plane/control-latency-feedback.json
 ```
 
+## Load feedback
+
+`control-load-feedback.lb` and its JSON repeat the CPU slowdown case with
+`policy load-feedback`, target pressure `0.7`, smoothing `0.2` and minimum factor
+`0.1`. Native reports arrive through the return path every nominal 500 ms. The
+30-second run creates 1000 clients every 20 ms, each offering 64 KB; B's CPU cost
+increases from 5 microseconds to 1 millisecond from 5 to 15 seconds.
+
+Each new report corrects the accepted proposal by the ratio
+`targetPressure / measuredPressure`, clamps the desired value between the base
+times the minimum factor and the base, then takes one smoothed step toward it.
+This incremental correction differs from scoring directly from base on every
+sample. Known zero pressure requests base; an accepted zero with positive base
+uses base as its ratio seed so recovery remains possible.
+
+| Checked virtual time | Approximate B proposal | Delivered pressure |
+| --- | --- | --- |
+| 4 s | 1.000 | 0.006 |
+| 6 s | 0.947 | 0.950 |
+| 8 s | 0.740 | 1.000 |
+| 10 s | 0.577 | 1.000 |
+| 12 s | 0.468 | 0.802 |
+| 14 s | 0.438 | 0.770 |
+| 16 s | 0.531 | 0.003 |
+| 18 s | 0.808 | 0.005 |
+| 20 s | 0.921 | 0.006 |
+| 24 s | 0.987 | below 0.001 |
+| 30 s | 0.999 | below 0.001 |
+
+Pressure moves closer to the requested `0.7` during the slowdown without an exact
+target guarantee. Recovery starts after the CPU is restored while arrivals
+continue through 19.98 seconds. The measured windows contain discrete packets
+and report overhead, so their pressure varies rather than forming a smooth
+continuous signal.
+
+Every resolved probe stays healthy with no timeouts. All 1000 streams complete;
+the final mapping totals are 582 to A and 418 to B. Verified arrival windows give
+197/103 new mappings from 8 to 14 seconds and 53/47 from 18 to 20 seconds. Earlier
+B mappings stay pinned. The shared LB CPU remains below ten percent utilization
+with no queue drops, and B's proposal has not reached exactly one by the horizon.
+
+```sh
+go run . -scenario ../examples/control-plane/control-load-feedback.json
+```
+
 Run the native example from `simulator/`:
 
 ```sh

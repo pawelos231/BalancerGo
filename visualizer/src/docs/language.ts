@@ -140,6 +140,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/latency-feedback.md?raw').then(module => module.default),
   },
   {
+    id: 'load-feedback', title: 'Load feedback', path: '/docs/language/load-feedback',
+    loadMarkdown: () => import('../../docs/language/load-feedback.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -273,7 +277,7 @@ export const languageNavigation = [
     pages: [
       navigationPage('control-plane', 'Overview'), navigationPage('static-controller'),
       navigationPage('latency-threshold'), navigationPage('load-threshold'),
-      navigationPage('latency-feedback'),
+      navigationPage('latency-feedback'), navigationPage('load-feedback'),
     ],
     sections: [],
   },

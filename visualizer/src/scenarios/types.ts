@@ -154,9 +154,11 @@ export interface ScenarioControlPlaneConfig {
   latencyThreshold?: ScenarioLatencyThresholdConfig | null;
   loadThreshold?: ScenarioLoadThresholdConfig | null;
   latencyFeedback?: ScenarioLatencyFeedbackConfig | null;
+  loadFeedback?: ScenarioLoadFeedbackConfig | null;
 }
 
-export type ControlPlanePolicy = 'static' | 'latency-threshold' | 'load-threshold' | 'latency-feedback';
+export type ControlPlanePolicy =
+  'static' | 'latency-threshold' | 'load-threshold' | 'latency-feedback' | 'load-feedback';
 
 // Consecutive high/low probe results reduce or restore a fraction of the base weight.
 export interface ScenarioLatencyThresholdConfig {
@@ -205,6 +207,19 @@ export interface ResolvedLatencyFeedbackConfig {
   minimumFactor: number;
 }
 
+// Correct the current proposal toward a desired resource pressure, one report at a time.
+export interface ScenarioLoadFeedbackConfig {
+  targetPressure?: number | null;
+  smoothing?: number | null;
+  minimumFactor?: number | null;
+}
+
+export interface ResolvedLoadFeedbackConfig {
+  targetPressure: number;
+  smoothing: number;
+  minimumFactor: number;
+}
+
 // Concrete controller settings returned by authoritative scenario validation.
 export interface ResolvedControlPlaneConfig {
   policy: ControlPlanePolicy;
@@ -215,6 +230,7 @@ export interface ResolvedControlPlaneConfig {
   latencyThreshold?: ResolvedLatencyThresholdConfig;
   loadThreshold?: ResolvedLoadThresholdConfig;
   latencyFeedback?: ResolvedLatencyFeedbackConfig;
+  loadFeedback?: ResolvedLoadFeedbackConfig;
 }
 
 // Omitted and null values use the run-wide backend probe defaults.
