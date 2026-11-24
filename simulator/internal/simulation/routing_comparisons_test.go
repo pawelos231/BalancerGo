@@ -75,8 +75,11 @@ func TestRoutingComparisonsUseManualAndCapacityWeights(t *testing.T) {
 			world.VisitBackends(func(backend BackendObservation) {
 				state := backend.State
 				if state.ID == "api-2" {
-					if state.NumberOfHandledPackets != 0 || state.ReceivedPayloadBytes != 0 || state.Host.BusyTime != 0 {
-						t.Fatal("the excluded backend performed packet work")
+					if state.NumberOfHandledPackets != 0 || state.ReceivedPayloadBytes != 0 {
+						t.Fatal("the excluded backend performed TCP work")
+					}
+					if state.Host.ProcessedPackets == 0 || state.Host.BusyTime == 0 {
+						t.Fatal("the excluded backend stopped answering physical health probes")
 					}
 					return
 				}

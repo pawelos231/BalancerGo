@@ -54,15 +54,16 @@ func TestDrainedUnhealthyBackendProcessesPreviouslySelectedSYN(t *testing.T) {
 	}
 	h.receive(model.FlagACK, 1, 1, 4)
 	probeReplies := 0
-	h.server.HandleProbe(func() { probeReplies++ })
-	h.runUntil(30 * time.Microsecond)
+	h.server.SetProbeSender(func(model.Probe) { probeReplies++ })
+	h.server.HandleProbe(model.Probe{ID: 1})
+	h.runUntil(40 * time.Microsecond)
 	if state := h.server.GetState(); state.ActiveConnections != 1 ||
 		state.ReceivedPayloadBytes != 4 || probeReplies != 1 {
 		t.Fatalf("drain or observed health blocked local work: state=%+v probes=%d", state, probeReplies)
 	}
 }
 
-func TestPhysicalFailureCancelsLocalConnectionTimersAndProbes(t *testing.T) {
+func TestPhysicalFailureCancelsLocalConnectionTimers(t *testing.T) {
 	for _, phase := range []string{"half-open", "idle", "delayed ACK", "FIN retry", "FIN wait", "time wait"} {
 		t.Run(phase, func(t *testing.T) {
 			h := newByteServerHarness(t)
@@ -92,12 +93,10 @@ func TestPhysicalFailureCancelsLocalConnectionTimersAndProbes(t *testing.T) {
 					h.receive(model.FlagFIN|model.FlagACK, 1, 2, 0)
 				}
 			}
-			probeReplies := 0
-			h.server.HandleProbe(func() { probeReplies++ })
 			before := h.server.GetState()
 			repliesBefore := len(h.replies)
-			if h.engine.Pending() < 2 {
-				t.Fatal("fixture did not schedule a local connection timer and probe")
+			if h.engine.Pending() < 1 {
+				t.Fatal("fixture did not schedule a local connection timer")
 			}
 
 			h.server.SetPhysicalAvailable(false)
@@ -106,11 +105,10 @@ func TestPhysicalFailureCancelsLocalConnectionTimersAndProbes(t *testing.T) {
 				t.Fatalf("physical failure left local connection work: pending=%d", h.engine.Pending())
 			}
 			h.receive(model.FlagSYN, 0, 0, 0)
-			h.server.HandleProbe(func() { probeReplies++ })
 			h.runUntil(200 * time.Millisecond)
-			if len(h.replies) != repliesBefore || probeReplies != 0 ||
+			if len(h.replies) != repliesBefore ||
 				h.server.HostStats().OfferedPackets != before.Host.OfferedPackets {
-				t.Fatal("unavailable backend accepted packets, CPU work or probes")
+				t.Fatal("unavailable backend accepted packets or CPU work")
 			}
 
 			h.server.SetPhysicalAvailable(true)

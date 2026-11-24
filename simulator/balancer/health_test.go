@@ -11,7 +11,7 @@ import (
 	"load-balancer/server"
 )
 
-// healthFixture registers one real backend without creating any packet traffic.
+// healthFixture uses an explicit direct control transport for LB policy tests.
 func healthFixture(t *testing.T, config *model.HealthCheckConfig) (*LoadBalancer, *server.Server) {
 	t.Helper()
 	e := engine.New(time.Minute)
@@ -22,10 +22,20 @@ func healthFixture(t *testing.T, config *model.HealthCheckConfig) (*LoadBalancer
 	}
 	backend := server.NewServer(e, "backend", "Backend", "10.0.0.1", 80, 0, 1, 100)
 	backend.MaxConnections = 7
-	if err := lb.AddServer(backend, func(model.Packet) { t.Error("ideal health probe used the packet path") }); err != nil {
+	if err := lb.AddServer(backend, func(model.Packet) { t.Error("health probe used the TCP path") }); err != nil {
 		t.Fatal(err)
 	}
+	wireDirectProbes(t, lb, backend)
 	return lb, backend
+}
+
+// Unit fixtures bypass links while keeping the typed endpoint CPU path explicit.
+func wireDirectProbes(t *testing.T, lb *LoadBalancer, backend *server.Server) {
+	t.Helper()
+	backend.SetProbeSender(func(probe model.Probe) { lb.HandleProbeReply(backend, probe) })
+	if err := lb.SetBackendProbeSender(backend, backend.HandleProbe); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func runHealthUntil(t *testing.T, lb *LoadBalancer, at time.Duration) {
@@ -106,8 +116,8 @@ func TestHealthCheckConsecutiveResultsPreserveAdmissionAndMappings(t *testing.T)
 	if _, err := lb.Route(routingClient(t, lb, 40001)); err == nil {
 		t.Fatal("recovery bypassed administrative admission policy")
 	}
-	if check.serial != 10 || lb.HostStats().OfferedPackets != 0 || backend.HostStats().OfferedPackets != 0 {
-		t.Fatal("probes stopped on an excluded backend or consumed packet CPU work")
+	if check.serial != 10 || lb.HostStats().OfferedPackets != 14 || backend.HostStats().OfferedPackets != 4 {
+		t.Fatal("probes stopped on an excluded backend or skipped the shared CPU path")
 	}
 }
 
@@ -174,6 +184,7 @@ func TestHealthCheckEqualTimeoutIntervalRetirementAndShutdown(t *testing.T) {
 	if err := lb.AddServer(replacement, func(model.Packet) {}); err != nil {
 		t.Fatal(err)
 	}
+	wireDirectProbes(t, lb, replacement)
 	lb.resolveHealthCheck(backend, check, serial, true)
 	if lb.health[backend] != nil || lb.health[replacement].serial != 0 {
 		t.Fatal("an old backend's reply changed its replacement")

@@ -50,6 +50,10 @@ func TestTimelineAvailabilityDoesNotRevealPhysicalHealthToSelection(t *testing.T
 		t.Fatalf("recovery changed drain or instantly marked LB health: %+v", state)
 	}
 	advanceTimelinePolicy(t, world, 2*time.Second)
+	if readWorld(world).Backends[0].State.HealthTCP {
+		t.Fatal("recovery skipped the probe's physical round trip")
+	}
+	advanceTimelinePolicy(t, world, 2010*time.Millisecond)
 	state = readWorld(world).Backends[0].State
 	if !state.HealthTCP || !state.Draining {
 		t.Fatal("a reachable draining backend did not answer its next probe")

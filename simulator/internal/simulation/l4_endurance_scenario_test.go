@@ -62,6 +62,7 @@ func TestEnduranceScenarioAppliesTheFullDayWithSmallSmokeTraffic(t *testing.T) {
 		{18*time.Hour + 15*time.Minute, 13, 7, 7, 250_000_000},
 		{18*time.Hour + 25*time.Minute, 13, 8, 8, 250_000_000},
 		{23 * time.Hour, 13, 8, 8, 250_000_000},
+		{24*time.Hour - time.Nanosecond, 13, 8, 8, 250_000_000},
 		{24 * time.Hour, 13, 8, 8, 250_000_000},
 	} {
 		if err := world.Advance(context.Background(), phase.at); err != nil {
@@ -89,6 +90,17 @@ func TestEnduranceScenarioAppliesTheFullDayWithSmallSmokeTraffic(t *testing.T) {
 			configuration.LoadBalancer.ForwardingBitsPerSecond != phase.bandwidth {
 			t.Fatalf("at %s: shared RX/TX budgets did not become %d bit/s", phase.at, phase.bandwidth)
 		}
+		// The horizon starts new periodic probes. Check settled data immediately before that boundary.
+		if phase.at == 24*time.Hour-time.Nanosecond {
+			if world.Info().Forwarding.QueuedPackets != 0 {
+				t.Fatal("the final settling hour left packets waiting at the load balancer")
+			}
+			world.VisitLinks(func(link LinkObservation) {
+				if link.Stats.QueuedPackets != 0 {
+					t.Fatalf("the final settling hour left packets waiting on %s", link.ID)
+				}
+			})
+		}
 	}
 
 	// There are 23 hourly groups, eight bursts and one short-connection generator.
@@ -98,12 +110,4 @@ func TestEnduranceScenarioAppliesTheFullDayWithSmallSmokeTraffic(t *testing.T) {
 		t.Fatalf("small day: created %d, completed %d, closed %d, acknowledged %d bytes",
 			info.CreatedClients, info.CompletedStreams, info.ClosedClients, info.Payload.AcknowledgedBytes)
 	}
-	if info.Forwarding.QueuedPackets != 0 {
-		t.Fatal("the final settling hour left packets waiting at the load balancer")
-	}
-	world.VisitLinks(func(link LinkObservation) {
-		if link.Stats.QueuedPackets != 0 {
-			t.Fatalf("the final settling hour left packets waiting on %s", link.ID)
-		}
-	})
 }

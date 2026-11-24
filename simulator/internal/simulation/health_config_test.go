@@ -34,5 +34,6 @@ func TestWorldUsesFixedHealthCheckPolicy(t *testing.T) {
 	// Recovery also waits for the configured number of consecutive replies.
 	backend.MarkHealthy()
 	assertHealth(30*time.Millisecond, false)
-	assertHealth(40*time.Millisecond, true)
+	assertHealth(40*time.Millisecond, false)
+	assertHealth(43*time.Millisecond, true)
 }

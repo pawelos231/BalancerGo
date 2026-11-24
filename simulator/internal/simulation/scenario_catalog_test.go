@@ -277,21 +277,24 @@ func TestCatalogMixedStreams(t *testing.T) {
 	}
 }
 
-// TestCatalogEmptyCases reaches the horizon successfully without inventing traffic or completions.
+// Empty application workloads retain health traffic without inventing clients or completions.
 func TestCatalogEmptyCases(t *testing.T) {
 	for _, id := range []string{"idle-network", "no-backends"} {
 		t.Run(id, func(t *testing.T) {
 			s := runCatalogScenario(t, catalogScenario(t, id, 3*time.Second, 2050))
-			if s.completedStreams != 0 || s.egress.Stats().ForwardedPackets != 0 {
-				t.Fatal("an empty case invented forwarded packets or completed streams")
+			if s.completedStreams != 0 {
+				t.Fatal("an empty case invented completed streams")
 			}
 			if id == "idle-network" {
-				if s.createdClients != 0 || s.ingress.Stats().OfferedPackets != 0 {
-					t.Fatal("the idle network created clients or ingress traffic")
+				backends := uint64(len(s.lb.GetServers()))
+				if s.createdClients != 0 || s.egress.Stats().ForwardedPackets != backends ||
+					s.backendIngress.Stats().DeliveredPackets != backends || s.clientIngress.Stats().OfferedPackets != 0 {
+					t.Fatal("the idle application workload lost its probe traffic or invented client traffic")
 				}
 				return
 			}
-			if s.createdClients != 8 || len(s.lb.GetServers()) != 0 || s.clientIngress.Stats().DeliveredPackets == 0 {
+			if s.createdClients != 8 || len(s.lb.GetServers()) != 0 || s.clientIngress.Stats().DeliveredPackets == 0 ||
+				s.egress.Stats().ForwardedPackets != 0 {
 				t.Fatal("the backend-free example did not deliver clients' SYN attempts")
 			}
 			for _, cl := range s.clients {

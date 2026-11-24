@@ -14,6 +14,7 @@ Observed LB health and existing TCP mappings follow their own lifecycle.
 - [Random reachable and failed periods](#random-reachable-and-failed-periods)
 - [Shared outage groups](#shared-outage-groups)
 - [Health check settings](#health-check-settings)
+- [Probe traffic](#probe-traffic)
 - [Observed health and existing connections](#observed-health-and-existing-connections)
 
 ## Physical availability and drain
@@ -133,8 +134,30 @@ The 2-second interval and thresholds of three failures and two successes follow
 [HAProxy's documented defaults](https://www.haproxy.com/documentation/haproxy-configuration-tutorials/reliability/health-checks).
 The 1-second timeout is a simulator choice.
 
-Checks currently use a direct callback without network or CPU work. Networked
-probes are added in the following implementation step.
+## Probe traffic
+
+Probes share the resources used by client traffic. One check follows this path:
+
+1. The LB creates the request and processes it on its ordinary CPU pool.
+2. The request enters the backend's existing LB output FIFO and shared TX budget.
+3. The backend receives it and processes it on the same CPU pool as client packets.
+4. The reply travels through the backend's return link and the shared LB RX queue.
+5. The LB processes the reply on its ordinary CPU pool and records the result.
+
+The response time starts when the LB creates the request and ends after reply
+processing. It includes LB congestion, network delays and backend congestion;
+it is not a measurement of backend CPU alone. A full queue or packet loss can
+cause a timeout even when the backend is physically reachable.
+
+Each native request and reply occupies 64 modeled wire bytes. This is an
+abstract request/reply check, not a TCP connect check: it does not reserve a
+TCP connection or test whether the backend can admit another handshake.
+Probes consume CPU and bandwidth but do not add client payload or TCP mappings.
+
+A timeout ends the LB's attempt, not the packet's journey. Requests and replies
+already in queues or on links continue consuming resources. A late or duplicate
+reply cannot change the finished result. Stopping/resetting the entire world is
+the explicit exception that discards queued work.
 
 ## Observed health and existing connections
 

@@ -127,6 +127,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 	if err != nil {
 		panic(err) // Timeline identities were checked before any world was created.
 	}
+	s.connectProbes(backend)
 	if err := s.lb.SetBackendWeights(srv, prepared.declared, prepared.effective); err != nil {
 		panic(err) // This backend was just registered with this LB.
 	}

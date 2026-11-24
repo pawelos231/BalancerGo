@@ -155,6 +155,7 @@ func (lb *LoadBalancer) RetireServer(srv *server.Server) {
 	lb.engine.Cancel(check.tick)
 	lb.engine.Cancel(check.timeout)
 	check.pendingProbeID = 0
+	check.probeSender = nil
 	delete(lb.health, srv)
 	for index, backend := range lb.servers {
 		if backend == srv {
@@ -239,16 +240,24 @@ func (lb *LoadBalancer) processServerPacket(srv *server.Server, pkt model.Packet
 
 // Chaos acts before delivery. Senders enqueue on links, never call endpoints.
 func (lb *LoadBalancer) forward(send Sender, pkt model.Packet, valid func() bool) {
-	if send == nil || lb.rng.Float64() < lb.chaos.PacketDropRate {
+	if send == nil {
+		return
+	}
+	lb.forwardTraffic(func() { send(pkt) }, valid)
+}
+
+// TCP packets and control probes share the LB's configured loss and delay.
+func (lb *LoadBalancer) forwardTraffic(send func(), valid func() bool) {
+	if lb.rng.Float64() < lb.chaos.PacketDropRate {
 		return
 	}
 	if lb.chaos.Latency == 0 {
-		send(pkt)
+		send()
 		return
 	}
 	lb.engine.ScheduleAfter(lb.chaos.Latency, func() {
 		if valid() {
-			send(pkt)
+			send()
 		}
 	})
 }

@@ -29,6 +29,7 @@ func routingBackends(t *testing.T, limits ...uint32) (*LoadBalancer, []*server.S
 		if err := lb.AddServer(backend, func(model.Packet) {}); err != nil {
 			t.Fatal(err)
 		}
+		wireDirectProbes(t, lb, backend)
 		backends = append(backends, backend)
 	}
 	return lb, backends

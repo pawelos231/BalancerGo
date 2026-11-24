@@ -1,6 +1,7 @@
 package balancer
 
 import (
+	"errors"
 	"time"
 
 	"load-balancer/engine"
@@ -22,6 +23,7 @@ type healthCheck struct {
 	draining             bool
 	maxConnections       uint32 // Backend capacity recorded by the LB at registration.
 	weights              backendWeights
+	probeSender          func(model.Probe)
 }
 
 // SetHealthCheckConfig installs checked run-wide settings before backend registration.
@@ -35,7 +37,17 @@ func (lb *LoadBalancer) SetHealthCheckConfig(config model.HealthCheckConfig) {
 	lb.healthConfig = config
 }
 
-// Probes retain the old idealised path. They do not yet consume link capacity.
+// SetBackendProbeSender binds the control transport for this backend's lifetime.
+func (lb *LoadBalancer) SetBackendProbeSender(srv *server.Server, send func(model.Probe)) error {
+	check := lb.health[srv]
+	if lb.closed || check == nil || send == nil {
+		return errors.New("balancer: probe sender requires a registered backend and transport")
+	}
+	check.probeSender = send
+	return nil
+}
+
+// Probe deadlines include time waiting for the shared LB CPU and network paths.
 func (lb *LoadBalancer) scheduleHealthCheck(srv *server.Server, check *healthCheck) {
 	check.tick = lb.engine.ScheduleAfter(lb.healthConfig.Interval, func() {
 		if lb.closed || lb.health[srv] != check {
@@ -49,10 +61,28 @@ func (lb *LoadBalancer) scheduleHealthCheck(srv *server.Server, check *healthChe
 		check.timeout = lb.engine.ScheduleAfter(lb.healthConfig.Timeout, func() {
 			lb.resolveHealthCheck(srv, check, serial, false)
 		})
-		srv.HandleProbe(func() {
-			lb.resolveHealthCheck(srv, check, serial, true)
+		probe := model.Probe{ID: serial}
+		lb.processor.Submit(func() {
+			valid := func() bool { return !lb.closed && lb.health[srv] == check }
+			if !valid() {
+				return
+			}
+			if send := check.probeSender; send != nil {
+				lb.forwardTraffic(func() { send(probe) }, valid)
+			}
 		})
 		lb.scheduleHealthCheck(srv, check)
+	})
+}
+
+// HandleProbeReply charges the same CPU as TCP, including duplicate or late replies.
+func (lb *LoadBalancer) HandleProbeReply(srv *server.Server, probe model.Probe) {
+	check := lb.health[srv]
+	if lb.closed || check == nil {
+		return
+	}
+	lb.processor.Submit(func() {
+		lb.resolveHealthCheck(srv, check, probe.ID, true)
 	})
 }
 

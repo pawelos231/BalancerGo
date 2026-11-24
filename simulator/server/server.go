@@ -48,8 +48,8 @@ type Server struct {
 	processor       *host.Host
 	engine          *engine.Engine
 	sender          func(model.Packet)
+	probeSender     func(model.Probe)
 	started         bool
-	probeEvents     map[engine.EventID]struct{}
 	latencySamples  [100]int64
 	latencyCount    int
 	latencyPosition int
@@ -71,9 +71,8 @@ func NewServer(
 		Active: true, HealthTCP: true,
 		Tags: []string{}, Metadata: make(map[string]string),
 		DrainTimeout: 120 * time.Second, LastUpdated: e.Now(),
-		engine:      e,
-		processor:   host.New(e, host.DefaultConfig()),
-		probeEvents: make(map[engine.EventID]struct{}),
+		engine:    e,
+		processor: host.New(e, host.DefaultConfig()),
 	}
 	s.transport = receiver.NewReceiver(e, receiver.ReceiverCallbacks{
 		Send: s.emit,
@@ -124,10 +123,6 @@ func (s *Server) Shutdown() {
 	s.Active = false
 	s.HealthTCP = false
 	s.processor.Stop()
-	for event := range s.probeEvents {
-		s.engine.Cancel(event)
-	}
-	clear(s.probeEvents)
 	s.transport.Shutdown()
 	s.ActiveConnections = 0
 	s.HalfOpenConnections = 0
@@ -142,10 +137,6 @@ func (s *Server) SetPhysicalAvailable(available bool) {
 	s.Active = available
 	if !available {
 		s.processor.DiscardPending()
-		for event := range s.probeEvents {
-			s.engine.Cancel(event)
-		}
-		clear(s.probeEvents)
 		s.transport.ResetConnections()
 	}
 	s.LastUpdated = s.engine.Now()
@@ -171,24 +162,6 @@ func (s *Server) StopDrain() {
 	s.Draining = false
 	s.DrainStartedAt = 0
 	s.LastUpdated = s.engine.Now()
-}
-
-// HandleProbe schedules an asynchronous reply. Observed health and draining
-// do not make a physically reachable server unable to answer a probe.
-func (s *Server) HandleProbe(onReply func()) {
-	if s.Killed || !s.Active || onReply == nil {
-		return
-	}
-	var event engine.EventID
-	event = s.engine.ScheduleAfter(0, func() {
-		delete(s.probeEvents, event)
-		if !s.Killed && s.Active {
-			onReply()
-		}
-	})
-	if event != 0 {
-		s.probeEvents[event] = struct{}{}
-	}
 }
 
 func (s *Server) emit(pkt model.Packet) {

@@ -460,6 +460,7 @@ func newMappingFixture(t *testing.T, config *TimeoutConfig) *mappingFixture {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	wireDirectProbes(t, fixture.lb, fixture.backend)
 	fixture.endpoint = client.NewClient(fixture.engine, "192.0.0.1", 40000, "lb.local", 80, model.TCP)
 	if err := fixture.lb.AddClient(fixture.endpoint, func(packet model.Packet) {
 		fixture.toClient = append(fixture.toClient, packet)
