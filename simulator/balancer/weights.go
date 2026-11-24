@@ -6,6 +6,7 @@ import (
 	"load-balancer/algorithms"
 	"load-balancer/model"
 	"load-balancer/server"
+	"load-balancer/telemetry"
 )
 
 // backendWeights keeps the user's declaration apart from the weight used for routing.
@@ -22,6 +23,7 @@ type BackendView struct {
 	DeclaredWeight  algorithms.Weight
 	EffectiveWeight algorithms.Weight
 	Probe           ProbeObservation
+	ResourceReport  telemetry.Observation
 }
 
 // SetBackendManualWeight applies a checked declaration to new mapping choices.

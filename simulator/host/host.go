@@ -89,6 +89,7 @@ func (h *Host) Submit(onProcessed func()) bool {
 	}
 
 	h.stats.AcceptedPackets++
+	h.accountTime()
 	h.queue = append(h.queue, work)
 	h.stats.MaxQueuedPackets = max(h.stats.MaxQueuedPackets, h.queued())
 	return true
@@ -96,7 +97,7 @@ func (h *Host) Submit(onProcessed func()) bool {
 
 // start reserves a core before scheduling the packet's completion.
 func (h *Host) start(work packetWork) {
-	h.accountBusyTime()
+	h.accountTime()
 	h.accountStart(work)
 	h.active[&work] = struct{}{}
 	cost := h.config.PacketProcessingTime
@@ -115,7 +116,7 @@ func (h *Host) complete(work *packetWork) {
 	if _, exists := h.active[work]; !exists {
 		return
 	}
-	h.accountBusyTime()
+	h.accountTime()
 	delete(h.active, work)
 	h.stats.ProcessedPackets++
 	onProcessed := work.onProcessed
@@ -168,6 +169,7 @@ func (h *Host) queued() int {
 func (h *Host) pop() packetWork {
 	const minConsumedSlots = 1024
 
+	h.accountTime()
 	work := h.queue[h.queueHead]
 	h.queue[h.queueHead] = packetWork{}
 	h.queueHead++
@@ -190,12 +192,17 @@ func (h *Host) pop() packetWork {
 	return work
 }
 
-// accountBusyTime closes the interval before the number of occupied cores changes.
-func (h *Host) accountBusyTime() {
+// accountTime closes intervals before core, queue or configured-capacity changes.
+func (h *Host) accountTime() {
 	now := h.engine.Now()
 	elapsed := now - h.accountedAt
 	h.stats.BusyTime += elapsed * time.Duration(len(h.active))
 	h.stats.AvailableCoreTime += elapsed * time.Duration(max(h.availableCores, len(h.active)))
+	h.stats.QueuePacketTime += float64(elapsed) * float64(h.queued())
+	h.stats.QueueCapacityTime += float64(elapsed) * float64(h.config.QueueCapacity)
+	if h.queued() >= h.config.QueueCapacity {
+		h.stats.FullQueueTime += elapsed
+	}
 	h.accountedAt = now
 }
 
@@ -217,8 +224,14 @@ func (h *Host) Stats() Stats {
 	stats.QueueCapacity = h.config.QueueCapacity
 	stats.QueuedPackets = h.queued()
 	stats.ObservedTime = now - h.createdAt
-	stats.BusyTime += (now - h.accountedAt) * time.Duration(stats.BusyCores)
-	stats.AvailableCoreTime += (now - h.accountedAt) * time.Duration(max(h.availableCores, stats.BusyCores))
+	elapsed := now - h.accountedAt
+	stats.BusyTime += elapsed * time.Duration(stats.BusyCores)
+	stats.AvailableCoreTime += elapsed * time.Duration(max(h.availableCores, stats.BusyCores))
+	stats.QueuePacketTime += float64(elapsed) * float64(stats.QueuedPackets)
+	stats.QueueCapacityTime += float64(elapsed) * float64(stats.QueueCapacity)
+	if stats.QueuedPackets >= stats.QueueCapacity {
+		stats.FullQueueTime += elapsed
+	}
 	if stats.QueuedPackets > 0 {
 		stats.MaxQueueWait = max(stats.MaxQueueWait, now-h.queue[h.queueHead].queuedAt)
 	}
@@ -231,7 +244,7 @@ func (h *Host) DiscardPending() {
 	if h.stopped {
 		return
 	}
-	h.accountBusyTime()
+	h.accountTime()
 	h.stats.MaxQueueWait = h.Stats().MaxQueueWait
 	h.stats.DiscardedPackets += uint64(len(h.active) + h.queued())
 	h.engine.Cancel(h.pumpEvent)

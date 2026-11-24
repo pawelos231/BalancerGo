@@ -15,6 +15,7 @@ import (
 	"load-balancer/network"
 	"load-balancer/randomness"
 	"load-balancer/scenario"
+	"load-balancer/telemetry"
 )
 
 // World owns the protocol endpoints, network and virtual-time measurements.
@@ -50,6 +51,7 @@ type World struct {
 	stopped               bool
 	cpuAvailability       map[string]*cpuAvailabilityRuntime
 	backendAvailability   map[string]*backendAvailabilityRuntime
+	resourceReports       *telemetry.Config
 }
 
 // namedLink identifies a physical path and its optional LB output.
@@ -334,6 +336,7 @@ func (s *World) AddBackend(config scenario.NormalizedBackend) {
 func (s *World) StopBackend(id string) error {
 	for _, srv := range s.lb.GetServers() {
 		if srv.ID == id {
+			s.stopResourceReports(s.backends[id])
 			srv.Shutdown()
 			return nil
 		}
@@ -379,6 +382,7 @@ func (s *World) Stop() {
 		runtime.Client.Shutdown()
 	}
 	for _, backend := range s.lb.GetServers() {
+		s.stopResourceReports(s.backends[backend.ID])
 		backend.Shutdown()
 	}
 	s.lb.Shutdown()

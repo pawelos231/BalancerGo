@@ -85,6 +85,9 @@ type Stats struct {
 	AvailableCoreTime time.Duration // Integral of max(available cores, retiring active jobs).
 	QueueWaitTotal    time.Duration
 	MaxQueueWait      time.Duration // Includes the oldest packet still waiting in the FIFO.
+	QueuePacketTime   float64       // Integral of waiting packets, in packet-nanoseconds.
+	QueueCapacityTime float64       // Integral of configured waiting slots, in slot-nanoseconds.
+	FullQueueTime     time.Duration // Time with no spare waiting slot, including every zero-capacity interval.
 }
 
 // Utilization is the share of available core-time used across the host's lifetime.

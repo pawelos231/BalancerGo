@@ -48,6 +48,7 @@ type runtimeBackend struct {
 	randomlyUnavailable    bool
 	forcedUnavailable      bool // Explicit failure remains until the resource is removed.
 	capacity               *scenario.CapacityExplanation
+	resourceReports        *backendResourceReports
 }
 
 // addBackend creates resources now, so CPU observations start at insertion time.
@@ -132,11 +133,15 @@ func (s *World) addBackend(prepared preparedBackend) {
 		panic(err) // This backend was just registered with this LB.
 	}
 	srv.Start()
+	if s.resourceReports != nil {
+		s.startResourceReports(backend)
+	}
 }
 
 // removeBackend discards local work while independent clients and mappings age normally.
 func (s *World) removeBackend(id string) {
 	backend := s.backends[id]
+	s.stopResourceReports(backend)
 	if cycle := s.cpuAvailability[BackendNodeID(id)]; cycle != nil {
 		s.engine.Cancel(cycle.event)
 		delete(s.cpuAvailability, BackendNodeID(id))

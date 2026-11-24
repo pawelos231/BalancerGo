@@ -1,0 +1,120 @@
+package simulation
+
+import (
+	"errors"
+
+	"load-balancer/engine"
+	"load-balancer/host"
+	"load-balancer/telemetry"
+)
+
+// backendResourceReports retains one local sampling baseline and at most one collection job.
+type backendResourceReports struct {
+	tick              engine.EventID
+	collectionPending bool
+	generation        uint64
+	sequence          uint64
+	collector         telemetry.Collector
+}
+
+// EnableResourceReports starts optional resource collection on the engine owner.
+// Static runs pay no collection or transport cost until reports are explicitly requested.
+func (s *World) EnableResourceReports(config telemetry.Config) error {
+	if config.Interval <= 0 {
+		return errors.New("simulation: resource report interval must be positive")
+	}
+	if s.stopped {
+		return errors.New("simulation: cannot enable resource reports after Stop")
+	}
+	if s.resourceReports != nil {
+		return errors.New("simulation: resource reports are already enabled")
+	}
+	s.resourceReports = &config
+	for _, srv := range s.lb.GetServers() {
+		s.startResourceReports(s.backends[srv.ID])
+	}
+	return nil
+}
+
+// A new backend starts its window at insertion rather than inheriting another lifetime's counters.
+func (s *World) startResourceReports(backend *runtimeBackend) {
+	if backend == nil || !backend.present || backend.server.Killed {
+		return
+	}
+	current := &backendResourceReports{
+		collector: telemetry.NewCollector(s.engine.Now(), resourceReportCounters(backend, backend.server.HostStats())),
+	}
+	backend.resourceReports = current
+	s.scheduleResourceReport(backend, current)
+}
+
+func resourceReportCounters(backend *runtimeBackend, cpu host.Stats) telemetry.Counters {
+	return telemetry.Counters{
+		Host: cpu, Receive: backend.output.Stats(), Return: backend.returnLink.Stats(),
+		ReturnQueueCapacity: backend.returnLink.Config().QueueCapacity,
+	}
+}
+
+// The nominal cadence keeps one future tick; busy collection ticks are coalesced.
+func (s *World) scheduleResourceReport(backend *runtimeBackend, current *backendResourceReports) {
+	current.tick = s.engine.ScheduleAfter(s.resourceReports.Interval, func() {
+		if s.stopped || !backend.present || backend.resourceReports != current {
+			return
+		}
+		current.tick = 0
+		s.scheduleResourceReport(backend, current)
+		if current.collectionPending {
+			return
+		}
+		current.collectionPending = true
+		current.generation++
+		generation := current.generation
+		valid := func() bool {
+			return !s.stopped && backend.present && backend.resourceReports == current &&
+				current.collectionPending && current.generation == generation
+		}
+		if !backend.server.CollectResourceReport(valid, func(cpu host.Stats) {
+			current.collectionPending = false
+			current.sequence++
+			report, ok := current.collector.Sample(s.engine.Now(), current.sequence, resourceReportCounters(backend, cpu))
+			if ok {
+				s.sendResourceReport(backend, report)
+			}
+		}) && valid() {
+			current.collectionPending = false
+		}
+	})
+}
+
+// Report loss never rolls back the local window; emitted reports survive physical crashes.
+func (s *World) sendResourceReport(backend *runtimeBackend, report telemetry.Report) {
+	backend.returnLink.Transmit(telemetry.ReportWireSizeBytes, func() {
+		if !backend.present {
+			return
+		}
+		s.backendIngress.Transmit(telemetry.ReportWireSizeBytes, func() {
+			if backend.present {
+				s.lb.HandleResourceReport(backend.server, report)
+			}
+		})
+	})
+}
+
+// Local cancellation does not invalidate a report that has already entered the network.
+func (s *World) invalidateResourceCollection(backend *runtimeBackend) {
+	if current := backend.resourceReports; current != nil {
+		current.generation++
+		current.collectionPending = false
+	}
+}
+
+func (s *World) stopResourceReports(backend *runtimeBackend) {
+	if backend == nil || backend.resourceReports == nil {
+		return
+	}
+	current := backend.resourceReports
+	s.engine.Cancel(current.tick)
+	current.tick = 0
+	s.invalidateResourceCollection(backend)
+	backend.resourceReports = nil
+}

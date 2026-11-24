@@ -11,6 +11,7 @@ import (
 	"load-balancer/host"
 	"load-balancer/model"
 	"load-balancer/server"
+	"load-balancer/telemetry"
 	"math/rand"
 	"time"
 )
@@ -38,10 +39,11 @@ type LoadBalancer struct {
 	cleanup     engine.EventID
 	closed      bool
 
-	timeouts      TimeoutConfig
-	healthConfig  model.HealthCheckConfig
-	healthStarted bool
-	probeObserver func(string, ProbeObservation)
+	timeouts               TimeoutConfig
+	healthConfig           model.HealthCheckConfig
+	healthStarted          bool
+	probeObserver          func(string, ProbeObservation)
+	resourceReportObserver func(string, telemetry.Observation)
 }
 
 func NewLoadBalancer(e *engine.Engine, mode model.LBMode, algo algorithms.Algorithm, rng *rand.Rand) *LoadBalancer {
@@ -415,6 +417,7 @@ func (lb *LoadBalancer) VisitBackends(visit func(BackendView)) {
 			State: state, DeclaredWeight: check.weights.declared,
 			EffectiveWeight: check.weights.effective,
 			Probe:           check.observation(),
+			ResourceReport:  check.resourceReport,
 		})
 	}
 }
@@ -434,6 +437,7 @@ func (lb *LoadBalancer) Shutdown() {
 	}
 	lb.closed = true
 	lb.probeObserver = nil
+	lb.resourceReportObserver = nil
 	lb.processor.Stop()
 	lb.engine.Cancel(lb.cleanup)
 	lb.ClearConnectionTable()

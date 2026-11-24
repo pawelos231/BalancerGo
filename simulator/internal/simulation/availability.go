@@ -195,7 +195,10 @@ func (s *World) planBackendPhase(key string, current *backendAvailabilityRuntime
 }
 
 func (s *World) applyPhysicalAvailability(backend *runtimeBackend) {
-	backend.server.SetPhysicalAvailable(
-		backend.configuredAvailable && !backend.randomlyUnavailable && !backend.forcedUnavailable,
-	)
+	available := backend.configuredAvailable && !backend.randomlyUnavailable && !backend.forcedUnavailable
+	if !available && backend.server.Active {
+		// The host discards pending collection jobs without invoking their callbacks.
+		s.invalidateResourceCollection(backend)
+	}
+	backend.server.SetPhysicalAvailable(available)
 }

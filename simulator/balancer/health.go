@@ -7,6 +7,7 @@ import (
 	"load-balancer/engine"
 	"load-balancer/model"
 	"load-balancer/server"
+	"load-balancer/telemetry"
 )
 
 // healthCheck keeps one backend's probe timers and selection settings.
@@ -30,6 +31,7 @@ type healthCheck struct {
 	lastReplyAt          time.Duration
 	lastResponseTime     time.Duration
 	responseTimeTotal    time.Duration
+	resourceReport       telemetry.Observation
 }
 
 // SetHealthCheckConfig installs checked run-wide settings before backend registration.

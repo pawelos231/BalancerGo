@@ -20,7 +20,7 @@ func (update PreparedConfig) Apply() {
 	if update.host.stopped {
 		return
 	}
-	update.host.accountBusyTime()
+	update.host.accountTime()
 	update.host.config = update.config
 	update.host.availableCores = update.config.Cores
 	update.host.availabilityEnabled = update.config.AvailabilityEnabled

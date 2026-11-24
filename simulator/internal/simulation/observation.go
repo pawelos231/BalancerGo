@@ -9,6 +9,7 @@ import (
 	"load-balancer/model"
 	"load-balancer/network"
 	"load-balancer/scenario"
+	"load-balancer/telemetry"
 )
 
 // Graph namespaces preserve resource identities across observations.
@@ -69,6 +70,7 @@ type BackendObservation struct {
 	DeclaredWeight  algorithms.Weight
 	EffectiveWeight algorithms.Weight
 	Probe           balancer.ProbeObservation
+	ResourceReport  telemetry.Observation
 	Capacity        *scenario.CapacityExplanation
 }
 
@@ -152,6 +154,7 @@ func (s *World) VisitBackends(visit func(BackendObservation)) {
 			State: backend.State, DeclaredWeight: backend.DeclaredWeight,
 			EffectiveWeight: backend.EffectiveWeight,
 			Probe:           backend.Probe,
+			ResourceReport:  backend.ResourceReport,
 			Capacity:        scenario.CloneCapacity(s.backends[backend.State.ID].capacity),
 		})
 	})

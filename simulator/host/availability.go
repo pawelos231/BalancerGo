@@ -9,7 +9,7 @@ func (h *Host) SetAvailableCores(cores int, enabled bool) {
 	if h.stopped {
 		return
 	}
-	h.accountBusyTime()
+	h.accountTime()
 	h.availableCores = cores
 	h.availabilityEnabled = enabled
 	PreparedConfig{host: h}.Resume()
