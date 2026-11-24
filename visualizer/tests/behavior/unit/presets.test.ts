@@ -257,7 +257,7 @@ test('catalog retains its core experiments and keeps limits on the first page', 
   }
 
   // Curation must not silently remove model regression cases from this suite.
-  assert.equal(scenarioSourceFixtures.length, 61);
+  assert.equal(scenarioSourceFixtures.length, 64);
 });
 
 test('every source compilation is deterministic and isolates nested configuration', () => {
@@ -304,6 +304,8 @@ test('catalog sources contain only the states belonging to their experiment', ()
       ].map(minutes => String(BigInt(minutes) * 60_000_000_000n))
       : preset.id === 'capacity-sampled-timeline' ? ['0', '60000000000', '120000000000']
       : ['consistent-hashing-membership', 'maglev-membership'].includes(preset.id) ? ['0', '6000000000', '9000000000']
+      : preset.id === 'health-check-failure-recovery' ? ['0', '10000000000', '20000000000']
+      : preset.id.startsWith('health-check-') ? ['0', '5000000000', '15000000000']
       : preset.id.startsWith('timeline-') ? ['0', '30000000000', '90000000000'] : ['0'];
     assert.deepEqual(Object.keys(scenario.states), expectedStates, preset.id);
     assert.equal(BigInt(scenario.scenarioVersion), 2n, preset.id);

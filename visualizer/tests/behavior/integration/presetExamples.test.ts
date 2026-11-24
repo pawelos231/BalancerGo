@@ -14,6 +14,7 @@ function readExample(id: string): Scenario {
   let folder = 'scenarios';
   if (id.startsWith('routing-')) folder = 'comparisons';
   if (id.startsWith('capacity-')) folder = 'capacity';
+  if (id.startsWith('health-check-')) folder = 'health-checks';
   if ([
     'lvs-gridftp-burst-scaleout', 'ipvs-rolling-update', 'knapsacklb-noisy-neighbor',
     'l4-burst-hour', 'l4-endurance-day',

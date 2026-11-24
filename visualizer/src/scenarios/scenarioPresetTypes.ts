@@ -7,6 +7,7 @@ export const presetCategories = [
   { id: 'loss', label: 'Packet loss' },
   { id: 'workload', label: 'Workload and arrivals' },
   { id: 'routing', label: 'Routing' },
+  { id: 'health-checks', label: 'Health checks' },
   { id: 'edge-cases', label: 'Edge cases' },
   { id: 'performance', label: 'Simulator performance' },
   { id: 'real-scenarios', label: 'Real scenarios' },
@@ -22,5 +23,5 @@ export interface ScenarioPreset {
   title: string;
   description: string;
   source: string;
-  documentationPath?: string; // A real scenario explains its source and modeling assumptions here.
+  documentationPath?: string; // Related model explanation or scenario assumptions.
 }

@@ -103,6 +103,12 @@ test('CPU presets and the sampled timeline select their intended hosts', () => {
         backend.host?.packetProcessingTimeNanoseconds === 2_000_000));
       continue;
     }
+    if (preset.id.startsWith('health-check-')) {
+      assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 10_000);
+      assert.ok(scenario.states['0'].resources.backends.every(backend =>
+        backend.host?.packetProcessingTimeNanoseconds === 10_000));
+      continue;
+    }
     if (!preset.id.includes('cpu')) {
       assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 0, preset.id);
       for (const backend of scenario.states['0'].resources.backends) {

@@ -16,6 +16,7 @@ Observed LB health and existing TCP mappings follow their own lifecycle.
 - [Health check settings](#health-check-settings)
 - [Probe traffic](#probe-traffic)
 - [Probe observations](#probe-observations)
+- [Examples](#examples)
 - [Observed health and existing connections](#observed-health-and-existing-connections)
 
 ## Physical availability and drain
@@ -175,6 +176,34 @@ physical resources but do not add another successful result.
 One attempt may still be pending when the run ends, so the attempt count can
 exceed the sum of completed replies and timeouts. The future control plane will
 consume these observations directly, without waiting for a UI refresh.
+
+## Examples
+
+Open the **Health checks** category in the scenario library, or use these editable
+sources and their native JSON documents:
+
+| Example | Source | JSON | What to observe |
+| --- | --- | --- | --- |
+| Failure and recovery | [Source](https://github.com/pawelos231/BalancerGo/blob/main/examples/health-checks/health-check-failure-recovery.lb) | [JSON](https://github.com/pawelos231/BalancerGo/blob/main/examples/health-checks/health-check-failure-recovery.json) | `api-0` is physically unavailable from 10s to 20s. New mappings move to the available backend after the failed-check threshold. |
+| CPU overload | [Source](https://github.com/pawelos231/BalancerGo/blob/main/examples/health-checks/health-check-cpu-overload.lb) | [JSON](https://github.com/pawelos231/BalancerGo/blob/main/examples/health-checks/health-check-cpu-overload.json) | A 10ms packet CPU cost from 5s to 15s delays checks while physical availability stays true. |
+| Return-link congestion | [Source](https://github.com/pawelos231/BalancerGo/blob/main/examples/health-checks/health-check-return-link.lb) | [JSON](https://github.com/pawelos231/BalancerGo/blob/main/examples/health-checks/health-check-return-link.json) | A 1KB/s return path from 5s to 15s queues probe replies behind ordinary TCP ACKs. |
+
+All three run for 30 virtual seconds and keep creating clients before, during and
+after the impairment. Their checks use a 1s interval, 100ms timeout, two failures
+to exclude a backend and two successful replies to readmit it. Compare physical
+availability with LB-observed health and the CPU or link counters that explain
+missed deadlines.
+
+In the CPU example, exclusion diverts new traffic and lets the overloaded queue
+drain. Checks can then recover while CPU service is still slow; new mappings can
+overload the backend again. This feedback can produce repeated exclusion and
+readmission before the fast CPU is restored at 15s.
+
+These checks govern new mappings. They do not migrate old flows, replay payload
+or add application retries. In particular, a crash clears backend TCP state while
+the original client mapping remains pinned. See the
+[example notes](https://github.com/pawelos231/BalancerGo/blob/main/examples/health-checks/README.md)
+for the common workload and CLI command.
 
 ## Observed health and existing connections
 

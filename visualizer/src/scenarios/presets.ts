@@ -16,12 +16,15 @@ import weightedRoundRobinCapacitySource from './presets/weights/weighted-round-r
 import weightedBackendsSource from './presets/comparisons/routing-weighted-backends.lb?raw';
 import capacityBackendsSource from './presets/comparisons/routing-capacity-backends.lb?raw';
 import weightTransitionSource from './presets/comparisons/routing-weight-transition.lb?raw';
+import healthFailureRecoverySource from './presets/health-checks/health-check-failure-recovery.lb?raw';
+import healthCPUOverloadSource from './presets/health-checks/health-check-cpu-overload.lb?raw';
+import healthReturnLinkSource from './presets/health-checks/health-check-return-link.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
 export type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
-// Runnable presets cover network, CPU, routing and experiments inspired by real systems.
+// Runnable presets cover network, CPU, routing, health checks and experiments inspired by real systems.
 export const scenarioPresets: readonly ScenarioPreset[] = [
   {
     id: "simulator-limits",
@@ -195,5 +198,36 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'flows stay pinned; zero weight stops new mappings while old data keeps flowing.',
     source: weightTransitionSource,
     documentationPath: '/docs/language/routing-comparisons#weights-over-time',
+  },
+  {
+    id: 'health-check-failure-recovery',
+    category: 'health-checks',
+    title: 'Health checks: failure and recovery',
+    description:
+      'New connections keep arriving while api-0 is physically down from 10 s to 20 s. ' +
+      'Probes learn each change; existing flows keep their assigned backend.',
+    source: healthFailureRecoverySource,
+    documentationPath: '/docs/language/backend-availability#examples',
+  },
+  {
+    id: 'health-check-cpu-overload',
+    category: 'health-checks',
+    title: 'Health checks: backend CPU overload',
+    description:
+      'api-0 stays physically available while its CPU is slow from 5 s to 15 s. Exclusion ' +
+      'diverts arrivals and drains its queue, allowing brief readmission while still slow; ' +
+      'restoring fast CPU at 15 s ends this cycle.',
+    source: healthCPUOverloadSource,
+    documentationPath: '/docs/language/backend-availability#examples',
+  },
+  {
+    id: 'health-check-return-link',
+    category: 'health-checks',
+    title: 'Health checks: congested return link',
+    description:
+      'Throttle api-0 return traffic to 1 KB/s from 5 s to 15 s. ACKs and probes share its queue; ' +
+      'new connections use the remaining healthy backend until probe replies recover.',
+    source: healthReturnLinkSource,
+    documentationPath: '/docs/language/backend-availability#examples',
   },
 ];

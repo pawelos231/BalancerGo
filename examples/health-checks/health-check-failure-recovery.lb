@@ -1,0 +1,62 @@
+language 1
+# New clients keep arriving while api-0 fails and returns.
+run 30s {
+    seed 71
+    speed 0
+    snapshots 100ms
+    max-events 5000000
+}
+health_checks {
+    interval 1s
+    timeout 100ms
+    failures 2
+    successes 2
+}
+defaults {
+    link 100MB
+    travel 1ms
+    queue 256
+}
+tcp {
+    congestion reno
+    mss 1460B
+    SACK true
+    client-idle 300s
+}
+balancer lb {
+    algo rr
+    ingress 100MB
+    egress 100MB
+    host {
+        cores 1
+        packet-time 10us
+        queue 256
+    }
+}
+backend api-0 {
+    name "Backend with an outage"
+    host {
+        cores 1
+        packet-time 10us
+        queue 256
+    }
+}
+backend api-1 {
+    name "Available backend"
+    host {
+        cores 1
+        packet-time 10us
+        queue 256
+    }
+}
+clients regular {
+    count 300
+    every 100ms
+    payload 64KB
+}
+at 10s {
+    down backend api-0
+}
+at 20s {
+    up backend api-0
+}

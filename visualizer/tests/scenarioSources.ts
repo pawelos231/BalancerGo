@@ -2,7 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 // Keep regression fixtures independent of the small library shown in the UI.
 // A source remains tested even when it is no longer a recommended preset.
-export const scenarioSourceFixtures = ['sources', 'weights', 'routing', 'reference', 'comparisons'].flatMap(folder => {
+export const scenarioSourceFixtures = [
+  'sources', 'weights', 'routing', 'reference', 'comparisons', 'health-checks',
+].flatMap(folder => {
   const directory = new URL(`../src/scenarios/presets/${folder}/`, import.meta.url);
 
   return readdirSync(directory)
