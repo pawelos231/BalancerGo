@@ -90,6 +90,13 @@ random link effects are described in
 
 ## Observed health and existing connections
 
+The LB currently checks each registered backend every virtual second and waits
+up to 500 virtual milliseconds for a reply. One failed check excludes a backend
+from new mappings; one successful check restores its observed health. New
+backends initially count as healthy, and draining backends are still checked.
+These checks currently use a direct callback, without network or CPU work.
+Networked probes and configurable thresholds are the next implementation steps.
+
 A failure does not instantly change the LB's observed health, notify remote
 clients or reroute established TCP mappings. Drain keeps existing mappings; it
 does not move their connections. Recovery follows the simulator's health and
