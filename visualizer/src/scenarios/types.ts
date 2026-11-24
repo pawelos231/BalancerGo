@@ -332,6 +332,7 @@ export interface ScenarioBackendState {
 // Count is a lifetime birth budget. Existing clients survive a smaller budget.
 export interface ScenarioClientGroup {
   id: string;
+  sourceMode?: SourceMode | null;
   count: ExactInteger;
   startAtNanoseconds: ExactInteger;
   clientGapNanoseconds: ExactInteger;
@@ -344,6 +345,9 @@ export interface ScenarioClientGroup {
     stream: ScenarioStreamPatch;
   }[];
 }
+
+// SYN-only births emit one SYN without starting a TCP transfer or retry timers.
+export type SourceMode = 'tcp' | 'syn-only';
 
 // TCP remains fixed for a run; nested settings fill omitted fields from model defaults.
 export interface ScenarioTCPConfig {

@@ -1,0 +1,60 @@
+language 1
+# Unique SYN-only sources share the normal packet path with ordinary transfers.
+run 15s {
+    seed 91
+    speed 0
+    snapshots 100ms
+    max-events 5000000
+}
+defaults {
+    link 100MB
+    travel 1ms
+    queue 256
+}
+tcp {
+    congestion reno
+    mss 1460B
+    SACK true
+    client-idle 300s
+}
+balancer lb {
+    algo rr
+    ingress 100MB
+    egress 100MB
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-0 {
+    name "First ordinary TCP receiver"
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-1 {
+    name "Second ordinary TCP receiver"
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+clients regular {
+    count 20
+    every 500ms
+    payload 64KB
+}
+at 2s {
+    add clients attackers {
+        mode syn-only
+        count 4000
+        every 1ms
+    }
+}
+at 3s {
+    stop arrivals attackers
+}

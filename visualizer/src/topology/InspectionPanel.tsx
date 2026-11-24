@@ -99,7 +99,7 @@ export default function InspectionPanel({
               variant="outlined" sx={{ justifyContent: 'flex-start', textTransform: 'none' }}
               onClick={() => onInspect({ kind: 'client', id: client.id })}>
               {client.id} · {client.key.SrcIP}:{client.key.SrcPort}
-              {' · '}{client.active ? 'Active' : 'Closed'}
+              {' · '}{client.sourceMode === 'syn-only' ? 'SYN-only source' : client.active ? 'Active' : 'Closed'}
             </Button>)}
             {(details.clients?.length ?? 0) === 0 && <Typography variant="body2" color="text.secondary">
               No clients match this request.

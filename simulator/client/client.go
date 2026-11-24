@@ -63,6 +63,9 @@ func (c *Client) SendCompleteStream(bytes int, gap time.Duration) {
 	c.transport.SetSource(source)
 }
 
+// SendSYNProbe emits one untracked SYN and leaves replies and transport timers inactive.
+func (c *Client) SendSYNProbe() { c.transport.SendSYNProbe() }
+
 // FloodSyn generates repeated SYNs for one flow without creating extra TCP connections.
 func (c *Client) FloodSyn(count int, gap time.Duration) {
 	if count < 0 || gap < 0 {

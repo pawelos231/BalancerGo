@@ -1,4 +1,5 @@
 import type { ClientConnection, ClientKey, ClientTransfer, SimulationMetadata } from '../types';
+import type { SourceMode } from '../scenarios/types';
 import type {
   TopologyLinkConfig,
   TopologyLinkStats,
@@ -22,6 +23,7 @@ export interface NodeDefinition {
   label: string;
   resourceId?: string;
   groupId?: string;
+  sourceMode?: SourceMode;
   description?: string;
   address?: string;
   packetProcessingTimeProfile?: string;
@@ -88,6 +90,7 @@ export interface ServerTelemetry {
   cpuUsage?: number;
   clients: {
     id: string;
+    sourceMode?: SourceMode;
     retrySyn: number;
     retryData: number;
     acknowledgedPayloadBytes?: number;

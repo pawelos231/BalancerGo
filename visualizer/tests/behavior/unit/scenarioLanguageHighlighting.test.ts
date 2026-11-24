@@ -28,6 +28,14 @@ function highlighted(source: string, language: Extension = scenarioLanguage) {
 }
 
 // Controller fields remain keywords while selected modes use value colors.
+test('client source mode uses a keyword for mode and a distinct value color for syn-only', () => {
+  assert.deepEqual(highlighted('clients flood { mode syn-only count 10 }'), [
+    { text: 'clients', style: 'keyword' }, { text: 'flood', style: 'name' },
+    { text: 'mode', style: 'keyword' }, { text: 'syn-only', style: 'name' },
+    { text: 'count', style: 'keyword' }, { text: '10', style: 'number' },
+  ]);
+});
+
 test('controller settings use keywords while policy and clock remain values', () => {
   assert.deepEqual(highlighted('control_plane { policy static decision-clock virtual report-interval 1s }'), [
     { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },

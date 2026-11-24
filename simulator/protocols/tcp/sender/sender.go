@@ -183,8 +183,16 @@ func (c *Sender) CloseRequested() bool { return c.connection.requested }
 // SendSYNProbe emits one SYN without creating handshake state or retry timers.
 // A workload can repeat this to generate the existing single-flow SYN flood.
 func (c *Sender) SendSYNProbe() {
+	c.validateSACKProfile()
 	c.validateECNProfile()
-	c.emit(GeneratePacket(c.key, c.synFlags(), 0, 0, 0))
+	c.emit(c.synPacket())
+}
+
+// synPacket shares configured offers without starting handshake or retry state.
+func (c *Sender) synPacket() model.Packet {
+	packet := GeneratePacket(c.key, c.synFlags(), 0, 0, 0)
+	packet.SACKPermitted = c.sack.enabled
+	return packet
 }
 
 func (c *Sender) Close() {

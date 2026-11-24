@@ -35,7 +35,7 @@ type clientGroupReservation struct {
 	Count int
 }
 
-// runtimeClient ties a created TCP client to its scenario and topology identity.
+// runtimeClient ties a created source endpoint to its scenario and topology identity.
 // Closed clients remain here so their links retain historical counters.
 type runtimeClient struct {
 	SelectedNetworkProfile string
@@ -72,6 +72,9 @@ func (s *World) initializeClients(reservations []clientGroupReservation) {
 		group.Config = config
 		group.Present = true
 		s.scheduledClients += config.Count
+		if config.SourceMode != scenario.SourceSYNOnly {
+			s.scheduledTransferClients += config.Count
+		}
 	}
 	for _, group := range s.clientGroupOrder {
 		s.planClientArrival(group, 0)
@@ -137,7 +140,7 @@ func (s *World) planClientArrival(group *runtimeClientGroup, at time.Duration) {
 	})
 }
 
-// birthClient freezes the stream at birth; later edits only update its network.
+// birthClient freezes source mode and stream; later edits only update its network.
 func (s *World) birthClient(group *runtimeClientGroup, index, address int) {
 	config := clientSettings(group.Config, index)
 	group.ClientIndices = append(group.ClientIndices, len(s.clients))
@@ -150,8 +153,10 @@ func (s *World) birthClient(group *runtimeClientGroup, index, address int) {
 // birth budget; retained clients can outlive a later reduction in Count.
 func clientSettings(group scenario.NormalizedClientGroup, index int) scenario.ClientConfig {
 	config := scenario.ClientConfig{
-		ID:      "client/" + group.ID + "/" + strconv.Itoa(index),
-		Network: group.Network, Stream: group.Stream,
+		ID:         "client/" + group.ID + "/" + strconv.Itoa(index),
+		Network:    group.Network,
+		Stream:     group.Stream,
+		SourceMode: group.SourceMode,
 	}
 	if override, ok := group.Override(index); ok {
 		config.Network, config.Stream = override.Network, override.Stream
@@ -159,13 +164,15 @@ func clientSettings(group scenario.NormalizedClientGroup, index int) scenario.Cl
 	return config
 }
 
-// startClient creates two private links and starts the configured TCP stream.
+// startClient creates two private links, then starts a stream or emits one SYN.
 func (s *World) startClient(
 	config scenario.ClientConfig,
 	groupID string,
 	index, address int,
 ) {
-	s.sampleClientWorkload(&config)
+	if config.SourceMode != scenario.SourceSYNOnly {
+		s.sampleClientWorkload(&config)
+	}
 	selectedNetwork, selectedNetworkProfile := s.selectInitialNetwork(config.ID, config.Network)
 	config.Network = selectedNetwork
 	sourceIP := fmt.Sprintf(
@@ -223,14 +230,21 @@ func (s *World) startClient(
 			})
 		})
 	})
-	cl.OnPayloadAcknowledged = func(bytes int) {
-		s.payload.AcknowledgedBytes += uint64(bytes)
+	if config.SourceMode != scenario.SourceSYNOnly {
+		cl.OnPayloadAcknowledged = func(bytes int) {
+			s.payload.AcknowledgedBytes += uint64(bytes)
+		}
+		cl.OnStreamComplete = func() {
+			s.completedStreams++
+			s.completedPayloadBytes += uint64(config.Stream.Bytes)
+		}
 	}
-	cl.OnStreamComplete = func() {
-		s.completedStreams++
-		s.completedPayloadBytes += uint64(config.Stream.Bytes)
+	cl.OnClose = func() {
+		s.closedSources++
+		if config.SourceMode != scenario.SourceSYNOnly {
+			s.closedClients++
+		}
 	}
-	cl.OnClose = func() { s.closedClients++ }
 
 	err := s.lb.AddClient(cl, func(pkt model.Packet) {
 		transmitPacket(toClient, pkt, func(pkt model.Packet) {
@@ -254,6 +268,11 @@ func (s *World) startClient(
 		Output:                 toClient,
 	})
 	s.createdClients++
+	if config.SourceMode == scenario.SourceSYNOnly {
+		cl.SendSYNProbe()
+		return
+	}
+	s.createdTransferClients++
 	cl.SetHoldOpen(config.Stream.HoldOpen)
 	cl.SendCompleteStreamWithTiming(config.Stream.Bytes, config.Stream.PacketGap,
 		s.clientStreamTiming(config.ID, config.Stream))

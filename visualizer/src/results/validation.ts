@@ -310,6 +310,7 @@ function scenario(value: unknown, path: string): void {
     list(object(state.workload, `${path}.states.${at}.workload`).clientGroups, `${path}.states.${at}.workload.clientGroups`, (value, where) => {
       const group = object(value, where);
       id(group.id, `${where}.id`);
+      if (group.sourceMode != null) oneOf(group.sourceMode, `${where}.sourceMode`, ['tcp', 'syn-only']);
       fields(group, ['count', 'startAtNanoseconds', 'clientGapNanoseconds'], counter, where);
       if (group.clientGapProfile != null) text(group.clientGapProfile, `${where}.clientGapProfile`);
       endpoint(group.network, `${where}.network`);
@@ -339,6 +340,7 @@ function stats(value: unknown, path: string): void {
 function client(value: unknown, path: string): void {
   const entry = object(value, path);
   id(entry.id, `${path}.id`);
+  if (entry.sourceMode !== undefined) oneOf(entry.sourceMode, `${path}.sourceMode`, ['tcp', 'syn-only']);
   fields(entry, ['retrySyn', 'retryData'], counter, path);
   optional(entry.acknowledgedPayloadBytes, `${path}.acknowledgedPayloadBytes`, counter);
   if (entry.transfer !== undefined) {
@@ -457,6 +459,7 @@ function definition(value: unknown, path: string, runId: unknown): void {
   list(entry.nodes, `${path}.nodes`, (value, where) => {
     const node = object(value, where);
     fields(node, ['id', 'kind', 'label'], text, where);
+    if (node.sourceMode !== undefined) oneOf(node.sourceMode, `${where}.sourceMode`, ['tcp', 'syn-only']);
     for (const key of ['resourceId', 'groupId', 'description', 'address', 'packetProcessingTimeProfile']) optional(node[key], `${where}.${key}`, text);
     optional(node.weightPolicy, `${where}.weightPolicy`, (value, path) => oneOf(value, path, ['manual', 'auto', 'capacity']));
     optional(node.routingWeight, `${where}.routingWeight`, routingWeight);

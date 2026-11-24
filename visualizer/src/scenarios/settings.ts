@@ -223,7 +223,12 @@ export function applyStreamPatch(base: ScenarioStream, patch: ScenarioStreamPatc
 }
 
 // Packet count is a 1024-byte payload unit, independent of the configured MSS.
-export function validateStream(config: ScenarioStream, path: string, profiles: RandomDefinitions = {}): void {
+export function validateStream(
+  config: ScenarioStream,
+  path: string,
+  profiles: RandomDefinitions = {},
+  bindProfiles = true,
+): void {
   const packets = BigInt(config.packets);
   let bytes = BigInt(config.bytes);
 
@@ -246,7 +251,7 @@ export function validateStream(config: ScenarioStream, path: string, profiles: R
   if (bytes > INT64_MAX - 40n) {
     throw new Error(`${path}.bytes: stream exceeds the simplified transport's range`);
   }
-  validateStreamRandomness(config, profiles, path);
+  validateStreamRandomness(config, profiles, path, bindProfiles);
 }
 
 // Dropping nulls matches Go pointer patches without changing the supplied object.

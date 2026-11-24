@@ -176,6 +176,7 @@ export const clientStreamFields: FieldRules = Object.fromEntries(
 
 export const clientFields: FieldRules = {
   ...clientStreamFields,
+  mode: { path: 'sourceMode', read: token => choice(token, { tcp: 'tcp', 'syn-only': 'syn-only' }), nullable: true },
   count: { path: 'count', read: token => countValue(token, 0n, 16_777_215n) },
   start: { path: 'startAtNanoseconds', read: token => timeValue(token) },
   every: sampledTime('clientGapNanoseconds', 'clientGapProfile'),

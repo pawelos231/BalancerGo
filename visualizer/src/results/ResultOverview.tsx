@@ -72,12 +72,14 @@ export default function ResultOverview({ overview }: { overview: ReturnType<type
         explanation={dropExplanation}
       />
       <OverviewTile
-        label="Clients created" value={totals.createdClients}
-        detail={totals.activeClients === null ? undefined : `${resultCount(totals.activeClients)} active`}
+        label="Sources created" value={totals.createdClients}
+        detail={totals.activeClients === null ? undefined : `${resultCount(totals.activeClients)} active sources`}
+        explanation="Includes TCP clients and SYN-only sources. Active sources do not imply established TCP connections."
       />
       <OverviewTile
-        label="Successful transfers" value={totals.succeeded}
+        label="Successful TCP transfers" value={totals.succeeded}
         detail={transferDetail}
+        explanation="TCP payload transfers only. SYN-only sources and their unborn slots are excluded."
       />
     </Box>
   );

@@ -350,6 +350,10 @@ func normalizeGroup(
 	profiles map[string]LinkPatch,
 	path string,
 ) (NormalizedClientGroup, error) {
+	mode, err := normalizeClientSourceMode(group.SourceMode, path+".sourceMode")
+	if err != nil {
+		return NormalizedClientGroup{}, err
+	}
 	if group.StartAt < 0 {
 		return NormalizedClientGroup{}, fmt.Errorf("%s.startAtNanoseconds: must be nonnegative", path)
 	}
@@ -365,7 +369,7 @@ func normalizeGroup(
 			return NormalizedClientGroup{}, fmt.Errorf("%s.clientGapProfile: choose a scalar gap or a random profile", path)
 		}
 	}
-	if err := validateStreamPatch(group.Stream, path+".stream"); err != nil {
+	if err := validateSourceStreamPatch(mode, group.Stream, path+".stream"); err != nil {
 		return NormalizedClientGroup{}, err
 	}
 
@@ -375,20 +379,24 @@ func normalizeGroup(
 	}
 
 	// Keep bytes=-1 in the raw group stream until client overrides are applied.
-	groupStream := applyStreamPatch(defaults, group.Stream)
-	stream, err := normalizeStream(groupStream, path+".stream")
-	if err != nil {
-		return NormalizedClientGroup{}, err
+	var groupStream, stream StreamConfig
+	if mode == SourceTCP {
+		groupStream = applyStreamPatch(defaults, group.Stream)
+		stream, err = normalizeStream(groupStream, path+".stream")
+		if err != nil {
+			return NormalizedClientGroup{}, err
+		}
 	}
 
 	result := NormalizedClientGroup{
-		ID:        group.ID,
-		Count:     group.Count,
-		StartAt:   group.StartAt,
-		ClientGap: group.ClientGap,
-		Network:   network,
-		Stream:    stream,
-		Overrides: make([]NormalizedClientOverride, 0, len(group.Overrides)),
+		ID:         group.ID,
+		SourceMode: mode,
+		Count:      group.Count,
+		StartAt:    group.StartAt,
+		ClientGap:  group.ClientGap,
+		Network:    network,
+		Stream:     stream,
+		Overrides:  make([]NormalizedClientOverride, 0, len(group.Overrides)),
 	}
 	if group.ClientGapProfile != nil {
 		result.ClientGapProfile = *group.ClientGapProfile
@@ -399,7 +407,7 @@ func normalizeGroup(
 
 	for position, override := range group.Overrides {
 		overridePath := fmt.Sprintf("%s.overrides[%d]", path, position)
-		if err := validateStreamPatch(override.Stream, overridePath+".stream"); err != nil {
+		if err := validateSourceStreamPatch(mode, override.Stream, overridePath+".stream"); err != nil {
 			return NormalizedClientGroup{}, err
 		}
 
@@ -430,10 +438,13 @@ func normalizeGroup(
 			return NormalizedClientGroup{}, err
 		}
 
-		clientStreamInput := applyStreamPatch(groupStream, override.Stream)
-		clientStream, err := normalizeStream(clientStreamInput, overridePath+".stream")
-		if err != nil {
-			return NormalizedClientGroup{}, err
+		var clientStream StreamConfig
+		if mode == SourceTCP {
+			clientStreamInput := applyStreamPatch(groupStream, override.Stream)
+			clientStream, err = normalizeStream(clientStreamInput, overridePath+".stream")
+			if err != nil {
+				return NormalizedClientGroup{}, err
+			}
 		}
 
 		result.Overrides = append(result.Overrides, NormalizedClientOverride{
@@ -459,9 +470,10 @@ func (group NormalizedClientGroup) Client(index int) (ClientConfig, error) {
 	}
 
 	result := ClientConfig{
-		ID:      "client/" + group.ID + "/" + strconv.Itoa(index),
-		Network: group.Network,
-		Stream:  group.Stream,
+		ID:         "client/" + group.ID + "/" + strconv.Itoa(index),
+		SourceMode: group.SourceMode,
+		Network:    group.Network,
+		Stream:     group.Stream,
 	}
 
 	if override, ok := group.Override(index); ok {

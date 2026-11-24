@@ -78,10 +78,11 @@ function TransferResults({ transfers }: TransferResultsProps) {
   return (
     <Card variant="outlined" sx={{ height: '100%' }}>
       <CardHeader
-        title="Transfer results"
+        title="TCP transfer results"
         action={(
           <HelpTooltip label="Transfer results">
-            Each started client is one transfer. Success means all payload is ACK-confirmed,
+            Each started TCP client is one transfer. SYN-only sources, including their unborn
+            slots, are excluded. Success means all payload is ACK-confirmed,
             independently of later FIN or connection closure. Failure means an existing endpoint
             aborted before completion. Reaching the virtual horizon leaves active transfers in
             progress. Not started counts scheduled arrivals not yet created.

@@ -80,6 +80,7 @@ func restoreTelemetryTopology(t *testing.T, document *contract.TopologyDocument,
 			t.Fatalf("undefined dynamic metric on %q", definition.ID)
 		}
 		graph.Nodes = append(graph.Nodes, contract.TopologyNode{
+			SourceMode:   definition.SourceMode,
 			WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
 			ID:           definition.ID,
 			Kind:         definition.Kind,
@@ -170,7 +171,8 @@ func restoreTelemetryServers(t *testing.T, document *contract.TopologyDocument, 
 				t.Fatalf("routed client %q has no defined key", client.ID)
 			}
 			clients = append(clients, contract.ClientState{
-				Key: key, RetrySyn: client.RetrySyn, RetryData: client.RetryData,
+				SourceMode: client.SourceMode,
+				Key:        key, RetrySyn: client.RetrySyn, RetryData: client.RetryData,
 				AcknowledgedPayloadBytes: client.AcknowledgedPayloadBytes,
 				Transfer:                 client.Transfer,
 				Connection:               client.Connection,

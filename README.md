@@ -66,6 +66,14 @@ ACKs and retries. The gap begins when the connection and stream are both ready,
 then restarts after each actual new send. A full congestion window does not
 generate a backlog of independently scheduled client packets.
 
+Client groups can also select `mode syn-only` (`sourceMode: "syn-only"` in
+native JSON). Each birth emits one SYN through the same physical paths and
+ignores replies without starting a stream or protocol timers. Source counts
+include these endpoints; ordinary transfer summaries and CLI incomplete-stream
+counts exclude both born and unborn SYN-only sources. See the
+[source model](docs/SYN_ONLY_SOURCES.md) and the
+[mixed ordinary/SYN example](examples/syn-flood/README.md).
+
 ## Run with Docker Compose
 
 Install Docker Desktop with Linux containers and start it. From the repository

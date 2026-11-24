@@ -1,4 +1,5 @@
 import type { ClientKey } from '../types';
+import type { SourceMode } from '../scenarios/types';
 import type { TopologyGraph, TopologyLink, TopologyNode } from '../topology/types';
 import { isControlPlaneDiagnostics, type ControlPlaneDiagnostics } from './controlPlane.ts';
 
@@ -18,6 +19,7 @@ export interface InspectionRequest {
 
 export interface InspectionClient {
   id: string;
+  sourceMode?: SourceMode;
   groupId: string;
   backendId?: string;
   key: ClientKey;
@@ -72,6 +74,7 @@ function validTarget(value: unknown): boolean {
 
 function validNode(value: unknown): boolean {
   return record(value) && typeof value.id === 'string' && typeof value.kind === 'string'
+    && (value.sourceMode === undefined || value.sourceMode === 'tcp' || value.sourceMode === 'syn-only')
     && typeof value.label === 'string' && Array.isArray(value.metrics)
     && value.metrics.every(metric => record(metric)
       && typeof metric.key === 'string' && typeof metric.label === 'string'
@@ -86,6 +89,7 @@ function validLink(value: unknown): boolean {
 
 function validClient(value: unknown): boolean {
   return record(value) && typeof value.id === 'string' && typeof value.groupId === 'string'
+    && (value.sourceMode === undefined || value.sourceMode === 'tcp' || value.sourceMode === 'syn-only')
     && typeof value.active === 'boolean' && record(value.key)
     && typeof value.key.SrcIP === 'string' && typeof value.key.DstIP === 'string'
     && Number.isSafeInteger(value.key.SrcPort) && Number.isSafeInteger(value.key.DstPort)

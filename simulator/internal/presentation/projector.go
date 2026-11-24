@@ -179,7 +179,9 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 	transfers := newTransferSummary(info)
 	world.VisitClients(func(client simulation.ClientObservation) {
 		state := client.State
-		addTransfer(&transfers, state.Transfer)
+		if transferSource(client) {
+			addTransfer(&transfers, state.Transfer)
+		}
 		metrics := clientMetrics(client)
 		key := clientKey(state.Key)
 		var definition contract.TopologyNodeDefinition
@@ -207,7 +209,8 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 		})
 		if slot, routed := slots[state.Key]; routed {
 			servers[slot.server].Clients[slot.client] = contract.TelemetryClient{
-				ID: client.ID, RetrySyn: state.RetrySyn, RetryData: state.RetryData,
+				SourceMode: sourceMode(client),
+				ID:         client.ID, RetrySyn: state.RetrySyn, RetryData: state.RetryData,
 				AcknowledgedPayloadBytes: state.AcknowledgedPayloadBytes, Transfer: transferState(state.Transfer),
 				Connection: closeState(state.Connection),
 			}

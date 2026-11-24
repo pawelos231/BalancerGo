@@ -159,6 +159,13 @@ function activeClients(sample: CollectedSample, definition: Definition | undefin
   return counter(lb ? nodes.get(lb.id)?.metrics.activeClients : undefined);
 }
 
+// The LB's cumulative source counter includes TCP clients and SYN-only births.
+function createdSources(sample: CollectedSample, definition: Definition | undefined): bigint | null {
+  const lb = definition?.nodes.find(node => node.kind === 'loadBalancer');
+  const measured = sample.snapshot.topology.nodes.find(node => node.id === lb?.id);
+  return counter(measured?.metrics.createdClients);
+}
+
 function measurements(sample: CollectedSample, definition: Definition | undefined, historyIncomplete = false) {
   // Removed resources hide their final counters between retained publications.
   const network = historyIncomplete ? null : networkDrops(sample, definition);
@@ -168,7 +175,10 @@ function measurements(sample: CollectedSample, definition: Definition | undefine
   const dropPercent = dropped === null || attempts === null || attempts === 0n || dropped > attempts
     ? null : approximate(Number(dropped) / Number(attempts) * 100);
 
-  return { network, cpu, dropped, attempts, dropPercent, active: activeClients(sample, definition) };
+  return {
+    network, cpu, dropped, attempts, dropPercent,
+    active: activeClients(sample, definition), created: createdSources(sample, definition),
+  };
 }
 
 // Read final counters from the summary publication; no time series is generated.
@@ -211,12 +221,17 @@ export function buildResultOverview(result: RunResult): { totals: OverviewTotals
   const source = result.summary.observation ? raw.get(result.summary.observation.publicationSequence) : undefined;
   const measured = source ? measurements(source, definitions.get(source.snapshot.topology.revision), dropHistoryIncomplete) : null;
   const summary = result.summary;
+  const hasSYNOnly = Object.values(result.context.scenario?.states ?? {}).some(state =>
+    state.workload.clientGroups.some(group => group.sourceMode === 'syn-only'))
+    || result.collection.definitions.some(definition => definition.nodes.some(node => node.sourceMode === 'syn-only'));
+  // Before SYN-only mode existed, started transfers also counted every created source.
+  const created = measured?.created ?? (hasSYNOnly ? null : summary.transfers?.started);
 
   return {
     totals: {
       forwardedPackets: exactText(summary.performance?.forwardedPackets),
       droppedPackets: exactText(measured?.dropped), dropPercent: measured?.dropPercent ?? null,
-      createdClients: exactText(summary.transfers?.started), activeClients: exactText(measured?.active),
+      createdClients: exactText(created), activeClients: exactText(measured?.active),
       succeeded: exactText(summary.transfers?.succeeded), failed: exactText(summary.transfers?.failed),
       inProgress: exactText(summary.transfers?.inProgress),
       networkDrops: exactText(measured?.network), cpuDrops: exactText(measured?.cpu),

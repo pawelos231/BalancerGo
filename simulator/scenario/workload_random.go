@@ -94,6 +94,9 @@ func validateWorkloadRandomBindings(
 			0, math.MaxInt64, definitions, prepared, groupPath+".clientGapProfile"); err != nil {
 			return err
 		}
+		if group.SourceMode == SourceSYNOnly {
+			continue
+		}
 		if err := validateStreamRandomBindings(group.Stream, definitions, prepared, groupPath+".stream"); err != nil {
 			return err
 		}

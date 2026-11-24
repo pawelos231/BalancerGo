@@ -108,6 +108,7 @@ export function hydrateSnapshot(
         ReceivedPayloadBytes: server.receivedPayloadBytes,
       },
       clients: server.clients.map((client) => ({
+        sourceMode: client.sourceMode,
         Key: required(required(nodeDefinitions.get(client.id)).clientKey),
         RetrySyn: client.retrySyn,
         RetryData: client.retryData,

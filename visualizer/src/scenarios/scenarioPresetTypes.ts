@@ -9,6 +9,7 @@ export const presetCategories = [
   { id: 'routing', label: 'Routing' },
   { id: 'health-checks', label: 'Health checks' },
   { id: 'control-plane', label: 'Control plane' },
+  { id: 'attacks', label: 'Attacks and protection' },
   { id: 'edge-cases', label: 'Edge cases' },
   { id: 'performance', label: 'Simulator performance' },
   { id: 'real-scenarios', label: 'Real scenarios' },

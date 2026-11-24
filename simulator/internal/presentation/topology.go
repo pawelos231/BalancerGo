@@ -61,16 +61,16 @@ func loadBalancerMetrics(info simulation.Info, ingress simulation.IngressObserva
 		{"forwardingQueueDroppedPackets", "LB output queue drops", "packets", integerMetric(forwarding.QueueDroppedPackets), false},
 		{"forwardingQueueDroppedBytes", "Bytes dropped by LB output queues", "bytes", integerMetric(forwarding.QueueDroppedBytes), false},
 		{"forwardingBudgetWaitMs", "Time waiting for the shared budget", "ms", decimalMetric(float64(forwarding.BudgetWait) / float64(time.Millisecond)), false},
-		{"scheduledClients", "Scheduled clients", "clients", integerMetric(info.ScheduledClients), false},
-		{"createdClients", "Created clients", "clients", integerMetric(info.CreatedClients), true},
-		{"activeClients", "Active clients", "clients", integerMetric(info.CreatedClients - info.ClosedClients), false},
+		{"scheduledClients", "Scheduled sources", "sources", integerMetric(info.ScheduledClients), false},
+		{"createdClients", "Created sources", "sources", integerMetric(info.CreatedClients), true},
+		{"activeClients", "Active source endpoints", "sources", integerMetric(info.ActiveSources), false},
 		{"completedStreams", "Completed streams", "streams", integerMetric(info.CompletedStreams), false},
 		{"receivedPayloadBytes", "Unique payload received by backends", "bytes", integerMetric(info.Payload.ReceivedBytes), false},
 		{"acknowledgedPayloadBytes", "Payload confirmed to clients by ACK", "bytes", integerMetric(info.Payload.AcknowledgedBytes), false},
 		{"successfulTransfers", "Successful transfers", "transfers", integerMetric(transfers.Succeeded), false},
 		{"failedTransfers", "Failed transfers", "transfers", integerMetric(transfers.Failed), false},
 		{"inProgressTransfers", "Transfers still in progress", "transfers", integerMetric(transfers.InProgress), false},
-		{"notStartedTransfers", "Scheduled clients not yet started", "clients", integerMetric(transfers.NotStarted), false},
+		{"notStartedTransfers", "Scheduled TCP transfers not yet started", "transfers", integerMetric(transfers.NotStarted), false},
 		{"synRetransmissions", "Cumulative SYN retransmissions", "packets", integerMetric(transfers.SynRetransmissions), false},
 		{"dataRetransmissions", "Cumulative data retransmissions", "packets", integerMetric(transfers.DataRetransmissions), false},
 	}
@@ -101,6 +101,9 @@ func boolMetric(value bool) json.Number {
 }
 
 func clientMetrics(client simulation.ClientObservation) []nodeMetric {
+	if !transferSource(client) {
+		return []nodeMetric{}
+	}
 	completed := 0.0
 	if client.Completed {
 		completed = 1
@@ -214,7 +217,8 @@ func backendDefinition(backend simulation.BackendObservation, metrics []nodeMetr
 func clientDefinition(client simulation.ClientObservation, metrics []nodeMetric) contract.TopologyNodeDefinition {
 	key := clientKey(client.State.Key)
 	return contract.TopologyNodeDefinition{
-		ID: client.ID, Kind: contract.TopologyNodeClient,
+		SourceMode: sourceMode(client),
+		ID:         client.ID, Kind: contract.TopologyNodeClient,
 		Label: fmt.Sprintf("Client %d (%s)", client.Index+1, client.GroupID), GroupID: client.GroupID,
 		Description: "One TCP client with its own links to the client side of the load balancer.",
 		Address:     net.JoinHostPort(key.SrcIP, strconv.Itoa(int(key.SrcPort))),
@@ -291,6 +295,7 @@ func BuildTopology(world *simulation.World) contract.Topology {
 			})
 		}
 		graph.Nodes = append(graph.Nodes, contract.TopologyNode{
+			SourceMode:   definition.SourceMode,
 			WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
 			PacketProcessingTimeProfile: definition.PacketProcessingTimeProfile,
 			ID:                          definition.ID, Kind: definition.Kind, Label: definition.Label, ResourceID: definition.ResourceID,

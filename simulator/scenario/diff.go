@@ -139,7 +139,7 @@ func compareClientGroup(previous, next NormalizedClientGroup) ClientGroupUpdate 
 		ReplanArrivals: previous.Count != next.Count || previous.ClientGap != next.ClientGap ||
 			previous.ClientGapProfile != next.ClientGapProfile,
 		LinksChanged:  !NetworkEqual(previous.Network, next.Network),
-		StreamChanged: previous.Stream != next.Stream,
+		StreamChanged: previous.Stream != next.Stream || previous.SourceMode != next.SourceMode,
 	}
 
 	previousIndex, nextIndex := 0, 0

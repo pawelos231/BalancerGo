@@ -88,8 +88,7 @@ func (c *Sender) invalidateRTTProbe() {
 
 // sendSyn starts the SYN timer before emitting, so an immediate reply can cancel it.
 func (c *Sender) sendSyn() {
-	packet := GeneratePacket(c.key, c.synFlags(), 0, 0, 0)
-	packet.SACKPermitted = c.sack.enabled
+	packet := c.synPacket()
 	if c.retrySyn == 0 {
 		c.startRTTProbe(packet)
 	}

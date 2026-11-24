@@ -183,6 +183,7 @@ type StreamPatch struct {
 // Overrides customize individual clients without listing every client separately.
 type ClientGroup struct {
 	ID               string                `json:"id"`
+	SourceMode       *ClientSourceMode     `json:"sourceMode,omitempty"`
 	Count            int                   `json:"count"`
 	StartAt          time.Duration         `json:"startAtNanoseconds"`
 	ClientGap        time.Duration         `json:"clientGapNanoseconds"`

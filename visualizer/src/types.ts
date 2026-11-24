@@ -3,6 +3,7 @@ import type { ExperimentContext } from './experiment';
 import type { TopologyGraph } from './topology/types';
 import type { SimulationSnapshot, TopologyDefinition } from './telemetry/types';
 import type { ControlPlaneHistory, ControlPlaneSummary } from './telemetry/controlPlane';
+import type { SourceMode } from './scenarios/types';
 
 export interface ClientKey {
   SrcIP: string;
@@ -14,6 +15,7 @@ export interface ClientKey {
 
 export interface ClientState {
   Key: ClientKey;
+  sourceMode?: SourceMode;
   RetrySyn: number;
   RetryData: number;
   AcknowledgedPayloadBytes?: number;

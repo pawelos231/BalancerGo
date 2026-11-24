@@ -47,9 +47,10 @@ type InspectionData struct {
 
 // InspectionClient identifies a list entry without attaching its TCP history.
 type InspectionClient struct {
-	ID        string    `json:"id"`
-	GroupID   string    `json:"groupId"`
-	BackendID string    `json:"backendId,omitempty"`
-	Key       ClientKey `json:"key"`
-	Active    bool      `json:"active"`
+	SourceMode string    `json:"sourceMode,omitempty"`
+	ID         string    `json:"id"`
+	GroupID    string    `json:"groupId"`
+	BackendID  string    `json:"backendId,omitempty"`
+	Key        ClientKey `json:"key"`
+	Active     bool      `json:"active"`
 }

@@ -257,7 +257,7 @@ test('catalog retains its core experiments and keeps limits on the first page', 
   }
 
   // Curation must not silently remove model regression cases from this suite.
-  assert.equal(scenarioSourceFixtures.length, 69);
+  assert.equal(scenarioSourceFixtures.length, 70);
 });
 
 test('every source compilation is deterministic and isolates nested configuration', () => {
@@ -307,6 +307,7 @@ test('catalog sources contain only the states belonging to their experiment', ()
       : preset.id === 'health-check-failure-recovery' ? ['0', '10000000000', '20000000000']
       : preset.id.startsWith('health-check-') ? ['0', '5000000000', '15000000000']
       : preset.id === 'control-static-timeline' ? ['0', '6000000000', '10000000000', '12000000000', '16000000000']
+      : preset.id === 'syn-only-mixed' ? ['0', '2000000000', '3000000000']
       : [
         'control-latency-threshold', 'control-load-threshold', 'control-latency-feedback', 'control-load-feedback',
       ].includes(preset.id)

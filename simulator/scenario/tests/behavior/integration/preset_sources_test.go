@@ -140,6 +140,13 @@ func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) [
 	delete(fixed, "healthChecks")
 	for _, item := range object["states"].([]any) {
 		state := item.(map[string]any)
+		for _, item := range state["clientGroups"].([]any) {
+			group := item.(map[string]any)
+			if group["sourceMode"] != "tcp" {
+				t.Fatal("a historical preset changed its default client source mode")
+			}
+			delete(group, "sourceMode")
+		}
 		for _, item := range state["backends"].([]any) {
 			backend := item.(map[string]any)
 			if backend["weight"] != json.Number("1") || backend["weightDeclared"] != false {

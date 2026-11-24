@@ -136,7 +136,9 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
       label: `${group.id} · defaults`,
       resourceId: group.id,
       groupId: group.id,
-      description: `Generator · ${defaultSlots} default slots in lifetime birth budget ${budget}`,
+      sourceMode: group.sourceMode,
+      description: `${group.sourceMode === 'syn-only' ? 'SYN-only births' : 'TCP births'} · `
+        + `${defaultSlots} default slots in lifetime birth budget ${budget}`,
       metrics: [
         { key: 'clientBudget', label: 'Lifetime birth budget', value: Number(budget), unit: 'slots' },
         { key: 'defaultSlots', label: 'Default slots', value: Number(defaultSlots), unit: 'slots' },
@@ -156,10 +158,13 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
         label: `${group.id} · ${reserved ? 'reserved' : 'configured'} slot ${slot}`,
         resourceId: group.id,
         groupId: group.id,
+        sourceMode: group.sourceMode,
         description: reserved
           ? 'Reserved configured slot outside current birth budget'
           : 'Configured slot override within lifetime birth budget',
-        metrics: [
+        metrics: group.sourceMode === 'syn-only' ? [
+          { key: 'synCount', label: 'Initial SYNs per source', value: 1 },
+        ] : [
           { key: 'streamBytes', label: 'Payload budget / client', value: Number(override.stream.bytes), unit: 'bytes' },
           { key: 'streamPackets', label: 'Packet fallback / client', value: Number(override.stream.packets) },
         ],

@@ -114,7 +114,8 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
 
   const subtitle = planned
     ? node.description ?? node.address ?? kindLabel(node.kind)
-    : node.address ?? kindLabel(node.kind);
+    : node.kind === 'client' && node.sourceMode === 'syn-only' ? 'SYN-only source'
+      : node.address ?? kindLabel(node.kind);
   // Keep both shared LB limits visible directly on the diagram.
   const limitMetrics = node.metrics.filter((metric) => (
     metric.key === 'ingressBitsPerSecond' || metric.key === 'forwardingBitsPerSecond'

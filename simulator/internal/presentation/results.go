@@ -166,8 +166,8 @@ func AlgorithmLabel(algorithm string) string {
 
 func newTransferSummary(info simulation.Info) contract.TransferSummary {
 	return contract.TransferSummary{
-		Started:    info.CreatedClients,
-		NotStarted: info.ScheduledClients - info.CreatedClients,
+		Started:    info.CreatedTransferClients,
+		NotStarted: info.ScheduledTransferClients - info.CreatedTransferClients,
 		Failures:   make(map[contract.TransferFailureReason]uint64),
 	}
 }
@@ -207,7 +207,11 @@ func addTransfer(summary *contract.TransferSummary, transfer model.TransferState
 // experiment horizon alone does not fail an unfinished transfer.
 func TransferResults(world *simulation.World) contract.TransferSummary {
 	summary := newTransferSummary(world.Info())
-	world.VisitClients(func(client simulation.ClientObservation) { addTransfer(&summary, client.State.Transfer) })
+	world.VisitClients(func(client simulation.ClientObservation) {
+		if transferSource(client) {
+			addTransfer(&summary, client.State.Transfer)
+		}
+	})
 	return summary
 }
 
@@ -340,7 +344,7 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 		CreatedClients:           info.CreatedClients,
 		CompletedStreams:         info.CompletedStreams,
 		ClosedClients:            info.ClosedClients,
-		IncompleteStreams:        info.CreatedClients - info.CompletedStreams,
+		IncompleteStreams:        info.CreatedTransferClients - info.CompletedStreams,
 		CompletedPayloadBytes:    info.CompletedPayloadBytes,
 		ReceivedPayloadBytes:     info.Payload.ReceivedBytes,
 		AcknowledgedPayloadBytes: info.Payload.AcknowledgedBytes,
@@ -393,6 +397,14 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 		result.State.Servers[server].Clients = append(result.State.Servers[server].Clients, contract.ClientState{})
 	})
 	world.VisitClients(func(client simulation.ClientObservation) {
+		if slot, routed := slots[client.State.Key]; routed {
+			value := clientState(client.State)
+			value.SourceMode = sourceMode(client)
+			result.State.Servers[slot.server].Clients[slot.client] = value
+		}
+		if !transferSource(client) {
+			return
+		}
 		if state := ecnState(client.State.ECN); state != nil {
 			result.ClientECN = append(result.ClientECN, contract.ClientECN{ClientID: client.ID, State: *state})
 		}
@@ -410,9 +422,6 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 		result.ClientConnection = append(result.ClientConnection, contract.ClientConnection{
 			ClientID: client.ID, State: closeState(client.State.Connection),
 		})
-		if slot, routed := slots[client.State.Key]; routed {
-			result.State.Servers[slot.server].Clients[slot.client] = clientState(client.State)
-		}
 	})
 	return result
 }

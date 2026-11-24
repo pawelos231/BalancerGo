@@ -8,7 +8,7 @@ import type { Command } from './syntax.ts';
 import { exactInteger } from './values.ts';
 import { compileBackend } from './resources.ts';
 import type { BackendPlan } from './resources.ts';
-import { compileClientGroup } from './workload.ts';
+import { compileClientGroup, prepareClientModeChange } from './workload.ts';
 
 // Apply source commands to a private copy; the builder publishes one complete state afterward.
 export function applyTimelineCommands(
@@ -123,6 +123,7 @@ export function applyTimelineCommands(
     const groupPath = `${path}.workload.clientGroups[${groupIndex}]`;
 
     if (!individual) {
+      prepareClientModeChange(command.properties, group);
       const other = writeEndpointNetwork(command.properties, group.network, writer, `${groupPath}.network`, {
         allowDirectionalOverrides: false,
       });

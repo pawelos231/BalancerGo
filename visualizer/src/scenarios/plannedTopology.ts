@@ -12,6 +12,7 @@ import type {
   ResolvedBackend,
   ResolvedScenario,
   ResolvedControlPlaneConfig,
+  SourceMode,
 } from './types.ts';
 import { applyStreamPatch, resolveNetwork } from './settings.ts';
 import type { RoutingWeight } from '../topology/types.ts';
@@ -35,6 +36,7 @@ export interface PlannedClientOverride {
 
 export interface PlannedClientGroup {
   id: string;
+  sourceMode: SourceMode;
   count: ExactInteger;
   startAtNanoseconds: ExactInteger;
   clientGapNanoseconds: ExactInteger;
@@ -162,6 +164,7 @@ export function projectPlannedTopology(
       const stream = applyStreamPatch(fixed.workload.defaults, group.stream);
       return {
         id: group.id,
+        sourceMode: group.sourceMode ?? 'tcp',
         count: group.count,
         startAtNanoseconds: group.startAtNanoseconds,
         clientGapNanoseconds: group.clientGapNanoseconds,

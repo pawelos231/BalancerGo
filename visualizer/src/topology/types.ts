@@ -1,4 +1,4 @@
-import type { ScenarioBandwidthProcess, ScenarioLossProcess, ScenarioDuplication } from '../scenarios/types';
+import type { ScenarioBandwidthProcess, ScenarioLossProcess, ScenarioDuplication, SourceMode } from '../scenarios/types';
 import type { BackendCapacity } from '../scenarios/capacity';
 
 // Snapshot DTOs describe the physical graph; grouping adds explicit view metadata.
@@ -25,6 +25,7 @@ export interface TopologyNode {
   label: string;
   resourceId?: string;
   groupId?: string;
+  sourceMode?: SourceMode;
   description?: string;
   address?: string;
   packetProcessingTimeProfile?: string;

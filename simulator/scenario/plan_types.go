@@ -69,5 +69,5 @@ type ClientGroupUpdate struct {
 	Config         NormalizedClientGroup
 	ReplanArrivals bool // Only a count or client-gap change replans future births.
 	LinksChanged   bool // Group links and resolved individual network overrides.
-	StreamChanged  bool // Settings for future clients, including individual overrides.
+	StreamChanged  bool // Stream or source mode settings for future clients, including individual overrides.
 }

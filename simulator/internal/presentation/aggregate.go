@@ -164,7 +164,7 @@ func collectGroups(world *simulation.World, transfers *contract.TransferSummary)
 		order = append(order, aggregate)
 	})
 	world.VisitClients(func(client simulation.ClientObservation) {
-		if transfers != nil {
+		if transfers != nil && transferSource(client) {
 			addTransfer(transfers, client.State.Transfer)
 		}
 		group := groups[client.GroupID]
@@ -201,9 +201,9 @@ func collectGroups(world *simulation.World, transfers *contract.TransferSummary)
 
 func (group *groupAggregate) metrics() []nodeMetric {
 	return []nodeMetric{
-		{"clientCount", "Created clients", "clients", integerMetric(group.count), false},
-		{"scheduledClients", "Scheduled clients", "clients", integerMetric(group.group.Count), false},
-		{"activeClients", "Active clients", "clients", integerMetric(group.active), false},
+		{"clientCount", "Created sources", "sources", integerMetric(group.count), false},
+		{"scheduledClients", "Scheduled sources", "sources", integerMetric(group.group.Count), false},
+		{"activeClients", "Active source endpoints", "sources", integerMetric(group.active), false},
 		{"completedStreams", "Completed streams", "streams", integerMetric(group.completed), false},
 		{"acknowledgedPayloadBytes", "Payload confirmed by ACK", "bytes", integerMetric(group.acknowledged), false},
 		{"toLBMinimumBitsPerSecond", "Minimum client uplink", "bit/s", integerMetric(group.uplink.minimumBandwidth), false},

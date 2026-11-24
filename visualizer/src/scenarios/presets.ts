@@ -24,6 +24,7 @@ import controlLatencyThresholdSource from './presets/control-plane/control-laten
 import controlLoadThresholdSource from './presets/control-plane/control-load-threshold.lb?raw';
 import controlLatencyFeedbackSource from './presets/control-plane/control-latency-feedback.lb?raw';
 import controlLoadFeedbackSource from './presets/control-plane/control-load-feedback.lb?raw';
+import synOnlyMixedSource from './presets/syn-flood/syn-only-mixed.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -284,5 +285,15 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'Delivered resource pressure gradually changes its proposed share, then permits recovery.',
     source: controlLoadFeedbackSource,
     documentationPath: '/docs/language/load-feedback#busy-cpu-example',
+  },
+  {
+    id: 'syn-only-mixed',
+    category: 'attacks',
+    title: 'SYN-only: mixed traffic burst',
+    description:
+      '20 TCP transfers share two backends with a burst of unique one-SYN sources from 2 s to 3 s. ' +
+      'Stop arrivals cancels future attack births; backend half-open state expires independently.',
+    source: synOnlyMixedSource,
+    documentationPath: '/docs/language/clients#syn-only-sources',
   },
 ];

@@ -65,6 +65,12 @@ function ResourceMetrics({ row, kind, definition, samples }: {
   const settings = node ?? (kind === 'servers'
     ? definition?.nodes.find(value => value.kind === 'backend' && value.resourceId === row.id)
     : undefined);
+  const sourceMode = settings?.sourceMode ?? (row.value && typeof row.value === 'object'
+    ? (row.value as { sourceMode?: unknown }).sourceMode : undefined);
+  const synOnly = sourceMode === 'syn-only';
+  if (synOnly) fields.push({
+    key: 'behavior', label: 'Source behavior', value: 'Sends one SYN and ignores replies; no TCP transfer',
+  });
   if (settings?.weightPolicy) {
     fields.push({ key: 'weightPolicy', label: 'Base weights', value: settings.weightPolicy });
   }
@@ -76,6 +82,7 @@ function ResourceMetrics({ row, kind, definition, samples }: {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return;
     for (const [key, child] of Object.entries(value)) {
       if (key === 'id' || key === 'clients') continue;
+      if (synOnly && ['transfer', 'connection', 'tcpPhase', 'tcpState', 'closeOutcome'].includes(key)) continue;
       if (key === 'routingWeight' && settings?.routingWeight) continue;
       const next = path ? `${path}.${key}` : key;
       if (child !== null && typeof child === 'object') {

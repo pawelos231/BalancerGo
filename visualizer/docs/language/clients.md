@@ -2,7 +2,10 @@
 
 ## Summary
 
-A `clients` group schedules TCP clients. `count` is its lifetime birth budget, `every` spaces their births, and `payload` is the total application data each client sends. A `client users-1` block adjusts one existing slot.
+A `clients` group schedules TCP clients or SYN-only sources. `count` is its
+lifetime birth budget and `every` spaces births. TCP clients send the configured
+payload; SYN-only sources send one SYN and ignore replies. A `client users-1`
+block adjusts one existing slot's network or TCP workload settings.
 
 ## On this page
 
@@ -14,6 +17,7 @@ A `clients` group schedules TCP clients. `count` is its lifetime birth budget, `
 - [Random traffic](#random-traffic)
 - [Source activity](#source-activity)
 - [Hold-open and local disconnect](#hold-open-and-local-disconnect)
+- [SYN-only sources](#syn-only-sources)
 
 ## Schedule clients
 
@@ -31,6 +35,7 @@ This schedules `users-0`, `users-1` and `users-2` at virtual times 1s, 3s and 5s
 
 | Field | Meaning | Default |
 | --- | --- | --- |
+| `mode` | `tcp` for a transfer, or `syn-only` for one SYN without a handshake | `tcp` |
 | `count` | Total lifetime slots the group may create | `1` |
 | `start` | Absolute virtual time of its first birth | `0ns` initially; insertion time for an added group |
 | `every` | Delay between client births | `0ns`, births together |
@@ -228,3 +233,102 @@ disconnect-after uniform {
 Complete sources:
 [keep TCP open after transfer](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/connection-idle-hold.lb) and
 [client disappears without FIN](https://github.com/pawelos231/BalancerGo/blob/main/visualizer/src/scenarios/examples/sources/random-client-disconnect.lb).
+
+## SYN-only sources
+
+`mode syn-only` creates unique sources which each emit **one SYN**, then ignore
+replies. They send no third-handshake ACK, payload, RST or retransmission, and
+start no TCP transfer, stream or idle timers. Their packets still share the
+normal links, queues and CPU with legitimate TCP traffic and health probes.
+Backend half-open state can remain until the backend's own timeout expires.
+
+```lb
+run 15s
+balancer lb {}
+backend api-0 {}
+clients users {
+    count 20
+    every 500ms
+    payload 64KB
+}
+at 2s {
+    add clients attackers {
+        mode syn-only
+        count 4000
+        every 1ms
+        link 100MB
+    }
+}
+at 3s {
+    stop arrivals attackers
+}
+```
+
+`every 0s` emits the group's initial SYNs together; a positive `every` spreads
+source births over time. `stop arrivals attackers` cancels future births, not
+packets already in flight, born sources or backend half-open connections.
+This example reserves 4,000 attacker slots but stops arrivals after the first
+1,000 births. Arrival distributions and per-source network overrides remain
+available.
+
+The native field is `sourceMode` on each client group. Omission or `null` means
+`tcp`; individual `client` overrides cannot change the mode. A source keeps its
+mode from birth. Timeline mode edits affect future births, so a group may contain
+both already-born TCP clients and SYN-only sources. Planned topology labels the
+mode for **future births**, not the state of every existing source.
+
+Inherited global payload and timing defaults are ignored by SYN-only sources.
+Explicit group or individual stream settings are rejected, even zero payload or
+zero segment delay. This includes payload/packets, segment gap, hold-open,
+disconnect-after, activity periods and their distribution references. An empty
+stream or `null` field is allowed.
+
+```lb-invalid context=clients error="not supported for syn-only"
+mode syn-only
+payload 0B
+```
+
+When source code switches a TCP group to SYN-only, the compiler clears its old
+group and slot stream settings **before** applying that command. Thus a simple
+mode switch works, while a new explicit payload in the same command still fails:
+
+```lb
+run 10s
+balancer lb {}
+backend api-0 {}
+clients users {
+    count 10
+    every 1s
+    payload 64KB
+}
+at 2s {
+    set clients users mode syn-only
+}
+at 4s {
+    set clients users mode tcp payload 16KB
+}
+```
+
+Returning to `tcp` uses fixed defaults or new explicit settings; it does not
+restore discarded stream settings. Native JSON states must already omit those
+incompatible fields: admission does not silently repair a full state.
+
+Results separates **Sources created**, which includes both modes, from
+**Successful TCP transfers**. SYN-only sources and their unborn quota are
+excluded from transfer success, failure, in-progress and not-started counts.
+An active source label does not mean an established TCP connection.
+
+Load **SYN-only: mixed traffic burst** in the **Attacks and protection** category
+for a runnable version with two backends and shared CPU/link costs. The
+[canonical source](https://github.com/pawelos231/BalancerGo/blob/main/examples/syn-flood/syn-only-mixed.lb)
+and [native JSON](https://github.com/pawelos231/BalancerGo/blob/main/examples/syn-flood/syn-only-mixed.json)
+match the library source. This scenario introduces traffic only: backend rate
+limiting, SYN cookies and additional protection controls belong to later steps.
+
+The verified 15-second run creates exactly **1,020 sources**: 20 TCP clients and
+1,000 SYN-only births before Stop cancels the remaining attack quota. At 2.5 s,
+both backends hold 100 half-open entries and only five legitimate transfers have
+finished. By the end, all 20 TCP transfers complete and both half-open counts
+return to zero. The 1,000 attack sources each offered exactly one SYN, with no
+retries, completed handshake or acknowledged payload. Legitimate received
+payload totals 1,280,000 bytes.

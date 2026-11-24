@@ -67,7 +67,7 @@ test('scenario sources explicitly pin the reference MSS for each experiment', ()
       || preset.id === 'maglev-membership' || preset.id === 'shortest-expected-delay-pool'
       || preset.id === 'never-queue-pool' || preset.id === 'lvs-gridftp-burst-scaleout'
       || preset.id === 'ipvs-rolling-update' || preset.id === 'knapsacklb-noisy-neighbor'
-      || preset.id === 'l4-burst-hour' || preset.id === 'l4-endurance-day'
+      || preset.id === 'l4-burst-hour' || preset.id === 'l4-endurance-day' || preset.id === 'syn-only-mixed'
       || preset.id.startsWith('health-check-') || preset.id.startsWith('control-');
     const expected = usesEthernetMSS ? 1460 : 1024;
     assert.equal(compileScenario(preset.source).fixed.tcp.mssBytes, expected, preset.id);

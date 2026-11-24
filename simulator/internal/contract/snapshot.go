@@ -139,6 +139,7 @@ const (
 // Kind remains an open string so additional node types can use the same graph
 // contract. Metrics describe each node without requiring a fixed stats schema.
 type TopologyNode struct {
+	SourceMode   string           `json:"sourceMode,omitempty"`
 	ID           string           `json:"id"`
 	Kind         string           `json:"kind"`
 	Label        string           `json:"label"`
@@ -239,6 +240,7 @@ type TopologyDocument struct {
 // TopologyNodeDefinition keeps identity, display metadata and metric definitions.
 // ClientKey lets the browser restore routed-client details from compact IDs.
 type TopologyNodeDefinition struct {
+	SourceMode  string                     `json:"sourceMode,omitempty"`
 	ID          string                     `json:"id"`
 	Kind        string                     `json:"kind"`
 	Label       string                     `json:"label"`
@@ -393,6 +395,7 @@ type TelemetryServer struct {
 
 // TelemetryClient refers to the full client key in its node definition.
 type TelemetryClient struct {
+	SourceMode               string        `json:"sourceMode,omitempty"`
 	ID                       string        `json:"id"`
 	RetrySyn                 uint8         `json:"retrySyn"`
 	RetryData                uint8         `json:"retryData"`

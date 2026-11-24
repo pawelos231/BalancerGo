@@ -189,9 +189,16 @@ function isResolvedScenario(value: unknown, scenario: Scenario): boolean {
     && Array.isArray(value.states) && value.states.every(state => isRecord(state)
       && isExactInteger(state.atNanoseconds) && isRecord(state.loadBalancer)
       && Array.isArray(state.backends) && state.backends.every(isResolvedBackend)
-      && Array.isArray(state.clientGroups)
+      && Array.isArray(state.clientGroups) && state.clientGroups.every(group =>
+        isResolvedClientMode(group, String(state.atNanoseconds), scenario))
       && isExactInteger(state.totalClients))
     && isExactInteger(value.totalClients);
+}
+
+function isResolvedClientMode(value: unknown, at: string, scenario: Scenario): boolean {
+  if (!isRecord(value) || typeof value.id !== 'string') return false;
+  const requested = scenario.states[at]?.workload.clientGroups.find(group => group.id === value.id);
+  return requested !== undefined && value.sourceMode === (requested.sourceMode ?? 'tcp');
 }
 
 // Older responses may omit this block; supplied effective settings must match admission.

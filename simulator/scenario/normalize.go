@@ -42,10 +42,12 @@ func normalize(input Scenario) (Normalized, map[string]source.IntegerSampler, er
 	preparedSamplers := make(map[string]source.IntegerSampler)
 	preparedMeans := make(map[string]summary.Result)
 
-	if err := validateStreamRandomBindings(
-		fixed.DefaultStream, input.Fixed.RandomProfiles, preparedSamplers, "fixed.workload.defaults",
-	); err != nil {
-		return Normalized{}, nil, err
+	if !onlySYNOnlyGroups(input.States) {
+		if err := validateStreamRandomBindings(
+			fixed.DefaultStream, input.Fixed.RandomProfiles, preparedSamplers, "fixed.workload.defaults",
+		); err != nil {
+			return Normalized{}, nil, err
+		}
 	}
 	if err := validateFixedNetworkRandomBindings(input.Fixed, preparedSamplers); err != nil {
 		return Normalized{}, nil, err

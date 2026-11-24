@@ -39,11 +39,12 @@ export function validateDurationChoice(
   definitions: RandomDefinitions,
   path: string,
   minimum = 0n,
+  bindProfiles = true,
 ): void {
   const value = BigInt(scalar ?? 0);
   if (reference) {
     if (value !== 0n) throw new Error(`${path}: choose a scalar duration or a random profile`);
-    validateRandomBinding(reference, 'nanoseconds', minimum, INT64_MAX, definitions, `${path}Profile`);
+    if (bindProfiles) validateRandomBinding(reference, 'nanoseconds', minimum, INT64_MAX, definitions, `${path}Profile`);
   } else if (value < minimum) {
     throw new Error(`${path}: must be at least ${minimum} nanoseconds`);
   }
@@ -104,29 +105,38 @@ export function validateBackendAvailability(
   validateDurationChoice(availability.downForNanoseconds, availability.downForProfile, definitions, `${path}.downFor`, 1n);
 }
 
-export function validateStreamRandomness(config: ScenarioStream, definitions: RandomDefinitions, path: string): void {
+export function validateStreamRandomness(
+  config: ScenarioStream, definitions: RandomDefinitions, path: string, bindProfiles = true,
+): void {
   if (config.bytesProfile) {
     if (BigInt(config.bytes) !== 0n && BigInt(config.bytes) !== -1n) {
       throw new Error(`${path}.bytesProfile: choose a scalar payload or a random profile`);
     }
-    validateRandomBinding(config.bytesProfile, 'bytes', 0n, INT64_MAX - 40n, definitions, `${path}.bytesProfile`);
+    if (bindProfiles) {
+      validateRandomBinding(config.bytesProfile, 'bytes', 0n, INT64_MAX - 40n, definitions, `${path}.bytesProfile`);
+    }
   }
-  validateDurationChoice(config.packetGapNanoseconds, config.packetGapProfile, definitions, `${path}.packetGap`);
-  validateDurationChoice(config.holdOpenNanoseconds, config.holdOpenProfile, definitions, `${path}.holdOpen`);
+  validateDurationChoice(config.packetGapNanoseconds, config.packetGapProfile, definitions,
+    `${path}.packetGap`, 0n, bindProfiles);
+  validateDurationChoice(config.holdOpenNanoseconds, config.holdOpenProfile, definitions,
+    `${path}.holdOpen`, 0n, bindProfiles);
   validateDurationChoice(config.disconnectAfterNanoseconds, config.disconnectAfterProfile, definitions,
-    `${path}.disconnectAfter`, config.disconnectAfterProfile ? 1n : 0n);
-  validateActivity(config.activity, definitions, `${path}.activity`);
+    `${path}.disconnectAfter`, config.disconnectAfterProfile ? 1n : 0n, bindProfiles);
+  validateActivity(config.activity, definitions, `${path}.activity`, bindProfiles);
 }
 
-function validateActivity(activity: ScenarioSourceActivity | null | undefined, definitions: RandomDefinitions, path: string) {
+function validateActivity(
+  activity: ScenarioSourceActivity | null | undefined, definitions: RandomDefinitions, path: string, bindProfiles: boolean,
+) {
   if (!activity) return;
   const enabled = !!activity.activeTimeProfile || BigInt(activity.activeTimeNanoseconds ?? 0) > 0n;
   if (!enabled && (activity.idleTimeProfile || BigInt(activity.idleTimeNanoseconds ?? 0) > 0n)) {
     throw new Error(`${path}: idle periods require an active source period`);
   }
   validateDurationChoice(activity.activeTimeNanoseconds, activity.activeTimeProfile, definitions,
-    `${path}.activeTime`, enabled ? 1n : 0n);
-  validateDurationChoice(activity.idleTimeNanoseconds, activity.idleTimeProfile, definitions, `${path}.idleTime`);
+    `${path}.activeTime`, enabled ? 1n : 0n, bindProfiles);
+  validateDurationChoice(activity.idleTimeNanoseconds, activity.idleTimeProfile, definitions,
+    `${path}.idleTime`, 0n, bindProfiles);
 }
 
 // Class choices are declarations. This check never chooses or previews a realization.

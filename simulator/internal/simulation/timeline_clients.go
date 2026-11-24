@@ -37,12 +37,16 @@ func (s *World) commitClientGroups(changes scenario.ClientGroupChanges, at time.
 	// Reservations include never-born slots; this metric describes current plans.
 	// Removed groups retain their births, so scheduled is always at least created.
 	s.scheduledClients = 0
+	s.scheduledTransferClients = s.createdTransferClients
 	for _, group := range s.clientGroupOrder {
 		planned := group.Born
 		if group.Present {
 			planned = max(planned, group.Config.Count)
 		}
 		s.scheduledClients += planned
+		if group.Present && group.Config.SourceMode != scenario.SourceSYNOnly {
+			s.scheduledTransferClients += max(0, group.Config.Count-group.Born)
+		}
 	}
 }
 

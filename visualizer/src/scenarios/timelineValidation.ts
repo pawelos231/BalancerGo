@@ -45,7 +45,8 @@ export function checkScenario(input: Scenario): void {
   validateControlPlane(fixed.controlPlane);
   validateLink(fixed.network.defaults, 'fixed.network.defaults', fixed.randomProfiles);
   const profiles = validateProfiles(fixed.network, 'fixed.network', fixed.randomProfiles);
-  validateStream(fixed.workload.defaults, 'fixed.workload.defaults', fixed.randomProfiles);
+  // Scalar defaults still validate; unused TCP samplers need no binding in a SYN-only run.
+  validateStream(fixed.workload.defaults, 'fixed.workload.defaults', fixed.randomProfiles, !onlySYNOnlyGroups(input.states));
   // Definitions are validated even while no runtime field refers to them.
   if (fixed.randomProfiles !== undefined) {
     for (const [id, profile] of Object.entries(fixed.randomProfiles)) {
@@ -71,6 +72,17 @@ export function checkScenario(input: Scenario): void {
     }
     validateState(input.states[key], input, profiles, identities, at, stateIndex);
   }
+}
+
+function onlySYNOnlyGroups(states: Scenario['states']): boolean {
+  let found = false;
+  for (const state of Object.values(states)) {
+    for (const group of state.workload.clientGroups) {
+      found = true;
+      if (group.sourceMode !== 'syn-only') return false;
+    }
+  }
+  return found;
 }
 
 // Decimal keys are compared as bigint: 2 must precede 10, even above 2^53.
@@ -220,6 +232,10 @@ function validateGroup(
   clientSlots: bigint,
   path: string,
 ): void {
+  const sourceMode = group.sourceMode ?? 'tcp';
+  if (sourceMode !== 'tcp' && sourceMode !== 'syn-only') {
+    throw new Error(`${path}.sourceMode: must be tcp or syn-only`);
+  }
   if (BigInt(group.startAtNanoseconds) < 0n) {
     throw new Error(`${path}.startAtNanoseconds: must be nonnegative`);
   }
@@ -234,8 +250,9 @@ function validateGroup(
     fixed.randomProfiles ?? {}, `${path}.clientGapProfile`);
 
   const links = resolveNetwork(defaultLinks, group.network, profiles, `${path}.network`, fixed.randomProfiles);
+  if (sourceMode === 'syn-only') validateSYNOnlyStream(group.stream, `${path}.stream`);
   const rawStream = applyStreamPatch(fixed.workload.defaults, group.stream, `${path}.stream`);
-  validateStream(rawStream, `${path}.stream`, fixed.randomProfiles);
+  if (sourceMode === 'tcp') validateStream(rawStream, `${path}.stream`, fixed.randomProfiles);
 
   const usedIndices = new Set<bigint>();
   for (const [index, override] of (group.overrides ?? []).entries()) {
@@ -251,9 +268,21 @@ function validateGroup(
 
     resolveNetwork(links, override.network, profiles, `${overridePath}.network`, fixed.randomProfiles);
 
+    if (sourceMode === 'syn-only') {
+      validateSYNOnlyStream(override.stream, `${overridePath}.stream`);
+      continue;
+    }
+
     // Keep bytes=-1 until this client's packets override is applied: 3 packets -> 3 KiB.
     const clientStream = applyStreamPatch(rawStream, override.stream, `${overridePath}.stream`);
     validateStream(clientStream, `${overridePath}.stream`, fixed.randomProfiles);
+  }
+}
+
+// Even explicit zero payload or timing settings would suggest work this mode never performs.
+function validateSYNOnlyStream(stream: ScenarioClientGroup['stream'], path: string): void {
+  for (const [field, value] of Object.entries(stream)) {
+    if (value != null) throw new Error(`${path}.${field}: not supported for syn-only sources`);
   }
 }
 

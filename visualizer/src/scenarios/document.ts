@@ -152,6 +152,7 @@ const backend = object({
 });
 const group = object({
   id: text,
+  sourceMode: pointer(text),
   count: int64,
   startAtNanoseconds: int64,
   clientGapNanoseconds: int64,

@@ -83,11 +83,13 @@ func BuildInspection(world *simulation.World, target contract.InspectionTarget) 
 			return nil, false, nil
 		}
 		metrics := clientMetrics(client)
-		metrics = append(metrics,
-			nodeMetric{"currentRTOMilliseconds", "Retransmission timeout", "ms", decimalMetric(float64(client.State.RTO.CurrentRTO) / float64(time.Millisecond)), false},
-			nodeMetric{"smoothedRTTMilliseconds", "Smoothed RTT", "ms", decimalMetric(float64(client.State.RTO.SmoothedRTT) / float64(time.Millisecond)), false},
-			nodeMetric{"rttSampleCount", "RTT samples", "samples", integerMetric(client.State.RTO.Samples), false},
-		)
+		if transferSource(client) {
+			metrics = append(metrics,
+				nodeMetric{"currentRTOMilliseconds", "Retransmission timeout", "ms", decimalMetric(float64(client.State.RTO.CurrentRTO) / float64(time.Millisecond)), false},
+				nodeMetric{"smoothedRTTMilliseconds", "Smoothed RTT", "ms", decimalMetric(float64(client.State.RTO.SmoothedRTT) / float64(time.Millisecond)), false},
+				nodeMetric{"rttSampleCount", "RTT samples", "samples", integerMetric(client.State.RTO.Samples), false},
+			)
+		}
 		definition := clientDefinition(client, nil)
 		data.Node = inspectionNode(definition, &client.Active, nodeTraffic(world, client.ID), metrics)
 		data.Node.TCPState = string(client.State.Connection.State)
@@ -131,6 +133,7 @@ func inspectionNode(definition contract.TopologyNodeDefinition, active *bool,
 	return &contract.TopologyNode{
 		ID: definition.ID, Kind: definition.Kind, Label: definition.Label,
 		ResourceID: definition.ResourceID, GroupID: definition.GroupID,
+		SourceMode:  definition.SourceMode,
 		Description: definition.Description, Address: definition.Address,
 		WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
 		PacketProcessingTimeProfile: definition.PacketProcessingTimeProfile,
@@ -195,7 +198,8 @@ func fillInspectionClients(world *simulation.World, target contract.InspectionTa
 
 func inspectionClient(world *simulation.World, client simulation.ClientObservation) contract.InspectionClient {
 	return contract.InspectionClient{
-		ID: client.ID, GroupID: client.GroupID, BackendID: world.ClientBackend(client.State.Key),
+		SourceMode: sourceMode(client),
+		ID:         client.ID, GroupID: client.GroupID, BackendID: world.ClientBackend(client.State.Key),
 		Key: clientKey(client.State.Key), Active: client.Active,
 	}
 }

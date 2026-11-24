@@ -3,7 +3,7 @@ import { clientFields, clientStreamFields } from './bindings.ts';
 import type { FieldWriter } from './fields.ts';
 import { clientAliasName, clientGroupName } from './identity.ts';
 import { selectEndpointProfile, writeEndpointNetwork } from './network.ts';
-import type { Declaration } from './syntax.ts';
+import type { Declaration, Property } from './syntax.ts';
 import { LanguageError } from './source.ts';
 import { exactInteger } from './values.ts';
 
@@ -26,6 +26,17 @@ export function compileClientGroup(
   const other = writeEndpointNetwork(declaration.properties, group.network, writer, `${path}.network`);
   writer.apply(other, clientFields, group, path);
   return group;
+}
+
+// A switch discards old TCP-only settings before this command's new fields are checked.
+// For example, `mode syn-only payload 1KB` still fails instead of hiding its payload.
+export function prepareClientModeChange(properties: Property[], group: ScenarioClientGroup): void {
+  const mode = properties.find(property => property.key.text === 'mode')?.value;
+  const becomesSYNOnly = mode && !Array.isArray(mode) && mode.kind === 'word'
+    && mode.text === 'syn-only' && (group.sourceMode ?? 'tcp') === 'tcp';
+  if (!becomesSYNOnly) return;
+  group.stream = {};
+  for (const override of group.overrides ?? []) override.stream = {};
 }
 
 // regular-1 becomes group regular, index 1; it never creates a new runtime client ID.

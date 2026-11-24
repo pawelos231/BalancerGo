@@ -45,6 +45,7 @@ interface TopologyInspectorProps {
 }
 
 function NodeDetails({ node, topology }: { node: TopologyNode; topology?: TopologyGraph | null }) {
+  const synOnly = node.kind === 'client' && node.sourceMode === 'syn-only';
   const hasActiveStatus = node.active !== undefined;
   const statusLabel = node.active ? 'Active' : 'Inactive';
   const statusColor = node.active ? 'success' : 'default';
@@ -77,6 +78,10 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
           {node.description}
         </Typography>
       )}
+      {synOnly && <Typography variant="body2">
+        SYN-only source: sends one SYN and ignores replies. It does not establish a TCP connection
+        or start a payload transfer, ACK, retry or idle timer.
+      </Typography>}
 
       {ingress && (
         <>
@@ -89,15 +94,19 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
       <Stack component="dl" spacing={1.25} sx={{ m: 0 }}>
         {node.resourceId && <Fact label="Resource ID" value={node.resourceId} />}
         {node.groupId && <Fact label="Client group" value={node.groupId} />}
+        {node.sourceMode && <Fact
+          label={node.kind === 'clientGroup' ? 'Mode for future births' : 'Source mode'}
+          value={node.sourceMode === 'syn-only' ? 'SYN-only' : 'TCP transfer'}
+        />}
         {node.address && <Fact label="Address" value={node.address} />}
         {node.weightPolicy && <Fact label="Base weights" value={node.weightPolicy} />}
         {node.routingWeight && routingWeightFacts(node.routingWeight).map(field => (
           <Fact key={field.key} label={field.label} value={field.value} />
         ))}
         {node.packetProcessingTimeProfile && <Fact label="CPU time profile" value={node.packetProcessingTimeProfile} />}
-        {node.tcpPhase && <Fact label="Congestion phase" value={tcpPhaseLabel(node.tcpPhase)} />}
-        {node.tcpState && <Fact label="TCP state" value={tcpStateLabel(node.tcpState)} />}
-        {node.closeOutcome && <Fact label="Connection close outcome" value={closeOutcomeLabel(node.closeOutcome)} />}
+        {!synOnly && node.tcpPhase && <Fact label="Congestion phase" value={tcpPhaseLabel(node.tcpPhase)} />}
+        {!synOnly && node.tcpState && <Fact label="TCP state" value={tcpStateLabel(node.tcpState)} />}
+        {!synOnly && node.closeOutcome && <Fact label="Connection close outcome" value={closeOutcomeLabel(node.closeOutcome)} />}
         {metrics.map((metric) => (
           <Fact
             key={metric.key}

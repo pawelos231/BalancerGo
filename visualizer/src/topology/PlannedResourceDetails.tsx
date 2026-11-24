@@ -89,6 +89,7 @@ function GeneratorDetails({ group, slotIndex }: {
     <Stack spacing={2}>
       <Typography variant="h6" component="h2">Client generator: {group.id}</Typography>
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
+        <Fact label="Mode for future births" value={group.sourceMode === 'syn-only' ? 'SYN-only' : 'TCP transfer'} />
         <Fact label="Lifetime birth budget (count)" value={integer(group.count)} />
         <Fact label="Declared start time" value={seconds(group.startAtNanoseconds)} />
         <Fact label="Gap between client births" value={durationSetting(group.clientGapNanoseconds, group.clientGapProfile)} />
@@ -107,7 +108,10 @@ function GeneratorDetails({ group, slotIndex }: {
           does not establish whether a historical client still exists.
         </Typography>
       )}
-      <StreamDetails stream={override?.stream ?? group.stream} />
+      {group.sourceMode === 'syn-only' ? <Typography variant="body2">
+        Each future source emits one SYN and ignores replies. It starts no TCP handshake,
+        payload transfer or retry timers. Inherited payload and activity settings are ignored.
+      </Typography> : <StreamDetails stream={override?.stream ?? group.stream} />}
       <NetworkDetails network={override?.network ?? group.network} endpoint="Client" />
     </Stack>
   );

@@ -8,6 +8,30 @@ import type { SimulationSnapshot, TopologyDefinition } from '../../../src/teleme
 import { resultFixture } from '../../resultFixture.ts';
 import { linkStats, telemetryFrame, topologyDefinition } from '../../telemetryFixture.ts';
 
+// TCP outcome counts and all-source birth counters describe different populations during a SYN burst.
+test('Results separates all created sources from legitimate TCP transfer outcomes', () => {
+  const snapshot = frame('1', 5);
+  snapshot.topology.nodes[0].metrics.createdClients = 1020;
+  snapshot.topology.nodes[2].metrics.activeClients = 1002;
+  snapshot.simulation.transfers!.started = 20;
+  snapshot.simulation.transfers!.notStarted = 0;
+  snapshot.simulation.transfers!.succeeded = 12;
+  snapshot.simulation.transfers!.failed = 3;
+  snapshot.simulation.transfers!.inProgress = 5;
+  const totals = buildResultOverview(result([snapshot])).totals;
+  assert.equal(totals.createdClients, '1020');
+  assert.equal(totals.activeClients, '1002');
+  assert.equal(totals.succeeded, '12');
+  assert.equal(totals.failed, '3');
+  assert.equal(totals.inProgress, '5');
+
+  // Missing an all-source counter must not relabel 20 TCP starts as the total source population.
+  const missing = JSON.parse(JSON.stringify(result([frame('1', 5)]))) as RunResult;
+  const group = missing.context.scenario!.states['0'].workload.clientGroups[0];
+  group.sourceMode = 'syn-only';
+  assert.equal(buildResultOverview(missing).totals.createdClients, null);
+});
+
 type Frame = ExactTelemetry<SimulationSnapshot>;
 type Definition = ExactTelemetry<TopologyDefinition>;
 

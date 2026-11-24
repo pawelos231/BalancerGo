@@ -49,6 +49,9 @@ type Info struct {
 	PendingEvents                 int
 	ScheduledClients              int
 	CreatedClients                int
+	ActiveSources                 int
+	CreatedTransferClients        int
+	ScheduledTransferClients      int
 	CompletedStreams              int
 	ClosedClients                 int
 	CompletedPayloadBytes         uint64
@@ -132,6 +135,8 @@ func (s *World) Info() Info {
 		LBResetIdleTimeout:            s.configuration.LoadBalancer.ResetIdleTimeout,
 		EventsExecuted:                s.engine.EventsExecuted(), PendingEvents: s.engine.Pending(),
 		ScheduledClients: s.scheduledClients, CreatedClients: s.createdClients,
+		ActiveSources:          s.createdClients - s.closedSources,
+		CreatedTransferClients: s.createdTransferClients, ScheduledTransferClients: s.scheduledTransferClients,
 		CompletedStreams: s.completedStreams, ClosedClients: s.closedClients,
 		CompletedPayloadBytes: s.completedPayloadBytes, Payload: s.payload,
 		Forwarding:       s.egress.Stats(),

@@ -108,6 +108,7 @@ type NormalizedHostConfig struct {
 // Client(index) retrieves one client's settings without expanding the whole group.
 type NormalizedClientGroup struct {
 	ID               string                     `json:"id"`
+	SourceMode       ClientSourceMode           `json:"sourceMode"`
 	Count            int                        `json:"count"`
 	StartAt          time.Duration              `json:"startAtNanoseconds"`
 	ClientGap        time.Duration              `json:"clientGapNanoseconds"`
@@ -128,7 +129,8 @@ type NormalizedClientOverride struct {
 // ClientConfig contains one client's resolved link and stream settings.
 // Client(index) returns it with a stable ID derived from the group and index.
 type ClientConfig struct {
-	ID      string           `json:"id"`
-	Network DirectionalLinks `json:"network"`
-	Stream  StreamConfig     `json:"stream"`
+	ID         string           `json:"id"`
+	SourceMode ClientSourceMode `json:"sourceMode"`
+	Network    DirectionalLinks `json:"network"`
+	Stream     StreamConfig     `json:"stream"`
 }
