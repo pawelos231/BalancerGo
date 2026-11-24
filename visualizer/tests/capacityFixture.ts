@@ -1,5 +1,6 @@
 import type { BackendCapacity } from '../src/scenarios/capacity.ts';
 import type { ResolvedScenario, Scenario } from '../src/scenarios/types.ts';
+import { resolveControlPlane } from '../src/scenarios/controlPlane.ts';
 
 export function capacityFixture(): BackendCapacity {
   return {
@@ -23,6 +24,7 @@ export function resolvedCapacityFixture(scenario: Scenario): ResolvedScenario {
       tcp: {},
       loadBalancer: scenario.fixed.loadBalancer,
       baseWeights: { policy: 'auto' },
+      controlPlane: resolveControlPlane(scenario.fixed.controlPlane),
       networkDefaults: scenario.fixed.network.defaults,
       defaultStream: scenario.fixed.workload.defaults,
     },
@@ -33,7 +35,7 @@ export function resolvedCapacityFixture(scenario: Scenario): ResolvedScenario {
         id: backend.id,
         weight: backend.weight ?? 1,
         weightDeclared: backend.weight != null,
-        effectiveWeight: 0.37,
+        baseWeight: 0.37,
         capacity: capacityFixture(),
       })),
       clientGroups: [],

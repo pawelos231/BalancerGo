@@ -129,9 +129,9 @@ export function parseTopologyDefinition(value: unknown): TopologyDefinition {
 
 // Weights are fractions, independent of integer packet counters in live telemetry.
 function routingWeight(value: unknown): boolean {
-  if (!record(value) || typeof value.explicit !== 'boolean') return false;
+  if (!record(value) || typeof value.explicit !== 'boolean' || 'effective' in value) return false;
   return (value.capacity === undefined || capacityError(value.capacity, 'capacity') === null)
-    && ['declared', 'effective'].every(key => {
+    && ['declared', 'base', 'proposed', 'applied'].every(key => {
       const fraction = value[key];
       return finite(fraction) && Number(fraction) >= 0 && Number(fraction) <= 1;
     });

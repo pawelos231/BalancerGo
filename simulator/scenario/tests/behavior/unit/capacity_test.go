@@ -40,10 +40,10 @@ func TestCapacityKeepsManualDeclarationsAndNormalizesEveryMembership(t *testing.
 	plan := compileTimeline(t, input)
 
 	initial, _ := plan.StateAt(0)
-	if initial.Backends[0].Weight != 0 || !initial.Backends[0].WeightDeclared || initial.Backends[0].EffectiveWeight != 1 {
+	if initial.Backends[0].Weight != 0 || !initial.Backends[0].WeightDeclared || initial.Backends[0].BaseWeight != 1 {
 		t.Fatal("capacity lost or applied the ignored explicit zero")
 	}
-	if initial.Backends[1].Weight != 1 || !initial.Backends[1].WeightDeclared || initial.Backends[1].EffectiveWeight != .5 {
+	if initial.Backends[1].Weight != 1 || !initial.Backends[1].WeightDeclared || initial.Backends[1].BaseWeight != .5 {
 		t.Fatal("capacity lost the explicit one or the CPU capacity ratio")
 	}
 	for _, test := range []struct {
@@ -57,7 +57,7 @@ func TestCapacityKeepsManualDeclarationsAndNormalizesEveryMembership(t *testing.
 		state, _ := plan.StateAt(test.at)
 		for index, weight := range test.weights {
 			backend := state.Backends[index]
-			if backend.EffectiveWeight != weight || backend.Capacity == nil {
+			if backend.BaseWeight != weight || backend.Capacity == nil {
 				t.Fatalf("state %d backend %s: %+v", test.at, backend.ID, backend)
 			}
 			if backend.Capacity.ReferenceMSSBytes != 1460 || backend.Capacity.SegmentsPerACK != 1 {
@@ -99,7 +99,7 @@ func TestCapacityExplanationChangesAndViewsAreIndependent(t *testing.T) {
 	changes[0].Backends.Added[0].Capacity.CPU.SegmentsPerSecond = 0
 
 	view, _ = plan.StateAt(1)
-	if view.Backends[0].EffectiveWeight != 1 || view.Backends[0].Capacity.CPU.SegmentsPerSecond != 50_000 ||
+	if view.Backends[0].BaseWeight != 1 || view.Backends[0].Capacity.CPU.SegmentsPerSecond != 50_000 ||
 		view.Backends[0].Capacity.MeanCPUCostNanoseconds.Mean != 20_000 ||
 		plan.Transitions()[0].Backends.Added[0].Capacity.CPU.SegmentsPerSecond != 25_000 {
 		t.Fatal("a returned capacity pointer rewrote the compiled plan")

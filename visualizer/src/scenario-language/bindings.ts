@@ -21,6 +21,15 @@ export const healthCheckFields: FieldRules = {
   successes: { path: 'successThreshold', read: token => countValue(token, 1n), nullable: true },
 };
 
+// These settings choose when the controller observes data, not the UI refresh rate.
+export const controlPlaneFields: FieldRules = {
+  policy: { path: 'policy', read: token => choice(token, { static: 'static' }), nullable: true },
+  'report-interval': { path: 'reportIntervalNanoseconds', read: token => timeValue(token, 1n), nullable: true },
+  'decision-clock': { path: 'decisionClock', read: token => choice(token, { virtual: 'virtual', real: 'real' }), nullable: true },
+  'decision-interval': { path: 'decisionIntervalNanoseconds', read: token => timeValue(token), nullable: true },
+  'freshness-window': { path: 'freshnessWindowNanoseconds', read: token => timeValue(token, 1n), nullable: true },
+};
+
 // A scalar and `use name` share one logical field and replace each other.
 const sampledTime = (path: string, referencePath: string, minimum = 0n) => ({
   path,

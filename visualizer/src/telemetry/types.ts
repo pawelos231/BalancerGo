@@ -68,6 +68,7 @@ export interface TopologyDefinition {
 // Each frame is a complete current measurement, independent of skipped frames.
 export interface NodeTelemetry {
   id: string;
+  routingWeight?: Pick<RoutingWeight, 'base' | 'proposed' | 'applied'>;
   active?: boolean;
   tcpPhase?: string;
   tcpState?: string;

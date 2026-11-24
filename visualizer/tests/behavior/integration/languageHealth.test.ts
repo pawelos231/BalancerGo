@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { resolveControlPlane } from '../../../src/scenarios/controlPlane.ts';
 import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { serializeLanguageSource } from '../../../src/scenario-language/editor.ts';
@@ -73,6 +74,7 @@ test('scenario API validates resolved health settings while retaining partial na
       fixed: {
         execution: scenario.fixed.execution, tcp: {}, loadBalancer: scenario.fixed.loadBalancer,
         healthChecks, networkDefaults: scenario.fixed.network.defaults,
+        controlPlane: resolveControlPlane(scenario.fixed.controlPlane),
         defaultStream: scenario.fixed.workload.defaults,
       },
       states: [{

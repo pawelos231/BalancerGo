@@ -1,6 +1,7 @@
 import type { LoadBalancerState } from '../types';
 import type { TopologyMetric } from '../topology/types';
 import type { MetricDefinition, SimulationSnapshot, TopologyDefinition } from './types.ts';
+import { isWeightStages } from './parse.ts';
 
 function indexById<T extends { id: string }>(items: T[]): Map<string, T> {
   const index = new Map(items.map((item) => [item.id, item]));
@@ -37,8 +38,16 @@ export function hydrateSnapshot(
 
   const nodes = definition.nodes.map((node) => {
     const state = required(nodeStates.get(node.id));
+    const weights = state.routingWeight;
+    if (weights !== undefined) {
+      const valid = node.kind === 'backend' && node.routingWeight !== undefined
+        && isWeightStages(weights);
+      if (!valid) throw new Error('The live routing weights are incomplete.');
+    }
     return {
       ...node,
+      // Runtime weights can change while the cached topology revision stays the same.
+      routingWeight: weights === undefined ? node.routingWeight : { ...required(node.routingWeight), ...weights },
       metrics: node.metrics.map((metric) => metricValue(metric, state.metrics)),
       active: state.active,
       tcpPhase: state.tcpPhase,

@@ -9,9 +9,8 @@ keeps existing TCP mappings pinned.
 
 **Base weight source:** `auto` supplies base weights from configured
 resources at startup and recalculates them for subsequent timeline states.
-It does not respond to measured load. The planned control plane will be able to
-propose different weights from telemetry, independently of how the base weights
-were initialized. Adaptive control is not implemented yet.
+It does not respond to measured load. The separate [control plane](/docs/language/control-plane)
+currently keeps these values with `static`; adaptive policies are planned.
 
 ## On this page
 
@@ -25,7 +24,7 @@ were initialized. Adaptive control is not implemented yet.
 
 ## Select automatic base weights
 
-Select `base-weights auto` to calculate effective weights from configured backend
+Select `base-weights auto` to calculate base weights from configured backend
 resources. The policy is fixed for the run; complete states prepare new estimates
 when resources or pool membership change. Estimates stay constant between those
 states, including during random outages. Existing TCP mappings stay pinned.
@@ -53,7 +52,7 @@ per segment.
 | ACK link | Mean backend `to-lb` bit/s × segments per ACK / (8 × 40) |
 
 The smallest component is the backend's nominal capacity. Divide it by the largest
-capacity in that complete state to obtain its effective weight. A zero processing
+capacity in that complete state to obtain its base weight. A zero processing
 cost means **no CPU limit**, rather than zero capacity. Shared LB bottlenecks,
 queues, loss, travel time and intermittent availability do not enter this formula.
 Physical availability, administrative drain and observed health remain separate

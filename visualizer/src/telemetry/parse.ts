@@ -1,4 +1,5 @@
 import type { SimulationSnapshot } from './types.ts';
+import type { RoutingWeight } from '../topology/types.ts';
 import { isExperimentContext } from '../experiment.ts';
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -9,6 +10,14 @@ function validPublicationSequence(value: unknown): boolean {
   return typeof value === 'string' && value.length <= 20 && /^[1-9]\d*$/.test(value)
     && !/\D/.test(value)
     && BigInt(value) <= 18446744073709551615n;
+}
+
+// Live stages are numeric fractions; old recorded nominal weights belong only to Results.
+export function isWeightStages(value: unknown): value is Pick<RoutingWeight, 'base' | 'proposed' | 'applied'> {
+  return record(value) && !('effective' in value) && ['base', 'proposed', 'applied'].every(key => {
+    const weight = value[key];
+    return typeof weight === 'number' && Number.isFinite(weight) && weight >= 0 && weight <= 1;
+  });
 }
 
 // Validate the envelope before enabling controls; individual resources are checked at hydration.
@@ -31,7 +40,9 @@ export function parseSnapshot(value: unknown): SimulationSnapshot {
   const validTime = typeof simulation.virtualTimeSeconds === 'number'
     && Number.isFinite(simulation.virtualTimeSeconds) && simulation.virtualTimeSeconds >= 0;
   const hasResources = Array.isArray(value.servers)
-    && Array.isArray(topology.nodes) && Array.isArray(topology.links);
+    && Array.isArray(topology.nodes) && Array.isArray(topology.links)
+    && topology.nodes.every(node => record(node)
+      && (node.routingWeight === undefined || isWeightStages(node.routingWeight)));
   const hasRun = simulation.status === 'idle'
     || (typeof simulation.runId === 'string' && simulation.runId.length > 0);
   const validExperiment = simulation.status === 'idle'

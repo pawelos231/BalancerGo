@@ -32,6 +32,25 @@ func runnerWorld(t *testing.T, execution scenario.ExecutionConfig) *simulation.W
 	return testsupport.NewWorld(testsupport.Compile(t, input))
 }
 
+// A fast unpaced run may finish before its first real control-plane interval.
+func TestRunnerDoesNotInventRealControlDecisionsAfterCompletion(t *testing.T) {
+	input := testsupport.RuntimeScenario()
+	input.Fixed.Execution.Duration = 10 * time.Millisecond
+	input.Fixed.Execution.Speed = 0
+	interval, clock := time.Hour, "real"
+	input.Fixed.ControlPlane = &scenario.ControlPlaneConfig{DecisionClock: &clock, DecisionInterval: &interval}
+	initial := input.States["0"]
+	initial.Workload.ClientGroups[0].Count = 0
+	input.States["0"] = initial
+	world := testsupport.NewWorld(testsupport.Compile(t, input))
+	if err := RunUnpacedWorld(context.Background(), world); err != nil {
+		t.Fatal(err)
+	}
+	if world.Now() != world.EndTime() || world.Info().LoadBalancerHost.OfferedPackets != 0 {
+		t.Fatal("finished run gained a periodic decision outside its real interval")
+	}
+}
+
 // Both playback speeds use 30 real ms between updates, despite covering
 // different amounts of virtual time during those updates.
 func TestRunnerSnapshotIntervalUsesRealTime(t *testing.T) {

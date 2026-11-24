@@ -124,6 +124,9 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 		topology.Nodes = append(topology.Nodes, contract.TelemetryNode{
 			ID: id, Active: &active, Metrics: metricValues(metrics), ExactMetrics: exactMetricValues(metrics),
 			Traffic: nodeTraffic(world, id),
+			RoutingWeight: &contract.RoutingWeightValues{
+				Base: backend.BaseWeight, Proposed: backend.ProposedWeight, Applied: backend.AppliedWeight,
+			},
 		})
 	})
 	if matches && (len(servers) != len(projector.document.Servers) || len(projector.document.Nodes) != 1+len(servers)+info.CreatedClients) {

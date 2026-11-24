@@ -1,9 +1,25 @@
 import type { ReadyResultEntry } from './repository.ts';
 import type { ResultsHistoryState } from './history.ts';
-import type { PublicationRange, ResultCoverage, RunResult } from './types.ts';
+import type { CollectedSample, PublicationRange, ResultCoverage, RunResult, SampleReference } from './types.ts';
+import type { ExactTelemetry } from '../telemetry/exact.ts';
+import type { NodeDefinition } from '../telemetry/types.ts';
 
 export type DisplayValue = number | string | boolean | null | undefined;
 export type FinishedResultSaveState = 'unavailable' | 'preparing' | 'ready' | 'saved';
+
+// A cached definition keeps input metadata; its selected sample supplies current weights.
+// This also reads old Results unchanged when they have only a recorded nominal value.
+export function resourceRoutingWeight(
+  node: ExactTelemetry<NodeDefinition>,
+  observation: Pick<SampleReference, 'publicationSequence' | 'topologyRevision'>,
+  samples: readonly CollectedSample[],
+) {
+  if (!node.routingWeight) return undefined;
+  const sample = samples.find(sample => sample.publicationSequence === observation.publicationSequence
+    && sample.snapshot.topology.revision === observation.topologyRevision);
+  const stages = sample?.snapshot.topology.nodes.find(value => value.id === node.id)?.routingWeight;
+  return stages ? { ...node.routingWeight, ...stages } : node.routingWeight;
+}
 
 // An unfinished storage write may leave both an index entry and a retry candidate.
 // Keep Save available until that candidate has been saved successfully.

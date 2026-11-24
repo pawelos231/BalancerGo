@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { resolveControlPlane } from '../../../src/scenarios/controlPlane.ts';
 import test from 'node:test';
 import { ScenarioApi, ScenarioApiError, resolveApiBase } from '../../../src/scenarios/api.ts';
 import { experimentFixture, fixtureBackends, scenarioFixture } from '../../scenarioFixture.ts';
@@ -121,6 +122,7 @@ test('validation retains native data and a separate exact resolved preview', asy
     scenarioVersion: scenario.scenarioVersion,
     fixed: {
       execution: scenario.fixed.execution, tcp: {}, loadBalancer: scenario.fixed.loadBalancer,
+      controlPlane: resolveControlPlane(scenario.fixed.controlPlane),
       networkDefaults: scenario.fixed.network.defaults,
       defaultStream: { ...scenario.fixed.workload.defaults, bytes: 99 * 1024 },
     },
@@ -168,14 +170,15 @@ test('validation retains manual weights and their resolved declaration flags', a
     fixed: {
       execution: scenario.fixed.execution, tcp: {}, loadBalancer: scenario.fixed.loadBalancer,
       baseWeights: { policy: 'manual' }, networkDefaults: scenario.fixed.network.defaults,
+      controlPlane: resolveControlPlane(scenario.fixed.controlPlane),
       defaultStream: scenario.fixed.workload.defaults,
     },
     states: [{
       atNanoseconds: 0, loadBalancer: scenario.states['0'].resources.loadBalancer,
       backends: [
-        { id: 'backend-1', weight: 1, weightDeclared: false },
-        { id: 'backend-2', weight: 0, weightDeclared: true },
-        { id: 'backend-3', weight: 1, weightDeclared: true },
+        { id: 'backend-1', weight: 1, weightDeclared: false, baseWeight: 1 },
+        { id: 'backend-2', weight: 0, weightDeclared: true, baseWeight: 0 },
+        { id: 'backend-3', weight: 1, weightDeclared: true, baseWeight: 1 },
       ],
       clientGroups: [], totalClients: 0,
     }],

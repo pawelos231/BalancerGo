@@ -42,8 +42,8 @@ func TestRoutingComparisonsUseManualAndCapacityWeights(t *testing.T) {
 			}
 			index := 0
 			world.VisitBackends(func(backend BackendObservation) {
-				if index >= len(test.weights) || math.Abs(backend.EffectiveWeight.Value()-test.weights[index]) > 1e-12 {
-					t.Fatalf("unexpected effective weight for %s: %g", backend.State.ID, backend.EffectiveWeight.Value())
+				if index >= len(test.weights) || math.Abs(backend.BaseWeight-test.weights[index]) > 1e-12 {
+					t.Fatalf("unexpected effective weight for %s: %g", backend.State.ID, backend.BaseWeight)
 				}
 				if test.policy == "manual" {
 					if !backend.DeclaredWeight.IsExplicit() || backend.Capacity != nil {

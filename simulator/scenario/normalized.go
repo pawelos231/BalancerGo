@@ -16,13 +16,23 @@ type Normalized struct {
 // NormalizedFixedConfig holds settings shared by the entire checked timeline.
 // Profiles have been applied to each state's links and are no longer needed here.
 type NormalizedFixedConfig struct {
-	Execution       ExecutionConfig             `json:"execution"`
-	TCP             NormalizedTCPConfig         `json:"tcp"`
-	BaseWeights     BaseWeightConfig            `json:"baseWeights"`
-	HealthChecks    NormalizedHealthCheckConfig `json:"healthChecks"`
-	LoadBalancer    LoadBalancerIdentity        `json:"loadBalancer"`
-	NetworkDefaults LinkConfig                  `json:"networkDefaults"`
-	DefaultStream   StreamConfig                `json:"defaultStream"`
+	Execution       ExecutionConfig              `json:"execution"`
+	TCP             NormalizedTCPConfig          `json:"tcp"`
+	BaseWeights     BaseWeightConfig             `json:"baseWeights"`
+	ControlPlane    NormalizedControlPlaneConfig `json:"controlPlane"`
+	HealthChecks    NormalizedHealthCheckConfig  `json:"healthChecks"`
+	LoadBalancer    LoadBalancerIdentity         `json:"loadBalancer"`
+	NetworkDefaults LinkConfig                   `json:"networkDefaults"`
+	DefaultStream   StreamConfig                 `json:"defaultStream"`
+}
+
+// NormalizedControlPlaneConfig holds concrete policy, sampling and decision timing.
+type NormalizedControlPlaneConfig struct {
+	Policy           string        `json:"policy"`
+	ReportInterval   time.Duration `json:"reportIntervalNanoseconds"`
+	DecisionClock    string        `json:"decisionClock"`
+	DecisionInterval time.Duration `json:"decisionIntervalNanoseconds"`
+	FreshnessWindow  time.Duration `json:"freshnessWindowNanoseconds"`
 }
 
 // NormalizedHealthCheckConfig records the concrete virtual probe timings and streaks.

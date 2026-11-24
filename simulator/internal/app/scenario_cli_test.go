@@ -95,7 +95,7 @@ func TestScenarioCLI(t *testing.T) {
 			t.Fatalf("CLI warning details were lost: %+v", report.Warnings)
 		}
 		weight := report.Result.State.Servers[0].Server.RoutingWeight
-		if report.Result.State.WeightPolicy != "auto" || weight == nil || weight.Declared != 0 || !weight.Explicit || weight.Effective <= 0 || weight.Capacity == nil {
+		if report.Result.State.WeightPolicy != "auto" || weight == nil || weight.Declared != 0 || !weight.Explicit || weight.Base <= 0 || weight.Capacity == nil {
 			t.Fatal("CLI lost computed capacity or the ignored declaration")
 		}
 		testsupport.AssertCLIManifest(t, report.Manifest, input, false)

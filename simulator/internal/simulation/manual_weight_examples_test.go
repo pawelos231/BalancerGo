@@ -44,10 +44,10 @@ func TestManualWeightLibraryExampleRunsThroughTheNetwork(t *testing.T) {
 	}
 	world.VisitBackends(func(backend BackendObservation) {
 		packets := backend.State.NumberOfHandledPackets
-		if backend.EffectiveWeight.Value() == 0 && packets != 0 {
+		if backend.BaseWeight == 0 && packets != 0 {
 			t.Fatal("the zero-weight backend received traffic")
 		}
-		if backend.EffectiveWeight.Value() > 0 && packets == 0 {
+		if backend.BaseWeight > 0 && packets == 0 {
 			t.Fatal("a positive-weight backend was never selected")
 		}
 	})

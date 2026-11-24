@@ -143,6 +143,25 @@ export interface ScenarioBaseWeightConfig {
   policy: 'manual' | 'auto';
 }
 
+// Control-plane settings are independent of the algorithm that selects a backend.
+// Omitted or null fields keep the defaults without changing the source document.
+export interface ScenarioControlPlaneConfig {
+  policy?: 'static' | null;
+  reportIntervalNanoseconds?: ExactInteger | null;
+  decisionClock?: 'virtual' | 'real' | null;
+  decisionIntervalNanoseconds?: ExactInteger | null;
+  freshnessWindowNanoseconds?: ExactInteger | null;
+}
+
+// Concrete controller settings returned by authoritative scenario validation.
+export interface ResolvedControlPlaneConfig {
+  policy: 'static';
+  reportIntervalNanoseconds: ExactInteger;
+  decisionClock: 'virtual' | 'real';
+  decisionIntervalNanoseconds: ExactInteger;
+  freshnessWindowNanoseconds: ExactInteger;
+}
+
 // Omitted and null values use the run-wide backend probe defaults.
 export interface ScenarioHealthCheckConfig {
   intervalNanoseconds?: ExactInteger | null;
@@ -174,6 +193,7 @@ export interface Scenario {
     tcp: ScenarioTCPConfig;
     loadBalancer: { id: string };
     baseWeights?: ScenarioBaseWeightConfig | null;
+    controlPlane?: ScenarioControlPlaneConfig | null;
     healthChecks?: ScenarioHealthCheckConfig | null;
     network: ScenarioNetworkConfig;
     workload: { defaults: ScenarioStream };
@@ -300,8 +320,8 @@ export interface ResolvedBackend {
   id: string;
   weight: number;
   weightDeclared: boolean;
-  // Older manual validation responses did not expose an effective weight.
-  effectiveWeight?: number;
+  // Nominal manual/auto value before controller proposals and availability checks.
+  baseWeight: number;
   capacity?: BackendCapacity;
 }
 
@@ -314,6 +334,7 @@ export interface ResolvedScenario {
     tcp: Record<string, unknown>;
     loadBalancer: { id: string };
     baseWeights?: ScenarioBaseWeightConfig;
+    controlPlane: ResolvedControlPlaneConfig;
     healthChecks?: ResolvedHealthCheckConfig;
     networkDefaults: ScenarioLinkConfig;
     defaultStream: ScenarioStream;

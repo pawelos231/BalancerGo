@@ -11,6 +11,7 @@ import { readTelemetryJSON } from '../telemetry/exact.ts';
 import { capacityError } from './capacity.ts';
 import { parseTopologyDefinition } from '../telemetry/lifecycleParse.ts';
 import { resolveHealthChecks } from './health.ts';
+import { resolveControlPlane } from './controlPlane.ts';
 
 // Keep API failures readable while retaining the status for expected cases such as 404.
 export class ScenarioApiError extends Error {
@@ -183,10 +184,11 @@ function isResolvedScenario(value: unknown, scenario: Scenario): boolean {
     && (value.fixed.baseWeights === undefined ? policy === 'manual' : (isRecord(value.fixed.baseWeights)
       && value.fixed.baseWeights.policy === policy))
     && (value.fixed.healthChecks === undefined || isResolvedHealthChecks(value.fixed.healthChecks, scenario))
+    && isResolvedControlPlane(value.fixed.controlPlane, scenario)
     && isRecord(value.fixed.networkDefaults) && isRecord(value.fixed.defaultStream)
     && Array.isArray(value.states) && value.states.every(state => isRecord(state)
       && isExactInteger(state.atNanoseconds) && isRecord(state.loadBalancer)
-      && Array.isArray(state.backends) && state.backends.every(backend => isResolvedBackend(backend, policy))
+      && Array.isArray(state.backends) && state.backends.every(isResolvedBackend)
       && Array.isArray(state.clientGroups)
       && isExactInteger(state.totalClients))
     && isExactInteger(value.totalClients);
@@ -201,10 +203,18 @@ function isResolvedHealthChecks(value: unknown, scenario: Scenario): boolean {
   });
 }
 
-function isResolvedBackend(value: unknown, policy: string): boolean {
+function isResolvedControlPlane(value: unknown, scenario: Scenario): boolean {
+  if (!isRecord(value)) return false;
+  const expected = resolveControlPlane(scenario.fixed.controlPlane);
+  return value.policy === expected.policy && value.decisionClock === expected.decisionClock
+    && (['reportIntervalNanoseconds', 'decisionIntervalNanoseconds', 'freshnessWindowNanoseconds'] as const)
+      .every(field => isExactInteger(value[field]) && BigInt(value[field]) === BigInt(expected[field]));
+}
+
+function isResolvedBackend(value: unknown): boolean {
   return isRecord(value) && typeof value.id === 'string' && value.id.length > 0
     && isWeight(value.weight) && typeof value.weightDeclared === 'boolean'
-    && (value.effectiveWeight === undefined ? policy === 'manual' : isWeight(value.effectiveWeight))
+    && isWeight(value.baseWeight)
     && (value.capacity === undefined || capacityError(value.capacity, 'capacity') === null);
 }
 

@@ -10,7 +10,7 @@ import {
 import type { AlgorithmExamplePage, AlgorithmExampleVariant } from '../docs/algorithmExamples';
 import TopologyCanvas from '../topology/TopologyCanvas';
 import { formatBandwidth, formatBytes, formatNumber } from '../topology/format';
-import { formatEffectiveWeight } from '../topology/capacityFormat';
+import { formatRoutingWeight } from '../topology/capacityFormat';
 import DocumentationExample from './DocumentationExample';
 
 const ignoreSelection = () => {};
@@ -80,7 +80,7 @@ export default function DocumentationAlgorithmExample({
                     <TableCell align="right">
                       {formatNumber(Number(backend.estimatedSegmentsPerSecond), 0)} segments/s
                     </TableCell>
-                    <TableCell align="right">{formatEffectiveWeight(Number(backend.effectiveWeight))}</TableCell>
+                    <TableCell align="right">{formatRoutingWeight(Number(backend.effectiveWeight))}</TableCell>
                     <TableCell align="right">{backend.assignedClients}</TableCell>
                   </TableRow>
                 ))}

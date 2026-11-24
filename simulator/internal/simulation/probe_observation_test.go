@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"load-balancer/balancer"
 	"load-balancer/scenario"
+	"load-balancer/telemetry"
 )
 
 // Response timing includes three physical hops, two LB jobs and one backend job.
@@ -17,7 +17,7 @@ func TestBackendProbeObservationReportsPhysicalResponseTimeAsDetachedValues(t *t
 	})
 	world := newTimelineWorld(t, definition)
 	initial := readWorld(world).Backends[0].Probe
-	if initial != (balancer.ProbeObservation{ObservedHealthy: true}) {
+	if initial != (telemetry.ProbeObservation{ObservedHealthy: true}) {
 		t.Fatalf("initial probe state is not optimistic with an unknown response: %+v", initial)
 	}
 	advanceTimelinePolicy(t, world, 30*time.Millisecond)
@@ -31,20 +31,21 @@ func TestBackendProbeObservationReportsPhysicalResponseTimeAsDetachedValues(t *t
 		t.Fatal("response became visible before finishing its final LB CPU job")
 	}
 	advanceTimelinePolicy(t, world, 37*time.Millisecond)
-	want := balancer.ProbeObservation{
+	want := telemetry.ProbeObservation{
 		ObservedHealthy: true, AttemptCount: 1, ReplyCount: 1,
-		LastAttemptAt:     30 * time.Millisecond,
-		LastResultAt:      37 * time.Millisecond,
-		LastReplyAt:       37 * time.Millisecond,
-		LastResponseTime:  7 * time.Millisecond,
-		ResponseTimeTotal: 7 * time.Millisecond,
-		HasResponse:       true,
+		LastAttemptAt:       30 * time.Millisecond,
+		LastResultAt:        37 * time.Millisecond,
+		LastReplyAt:         37 * time.Millisecond,
+		LastResultSucceeded: true,
+		LastResponseTime:    7 * time.Millisecond,
+		ResponseTimeTotal:   7 * time.Millisecond,
+		HasResponse:         true,
 	}
 	backend := readWorld(world).Backends[0]
 	if backend.Probe != want || !backend.State.HealthTCP {
 		t.Fatalf("physical probe observation = %+v, want %+v", backend.Probe, want)
 	}
-	if initial != (balancer.ProbeObservation{ObservedHealthy: true}) || pending.ReplyCount != 0 {
+	if initial != (telemetry.ProbeObservation{ObservedHealthy: true}) || pending.ReplyCount != 0 {
 		t.Fatal("later probe work changed a previously returned observation")
 	}
 	world.VisitBackends(func(value BackendObservation) { value.Probe.ReplyCount = 999 })

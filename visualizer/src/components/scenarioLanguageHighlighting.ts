@@ -12,7 +12,7 @@ const distributionKeywords = familySpecs.flatMap(family => family.parameters.fla
   return [name];
 }));
 const keywords = new Set([
-  'language', 'run', 'defaults', 'tcp', 'base-weights', 'health_checks',
+  'language', 'run', 'defaults', 'tcp', 'base-weights', 'health_checks', 'control_plane',
   ...namedDeclarations, ...commands, ...distributionKeywords,
   'use', 'at', 'arrivals',
   'seed', 'speed', 'snapshots', 'max-events', 'link', 'travel', 'queue', 'loss',
@@ -30,6 +30,7 @@ const keywords = new Set([
   'bandwidth-process', 'loss-process', 'good-loss', 'bad-loss', 'good-duration', 'bad-duration',
   'duplication', 'probability', 'delay', 'initial-profile', 'distribution', 'choices',
   'interval', 'timeout', 'failures', 'successes',
+  'policy', 'report-interval', 'decision-clock', 'decision-interval', 'freshness-window',
 ]);
 
 type Role = 'statement' | 'field' | 'value' | 'name' | 'target';

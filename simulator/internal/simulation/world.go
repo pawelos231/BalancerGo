@@ -52,6 +52,7 @@ type World struct {
 	cpuAvailability       map[string]*cpuAvailabilityRuntime
 	backendAvailability   map[string]*backendAvailabilityRuntime
 	resourceReports       *telemetry.Config
+	controlPlane          *controlPlaneRuntime
 }
 
 // namedLink identifies a physical path and its optional LB output.
@@ -377,6 +378,7 @@ func (s *World) Stop() {
 		return
 	}
 	s.stopped = true
+	s.stopControlPlane()
 
 	for _, runtime := range s.clients {
 		runtime.Client.Shutdown()

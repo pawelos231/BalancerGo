@@ -2,15 +2,17 @@
 
 The public JSON and scenario language both support `manual` and `auto` base weights.
 Use `fixed.baseWeights.policy` in JSON or `base-weights auto` in source. This policy
-selects effective weights. The `weightedRoundRobin` algorithm (`algo wrr` in
-source) uses their magnitudes for proportional new TCP mappings. Ordinary round
+selects nominal base weights. The static controller proposes those values; health
+and drain determine the applied weight. The `weightedRoundRobin` algorithm (`algo wrr` in
+source) uses applied magnitudes for proportional new TCP mappings. Ordinary round
 robin and random still treat all positive weights alike.
 
 `manual` uses each backend's declared weight, defaulting to 1. The
 `auto` source estimates relative capacity from configured backend resources
 and replaces every manual weight, including an explicit zero. The declarations
 remain available for inspection and still undergo normal validation.
-This is a static baseline policy, not a measurement or feedback controller.
+This is a configured capacity estimate. The
+[control plane](CONTROL_PLANE.md) keeps its base separate from proposed and applied values.
 
 ## One reference transfer
 

@@ -2,10 +2,10 @@ import { Divider, Grid, Stack, Typography } from '@mui/material';
 import { formatVirtualSeconds } from '../scenarios/plannedTopology';
 import type { PlannedClientGroup, PlannedHost, PlannedTopology } from '../scenarios/plannedTopology';
 import type { ExactInteger, ResolvedLinks, ScenarioLinkConfig, ScenarioStream } from '../scenarios/types';
-import { declaredWeightLabel, formatNumber, plannedLinkProcesses } from './format';
+import { formatNumber, plannedLinkProcesses } from './format';
 import { Fact, QueuePolicyFacts } from './TopologyFacts';
 import CapacityDetails from './CapacityDetails';
-import { formatEffectiveWeight } from './capacityFormat';
+import { routingWeightFacts } from './routingWeights';
 
 // Keep exact configured integers visible, including values above Number's safe range.
 const integer = (value: ExactInteger) => BigInt(value).toLocaleString('en-US');
@@ -33,9 +33,9 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
           <Fact label="Address / port" value={`${backend.address} / ${backend.port}`} />
           <Fact label="Physical availability" value={backend.physicalAvailable ? 'Available' : 'Unavailable'} />
           <Fact label="Administrative state" value={backend.administrativeState} />
-          <Fact label="Declared routing weight" value={declaredWeightLabel(backend.routingWeight)} />
-          <Fact label="Effective routing weight" value={backend.routingWeight.effective === undefined
-            ? 'Unavailable until server validation' : formatEffectiveWeight(backend.routingWeight.effective)} />
+          {routingWeightFacts(backend.routingWeight).map(field => (
+            <Fact key={field.key} label={field.label} value={field.value} />
+          ))}
           {backend.availability && <Fact label="Availability process" value={
             `Up ${durationSetting(backend.availability.upForNanoseconds, backend.availability.upForProfile)} · `
             + `down ${durationSetting(backend.availability.downForNanoseconds, backend.availability.downForProfile)}`
@@ -43,7 +43,7 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
           } />}
         </Stack>
         <Typography variant="caption" color="text.secondary">
-          Availability is declared configuration. Observed health and existing mappings require runtime state.
+          Starting weights include configured drain. Observed health and controller decisions require a running simulation.
         </Typography>
         {backend.routingWeight.capacity && <CapacityDetails capacity={backend.routingWeight.capacity} />}
         <HostDetails host={backend.host} />
@@ -59,6 +59,10 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         <Fact label="Algorithm for new mappings" value={lb.algorithm} />
         <Fact label="Base weights" value={lb.weightPolicy} />
+        <Fact label="Controller" value={lb.controlPlane.policy} />
+        <Fact label="Decision clock" value={lb.controlPlane.decisionClock} />
+        <Fact label="Decision interval" value={BigInt(lb.controlPlane.decisionIntervalNanoseconds) === 0n
+          ? 'Fresh observations' : seconds(lb.controlPlane.decisionIntervalNanoseconds)} />
         <Fact
           label="Shared forwarding budget (all outputs)"
           value={`${integer(lb.forwardingBitsPerSecond)} bit/s`}

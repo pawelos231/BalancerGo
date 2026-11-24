@@ -1,6 +1,6 @@
 import type { Scenario, ScenarioBaseWeightConfig } from '../scenarios/types.ts';
 import {
-  balancerFields, executionFields, healthCheckFields, linkFields, streamFields, tcpFields,
+  balancerFields, controlPlaneFields, executionFields, healthCheckFields, linkFields, streamFields, tcpFields,
 } from './bindings.ts';
 import { LANGUAGE_VERSION, scenarioDefaults } from './defaults.ts';
 import { FieldWriter } from './fields.ts';
@@ -50,6 +50,13 @@ export function compileScenario(source: string): Scenario {
     scenario.fixed.healthChecks = {};
     writer.locations.set('fixed.healthChecks', healthChecks.range);
     writer.apply(healthChecks.properties, healthCheckFields, scenario.fixed.healthChecks, 'fixed.healthChecks');
+  }
+
+  const controlPlane = optionalDeclaration(program, 'control_plane');
+  if (controlPlane) {
+    scenario.fixed.controlPlane = {};
+    writer.locations.set('fixed.controlPlane', controlPlane.range);
+    writer.apply(controlPlane.properties, controlPlaneFields, scenario.fixed.controlPlane, 'fixed.controlPlane');
   }
 
   const defaults = optionalDeclaration(program, 'defaults');
@@ -136,7 +143,7 @@ export function compileScenario(source: string): Scenario {
 function checkSupported(program: Program): void {
   const supported = [
     'language', 'run', 'defaults', 'tcp', 'balancer', 'backend', 'backends', 'clients', 'client', 'profile',
-    'distribution', 'base-weights', 'health_checks',
+    'distribution', 'base-weights', 'health_checks', 'control_plane',
   ];
   for (const declaration of program.declarations) {
     if (!supported.includes(declaration.keyword.text)) {

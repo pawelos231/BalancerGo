@@ -1,0 +1,168 @@
+# Control plane
+
+## Summary
+
+The routing algorithm chooses a backend for a new TCP connection. The control
+plane proposes the weights used by that choice. These are separate settings:
+`base-weights manual` or `auto` supplies the starting values, while
+`control_plane` selects how those values may be adjusted.
+
+The current policy is `static`: keep the base weights. Health and drain checks
+still prevent new assignments to excluded backends. Adaptive policies are
+planned; their names and parameters are not accepted yet.
+
+## On this page
+
+- [Start with static weights](#start-with-static-weights)
+- [Read the three weights](#read-the-three-weights)
+- [Controller settings](#controller-settings)
+- [Decision clocks and CPU](#decision-clocks-and-cpu)
+- [Delivered measurements](#delivered-measurements)
+- [Validation examples](#validation-examples)
+- [Planned topology and saved Results](#planned-topology-and-saved-results)
+
+## Start with static weights
+
+This complete example uses weighted round robin with a static controller.
+The positive weights `0.5` and `1` give the second backend roughly twice as many
+new mappings. Existing TCP connections keep their assigned backend.
+
+```lb
+run 30s
+base-weights manual
+control_plane {
+    policy static
+}
+balancer lb {
+    algo wrr
+}
+backend api-0 {
+    weight 0.5
+}
+backend api-1 {
+    weight 1
+}
+clients regular {
+    count 12
+    payload 64KB
+}
+```
+
+Omitting `control_plane` selects the same static policy. Selecting `auto` as the
+base weight source estimates starting weights from configured resources; it
+does not turn on adaptive control. See [manual base weights](/docs/language/manual-weights),
+[automatic base weights](/docs/language/capacity-weights) and
+[routing algorithms](/docs/language/algorithms).
+
+## Read the three weights
+
+| Value | Meaning |
+| --- | --- |
+| **Base** | Starting weight from manual settings or automatic capacity calculation. Timeline changes can update it. |
+| **Proposed** | Weight requested by the controller before availability checks. It starts at the base value. |
+| **Applied** | Weight used for new mappings after observed health and administrative drain checks. |
+
+For example, a controller could request `0.4` from a base of `1`. If the backend
+is draining, the applied weight is `0`: **base `1` → proposed `0.4` → applied `0`**.
+This illustrates the contract; `static` itself proposes the base value.
+
+The declared backend `weight` is separate input metadata. With `auto`, that
+declaration may differ from the base weight. It is not a fourth control stage.
+A timeline base-weight edit resets the proposed value to the new base until
+another controller decision. Existing mappings stay pinned.
+
+## Controller settings
+
+All settings are fixed for one run. Omitted or `null` properties inherit their
+defaults. Declaring a report interval does not enable unnecessary resource
+reports: the selected policy determines which measurements it requires.
+
+```lb-fragment context=top-level
+control_plane {
+    policy static
+    report-interval 1s
+    decision-clock virtual
+    decision-interval 0s
+    freshness-window 5s
+}
+```
+
+| Language property | Native field under `fixed.controlPlane` | Default | Meaning |
+| --- | --- | --- | --- |
+| `policy` | `policy` | `static` | Choose the weight-control policy. |
+| `report-interval` | `reportIntervalNanoseconds` | `1s` | Virtual cadence for resource reports when required by a policy. |
+| `decision-clock` | `decisionClock` | `virtual` | Use virtual time, or experimental real time, for decision scheduling. |
+| `decision-interval` | `decisionIntervalNanoseconds` | `0s` | Zero virtual cadence reacts to fresh delivery; a positive value requests periodic decisions. |
+| `freshness-window` | `freshnessWindowNanoseconds` | `5s` | Maximum virtual age of a measurement before it is considered stale. |
+
+The report interval and freshness window must be positive. The decision interval
+must be nonnegative, and must be positive when the decision clock is `real`.
+These settings are independent of `run snapshots`, which refreshes the UI in
+real time.
+
+## Decision clocks and CPU
+
+With a positive virtual interval, the first periodic decision is requested after
+that interval. Default `static` needs no extra resource reports or per-probe
+decision jobs. Explicit periodic decisions use the shared LB CPU; computation
+can wait behind packet work. At most one decision job waits, and missed ticks
+are coalesced rather than building a backlog. A decision reads the current
+configuration when its CPU job completes, then applies the checked proposal
+locally in the LB. Changing a weight requires no packet to the backend.
+
+`decision-clock real` is experimental. The engine owner checks real deadlines
+between event batches and during playback waits. Actual virtual application
+times depend on the machine and execution speed; a seed alone does not make
+this mode reproducible. A fast CLI run can finish before its first real interval.
+Packet transmission, CPU service and TCP timers still use virtual time.
+
+## Delivered measurements
+
+[Health probes](/docs/language/backend-availability#probe-traffic) always use the
+same CPU pools and physical links as client traffic. Future resource-based
+policies also receive backend reports about CPU, queues, traffic and drops.
+Collection and delivery have a cost and may be delayed or lost.
+
+The controller consumes delivered observations, not fresh hidden backend state.
+A report records its measurement window and delivery time. Missing or stale
+data is distinct from measured zero load; the current proposal is retained
+until usable data arrives. Health and drain restrictions apply independently.
+Repeated decisions on the same cached sample must not count as new evidence.
+
+`static` requests no backend resource reports. Its weights come from the
+configuration, with availability checks applied locally.
+
+## Validation examples
+
+This real clock has no positive decision interval:
+
+```lb-invalid context=top-level error="fixed.controlPlane.decisionIntervalNanoseconds"
+control_plane {
+    decision-clock real
+}
+```
+
+Use a positive cadence, such as:
+
+```lb-fragment context=top-level
+control_plane {
+    decision-clock real
+    decision-interval 100ms
+}
+```
+
+Declare the block once, before all `at` blocks. It cannot appear inside an `at`
+block. Unknown policies and parameters are rejected rather than silently ignored.
+
+## Planned topology and saved Results
+
+Planned topology shows starting weights: proposed equals base, and configured
+drain makes applied zero. It does not predict observed health or future controller
+decisions. A declared physical failure appears separately; the preview does not
+predict when health probes will exclude that backend.
+
+Live topology shows the current stages. Weight updates can arrive without a new
+topology revision. Results reads the stages from the selected observation and
+preserves them in JSON and XLSX exports. Older Results retain their original
+`effective` value, labeled **Recorded nominal weight**; that old measurement did
+not include today's health and drain restrictions.

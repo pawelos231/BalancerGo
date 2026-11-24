@@ -208,7 +208,8 @@ func TestTimelineRemovalRejectsRepliesAlreadyInSharedIngress(t *testing.T) {
 		t.Fatal("fixture did not leave the backend reply travelling inside shared ingress")
 	}
 	advanceTimelinePolicy(t, world, 40*time.Nanosecond)
-	if world.ingress.Stats().DeliveredPackets != 1 || world.lb.HostStats().OfferedPackets != 0 ||
+	// The membership commit adds one controller job; the retired reply adds no LB work.
+	if world.ingress.Stats().DeliveredPackets != 1 || world.lb.HostStats().OfferedPackets != 1 ||
 		endpoint.IsTerminated() || !world.lb.HasClient(endpoint) {
 		t.Fatal("a retired reply reached LB processing or changed the independent client")
 	}

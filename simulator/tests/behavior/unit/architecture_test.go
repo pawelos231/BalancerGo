@@ -15,7 +15,7 @@ import (
 func TestArchitectureDependencyDirections(t *testing.T) {
 	domain := []string{
 		"engine", "network", "client", "server", "balancer", "algorithms",
-		"model", "scenario", "protocols", "internal/simulation",
+		"model", "scenario", "protocols", "controlplane", "telemetry", "internal/simulation",
 	}
 	type rule struct {
 		directory string
@@ -29,6 +29,11 @@ func TestArchitectureDependencyDirections(t *testing.T) {
 		}})
 	}
 	rules = append(rules,
+		// Weight policies receive detached delivered values, without access to physical resources.
+		rule{"controlplane", []string{
+			"engine", "host", "network", "client", "server", "balancer", "scenario", "internal/simulation",
+			"algorithms", "protocols",
+		}},
 		// Congestion algorithms receive scalar facts; they cannot access hosts or the engine.
 		rule{"protocols/tcp/congestion_control", []string{
 			"engine", "network", "client", "server", "balancer", "algorithms", "scenario", "internal/simulation",

@@ -7,8 +7,8 @@ import WidgetsOutlinedIcon from '@mui/icons-material/WidgetsOutlined';
 import { Handle, Position } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { memo } from 'react';
-import { declaredWeightLabel, formatMetric, formatNumber, kindLabel } from './format';
-import { formatEffectiveWeight } from './capacityFormat';
+import { formatMetric, formatNumber, kindLabel } from './format';
+import { routingWeightSummary } from './routingWeights';
 import { nodeHeight, NODE_WIDTH } from './layout';
 import TopologyTrafficRates from './TopologyTrafficRates';
 import type { DiagramMode, TopologyIngress, TopologyNode } from './types';
@@ -84,6 +84,7 @@ function HostProcessing({ node }: { node: TopologyNode }) {
 function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
   const theme = useTheme();
   const node = data.node;
+  const weightSummary = node.routingWeight ? routingWeightSummary(node.routingWeight) : undefined;
   const planned = data.mode === 'planned';
   const isLoadBalancer = node.kind === 'loadBalancer';
   let color = theme.palette.primary.main;
@@ -244,9 +245,9 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
           Base weights: {node.weightPolicy}
         </Typography>
       )}
-      {node.routingWeight && (
-        <Typography variant="caption" color="text.secondary" display="block">
-          Weight: {declaredWeightLabel(node.routingWeight)} → {formatEffectiveWeight(node.routingWeight.effective)}
+      {weightSummary && (
+        <Typography variant="caption" color="text.secondary" display="block" noWrap title={weightSummary}>
+          {weightSummary}
         </Typography>
       )}
       {planned && node.packetProcessingTimeProfile && (

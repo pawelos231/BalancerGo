@@ -60,7 +60,7 @@ func TestCapacityMembershipCommitIsAtomicAndKeepsMappings(t *testing.T) {
 			t.Fatal("a capacity update replaced an existing TCP mapping")
 		}
 		world.VisitBackends(func(backend BackendObservation) {
-			if backend.State.ID == backends[0].ID && (!backend.DeclaredWeight.IsExplicit() || backend.DeclaredWeight.Value() != 0 || backend.EffectiveWeight.Value() != .1) {
+			if backend.State.ID == backends[0].ID && (!backend.DeclaredWeight.IsExplicit() || backend.DeclaredWeight.Value() != 0 || backend.BaseWeight != .1) {
 				t.Fatal("the committed declaration and effective weight diverged")
 			}
 		})

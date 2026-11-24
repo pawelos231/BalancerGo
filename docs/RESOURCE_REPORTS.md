@@ -2,9 +2,11 @@
 
 Resource reports carry backend measurements to the load balancer independently of
 health probes and UI snapshots. The current static policy does not request them.
-The engine owner can enable this reporting path for later resource-based
-controllers with `World.EnableResourceReports(telemetry.Config{Interval: ...})`.
-There is no independent report profile or public frontend setting.
+The engine owner enables this path only when the selected
+[control-plane policy](CONTROL_PLANE.md) requires reports, using the common
+`fixed.controlPlane.reportIntervalNanoseconds` interval. The internal
+`World.EnableResourceReports(telemetry.Config{Interval: ...})` entry point also
+supports transport tests. There is no independent report profile.
 
 Each backend retains one sampling baseline, one periodic timer and at most one
 pending collection job. A tick while that job waits is coalesced. Collection and

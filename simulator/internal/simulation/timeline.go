@@ -52,9 +52,9 @@ type backendNameChange struct {
 
 // A weight edit changes future selections without replacing existing mappings.
 type backendWeightChange struct {
-	id                  string
-	declared, effective algorithms.Weight
-	capacity            *scenario.CapacityExplanation
+	id             string
+	declared, base algorithms.Weight
+	capacity       *scenario.CapacityExplanation
 }
 
 type backendStateChange struct {
@@ -112,6 +112,7 @@ func NewTimeline(plan *scenario.Compiled) (*World, error) {
 	}
 	world.prepareResourceCommits(commits)
 	world.syncAvailability(initial)
+	world.startControlPlane()
 
 	// Register all configuration events before any packet or arrival is executed.
 	for index := range commits {
@@ -180,7 +181,7 @@ func prepareConfigurationCommits(plan *scenario.Compiled) ([]configurationCommit
 					return nil, err
 				}
 				commit.weights = append(commit.weights, backendWeightChange{
-					id: update.Config.ID, declared: prepared.declared, effective: prepared.effective,
+					id: update.Config.ID, declared: prepared.declared, base: prepared.base,
 					capacity: prepared.config.Capacity,
 				})
 			}
@@ -315,7 +316,7 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 	}
 	for _, change := range commit.weights {
 		backend := s.backends[change.id]
-		if err := s.lb.SetBackendWeights(backend.server, change.declared, change.effective); err != nil {
+		if err := s.lb.SetBackendBaseWeights(backend.server, change.declared, change.base); err != nil {
 			panic(err) // Compiled transitions only update registered backends.
 		}
 		backend.capacity = scenario.CloneCapacity(change.capacity)
@@ -328,6 +329,7 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 	s.configuration = commit.configuration
 	s.timeline.committedAt = commit.at
 	s.timeline.revision++
+	s.requestControlDecision()
 }
 
 func (s *World) applyBackendState(change backendStateChange) {

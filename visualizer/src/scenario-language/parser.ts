@@ -46,7 +46,8 @@ class Parser {
     const keyword = this.expect('word', 'Expected a declaration.');
     const named = ['balancer', 'backend', 'backends', 'clients', 'client', 'profile', 'distribution']
       .includes(keyword.text);
-    if (!named && !['run', 'defaults', 'tcp', 'language', 'base-weights', 'health_checks'].includes(keyword.text)) {
+    const unnamed = ['run', 'defaults', 'tcp', 'language', 'base-weights', 'health_checks', 'control_plane'];
+    if (!named && !unnamed.includes(keyword.text)) {
       throw new LanguageError(`Unsupported declaration ${JSON.stringify(keyword.text)}.`, keyword.range);
     }
 
@@ -74,7 +75,7 @@ class Parser {
       }
     }
 
-    const properties = named || keyword.text === 'health_checks' || this.peek().kind === '{'
+    const properties = named || ['health_checks', 'control_plane'].includes(keyword.text) || this.peek().kind === '{'
       ? this.block() : this.properties(false);
     return {
       keyword, argument, profile, properties,

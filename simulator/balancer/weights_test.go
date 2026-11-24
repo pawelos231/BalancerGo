@@ -29,7 +29,7 @@ func TestManualWeightKeepsDeclarationAndEffectiveValue(t *testing.T) {
 	}
 
 	configured := lb.health[backends[0]].weights
-	if configured.declared != weight || configured.effective != weight {
+	if configured.declared != weight || configured.base != weight {
 		t.Fatal("manual routing changed the declared weight")
 	}
 	if selection.candidates[0].Weight != weight {
@@ -63,7 +63,7 @@ func TestBackendViewKeepsRoutingWeightDeclarations(t *testing.T) {
 		t.Fatal("the observation lost the difference between explicit and default 1")
 	}
 	for _, view := range views {
-		if view.DeclaredWeight.Value() != 1 || view.EffectiveWeight.Value() != 1 {
+		if view.DeclaredWeight.Value() != 1 || view.BaseWeight != 1 {
 			t.Fatal("a legacy server score replaced an LB routing weight")
 		}
 	}
@@ -144,7 +144,7 @@ func TestManualWeightRequiresRegisteredBackend(t *testing.T) {
 			t.Fatal("an unregistered backend accepted a weight update")
 		}
 	}
-	if lb.health[backends[0]].weights.effective.Value() != 1 {
+	if lb.health[backends[0]].weights.base.Value() != 1 {
 		t.Fatal("an unrelated update changed the registered backend's weight")
 	}
 

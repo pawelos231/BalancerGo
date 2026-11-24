@@ -89,9 +89,10 @@ func TestTimelineCommitsCPUAndNetworkBeforeResumingWaiters(t *testing.T) {
 		t.Fatal(err)
 	}
 	want = append(want, "active")
+	// Three packet jobs and the explicit post-commit controller decision finish on the LB.
 	if !reflect.DeepEqual(completions, want) || backend.HostStats().BusyTime != 10*time.Nanosecond ||
 		backend.HostStats().AvailableCoreTime != 15*time.Nanosecond ||
-		world.Info().LoadBalancerHost.ProcessedPackets != 3 {
+		world.Info().LoadBalancerHost.ProcessedPackets != 4 {
 		t.Fatalf("old CPU work changed deadline or lost history: %+v", backend.HostStats())
 	}
 }

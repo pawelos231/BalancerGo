@@ -10,8 +10,8 @@ import (
 
 // preparedBackend pairs checked settings with the routing weight prepared before Start.
 type preparedBackend struct {
-	config              scenario.NormalizedBackend
-	declared, effective algorithms.Weight
+	config         scenario.NormalizedBackend
+	declared, base algorithms.Weight
 }
 
 // prepareBackend preserves omitted weights: default 1 differs from an explicit 1.
@@ -25,13 +25,13 @@ func prepareBackend(config scenario.NormalizedBackend) (preparedBackend, error) 
 		}
 		prepared.declared = weight
 	}
-	prepared.effective = prepared.declared
+	prepared.base = prepared.declared
 	if config.Capacity != nil {
-		weight, err := algorithms.NewWeight(config.EffectiveWeight)
+		weight, err := algorithms.NewWeight(config.BaseWeight)
 		if err != nil {
 			return preparedBackend{}, err
 		}
-		prepared.effective = weight
+		prepared.base = weight
 	}
 	return prepared, nil
 }
@@ -129,7 +129,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 		panic(err) // Timeline identities were checked before any world was created.
 	}
 	s.connectProbes(backend)
-	if err := s.lb.SetBackendWeights(srv, prepared.declared, prepared.effective); err != nil {
+	if err := s.lb.SetBackendBaseWeights(srv, prepared.declared, prepared.base); err != nil {
 		panic(err) // This backend was just registered with this LB.
 	}
 	srv.Start()

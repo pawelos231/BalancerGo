@@ -66,12 +66,15 @@ type ClientObservation struct {
 }
 
 type BackendObservation struct {
-	State           model.ServerState
-	DeclaredWeight  algorithms.Weight
-	EffectiveWeight algorithms.Weight
-	Probe           balancer.ProbeObservation
-	ResourceReport  telemetry.Observation
-	Capacity        *scenario.CapacityExplanation
+	State          model.ServerState
+	DeclaredWeight algorithms.Weight
+	NodeLifetime   uint64
+	BaseWeight     float64
+	ProposedWeight float64
+	AppliedWeight  float64
+	Probe          telemetry.ProbeObservation
+	ResourceReport telemetry.Observation
+	Capacity       *scenario.CapacityExplanation
 }
 
 type RouteObservation struct {
@@ -152,10 +155,13 @@ func (s *World) VisitBackends(visit func(BackendObservation)) {
 	s.lb.VisitBackends(func(backend balancer.BackendView) {
 		visit(BackendObservation{
 			State: backend.State, DeclaredWeight: backend.DeclaredWeight,
-			EffectiveWeight: backend.EffectiveWeight,
-			Probe:           backend.Probe,
-			ResourceReport:  backend.ResourceReport,
-			Capacity:        scenario.CloneCapacity(s.backends[backend.State.ID].capacity),
+			NodeLifetime:   backend.NodeLifetime,
+			BaseWeight:     backend.BaseWeight,
+			ProposedWeight: backend.ProposedWeight,
+			AppliedWeight:  backend.AppliedWeight,
+			Probe:          backend.Probe,
+			ResourceReport: backend.ResourceReport,
+			Capacity:       scenario.CloneCapacity(s.backends[backend.State.ID].capacity),
 		})
 	})
 }

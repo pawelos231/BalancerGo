@@ -13,7 +13,7 @@ function mutableFixture() {
   return JSON.parse(JSON.stringify(resultFixture()));
 }
 
-// Definition rows preserve declared/effective weights rather than flattening them into one value.
+// Old definition rows preserve their recorded nominal value without inventing live stages.
 test('XLSX preserves routing policy, weights and explicit declaration flags', async () => {
   const result = mutableFixture();
   const nodes = result.collection.definitions[0].nodes;
@@ -42,6 +42,21 @@ test('XLSX preserves raw capacity details and unrounded effective weights', asyn
   assert.equal(field(records, `${prefix}/effective`).sourceType, 'number');
   assert.equal(field(records, `${prefix}/capacity/meanCPUCostNanoseconds/absoluteError`).value, 0.000001);
   assert.equal(field(records, `${prefix}/capacity/referenceMSSBytes`).value, 1460);
+  assert.deepEqual(restoredSource(records), result);
+});
+
+// Current exports retain the cached starting weights and the later sample's applied value.
+test('XLSX preserves separate base proposed and applied weights at their observation', async () => {
+  const result = mutableFixture();
+  result.collection.definitions[0].nodes[1].routingWeight = {
+    declared: 1, explicit: true, base: 1, proposed: 1, applied: 1,
+  };
+  result.collection.samples[0].snapshot.topology.nodes[1].routingWeight = { base: 1, proposed: 0.4, applied: 0 };
+  const { records } = await exported(result);
+  const prefix = '/collection/samples/0/snapshot/topology/nodes/1/routingWeight';
+  assert.equal(field(records, `${prefix}/base`).value, 1);
+  assert.equal(field(records, `${prefix}/proposed`).value, 0.4);
+  assert.equal(field(records, `${prefix}/applied`).value, 0);
   assert.deepEqual(restoredSource(records), result);
 });
 

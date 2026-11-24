@@ -8,8 +8,8 @@ An algorithm decides which backend receives each new connection.
 
 - [Choose an algorithm](#choose-an-algorithm)
 - [What a turn assigns](#what-a-turn-assigns)
-- [Choose a weight policy](#choose-a-weight-policy)
-- [Planned control plane](#planned-control-plane)
+- [Choose base weights](#choose-base-weights)
+- [Separate control plane](#separate-control-plane)
 
 ## Choose an algorithm
 
@@ -58,7 +58,7 @@ algo least-connections
 
 A turn assigns a new TCP mapping. The connection's later packets keep using that
 backend; algorithm or weight changes affect future mappings. Eligible backends
-must be observed healthy, admit new mappings, have positive effective weight and
+must be observed healthy, admit new mappings, have positive applied weight and
 have room for another mapping. See [backend availability](/docs/language/backend-availability).
 
 Counts describe connections, so different payload sizes can produce different
@@ -66,33 +66,34 @@ byte totals even with equal turns. The examples use equal payloads to make the
 split easy to see. Random's seed reproduces an unchanged experiment; a short run
 can still split unevenly.
 
-## Choose a weight policy
+## Choose base weights
 
 The algorithm chooses a backend; `manual` or `auto` supplies its base weight.
 These settings initialize weights at startup and update the base values when
-their timeline configuration changes. The planned control plane will be able to
-adjust weights separately using telemetry; it is not implemented yet.
+their timeline configuration changes. The separate [control plane](/docs/language/control-plane)
+proposes weights, then observed health and drain determine the applied values.
 
 [Manual base weights](/docs/language/manual-weights) use declared values, while
 [automatic base weights](/docs/language/capacity-weights) estimate them from CPU and
-links. All algorithms exclude effective zero. Weighted Round Robin, Weighted
+links. All algorithms exclude applied zero. Weighted Round Robin, Weighted
 Least Connections and Shortest Expected Delay also use the relative sizes of
 positive weights. Never Queue uses those sizes only when every eligible backend
 already has a mapping and it falls back to SED.
 
-## Planned control plane
+## Separate control plane
 
-Adaptive control is planned for E7; the following policy names are not supported
-configuration yet. A controller will receive delivered observations and propose
-weights. The simulator will check and apply them locally in the LB for new
-connections, respecting observed health and administrative drain.
+`control_plane { policy static }` currently keeps the base weights. Availability
+checks still limit new connections. The [control-plane guide](/docs/language/control-plane)
+explains its settings and the base → proposed → applied stages.
+
+Adaptive control is planned. The following additional policy names are not
+supported configuration yet:
 
 The selected policy will determine which telemetry is collected and sent;
 there will be no separate telemetry-profile selector.
 
 | Planned policy | Required observations | Reaction |
 | --- | --- | --- |
-| `static` | No additional backend resource reports; availability probes still run. | Keep base weights, subject to availability. |
 | `latency-threshold` | Probe outcomes, response times and measurement age. | Reduce or restore weights after crossing configured thresholds. |
 | `latency-feedback` | Probe outcomes, response times and measurement age. | Gradually adjust weights using response-time observations. |
 | `load-threshold` | Backend CPU use, queue occupancy, traffic and drops, in addition to probes. | Reduce or restore weights after crossing load thresholds. |

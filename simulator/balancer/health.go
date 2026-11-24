@@ -13,6 +13,7 @@ import (
 // healthCheck keeps one backend's probe timers and selection settings.
 // The LB's observed health is separate from the backend's physical availability.
 type healthCheck struct {
+	nodeLifetime         uint64
 	tick                 engine.EventID
 	timeout              engine.EventID
 	serial               uint64
@@ -28,6 +29,7 @@ type healthCheck struct {
 	replyCount           uint64
 	timeoutCount         uint64
 	lastResultAt         time.Duration
+	lastResultSucceeded  bool
 	lastReplyAt          time.Duration
 	lastResponseTime     time.Duration
 	responseTimeTotal    time.Duration
@@ -108,6 +110,7 @@ func (lb *LoadBalancer) resolveHealthCheck(srv *server.Server, check *healthChec
 	check.timeout = 0
 	check.pendingProbeID = 0
 	check.lastResultAt = lb.engine.Now()
+	check.lastResultSucceeded = success
 	if success {
 		check.replyCount++
 		check.lastReplyAt = check.lastResultAt

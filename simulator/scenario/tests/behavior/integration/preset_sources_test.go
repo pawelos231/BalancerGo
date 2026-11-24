@@ -123,6 +123,14 @@ func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) [
 	}
 	// The frozen format predates both the former weights block and its new name.
 	delete(fixed, "baseWeights")
+	control := fixed["controlPlane"].(map[string]any)
+	if len(control) != 5 || control["policy"] != "static" || control["decisionClock"] != "virtual" ||
+		control["reportIntervalNanoseconds"] != json.Number("1000000000") ||
+		control["decisionIntervalNanoseconds"] != json.Number("0") ||
+		control["freshnessWindowNanoseconds"] != json.Number("5000000000") {
+		t.Fatal("a historical preset changed its default control-plane settings")
+	}
+	delete(fixed, "controlPlane")
 	health := fixed["healthChecks"].(map[string]any)
 	if len(health) != 4 || health["intervalNanoseconds"] != json.Number("2000000000") ||
 		health["timeoutNanoseconds"] != json.Number("1000000000") ||
@@ -137,12 +145,12 @@ func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) [
 			if backend["weight"] != json.Number("1") || backend["weightDeclared"] != false {
 				t.Fatal("a historical preset acquired an explicit or nondefault backend weight")
 			}
-			if backend["effectiveWeight"] != json.Number("1") || backend["capacity"] != nil {
+			if backend["baseWeight"] != json.Number("1") || backend["capacity"] != nil {
 				t.Fatal("a historical manual preset acquired a computed capacity or a different effective weight")
 			}
 			delete(backend, "weight")
 			delete(backend, "weightDeclared")
-			delete(backend, "effectiveWeight")
+			delete(backend, "baseWeight")
 		}
 	}
 	encoded, err := json.Marshal(object)

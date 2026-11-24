@@ -107,6 +107,10 @@ func normalizeFixed(input FixedConfig) (NormalizedFixedConfig, map[string]LinkPa
 	if err != nil {
 		return NormalizedFixedConfig{}, nil, err
 	}
+	controlPlane, err := normalizeControlPlane(input.ControlPlane)
+	if err != nil {
+		return NormalizedFixedConfig{}, nil, err
+	}
 	if err := validateLink(input.Network.Defaults, "fixed.network.defaults"); err != nil {
 		return NormalizedFixedConfig{}, nil, err
 	}
@@ -123,6 +127,7 @@ func normalizeFixed(input FixedConfig) (NormalizedFixedConfig, map[string]LinkPa
 		Execution:       input.Execution,
 		TCP:             tcp,
 		BaseWeights:     baseWeights,
+		ControlPlane:    controlPlane,
 		HealthChecks:    healthChecks,
 		LoadBalancer:    input.LoadBalancer,
 		NetworkDefaults: input.Network.Defaults,
@@ -298,15 +303,15 @@ func normalizeBackendState(
 
 	result := NormalizedBackendState{
 		NormalizedBackend: NormalizedBackend{
-			ID:              input.ID,
-			Name:            input.Name,
-			Address:         input.Address,
-			Port:            input.Port,
-			Network:         network,
-			Host:            host,
-			Weight:          weight.Value(),
-			WeightDeclared:  weight.IsExplicit(),
-			EffectiveWeight: weight.Value(),
+			ID:             input.ID,
+			Name:           input.Name,
+			Address:        input.Address,
+			Port:           input.Port,
+			Network:        network,
+			Host:           host,
+			Weight:         weight.Value(),
+			WeightDeclared: weight.IsExplicit(),
+			BaseWeight:     weight.Value(),
 		},
 		PhysicalAvailable:   true,
 		AdministrativeState: BackendAdminActive,

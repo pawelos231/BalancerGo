@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  formatCapacityLimit, formatCapacityMean, formatEffectiveWeight,
+  formatCapacityLimit, formatCapacityMean, formatRoutingWeight,
 } from '../../../src/topology/capacityFormat.ts';
 
 test('effective weights trim float noise and keep every tiny positive value visible', () => {
-  assert.equal(formatEffectiveWeight(0.015000000000000001), '0.015');
-  assert.equal(formatEffectiveWeight(1 / 3), '0.333333');
-  assert.equal(formatEffectiveWeight(0), '0');
-  assert.equal(formatEffectiveWeight(1), '1');
-  assert.equal(formatEffectiveWeight(1e-20), '1e-20');
-  assert.equal(formatEffectiveWeight(Number.MIN_VALUE), '4.94066e-324');
-  assert.equal(formatEffectiveWeight('0.00000000000000000001'), '1e-20');
-  assert.equal(formatEffectiveWeight(NaN), 'Unavailable');
+  assert.equal(formatRoutingWeight(0.015000000000000001), '0.015');
+  assert.equal(formatRoutingWeight(1 / 3), '0.333333');
+  assert.equal(formatRoutingWeight(0), '0');
+  assert.equal(formatRoutingWeight(1), '1');
+  assert.equal(formatRoutingWeight(1e-20), '1e-20');
+  assert.equal(formatRoutingWeight(Number.MIN_VALUE), '4.94066e-324');
+  assert.equal(formatRoutingWeight('0.00000000000000000001'), '1e-20');
+  assert.equal(formatRoutingWeight(NaN), 'Unavailable');
 });
 
 test('capacity limits distinguish unlimited resources from actual zero capacity', () => {

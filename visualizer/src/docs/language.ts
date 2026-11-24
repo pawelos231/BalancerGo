@@ -120,6 +120,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/routing-comparisons.md?raw').then(module => module.default),
   },
   {
+    id: 'control-plane', title: 'Control plane', path: '/docs/language/control-plane',
+    loadMarkdown: () => import('../../docs/language/control-plane.md?raw').then(module => module.default),
+  },
+  {
     id: 'clients', title: 'Clients and traffic', path: '/docs/language/clients',
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
@@ -248,6 +252,7 @@ export const languageNavigation = [
     ],
     sections: [],
   },
+  navigationPage('control-plane'),
   navigationPage('clients'),
   navigationPage('defaults'),
   navigationPage('tcp'),

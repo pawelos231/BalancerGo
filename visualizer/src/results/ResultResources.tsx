@@ -7,10 +7,9 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import type { ExactTelemetry } from '../telemetry/exact';
 import type { TopologyDefinition } from '../telemetry/types';
-import type { LastObservation, RunResult } from './types';
-import { approximateValue, clientTransferDurationValue, exactValue, resultDate } from './presentation';
-import { declaredWeightLabel } from '../topology/format';
-import { formatEffectiveWeight } from '../topology/capacityFormat';
+import type { CollectedSample, LastObservation, RunResult } from './types';
+import { approximateValue, clientTransferDurationValue, exactValue, resourceRoutingWeight, resultDate } from './presentation';
+import { routingWeightFacts } from '../topology/routingWeights';
 import CapacityDetails from '../topology/CapacityDetails';
 
 type ResourceKind = 'nodes' | 'servers' | 'clients' | 'links' | 'queues' | 'ingress';
@@ -54,10 +53,11 @@ function resourceLabel(kind: ResourceKind, row: Resource, definition?: Definitio
   return kind === 'ingress' ? 'Shared ingress' : row.id;
 }
 
-function ResourceMetrics({ row, kind, definition }: {
+function ResourceMetrics({ row, kind, definition, samples }: {
   row: Resource;
   kind: ResourceKind;
   definition?: Definition;
+  samples: readonly CollectedSample[];
 }) {
   const [page, setPage] = useState(0);
   const fields: { key: string; label: string; value: string }[] = [];
@@ -69,17 +69,14 @@ function ResourceMetrics({ row, kind, definition }: {
     fields.push({ key: 'weightPolicy', label: 'Base weights', value: settings.weightPolicy });
   }
   if (settings?.routingWeight) {
-    const weight = settings.routingWeight;
-    fields.push(
-      { key: 'declaredWeight', label: 'Declared routing weight', value: declaredWeightLabel(weight) },
-      { key: 'effectiveWeight', label: 'Effective routing weight', value: formatEffectiveWeight(weight.effective) },
-    );
+    fields.push(...routingWeightFacts(resourceRoutingWeight(settings, row.observation, samples)!));
   }
 
   function collect(value: unknown, path = '') {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return;
     for (const [key, child] of Object.entries(value)) {
       if (key === 'id' || key === 'clients') continue;
+      if (key === 'routingWeight' && settings?.routingWeight) continue;
       const next = path ? `${path}.${key}` : key;
       if (child !== null && typeof child === 'object') {
         collect(child, next);
@@ -135,10 +132,11 @@ function ResourceMetrics({ row, kind, definition }: {
   );
 }
 
-function ResourceGroup({ rows, kind, definitions }: {
+function ResourceGroup({ rows, kind, definitions, samples }: {
   rows: readonly Resource[];
   kind: ResourceKind;
   definitions: ReadonlyMap<string, Definition>;
+  samples: readonly CollectedSample[];
 }) {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -197,6 +195,7 @@ function ResourceGroup({ rows, kind, definitions }: {
           <ResourceMetrics
             key={resource.id} row={resource} kind={kind}
             definition={definitions.get(resource.observation.topologyRevision)}
+            samples={samples}
           />
         </Box>
       )}
@@ -235,7 +234,7 @@ export default function ResultResources({ result }: { result: RunResult }) {
             />
           ))}
         </Tabs>
-        <ResourceGroup key={kind} rows={rows} kind={kind} definitions={definitions} />
+        <ResourceGroup key={kind} rows={rows} kind={kind} definitions={definitions} samples={result.collection.samples} />
       </AccordionDetails>
     </Accordion>
   );

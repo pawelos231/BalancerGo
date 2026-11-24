@@ -20,8 +20,8 @@ test('basic algorithm figures retain their original measurement and weight prove
   assert.equal(graph.links.length, 6);
   assert.equal(graph.links[0].config.bandwidthBitsPerSecond, 80_000_000);
   assert.deepEqual(backends.map(node => node.routingWeight), [
-    { declared: 0.25, effective: 0.25, explicit: true },
-    { declared: 0.75, effective: 0.75, explicit: true },
+    { declared: 0.25, base: 0.25, proposed: 0.25, applied: 0.25, explicit: true },
+    { declared: 0.75, base: 0.75, proposed: 0.75, applied: 0.75, explicit: true },
   ]);
 });
 
@@ -41,7 +41,7 @@ test('capacity figures show computed weights, CPU settings and all five backend 
     assert.equal(graph.links[0].config.bandwidthBitsPerSecond, 80_000_000_000);
     assert.equal(graph.nodes.find(node => node.kind === 'loadBalancer')?.weightPolicy, 'auto');
     assert.deepEqual(backends.map(node => node.routingWeight), [1, 2, 3, 4, 6].map(cores => ({
-      declared: 1, effective: cores / 6, explicit: false,
+      declared: 1, base: cores / 6, proposed: cores / 6, applied: cores / 6, explicit: false,
     })));
     assert.deepEqual(backends.map(node => node.description), [1, 2, 3, 4, 6].map(cores =>
       `${cores} ${cores === 1 ? 'core' : 'cores'} · 100 µs / packet`));

@@ -66,8 +66,8 @@ func TestCapacityLibraryExamplesRunThroughTheNetwork(t *testing.T) {
 			}
 			for index, weight := range example.weights {
 				backend := initial.Backends[index]
-				if math.Abs(backend.EffectiveWeight-weight) > 1e-12 {
-					t.Fatalf("%s weight = %g, want %g", backend.ID, backend.EffectiveWeight, weight)
+				if math.Abs(backend.BaseWeight-weight) > 1e-12 {
+					t.Fatalf("%s weight = %g, want %g", backend.ID, backend.BaseWeight, weight)
 				}
 				value := backend.Capacity
 				limit := value.CPU
@@ -92,7 +92,7 @@ func TestCapacityLibraryExamplesRunThroughTheNetwork(t *testing.T) {
 				t.Fatalf("completed %d streams and confirmed %d bytes", world.completedStreams, world.payload.AcknowledgedBytes)
 			}
 			world.VisitBackends(func(backend BackendObservation) {
-				if backend.Capacity == nil || backend.EffectiveWeight.Value() <= 0 || backend.State.NumberOfHandledPackets == 0 {
+				if backend.Capacity == nil || backend.BaseWeight <= 0 || backend.State.NumberOfHandledPackets == 0 {
 					t.Fatalf("capacity backend %s did not receive real TCP traffic", backend.State.ID)
 				}
 			})
@@ -104,13 +104,13 @@ func TestSampledCapacityExampleUpdatesResourcesAndKeepsTCPRoutes(t *testing.T) {
 	definition, plan := capacityExample(t, "capacity-sampled-timeline")
 	initial, _ := plan.StateAt(0)
 	first := initial.Backends[0]
-	if first.Weight != 0 || !first.WeightDeclared || first.EffectiveWeight <= .49 || first.EffectiveWeight >= .51 ||
+	if first.Weight != 0 || !first.WeightDeclared || first.BaseWeight <= .49 || first.BaseWeight >= .51 ||
 		first.Capacity.MeanCPUCostNanoseconds.Method != "quantile" || len(plan.Warnings()) != 6 {
 		t.Fatal("the sampled example lost its profile mean or ignored declarations")
 	}
 	final, _ := plan.StateAt(120 * time.Second)
 	if len(final.Backends) != 3 || final.Backends[1].AdministrativeState != scenario.BackendAdminDrain ||
-		final.Backends[1].EffectiveWeight != 1.0/3 || final.Backends[0].EffectiveWeight != 1 {
+		final.Backends[1].BaseWeight != 1.0/3 || final.Backends[0].BaseWeight != 1 {
 		t.Fatal("the example did not normalize across the complete final membership")
 	}
 
@@ -131,7 +131,7 @@ func TestSampledCapacityExampleUpdatesResourcesAndKeepsTCPRoutes(t *testing.T) {
 		observed = true
 		state, _ := world.CurrentConfiguration()
 		if len(state.Backends) != 3 || state.Backends[0].Host.Cores != 3 ||
-			state.Backends[0].EffectiveWeight != 1 || len(world.lb.GetServers()) != 3 {
+			state.Backends[0].BaseWeight != 1 || len(world.lb.GetServers()) != 3 {
 			t.Fatal("an ordinary event saw an incomplete capacity update")
 		}
 		if selected, err := world.lb.Route(pinned); err != nil || selected.ID != "api-0" {

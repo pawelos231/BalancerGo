@@ -17,7 +17,7 @@ import capacityLeastConnectionsSource from '../../docs/examples/algorithms/capac
 import capacityShortestDelaySource from '../../docs/examples/algorithms/capacity/shortest-expected-delay.lb?raw';
 import capacityNeverQueueSource from '../../docs/examples/algorithms/capacity/never-queue.lb?raw';
 import type { DiagramGraph, TopologyLinkConfig } from '../topology/types';
-import { formatEffectiveWeight } from '../topology/capacityFormat.ts';
+import { formatRoutingWeight } from '../topology/capacityFormat.ts';
 import { formatNumber } from '../topology/format.ts';
 import { hasCapacityAlgorithmExample } from './language.ts';
 import type { CapacityAlgorithmExamplePage } from './language.ts';
@@ -158,7 +158,7 @@ export function algorithmLinkRows(example: AlgorithmDocumentationExample): Algor
     const weight = backend.effectiveWeight ?? backend.weight;
     let reason = 'Every other connection goes here.';
     if (example.name === 'weighted-round-robin') {
-      reason = `Applied weight ${formatEffectiveWeight(weight)} gives `
+      reason = `Applied weight ${formatRoutingWeight(weight)} gives `
         + `${backend.assignedClients} of ${example.clientCount} connections.`;
     } else if (example.name === 'random-routing') {
       reason = `Seed ${example.seed} selected ${backend.assignedClients} clients for this backend.`;
@@ -166,7 +166,7 @@ export function algorithmLinkRows(example: AlgorithmDocumentationExample): Algor
       reason = 'Each new mapping goes to the backend with fewer mappings; ties go to A.';
     } else if (example.name === 'weighted-least-connections') {
       const weightedMappingCount = backend.assignedClients / weight;
-      reason = `${backend.assignedClients} mappings / applied weight ${formatEffectiveWeight(weight)} `
+      reason = `${backend.assignedClients} mappings / applied weight ${formatRoutingWeight(weight)} `
         + `gives ${formatNumber(weightedMappingCount)}. New flows choose the smallest current ratio.`;
     } else if (example.name === 'power-of-two-choices') {
       reason = 'With only two eligible backends, every pair includes both; the smaller mapping count wins.';
@@ -250,6 +250,7 @@ export function algorithmExampleGraph(example: AlgorithmDocumentationExample): D
 
   addPaths('clients', 'Clients', example.clientCount);
   for (const backend of example.backends) {
+    const baseWeight = backend.effectiveWeight ?? backend.weight;
     let description = backend.id;
     if (backend.cpuCores !== undefined && backend.cpuPacketTimeNanoseconds !== undefined) {
       const cores = backend.cpuCores === 1 ? 'core' : 'cores';
@@ -260,7 +261,9 @@ export function algorithmExampleGraph(example: AlgorithmDocumentationExample): D
       description,
       routingWeight: {
         declared: backend.weight,
-        effective: backend.effectiveWeight ?? backend.weight,
+        base: baseWeight,
+        proposed: baseWeight,
+        applied: baseWeight,
         explicit: backend.weightExplicit ?? true,
       },
       metrics: [

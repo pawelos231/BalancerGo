@@ -17,14 +17,13 @@ import {
   tcpPhaseLabel,
   tcpStateLabel,
   closeOutcomeLabel,
-  declaredWeightLabel,
 } from './format';
 import { availableLinkBandwidth, describeLink, effectiveLinkLoss } from './telemetry';
 import { Fact, QueuePolicyFacts, TrafficTotals } from './TopologyFacts';
 import { BundleDetails, GroupDetails } from './TopologyGroupDetails';
 import TopologyIngressDetails from './TopologyIngressDetails';
 import CapacityDetails from './CapacityDetails';
-import { formatEffectiveWeight } from './capacityFormat';
+import { routingWeightFacts } from './routingWeights';
 import type { TopologyBundle, TopologyGroup } from './grouping';
 import type {
   TopologyGraph,
@@ -92,12 +91,9 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
         {node.groupId && <Fact label="Client group" value={node.groupId} />}
         {node.address && <Fact label="Address" value={node.address} />}
         {node.weightPolicy && <Fact label="Base weights" value={node.weightPolicy} />}
-        {node.routingWeight && (
-          <>
-            <Fact label="Declared routing weight" value={declaredWeightLabel(node.routingWeight)} />
-            <Fact label="Effective routing weight" value={formatEffectiveWeight(node.routingWeight.effective)} />
-          </>
-        )}
+        {node.routingWeight && routingWeightFacts(node.routingWeight).map(field => (
+          <Fact key={field.key} label={field.label} value={field.value} />
+        ))}
         {node.packetProcessingTimeProfile && <Fact label="CPU time profile" value={node.packetProcessingTimeProfile} />}
         {node.tcpPhase && <Fact label="Congestion phase" value={tcpPhaseLabel(node.tcpPhase)} />}
         {node.tcpState && <Fact label="TCP state" value={tcpStateLabel(node.tcpState)} />}

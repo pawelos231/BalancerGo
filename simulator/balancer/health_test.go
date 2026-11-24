@@ -110,7 +110,7 @@ func TestHealthCheckConsecutiveResultsPreserveAdmissionAndMappings(t *testing.T)
 			t.Fatalf("probe moved the existing mapping at %s: %v, %v", step.at, selected, err)
 		}
 	}
-	if !check.draining || !backend.Draining || check.weights.effective.Value() != 0 || check.maxConnections != 7 {
+	if !check.draining || !backend.Draining || check.weights.base.Value() != 0 || check.maxConnections != 7 {
 		t.Fatal("probe results changed drain, routing weight or registration capacity")
 	}
 	if _, err := lb.Route(routingClient(t, lb, 40001)); err == nil {

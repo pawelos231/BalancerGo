@@ -70,7 +70,7 @@ test('validation retains authoritative capacity settings and structured all-stat
   const result = await api.validate(scenario);
   assert.deepEqual(result, response);
   assert.equal(result.resolved?.states[0].backends[0].weight, 0);
-  assert.equal(result.resolved?.states[0].backends[0].effectiveWeight, 0.37);
+  assert.equal(result.resolved?.states[0].backends[0].baseWeight, 0.37);
 
   for (const warning of [
     { ...warnings[0], code: 'unknown' },
@@ -83,7 +83,7 @@ test('validation retains authoritative capacity settings and structured all-stat
     await assert.rejects(invalid.validate(scenario), /unexpected response/);
   }
   const malformed = structuredClone(response);
-  delete malformed.resolved.states[0].backends[0].effectiveWeight;
+  delete malformed.resolved.states[0].backends[0].baseWeight;
   const invalid = new ScenarioApi('http://backend.test', async () => Response.json(malformed));
   await assert.rejects(invalid.validate(scenario), /unexpected response/);
 });

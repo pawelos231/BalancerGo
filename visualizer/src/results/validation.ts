@@ -372,6 +372,14 @@ function node(value: unknown, path: string): void {
   id(entry.id, `${path}.id`);
   optional(entry.active, `${path}.active`, boolean);
   for (const key of ['tcpPhase', 'tcpState', 'closeOutcome']) optional(entry[key], `${path}.${key}`, text);
+  if (entry.routingWeight !== undefined) {
+    const stages = object(entry.routingWeight, `${path}.routingWeight`);
+    for (const key of ['base', 'proposed', 'applied']) {
+      scalar(stages[key], `${path}.routingWeight.${key}`);
+      const value = Number(stages[key]);
+      if (value < 0 || value > 1) invalid(`${path}.routingWeight.${key}`);
+    }
+  }
   const metrics = object(entry.metrics, `${path}.metrics`);
   for (const [key, value] of Object.entries(metrics)) metricCheck(key)(value, `${path}.metrics.${key}`);
   if (entry.traffic !== undefined) fields(object(entry.traffic, `${path}.traffic`), ['transmitBytesPerSecond', 'receiveBytesPerSecond', 'sampleWindowSeconds'], nonnegative, `${path}.traffic`);
@@ -483,7 +491,11 @@ function definition(value: unknown, path: string, runId: unknown): void {
 function routingWeight(value: unknown, path: string): void {
   const weight = object(value, path);
   boolean(weight.explicit, `${path}.explicit`);
-  for (const key of ['declared', 'effective']) {
+  // Old Results contain one recorded nominal value, not a measured applied weight.
+  const stages = ['base', 'proposed', 'applied'];
+  const current = stages.some(key => key in weight);
+  if (current && 'effective' in weight) invalid(`${path}.effective`);
+  for (const key of ['declared', ...(current ? stages : ['effective'])]) {
     scalar(weight[key], `${path}.${key}`);
     const fraction = Number(weight[key]);
     if (fraction < 0 || fraction > 1) invalid(`${path}.${key}`);

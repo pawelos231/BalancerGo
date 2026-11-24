@@ -13,7 +13,9 @@ export interface TopologyMetric {
 export interface RoutingWeight {
   declared: number;
   explicit: boolean;
-  effective: number;
+  base: number; // Starting value supplied by manual or auto settings.
+  proposed: number; // Controller request before availability checks.
+  applied: number; // Value used for new mappings after health and drain checks.
   capacity?: BackendCapacity;
 }
 

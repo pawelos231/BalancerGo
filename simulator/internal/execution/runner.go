@@ -35,6 +35,7 @@ func runWorldWithPacing(
 		execution.Speed = 0
 	}
 	nextSnapshot := wallStart.Add(execution.SnapshotInterval)
+	world.PollControlPlane(wallStart)
 
 	for {
 		if err := ctx.Err(); err != nil {
@@ -57,6 +58,10 @@ func runWorldWithPacing(
 			return err
 		}
 		finished := reached && until == world.EndTime()
+		decisionRequested := false
+		if !finished {
+			decisionRequested = world.PollControlPlane(time.Now())
+		}
 		snapshotDue := publish != nil && !time.Now().Before(nextSnapshot)
 		if finished || snapshotDue {
 			world.SampleTraffic()
@@ -71,7 +76,7 @@ func runWorldWithPacing(
 		if finished {
 			return nil
 		}
-		if !reached || execution.Speed == 0 {
+		if decisionRequested || !reached || execution.Speed == 0 {
 			continue
 		}
 

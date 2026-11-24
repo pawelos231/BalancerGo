@@ -33,9 +33,9 @@ func TestRoutingWeightsArePublishedAndReviseWithTheTimeline(t *testing.T) {
 	}
 
 	expected := []contract.RoutingWeight{
-		{Declared: 1, Effective: 1},
-		{Declared: 1, Explicit: true, Effective: 1},
-		{Declared: 0, Explicit: true, Effective: 0},
+		{Declared: 1, Base: 1, Proposed: 1, Applied: 1},
+		{Declared: 1, Explicit: true, Base: 1, Proposed: 1, Applied: 1},
+		{Declared: 0, Explicit: true, Base: 0, Proposed: 0, Applied: 0},
 	}
 	for index, want := range expected {
 		weight := first.Document.Nodes[index+1].RoutingWeight
@@ -52,7 +52,7 @@ func TestRoutingWeightsArePublishedAndReviseWithTheTimeline(t *testing.T) {
 		t.Fatal("a weight-only change did not publish a new topology revision")
 	}
 	weight := changed.Document.Nodes[1].RoutingWeight
-	if weight == nil || weight.Declared != fraction || !weight.Explicit || weight.Effective != fraction {
+	if weight == nil || weight.Declared != fraction || !weight.Explicit || weight.Base != fraction {
 		t.Fatal("the new topology did not read the applied LB weight")
 	}
 	if original != jsonProjection(t, first.Document) || project(t, projector, world).Document != nil {
@@ -99,7 +99,7 @@ func TestCapacityExplanationsFollowCommittedTopologyAndReports(t *testing.T) {
 	projector := NewProjector("capacity")
 	first := project(t, projector, world)
 	weight := first.Document.Nodes[1].RoutingWeight
-	if weight == nil || weight.Declared != 0 || !weight.Explicit || weight.Effective != 1 || weight.Capacity == nil {
+	if weight == nil || weight.Declared != 0 || !weight.Explicit || weight.Base != 1 || weight.Capacity == nil {
 		t.Fatalf("capacity weights were not projected: %+v", weight)
 	}
 	if weight.Capacity.ReferenceMSSBytes != 1460 || weight.Capacity.SegmentsPerACK != 2 || weight.Capacity.MeanCPUCostNanoseconds.Mean != 10_000 {
@@ -122,3 +122,48 @@ func TestCapacityExplanationsFollowCommittedTopologyAndReports(t *testing.T) {
 }
 
 func projectionWeightValue[T any](value T) *T { return &value }
+
+// Health changes the small live overlay without rebuilding or mutating cached definition metadata.
+func TestRoutingWeightTelemetryTracksHealthWithoutTopologyRevision(t *testing.T) {
+	definition := projectionScenario()
+	definition.Fixed.HealthChecks = &scenario.HealthCheckConfig{
+		Interval: projectionWeightValue(10 * time.Millisecond), Timeout: projectionWeightValue(5 * time.Millisecond),
+		FailureThreshold: projectionWeightValue(1), SuccessThreshold: projectionWeightValue(1),
+	}
+	editInitialState(&definition, func(state *scenario.StateConfig) {
+		state.Workload.ClientGroups[0].Count = 0
+		state.Resources.Backends[0].Network.ToLoadBalancer.LossRate = projectionWeightValue(1.0)
+	})
+	world := projectionWorld(t, definition)
+	projector := NewProjector("dynamic-weights")
+	first := project(t, projector, world)
+	definitionJSON := jsonProjection(t, first.Document)
+	initial := first.Topology.Nodes[1].RoutingWeight
+	if initial == nil || *initial != (contract.RoutingWeightValues{Base: 1, Proposed: 1, Applied: 1}) {
+		t.Fatal("initial live overlay omitted the three weight stages")
+	}
+	advanceProjection(t, world, 15*time.Millisecond)
+	second := project(t, projector, world)
+	current := second.Topology.Nodes[1].RoutingWeight
+	if second.Document != nil || second.Topology.Revision != first.Topology.Revision ||
+		current == nil || *current != (contract.RoutingWeightValues{Base: 1, Proposed: 1, Applied: 0}) {
+		t.Fatal("health timeout rebuilt topology or left an obsolete applied weight")
+	}
+	if definitionJSON != jsonProjection(t, first.Document) || initial.Applied != 1 ||
+		world.Info().ConfigurationRevision != 1 {
+		t.Fatal("live weights mutated a retained sample or its configuration metadata")
+	}
+	result := BuildResult(world, 0)
+	weight := result.State.Servers[0].Server.RoutingWeight
+	if weight == nil || weight.Base != 1 || weight.Proposed != 1 || weight.Applied != 0 {
+		t.Fatal("final results did not read the final applied weight")
+	}
+	var wire map[string]any
+	if err := json.Unmarshal([]byte(jsonProjection(t, second.Topology.Nodes[1])), &wire); err != nil {
+		t.Fatal(err)
+	}
+	values := wire["routingWeight"].(map[string]any)
+	if len(values) != 3 || values["base"] != 1.0 || values["proposed"] != 1.0 || values["applied"] != 0.0 {
+		t.Fatal("live weight overlay repeated declaration or capacity metadata")
+	}
+}

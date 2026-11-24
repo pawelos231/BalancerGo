@@ -135,7 +135,7 @@ func TestCapacityValidationReturnsWarningsAndResolvedWeights(t *testing.T) {
 		t.Fatal(err)
 	}
 	backend := resolved.States[0].Backends[0]
-	if backend.Weight != 0 || !backend.WeightDeclared || backend.EffectiveWeight != 1 || backend.Capacity == nil || !backend.Capacity.CPU.Unlimited {
+	if backend.Weight != 0 || !backend.WeightDeclared || backend.BaseWeight != 1 || backend.Capacity == nil || !backend.Capacity.CPU.Unlimited {
 		t.Fatal("validation hid the declaration or computed effective weight")
 	}
 	if service.startCalls != 0 || service.currentCalls != 0 {

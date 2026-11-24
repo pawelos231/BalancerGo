@@ -18,16 +18,16 @@ test('planned capacity joins server weights by exact state timestamp and backend
   const resolved = resolvedCapacityFixture(scenario);
   resolved.states.reverse();
   resolved.states[0].backends.reverse();
-  resolved.states[0].backends[0].effectiveWeight = 0.1234;
-  resolved.states[0].backends[1].effectiveWeight = 0.8766;
+  resolved.states[0].backends[0].baseWeight = 0.1234;
+  resolved.states[0].backends[1].baseWeight = 0.8766;
 
   const plan = projectPlannedTopology(scenario, 9_007_199_254_740_993n, resolved);
   assert.equal(plan.loadBalancer.weightPolicy, 'auto');
-  assert.deepEqual(plan.backends.map(backend => backend.routingWeight.effective), [0.8766, 0.1234]);
+  assert.deepEqual(plan.backends.map(backend => backend.routingWeight.base), [0.8766, 0.1234]);
   assert.deepEqual(plan.backends[0].routingWeight.capacity, capacityFixture());
   const graph = projectPlannedTopologyGraph(plan).graph;
-  assert.equal(graph.nodes.find(node => node.resourceId === 'backend-2')?.routingWeight?.effective, 0.1234);
-  assert.equal(projectPlannedTopology(scenario, 0n, resolved).backends[0].routingWeight.effective, 0.37);
+  assert.equal(graph.nodes.find(node => node.resourceId === 'backend-2')?.routingWeight?.base, 0.1234);
+  assert.equal(projectPlannedTopology(scenario, 0n, resolved).backends[0].routingWeight.base, 0.37);
 });
 
 test('missing capacity resolution never falls back to declared or default one', () => {
@@ -45,7 +45,7 @@ test('missing capacity resolution never falls back to declared or default one', 
 
   for (const serverView of [undefined, missingState, missingBackend, wrongPolicy]) {
     const plan = projectPlannedTopology(scenario, 0n, serverView);
-    assert.deepEqual(plan.backends.map(backend => backend.routingWeight.effective), [undefined, undefined]);
+    assert.deepEqual(plan.backends.map(backend => backend.routingWeight.base), [undefined, undefined]);
     assert.equal(plan.backends[0].routingWeight.declared, 0.25);
     assert.equal(plan.backends[1].routingWeight.explicit, false);
     assert.equal(projectPlannedTopologyGraph(plan).graph.nodes.find(node => node.resourceId === 'backend-1')?.routingWeight,
@@ -57,7 +57,7 @@ test('live and HTTP topology parsing retain capacity estimates and reject malfor
   const definition = topologyDefinition();
   definition.nodes[0].weightPolicy = 'auto';
   definition.nodes[1].routingWeight = {
-    declared: 0, explicit: true, effective: 0.37, capacity: capacityFixture(),
+    declared: 0, explicit: true, base: 0.37, proposed: 0.2, applied: 0.2, capacity: capacityFixture(),
   };
   assert.deepEqual(parseTopologyDefinition(definition), definition);
   const api = new ScenarioApi('http://backend.test', async () => Response.json(definition));

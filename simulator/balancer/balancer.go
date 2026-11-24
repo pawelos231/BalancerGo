@@ -42,8 +42,9 @@ type LoadBalancer struct {
 	timeouts               TimeoutConfig
 	healthConfig           model.HealthCheckConfig
 	healthStarted          bool
-	probeObserver          func(string, ProbeObservation)
+	probeObserver          func(string, telemetry.ProbeObservation)
 	resourceReportObserver func(string, telemetry.Observation)
+	nextBackendLifetime    uint64
 }
 
 func NewLoadBalancer(e *engine.Engine, mode model.LBMode, algo algorithms.Algorithm, rng *rand.Rand) *LoadBalancer {
@@ -120,9 +121,14 @@ func (lb *LoadBalancer) AddServer(srv *server.Server, send Sender) error {
 			return fmt.Errorf("balancer: duplicate server: %s", srv.ID)
 		}
 	}
+	if lb.nextBackendLifetime == ^uint64(0) {
+		panic("balancer: backend lifetime overflow")
+	}
+	lb.nextBackendLifetime++
 	lb.servers = append(lb.servers, srv)
 	lb.toServer[srv] = send
 	check := &healthCheck{
+		nodeLifetime:   lb.nextBackendLifetime,
 		healthy:        true,
 		draining:       srv.Draining,
 		maxConnections: srv.MaxConnections,
@@ -276,16 +282,13 @@ func (lb *LoadBalancer) Route(cl *client.Client) (*server.Server, error) {
 	backends := make([]*server.Server, 0, len(lb.servers))
 	for _, srv := range lb.servers {
 		check := lb.health[srv]
-		if !check.healthy || check.draining {
-			continue
-		}
-		if check.weights.effective.Value() == 0 {
+		if check.appliedWeight() == 0 {
 			continue
 		}
 
 		candidates = append(candidates, algorithms.Candidate{
 			ID:                srv.ID,
-			Weight:            check.weights.effective,
+			Weight:            check.weights.proposed,
 			MaxConnections:    check.maxConnections,
 			MappedConnections: uint32(len(lb.connTable[srv])),
 		})
@@ -415,9 +418,12 @@ func (lb *LoadBalancer) VisitBackends(visit func(BackendView)) {
 		state.Draining = check.draining
 		visit(BackendView{
 			State: state, DeclaredWeight: check.weights.declared,
-			EffectiveWeight: check.weights.effective,
-			Probe:           check.observation(),
-			ResourceReport:  check.resourceReport,
+			NodeLifetime:   check.nodeLifetime,
+			BaseWeight:     check.weights.base.Value(),
+			ProposedWeight: check.weights.proposed.Value(),
+			AppliedWeight:  check.appliedWeight(),
+			Probe:          check.observation(),
+			ResourceReport: check.resourceReport,
 		})
 	}
 }

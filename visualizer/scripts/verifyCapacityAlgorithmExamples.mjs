@@ -91,7 +91,9 @@ function measure(specification, input, report) {
     assert.equal(server.Host.packetProcessingTimeNanoseconds, configured.host.packetProcessingTimeNanoseconds);
     assert.equal(weight.declared, 1);
     assert.equal(weight.explicit, false);
-    assert.equal(weight.effective, expectedCores[index] / Math.max(...expectedCores));
+    assert.equal(weight.base, expectedCores[index] / Math.max(...expectedCores));
+    assert.equal(weight.proposed, weight.base);
+    assert.equal(weight.applied, weight.base);
     assert.equal(capacity.capacity.unlimited, false);
     assert.equal(capacity.capacity.segmentsPerSecond, capacity.cpu.segmentsPerSecond);
     assert.equal(capacity.capacity.segmentsPerSecond, configured.host.cores * 10_000);
@@ -100,7 +102,8 @@ function measure(specification, input, report) {
       id: server.ID,
       name: server.Name,
       weight: weight.declared,
-      effectiveWeight: weight.effective,
+      // Historical evidence called this nominal value effectiveWeight.
+      effectiveWeight: weight.base,
       weightExplicit: weight.explicit,
       cpuCores: server.Host.cores,
       cpuPacketTimeNanoseconds: server.Host.packetProcessingTimeNanoseconds,

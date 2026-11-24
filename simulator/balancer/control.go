@@ -1,0 +1,28 @@
+package balancer
+
+import "load-balancer/controlplane"
+
+// SubmitControlDecision shares the ordinary LB CPU without creating packet or mapping state.
+func (lb *LoadBalancer) SubmitControlDecision(decide func()) bool {
+	if lb.closed {
+		return false
+	}
+	return lb.processor.Submit(func() {
+		if !lb.closed {
+			decide()
+		}
+	})
+}
+
+// VisitControlBackends reads owner-maintained values without querying physical resources.
+func (lb *LoadBalancer) VisitControlBackends(visit func(controlplane.Backend)) {
+	for _, backend := range lb.servers {
+		check := lb.health[backend]
+		visit(controlplane.Backend{
+			ID: backend.ID, NodeLifetime: check.nodeLifetime,
+			BaseWeight: check.weights.base.Value(), ProposedWeight: check.weights.proposed.Value(),
+			AppliedWeight: check.appliedWeight(), Draining: check.draining,
+			Probe: check.observation(), ResourceReport: check.resourceReport,
+		})
+	}
+}

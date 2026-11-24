@@ -27,6 +27,16 @@ function highlighted(source: string, language: Extension = scenarioLanguage) {
   return tokens;
 }
 
+// Controller fields remain keywords while selected modes use value colors.
+test('controller settings use keywords while policy and clock remain values', () => {
+  assert.deepEqual(highlighted('control_plane { policy static decision-clock virtual report-interval 1s }'), [
+    { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },
+    { text: 'static', style: 'name' }, { text: 'decision-clock', style: 'keyword' },
+    { text: 'virtual', style: 'name' }, { text: 'report-interval', style: 'keyword' },
+    { text: '1s', style: 'number' },
+  ]);
+});
+
 // The global probe block and its field fragments share the editor's keyword colors.
 test('health check declarations highlight settings and nullable scalar values', () => {
   const fields = 'interval 2s\ntimeout 1s\nfailures 3\nsuccesses null';

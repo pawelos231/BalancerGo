@@ -11,9 +11,11 @@ import type {
   ScenarioBackendState,
   ResolvedBackend,
   ResolvedScenario,
+  ResolvedControlPlaneConfig,
 } from './types.ts';
 import { applyStreamPatch, resolveNetwork } from './settings.ts';
 import type { RoutingWeight } from '../topology/types.ts';
+import { resolveControlPlane } from './controlPlane.ts';
 
 export interface PlannedHost {
   cores: ExactInteger;
@@ -52,7 +54,8 @@ export interface PlannedBackend {
   physicalAvailable: boolean;
   administrativeState: 'active' | 'drain';
   availability?: ScenarioBackendAvailability | null;
-  routingWeight: Omit<RoutingWeight, 'effective'> & { effective?: number };
+  routingWeight: Omit<RoutingWeight, 'base' | 'proposed' | 'applied'>
+    & Partial<Pick<RoutingWeight, 'base' | 'proposed' | 'applied'>>;
 }
 
 // Configuration only: no clients, connections, packets or measurements are simulated.
@@ -66,6 +69,7 @@ export interface PlannedTopology {
     hashVirtualNodes?: ExactInteger | null;
     maglevTableSize?: ExactInteger | null;
     weightPolicy: string;
+    controlPlane: ResolvedControlPlaneConfig;
     host: PlannedHost;
     ingress: ScenarioLinkConfig;
     forwardingBitsPerSecond: ExactInteger;
@@ -134,6 +138,7 @@ export function projectPlannedTopology(
       ...(loadBalancer.hashVirtualNodes !== undefined ? { hashVirtualNodes: loadBalancer.hashVirtualNodes } : {}),
       ...(loadBalancer.maglevTableSize !== undefined ? { maglevTableSize: loadBalancer.maglevTableSize } : {}),
       weightPolicy: policy,
+      controlPlane: resolveControlPlane(fixed.controlPlane),
       host: resolveHost(loadBalancer.host),
       ingress: { ...loadBalancer.ingress },
       forwardingBitsPerSecond: loadBalancer.forwardingBitsPerSecond,
@@ -180,10 +185,14 @@ function plannedRoutingWeight(
   policy: string,
   resolved: ResolvedBackend | undefined,
 ): PlannedBackend['routingWeight'] {
+  const base = resolved?.baseWeight ?? (policy === 'manual' ? backend.weight ?? 1 : undefined);
   return {
     declared: backend.weight ?? 1,
     explicit: backend.weight != null,
-    effective: resolved?.effectiveWeight ?? (policy === 'manual' ? backend.weight ?? 1 : undefined),
+    // Preview knows administrative drain, but cannot predict observed health or control decisions.
+    base,
+    proposed: base,
+    applied: backend.administrativeState === 'drain' ? 0 : base,
     ...(resolved?.capacity ? { capacity: resolved.capacity } : {}),
   };
 }

@@ -177,15 +177,20 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
   for (const backend of plan.backends) {
     const id = nodeId('backend', backend.id);
     const resource = { resource: `backend:${backend.id}` };
+    const weight = backend.routingWeight;
     graph.nodes.push({
       id,
       kind: 'backend',
       packetProcessingTimeProfile: backend.host.packetProcessingTimeProfile,
       label: backend.name || backend.id,
       resourceId: backend.id,
-      routingWeight: backend.routingWeight.effective === undefined ? undefined : {
-        ...backend.routingWeight, effective: backend.routingWeight.effective,
-      },
+      routingWeight: weight.base === undefined || weight.proposed === undefined || weight.applied === undefined
+        ? undefined : {
+          ...weight,
+          base: weight.base,
+          proposed: weight.proposed,
+          applied: weight.applied,
+        },
       address: `${backend.address}:${backend.port}`,
       description: `Configured ${backend.physicalAvailable ? 'available' : 'unavailable'} · ${backend.administrativeState}`,
       metrics: hostMetrics(backend.host),

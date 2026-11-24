@@ -53,7 +53,7 @@ test('language navigation lists every chapter once within its topic group', () =
   assert.equal(new Set(pages.map(page => page.id)).size, pages.length);
   assert.deepEqual(pages.map(page => [page.id, page.path]), languageCatalog.map(page => [page.id, page.path]));
   assert.deepEqual(languageNavigation.filter(item => !('sections' in item)).map(page => page.id), [
-    'start', 'syntax', 'clients', 'defaults', 'tcp', 'timeline', 'examples', 'errors',
+    'start', 'syntax', 'control-plane', 'clients', 'defaults', 'tcp', 'timeline', 'examples', 'errors',
   ]);
 
   const randomness = languageNavigation.find(item => item.id === 'randomness')!;
@@ -153,7 +153,7 @@ test('all authored language pages expose a summary and a working table of conten
     'endpoint-links', 'shared-lb-limits', 'queues', 'random-network-conditions', 'initial-endpoint-classes',
     'cpu', 'outside-cpu-work', 'algorithms', 'round-robin', 'weighted-round-robin', 'random-routing',
     'least-connections', 'weighted-least-connections', 'power-of-two-choices', 'source-hashing', 'flow-hashing',
-    'consistent-hashing', 'maglev', 'shortest-expected-delay', 'never-queue', 'routing-comparisons',
+    'consistent-hashing', 'maglev', 'shortest-expected-delay', 'never-queue', 'routing-comparisons', 'control-plane',
     'clients', 'defaults', 'tcp', 'timeline', 'examples', 'errors',
   ];
   assert.deepEqual(languagePages.map(page => page.id), ids);

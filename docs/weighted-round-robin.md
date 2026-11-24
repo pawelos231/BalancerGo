@@ -10,7 +10,7 @@ from the run's `manual` or `auto` base-weight source for **new TCP mappings**.
 The simulator implements smooth weighted round robin. Each eligible backend
 starts with zero credit. For every new mapping:
 
-1. Add each eligible backend's effective weight to its credit.
+1. Add each eligible backend's applied weight to its credit.
 2. Choose the backend with the largest credit; ties keep stable candidate order.
 3. Subtract the sum of eligible weights from the selected backend's credit.
 
@@ -33,7 +33,7 @@ simulator choices; this is not an integer-weight replica of IPVS or NGINX.
 ## Eligibility and changes
 
 Normal eligibility checks still apply: observed health, administrative drain,
-effective weight and the new-mapping limit. A zero effective weight receives no
+applied weight and the new-mapping limit. A zero applied weight receives no
 new mappings. An empty eligible pool fails assignment without falling back to
 equal weights. Ordinary `roundRobin` and `random` also exclude effective zero,
 but ignore the magnitudes of positive weights.
@@ -45,7 +45,7 @@ Capacity weights replace manual declarations, including explicit zero; use drain
 to block new mappings independently of the weight policy.
 
 The selector starts a fresh credit cycle when eligible backend identities, order
-or effective weights change, including when a backend reaches its mapping limit.
+or applied weights change, including when a backend reaches its mapping limit.
 Unrelated changes preserve credit if the eligible set and weights stay identical.
 Switching away from WRR and back creates a new selector and a fresh cycle.
 Frequent eligibility changes therefore do not promise one global fixed ratio.

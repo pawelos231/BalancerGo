@@ -303,7 +303,7 @@ parameters (see `go run . -help` for all options):
 | `-snapshot-interval`, `-speed`          | `100ms`, `0`         | Real-time UI refresh interval and virtual seconds per real second; speed `0` is unpaced.             |
 | `-max-events`                           | `50000000`           | Execution limit, including equal-time events, to stop runaway scenarios.                             |
 
-Weighted round robin uses the effective manual or capacity weights for new TCP
+Weighted round robin uses the applied routing weights for new TCP
 mappings. Select `algo wrr` in `.lb` source or `"weightedRoundRobin"` in native
 JSON; existing connections remain pinned. See the
 [scheduler contract and runnable examples](docs/weighted-round-robin.md).
@@ -313,13 +313,21 @@ Select the run-wide base-weight source with `base-weights manual` or
 `manual` uses backend declarations; `auto` estimates nominal weights from
 configured CPU and link capacity.
 
+The control plane keeps base, proposed and applied weights separate. Its current
+`static` policy proposes the base; observed health and drain mask the applied
+value to zero without discarding that proposal. Configure the optional
+`control_plane` source block or `fixed.controlPlane` native JSON block for common
+decision cadence and freshness settings. Default static execution adds no
+periodic decisions or resource reports. See the
+[control-plane contract and defaults](docs/CONTROL_PLANE.md).
+
 Least Connections selects the eligible backend with the fewest LB mappings,
 including handshakes and mappings awaiting idle cleanup. Use `algo lc` in source
 or `"leastConnections"` in JSON/CLI. Ties keep backend registration order;
 positive weights do not change the choice. See the
 [guide and verified topology example](visualizer/docs/language/least-connections.md).
 
-Weighted Least Connections compares `LB mapping count / effective weight`. Use
+Weighted Least Connections compares `LB mapping count / applied weight`. Use
 `algo wlc` in source or `"weightedLeastConnections"` in JSON/CLI; ties keep backend
 registration order. See its [guide and verified example](visualizer/docs/language/weighted-least-connections.md).
 
@@ -351,7 +359,7 @@ Table sizes must be prime and admit every declared backend. Membership changes
 rebuild the table; existing connections remain pinned. See the
 [guide and verified example](visualizer/docs/language/maglev.md).
 
-Shortest Expected Delay compares `(LB mapping count + 1) / effective weight`.
+Shortest Expected Delay compares `(LB mapping count + 1) / applied weight`.
 Use `algo sed` in source or `"shortestExpectedDelay"` in JSON/CLI. The score includes
 the incoming connection and is a relative-load heuristic, not a measured time.
 See the [guide and verified example](visualizer/docs/language/shortest-expected-delay.md).
@@ -764,6 +772,11 @@ measurement excludes framing and compression and does not measure simulation spe
   Link IDs and random sources follow resource identities instead of creation
   order. Topology uses separate namespaces for infrastructure and endpoints.
   The optional real clock pacing belongs to this application runner.
+- `controlplane/` contains detached policy inputs and weight proposals. World
+  coalesces decision requests, checks freshness from delivered measurements and
+  runs each decision on the shared LB CPU. The runner polls optional real-clock
+  cadence between batches; it creates no controller goroutine. The default
+  static policy needs no measurement-triggered decisions or resource reports.
 - `http/` handles real HTTP/WebSocket I/O. It receives detached JSON snapshots,
   keeps the latest frame for new subscribers and replaces queued UI frames when
   a browser is slow. Model execution does not wait for a WebSocket writer.
@@ -1275,8 +1288,8 @@ with fewer phases and sticky closing/reset, rather than full IPVS conformance.
 
 Backend availability for new routes is the LB's own last probe result. A silent
 crash is discovered on probe timeout, while an existing flow keeps its backend.
-These probes still use the earlier idealized path without consuming link capacity;
-network health checks are a later scope. Selection uses registered backend settings
+Each 64-byte request and reply uses the ordinary LB/backend CPUs, backend output,
+return link and shared LB ingress. Selection uses registered backend settings
 and the LB's mapping counts, without reading remote live connection counters.
 Stopped backends remain visible in topology and reports.
 

@@ -32,8 +32,8 @@
     1. Backends
         1. [Declaring backends](/docs/language/backends)
         2. [Backend availability](/docs/language/backend-availability)
-        3. [Manual weights](/docs/language/manual-weights)
-        4. [Capacity weights](/docs/language/capacity-weights)
+        3. [Manual base weights](/docs/language/manual-weights)
+        4. [Automatic base weights](/docs/language/capacity-weights)
     2. Network
         1. [Endpoint links](/docs/language/endpoint-links)
         2. [Shared LB limits](/docs/language/shared-lb-limits)
@@ -57,12 +57,13 @@
     11. [Shortest Expected Delay](/docs/language/shortest-expected-delay)
     12. [Never Queue](/docs/language/never-queue)
     13. [Comparing routing algorithms](/docs/language/routing-comparisons)
-6. [Clients and traffic](/docs/language/clients)
-7. [Defaults, profiles and overrides](/docs/language/defaults)
-8. [TCP settings](/docs/language/tcp)
-9. [Timeline changes](/docs/language/timeline)
-10. [Small experiments](/docs/language/examples)
-11. [Fixing errors](/docs/language/errors)
+6. [Control plane](/docs/language/control-plane)
+7. [Clients and traffic](/docs/language/clients)
+8. [Defaults, profiles and overrides](/docs/language/defaults)
+9. [TCP settings](/docs/language/tcp)
+10. [Timeline changes](/docs/language/timeline)
+11. [Small experiments](/docs/language/examples)
+12. [Fixing errors](/docs/language/errors)
 
 ## On this page
 

@@ -127,7 +127,7 @@ func resolveCapacityWeights(
 		backend := &state.Backends[index]
 		backend.Capacity.ReferenceMSSBytes = fixed.TCP.MSSBytes
 		backend.Capacity.SegmentsPerACK = segmentsPerACK
-		backend.EffectiveWeight = result.Weight.Value()
+		backend.BaseWeight = result.Weight.Value()
 		backend.Capacity.CPU = capacityLimit(result.CPU)
 		backend.Capacity.Data = capacityLimit(result.Data)
 		backend.Capacity.ACK = capacityLimit(result.ACK)

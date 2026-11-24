@@ -9,15 +9,14 @@ Ordinary round-robin and random selection treat positive weights alike.
 
 **Base weight source:** `manual` and `auto` supply the base weights at
 startup and when the timeline changes their configuration. They do not choose
-how a controller reacts to measured load. The planned control plane will be able
-to propose different weights from telemetry; selecting `manual` will not disable
-that controller. Adaptive control is not implemented yet.
+how a controller reacts to measured load. The separate [control plane](/docs/language/control-plane)
+currently keeps those values with `static`; adaptive policies are planned.
 
 ## On this page
 
 - [Select manual weights](#select-manual-weights)
 - [New mappings and timeline updates](#new-mappings-and-timeline-updates)
-- [Inspect declared and effective weights](#inspect-declared-and-effective-weights)
+- [Read base proposed and applied weights](#read-base-proposed-and-applied-weights)
 - [Native JSON and complete states](#native-json-and-complete-states)
 - [Example files and automatic base weights](#example-files-and-automatic-base-weights)
 
@@ -74,11 +73,13 @@ For a score that also includes the incoming connection, use
 eligible backend has zero mappings.
 The [algorithm guide](/docs/language/algorithms) explains each selection rule.
 
-## Inspect declared and effective weights
+## Read base proposed and applied weights
 
-Planned topology, live topology and Results show both the **declared** and
-**effective** value. A default is labeled `1 (default)`, so it remains different
-from an explicit `weight 1`. JSON and XLSX exports retain this distinction.
+The declared input stays visible, including `1 (default)` versus explicit `weight 1`.
+Base is the starting value; proposed is the controller request; applied is the
+value used after health and drain checks. The [control-plane guide](/docs/language/control-plane#read-the-three-weights)
+shows an example. Planned topology shows nominal starting values. Live topology
+and Results retain the observed stages, including in JSON and XLSX exports.
 
 ## Native JSON and complete states
 

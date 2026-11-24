@@ -2,7 +2,7 @@ import type { ExactTelemetry } from '../telemetry/exact';
 import type { CapacityLimit, CapacityMean } from '../scenarios/capacity';
 
 // Keep tiny positive weights visible while trimming floating-point display noise.
-export function formatEffectiveWeight(value: number | string): string {
+export function formatRoutingWeight(value: number | string): string {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return 'Unavailable';
   if (numeric > 0 && numeric < 0.0001) {
@@ -14,7 +14,7 @@ export function formatEffectiveWeight(value: number | string): string {
 
 export function formatCapacityLimit(limit: ExactTelemetry<CapacityLimit>, cpu = false): string {
   if (limit.unlimited) return cpu ? 'No CPU limit' : 'Unlimited';
-  return `${formatEffectiveWeight(limit.segmentsPerSecond)} segments/s`;
+  return `${formatRoutingWeight(limit.segmentsPerSecond)} segments/s`;
 }
 
 export function formatCapacityMean(estimate: ExactTelemetry<CapacityMean>, unit: 'ns' | 'bit/s'): string {

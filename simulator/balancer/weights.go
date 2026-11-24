@@ -2,6 +2,7 @@ package balancer
 
 import (
 	"errors"
+	"fmt"
 
 	"load-balancer/algorithms"
 	"load-balancer/model"
@@ -9,21 +10,25 @@ import (
 	"load-balancer/telemetry"
 )
 
-// backendWeights keeps the user's declaration apart from the weight used for routing.
-// Manual weights apply the declaration unchanged; both omitted values default to 1.
+// backendWeights separates the declaration, nominal source and controller request.
+// A backend starts with the default 1 at each stage.
 type backendWeights struct {
-	declared  algorithms.Weight
-	effective algorithms.Weight
+	declared algorithms.Weight
+	base     algorithms.Weight
+	proposed algorithms.Weight
 }
 
 // BackendView pairs server counters with LB-owned weights and probe observations.
 // For example, declared 0 remains visible even while existing routes stay active.
 type BackendView struct {
-	State           model.ServerState
-	DeclaredWeight  algorithms.Weight
-	EffectiveWeight algorithms.Weight
-	Probe           ProbeObservation
-	ResourceReport  telemetry.Observation
+	State          model.ServerState
+	DeclaredWeight algorithms.Weight
+	NodeLifetime   uint64
+	BaseWeight     float64 // Nominal manual or automatic source.
+	ProposedWeight float64 // Last validated controller request.
+	AppliedWeight  float64 // Proposed value after observed health and drain.
+	Probe          telemetry.ProbeObservation
+	ResourceReport telemetry.Observation
 }
 
 // SetBackendManualWeight applies a checked declaration to new mapping choices.
@@ -32,19 +37,70 @@ func (lb *LoadBalancer) SetBackendManualWeight(
 	backend *server.Server,
 	weight algorithms.Weight,
 ) error {
-	return lb.SetBackendWeights(backend, weight, weight)
+	return lb.SetBackendBaseWeights(backend, weight, weight)
 }
 
-// SetBackendWeights commits the declaration and applied value together.
-func (lb *LoadBalancer) SetBackendWeights(
+// SetBackendBaseWeights records the base source and resets its controller proposal.
+func (lb *LoadBalancer) SetBackendBaseWeights(
 	backend *server.Server,
-	declared, effective algorithms.Weight,
+	declared, base algorithms.Weight,
 ) error {
 	check := lb.health[backend]
 	if lb.closed || check == nil {
 		return errors.New("balancer: cannot set weight for an unregistered backend")
 	}
 
-	check.weights = backendWeights{declared: declared, effective: effective}
+	check.weights = backendWeights{declared: declared, base: base, proposed: base}
 	return nil
+}
+
+// ProposedWeight identifies the backend lifetime observed by one controller decision.
+type ProposedWeight struct {
+	BackendID    string
+	NodeLifetime uint64
+	Weight       float64
+}
+
+// ApplyProposedWeights validates the complete decision before changing any backend.
+func (lb *LoadBalancer) ApplyProposedWeights(proposals []ProposedWeight) error {
+	if lb.closed {
+		return errors.New("balancer: cannot apply weights after shutdown")
+	}
+	byID := make(map[string]*healthCheck, len(lb.servers))
+	for _, backend := range lb.servers {
+		byID[backend.ID] = lb.health[backend]
+	}
+	checks := make([]*healthCheck, len(proposals))
+	weights := make([]algorithms.Weight, len(proposals))
+	seen := make(map[string]bool, len(proposals))
+	for index, proposal := range proposals {
+		check := byID[proposal.BackendID]
+		if check == nil || check.nodeLifetime != proposal.NodeLifetime {
+			return fmt.Errorf("balancer: unknown backend lifetime %s", proposal.BackendID)
+		}
+		if seen[proposal.BackendID] {
+			return fmt.Errorf("balancer: duplicate weight proposal for %s", proposal.BackendID)
+		}
+		weight, err := algorithms.NewWeight(proposal.Weight)
+		if err != nil {
+			return fmt.Errorf("balancer: backend %s: %w", proposal.BackendID, err)
+		}
+		if weight.Value() == check.weights.base.Value() {
+			weight = check.weights.base
+		}
+		seen[proposal.BackendID] = true
+		checks[index], weights[index] = check, weight
+	}
+	for index, check := range checks {
+		check.weights.proposed = weights[index]
+	}
+	return nil
+}
+
+// appliedWeight masks the retained proposal while health or drain excludes new routes.
+func (check *healthCheck) appliedWeight() float64 {
+	if !check.healthy || check.draining {
+		return 0
+	}
+	return check.weights.proposed.Value()
 }

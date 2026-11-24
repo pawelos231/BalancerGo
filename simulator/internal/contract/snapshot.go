@@ -256,10 +256,19 @@ type TopologyNodeDefinition struct {
 // RoutingWeight keeps the author's declaration apart from the applied routing value.
 // Explicit false means the declared value came from the default, including default 1.
 type RoutingWeight struct {
-	Declared  float64              `json:"declared"`
-	Explicit  bool                 `json:"explicit"`
-	Effective float64              `json:"effective"`
-	Capacity  *CapacityExplanation `json:"capacity,omitempty"`
+	Declared float64              `json:"declared"`
+	Explicit bool                 `json:"explicit"`
+	Base     float64              `json:"base"`
+	Proposed float64              `json:"proposed"`
+	Applied  float64              `json:"applied"`
+	Capacity *CapacityExplanation `json:"capacity,omitempty"`
+}
+
+// RoutingWeightValues carries changing stages without repeating definition metadata.
+type RoutingWeightValues struct {
+	Base     float64 `json:"base"`
+	Proposed float64 `json:"proposed"`
+	Applied  float64 `json:"applied"`
 }
 
 type CapacityLimit struct {
@@ -341,11 +350,12 @@ type TelemetryNode struct {
 	Active  *bool              `json:"active,omitempty"`
 	Metrics map[string]float64 `json:"metrics"`
 	// ExactMetrics is used for JSON; Metrics remains a numeric projection for Go callers.
-	ExactMetrics map[string]json.Number `json:"-"`
-	Traffic      *TopologyTraffic       `json:"traffic,omitempty"`
-	TCPPhase     string                 `json:"tcpPhase,omitempty"`
-	TCPState     string                 `json:"tcpState,omitempty"`
-	CloseOutcome string                 `json:"closeOutcome,omitempty"`
+	ExactMetrics  map[string]json.Number `json:"-"`
+	Traffic       *TopologyTraffic       `json:"traffic,omitempty"`
+	TCPPhase      string                 `json:"tcpPhase,omitempty"`
+	TCPState      string                 `json:"tcpState,omitempty"`
+	CloseOutcome  string                 `json:"closeOutcome,omitempty"`
+	RoutingWeight *RoutingWeightValues   `json:"routingWeight,omitempty"`
 }
 
 // TelemetryLink sends one physical path's counters under its stable ID.

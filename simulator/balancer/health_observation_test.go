@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"load-balancer/model"
+	"load-balancer/telemetry"
 )
 
 // A valid zero-time reply differs from optimistic health without any successful probe.
@@ -15,17 +16,17 @@ func TestProbeObservationsDistinguishUnknownAndZeroResponseTime(t *testing.T) {
 	}
 	lb, backend := healthFixture(t, &config)
 	initial, ok := lb.ProbeObservation(backend)
-	if !ok || initial != (ProbeObservation{ObservedHealthy: true}) {
+	if !ok || initial != (telemetry.ProbeObservation{ObservedHealthy: true}) {
 		t.Fatalf("initial observation = %+v, registered = %v", initial, ok)
 	}
 	if _, ok := lb.ProbeObservation(nil); ok {
 		t.Fatal("a missing backend returned a probe observation")
 	}
 	runHealthUntil(t, lb, 10*time.Millisecond)
-	want := ProbeObservation{
+	want := telemetry.ProbeObservation{
 		ObservedHealthy: true, AttemptCount: 1, ReplyCount: 1,
 		LastAttemptAt: 10 * time.Millisecond, LastResultAt: 10 * time.Millisecond,
-		LastReplyAt: 10 * time.Millisecond, HasResponse: true,
+		LastReplyAt: 10 * time.Millisecond, LastResultSucceeded: true, HasResponse: true,
 	}
 	current, ok := lb.ProbeObservation(backend)
 	if !ok || current != want || initial.AttemptCount != 0 || initial.HasResponse {
@@ -63,8 +64,8 @@ func TestProbeResultObservationsCountResolvedAttemptsOnce(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	var results []ProbeObservation
-	lb.SetProbeObserver(func(id string, observation ProbeObservation) {
+	var results []telemetry.ProbeObservation
+	lb.SetProbeObserver(func(id string, observation telemetry.ProbeObservation) {
 		current, ok := lb.ProbeObservation(backend)
 		if id != backend.ID || !ok || current != observation || lb.health[backend].pendingProbeID != 0 {
 			t.Fatal("observer ran before the result and health state were committed")
@@ -72,7 +73,7 @@ func TestProbeResultObservationsCountResolvedAttemptsOnce(t *testing.T) {
 		results = append(results, observation)
 	})
 	runHealthUntil(t, lb, 29*time.Millisecond)
-	want := ProbeObservation{
+	want := telemetry.ProbeObservation{
 		AttemptCount: 2, ReplyCount: 1, TimeoutCount: 1,
 		LastAttemptAt: 20 * time.Millisecond, LastResultAt: 25 * time.Millisecond,
 		LastReplyAt: 12 * time.Millisecond, LastResponseTime: 2 * time.Millisecond,
@@ -106,7 +107,7 @@ func TestProbeObserverCanRetireOrStopWithoutLeavingProbeWork(t *testing.T) {
 			}
 			lb, backend := healthFixture(t, &config)
 			calls := 0
-			lb.SetProbeObserver(func(id string, observation ProbeObservation) {
+			lb.SetProbeObserver(func(id string, observation telemetry.ProbeObservation) {
 				calls++
 				current, ok := lb.ProbeObservation(backend)
 				if id != backend.ID || !ok || current != observation || observation.ReplyCount != 1 {
@@ -141,7 +142,7 @@ func TestProbeObserverCanUnsubscribeAfterItsFirstResult(t *testing.T) {
 	}
 	lb, backend := healthFixture(t, &config)
 	calls := 0
-	lb.SetProbeObserver(func(string, ProbeObservation) {
+	lb.SetProbeObserver(func(string, telemetry.ProbeObservation) {
 		calls++
 		lb.SetProbeObserver(nil)
 	})
