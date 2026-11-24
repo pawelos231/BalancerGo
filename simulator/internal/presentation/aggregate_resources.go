@@ -33,7 +33,8 @@ func appendAggregateServer(frame *contract.SimulationSnapshot, document *contrac
 		ID: state.ID, Name: state.Name, Address: state.Address, Port: state.Port,
 	})
 	frame.Servers = append(frame.Servers, contract.TelemetryServer{
-		ID: state.ID, Active: state.Active,
+		Admission: admissionStats(state.Admission),
+		ID:        state.ID, Active: state.Active,
 		ActiveConnections: state.ActiveConnections, HalfOpenConnections: state.HalfOpenConnections,
 		LatencyP95Milli: state.LatencyP95Milli, NumberOfHandledPackets: state.NumberOfHandledPackets,
 		ReceivedPayloadBytes: state.ReceivedPayloadBytes, CpuUsage: float32(state.CpuUsage),

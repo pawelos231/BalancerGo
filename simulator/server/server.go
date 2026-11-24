@@ -49,6 +49,7 @@ type Server struct {
 	engine          *engine.Engine
 	sender          func(model.Packet)
 	probeSender     func(model.Probe)
+	admission       admissionControl
 	started         bool
 	latencySamples  [100]int64
 	latencyCount    int
@@ -120,6 +121,7 @@ func (s *Server) Shutdown() {
 		return
 	}
 	s.Killed = true
+	s.stopRateLimits()
 	s.Active = false
 	s.HealthTCP = false
 	s.processor.Stop()
@@ -215,7 +217,8 @@ func (s *Server) Score() float64 {
 func (s *Server) GetState() model.ServerState {
 	processing := s.processor.Stats()
 	return model.ServerState{
-		ID: s.ID, Name: s.Name, Address: s.Address, Port: s.Port,
+		Admission: s.AdmissionStats(),
+		ID:        s.ID, Name: s.Name, Address: s.Address, Port: s.Port,
 		Active: s.Active, Draining: s.Draining, HealthTCP: s.HealthTCP,
 		ActiveConnections:   s.ActiveConnections,
 		HalfOpenConnections: s.HalfOpenConnections, LatencyP95Milli: s.LatencyP95Milli,

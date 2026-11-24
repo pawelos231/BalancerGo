@@ -382,6 +382,7 @@ type TelemetryInputQueue struct {
 
 // TelemetryServer sends live dashboard state without repeating server addresses.
 type TelemetryServer struct {
+	Admission              *AdmissionStats   `json:"admission,omitempty"`
 	ID                     string            `json:"id"`
 	Active                 bool              `json:"active"`
 	ActiveConnections      uint32            `json:"activeConnections"`

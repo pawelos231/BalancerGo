@@ -32,6 +32,38 @@ test('Results separates all created sources from legitimate TCP transfer outcome
   assert.equal(buildResultOverview(missing).totals.createdClients, null);
 });
 
+// The aggregate admission total is one additional drop location; reasons are not added again.
+test('Results adds backend admission once and keeps old or missing admission coverage honest', () => {
+  const snapshot = frame('1', 5);
+  snapshot.servers[0].admission = {
+    droppedPackets: '6', globalRateLimitDroppedPackets: '3', ipRateLimitDroppedPackets: '2',
+    ipStateLimitDroppedPackets: '1', trackedIPCount: 0,
+  };
+  snapshot.topology.links[0].stats.offeredPackets = 20;
+  snapshot.topology.links[2].stats.offeredPackets = 10;
+  snapshot.topology.links[0].stats.lostPackets = 2;
+  snapshot.topology.nodes[1].metrics.hostQueueDroppedPackets = 1;
+  const totals = buildResultOverview(result([snapshot])).totals;
+  assert.equal(totals.droppedPackets, '9');
+  assert.equal(totals.admissionDrops, '6');
+  assert.equal(totals.globalRateLimitDrops, '3');
+  assert.equal(totals.ipRateLimitDrops, '2');
+  assert.equal(totals.ipStateLimitDrops, '1');
+  assert.equal(totals.admissionSupported, true);
+
+  const legacy = buildResultOverview(result([frame('1', 5)])).totals;
+  assert.equal(legacy.admissionSupported, false);
+  assert.equal(legacy.admissionDrops, null);
+  assert.equal(legacy.droppedPackets, '0');
+
+  const currentDefinition = definition();
+  currentDefinition.nodes[1].metrics.push({ key: 'admissionDroppedPackets', label: 'Admission drops' });
+  const missing = buildResultOverview(result([frame('1', 5)], [currentDefinition])).totals;
+  assert.equal(missing.admissionSupported, true);
+  assert.equal(missing.admissionDrops, null);
+  assert.equal(missing.droppedPackets, null);
+});
+
 type Frame = ExactTelemetry<SimulationSnapshot>;
 type Definition = ExactTelemetry<TopologyDefinition>;
 
@@ -277,5 +309,7 @@ test('overview ends at the summary publication and an empty result has unavailab
   assert.equal(overview.totals.forwardedPackets, '200');
   const empty = buildResultOverview(result([]));
   assert.equal(empty.totals.dropHistoryIncomplete, false);
-  assert.ok(Object.entries(empty.totals).every(([key, value]) => key === 'dropHistoryIncomplete' || value === null));
+  assert.equal(empty.totals.admissionSupported, false);
+  assert.ok(Object.entries(empty.totals).every(([key, value]) =>
+    ['dropHistoryIncomplete', 'admissionSupported'].includes(key) || value === null));
 });

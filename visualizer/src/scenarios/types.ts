@@ -1,6 +1,7 @@
 import type { ExperimentContext } from '../experiment';
 import type { RandomProfile } from './randomness';
 import type { BackendCapacity } from './capacity';
+import type { ResolvedBackendProtection } from './protection';
 
 // Large integers stay as decimal strings so JSON round trips preserve every digit.
 export type ExactInteger = number | string;
@@ -327,6 +328,20 @@ export interface ScenarioBackendState {
   physicalAvailable?: boolean | null;
   administrativeState?: 'active' | 'drain' | null;
   availability?: ScenarioBackendAvailability | null;
+  protection?: ScenarioBackendProtection | null;
+}
+
+// Optional backend TCP admission buckets; an absent or null scope is disabled.
+export interface ScenarioBackendProtection {
+  rateLimits?: {
+    ip?: ScenarioRateLimit | null;
+    global?: ScenarioRateLimit | null;
+  } | null;
+}
+
+export interface ScenarioRateLimit {
+  packetsPerSecond: ExactInteger;
+  burstPackets: ExactInteger;
 }
 
 // Count is a lifetime birth budget. Existing clients survive a smaller budget.
@@ -398,6 +413,7 @@ export interface ResolvedBackend {
   // Nominal manual/auto value before controller proposals and availability checks.
   baseWeight: number;
   capacity?: BackendCapacity;
+  protection: ResolvedBackendProtection;
 }
 
 // Read-only settings after the backend applies profiles and endpoint overrides.

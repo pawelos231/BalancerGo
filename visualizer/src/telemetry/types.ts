@@ -1,5 +1,6 @@
 import type { ClientConnection, ClientKey, ClientTransfer, SimulationMetadata } from '../types';
 import type { SourceMode } from '../scenarios/types';
+import type { AdmissionStats } from './admission';
 import type {
   TopologyLinkConfig,
   TopologyLinkStats,
@@ -81,6 +82,7 @@ export interface NodeTelemetry {
 
 export interface ServerTelemetry {
   id: string;
+  admission?: AdmissionStats;
   active: boolean;
   activeConnections: number;
   halfOpenConnections: number;

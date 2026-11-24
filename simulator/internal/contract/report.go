@@ -93,7 +93,8 @@ type ServerStateWithClients struct {
 }
 
 type ServerState struct {
-	RoutingWeight          *RoutingWeight `json:",omitempty"`
+	Admission              *AdmissionStats `json:",omitempty"`
+	RoutingWeight          *RoutingWeight  `json:",omitempty"`
 	ID                     string
 	Name                   string
 	Address                string

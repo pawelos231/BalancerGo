@@ -46,6 +46,17 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
           Starting weights include configured drain. Observed health and controller decisions require a running simulation.
         </Typography>
         {backend.routingWeight.capacity && <CapacityDetails capacity={backend.routingWeight.capacity} />}
+        <Stack spacing={1}>
+          <Typography variant="subtitle2">TCP admission rate limits</Typography>
+          <Stack component="dl" spacing={1} sx={{ m: 0 }}>
+            {(['global', 'ip'] as const).map(scope => {
+              const limit = backend.protection.rateLimits[scope];
+              const value = limit ? `${integer(limit.packetsPerSecond)} packets/s · burst ${integer(limit.burstPackets)} packets`
+                : 'Disabled';
+              return <Fact key={scope} label={scope === 'ip' ? 'Per source IP' : 'All incoming TCP'} value={value} />;
+            })}
+          </Stack>
+        </Stack>
         <HostDetails host={backend.host} />
         <NetworkDetails network={backend.network} endpoint="Backend" />
       </Stack>

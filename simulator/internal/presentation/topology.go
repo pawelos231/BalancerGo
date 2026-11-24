@@ -90,6 +90,7 @@ func backendMetrics(server model.ServerState) []nodeMetric {
 		{"timerTriggeredACKCount", "ACKs sent when the delay timer expired", "ACKs", integerMetric(server.ACK.TimerTriggeredACKCount), false},
 	}
 	metrics = appendHostMetrics(metrics, server.Host)
+	metrics = appendAdmissionMetrics(metrics, server.Admission)
 	return appendECNMetrics(metrics, server.ECN)
 }
 

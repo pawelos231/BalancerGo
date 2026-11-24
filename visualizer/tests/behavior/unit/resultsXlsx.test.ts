@@ -61,6 +61,20 @@ test('XLSX preserves separate base proposed and applied weights at their observa
   assert.deepEqual(restoredSource(records), result);
 });
 
+test('XLSX preserves exact admission totals and exclusive causes with packet units', async () => {
+  const result = mutableFixture();
+  result.collection.samples[0].snapshot.servers[0].admission = {
+    droppedPackets: '9007199254740993', globalRateLimitDroppedPackets: '9007199254740993',
+    ipRateLimitDroppedPackets: '0', ipStateLimitDroppedPackets: '0', trackedIPCount: 1,
+  };
+  const { records } = await exported(result);
+  const prefix = '/collection/samples/0/snapshot/servers/0/admission';
+  assert.equal(field(records, `${prefix}/droppedPackets`).value, '9007199254740993');
+  assert.equal(field(records, `${prefix}/globalRateLimitDroppedPackets`).unit, 'packets');
+  assert.equal(field(records, `${prefix}/trackedIPCount`).unit, 'source IPs');
+  assert.deepEqual(restoredSource(records), result);
+});
+
 // One terminal history becomes its own sheet, with exact decision identity on every source row.
 test('XLSX retains controller reasons, lifetimes, source values and weight stages without rounding', async () => {
   const result = mutableFixture();

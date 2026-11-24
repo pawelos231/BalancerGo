@@ -116,6 +116,7 @@ func congestionState(state model.CongestionState) contract.CongestionState {
 
 func serverState(state model.ServerState) contract.ServerState {
 	return contract.ServerState{
+		Admission:              admissionStats(state.Admission),
 		ID:                     state.ID,
 		Name:                   state.Name,
 		Address:                state.Address,

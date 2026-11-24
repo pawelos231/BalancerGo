@@ -4,6 +4,7 @@ import type { TopologyGraph } from './topology/types';
 import type { SimulationSnapshot, TopologyDefinition } from './telemetry/types';
 import type { ControlPlaneHistory, ControlPlaneSummary } from './telemetry/controlPlane';
 import type { SourceMode } from './scenarios/types';
+import type { AdmissionStats } from './telemetry/admission';
 
 export interface ClientKey {
   SrcIP: string;
@@ -62,6 +63,7 @@ export interface ClientTransfer {
 
 export interface ServerState {
   ID: string;
+  Admission?: AdmissionStats;
   Name: string;
   Address: string;
   Port: number;

@@ -2,6 +2,7 @@ import { freezeTree } from './immutable.ts';
 import { COLLECTION_VERSION, RUN_RESULT_VERSION, type RunResult } from './types.ts';
 import { capacityError } from '../scenarios/capacity.ts';
 import { isControlPlaneHistory, isControlPlaneSummary } from '../telemetry/controlPlane.ts';
+import { isAdmissionStats } from '../telemetry/admission.ts';
 
 export const RESULT_RECORD_BYTE_LIMIT = 64 * 1024 * 1024;
 export type ResultValidationCode = 'invalid' | 'unsupported-version' | 'too-large';
@@ -109,6 +110,8 @@ const INTEGER_METRICS = new Set([
   'acknowledgedPayloadBytes', 'successfulTransfers', 'failedTransfers', 'inProgressTransfers',
   'notStartedTransfers', 'synRetransmissions', 'dataRetransmissions', 'activeConnections',
   'halfOpenConnections', 'receivedPackets', 'sentACKCount', 'timerTriggeredACKCount', 'payloadBytes',
+  'admissionDroppedPackets', 'globalRateLimitDroppedPackets', 'ipRateLimitDroppedPackets',
+  'ipStateLimitDroppedPackets', 'trackedIPCount',
   'synRetries', 'dataRetries', 'finRetransmissions', 'closeElapsedNanoseconds', 'bytesInFlight',
   'duplicateACKs', 'fastRetransmissions', 'congestionWindowBytes', 'slowStartThresholdBytes',
   'ecnReceivedCEPacketCount', 'ecnSentECECount', 'ecnReceivedECECount', 'ecnSentCWRCount',
@@ -298,6 +301,7 @@ function scenario(value: unknown, path: string): void {
         if (weight < 0 || weight > 1) invalid(`${where}.weight`);
       }
       optional(backend.host, `${where}.host`, host);
+      if (backend.protection != null) backendProtection(backend.protection, `${where}.protection`);
       if (backend.physicalAvailable !== undefined) nullable(backend.physicalAvailable, `${where}.physicalAvailable`, boolean);
       if (backend.administrativeState !== undefined && backend.administrativeState !== null) oneOf(backend.administrativeState, `${where}.administrativeState`, ['active', 'drain']);
       if (backend.availability != null) {
@@ -322,6 +326,17 @@ function scenario(value: unknown, path: string): void {
         stream(override.stream, `${where}.stream`, true);
       });
     });
+  }
+}
+
+function backendProtection(value: unknown, path: string): void {
+  const protection = object(value, path);
+  if (protection.rateLimits == null) return;
+  const limits = object(protection.rateLimits, `${path}.rateLimits`);
+  for (const scope of ['ip', 'global']) {
+    if (limits[scope] == null) continue;
+    const limit = object(limits[scope], `${path}.rateLimits.${scope}`);
+    fields(limit, ['packetsPerSecond', 'burstPackets'], counter, `${path}.rateLimits.${scope}`);
   }
 }
 
@@ -367,6 +382,7 @@ function server(value: unknown, path: string): void {
   nonnegative(entry.latencyP95Milli, `${path}.latencyP95Milli`);
   optional(entry.receivedPayloadBytes, `${path}.receivedPayloadBytes`, counter);
   optional(entry.cpuUsage, `${path}.cpuUsage`, nonnegative);
+  if (entry.admission !== undefined && !isAdmissionStats(entry.admission)) invalid(`${path}.admission`);
   list(entry.clients, `${path}.clients`, client);
 }
 

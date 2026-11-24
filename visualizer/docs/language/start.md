@@ -64,11 +64,12 @@
     4. [Latency feedback](/docs/language/latency-feedback)
     5. [Load feedback](/docs/language/load-feedback)
 7. [Clients and traffic](/docs/language/clients)
-8. [Defaults, profiles and overrides](/docs/language/defaults)
-9. [TCP settings](/docs/language/tcp)
-10. [Timeline changes](/docs/language/timeline)
-11. [Small experiments](/docs/language/examples)
-12. [Fixing errors](/docs/language/errors)
+8. [Backend TCP rate limits](/docs/language/rate-limits)
+9. [Defaults, profiles and overrides](/docs/language/defaults)
+10. [TCP settings](/docs/language/tcp)
+11. [Timeline changes](/docs/language/timeline)
+12. [Small experiments](/docs/language/examples)
+13. [Fixing errors](/docs/language/errors)
 
 ## On this page
 

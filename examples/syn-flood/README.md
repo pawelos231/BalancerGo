@@ -30,3 +30,31 @@ verified result of these finite arrivals and this horizon.
 The example introduces no new protection setting. The [source model and
 counting rules](../../docs/SYN_ONLY_SOURCES.md) explain mode changes, inherited
 defaults and the difference between stopping arrivals and shutting down sources.
+
+## Rate-limit example
+
+[`rate-limit-mixed.lb`](rate-limit-mixed.lb) and its neighboring JSON use the
+same finite arrivals and 15-second horizon. Both backends enable a global quota
+of 100 packets/s with a 64-packet burst and an IP quota of 1,000 packets/s with a
+64-packet burst. At 5 s, each global scope is switched off while the IP scope
+remains configured. The SYN-only births still stop at 3 s.
+
+The checked-in run creates 1,020 sources, including 1,000 one-SYN sources, and
+completes all 20 ordinary 64 KB transfers by 15 s. Backend A records 338 global
+admission drops; backend B records 385. No packet is rejected by an IP quota or
+the IP-state bound. Both native health observers stay healthy with seven timely
+replies and zero timeouts each. IP tables are empty at the final observation.
+
+Compared with the identical run with both scopes disabled, the backend CPUs
+process exactly 338 and 385 fewer jobs respectively. This verifies that the
+723 classified admission drops happen before CPU work. Attack links and shared
+LB resources still carry the offered packets. Both existing 100-entry half-open
+backlogs nevertheless fill by 3 s. The quota therefore demonstrates packet
+admission and CPU savings, rather than a guarantee of spare handshake capacity.
+Only five ordinary transfers have completed at 5 s; the remaining transfers
+finish after the burst and quota removal.
+
+The [rate-limit model](../../docs/RATE_LIMITS.md) defines token refill, independent
+scope resets, bounded IP state and counter semantics. A per-IP quota alone grants
+a fresh burst to each of these unique attack IPs and cannot reject their first
+SYN on that basis.

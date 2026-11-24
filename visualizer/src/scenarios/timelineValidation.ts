@@ -22,6 +22,7 @@ import { validateControlPlane } from './controlPlane.ts';
 import { endpointKey, INT64_MAX } from './values.ts';
 import { validateRandomProfile } from './randomness.ts';
 import { validateBackendAvailability, validateRandomBinding } from './runtimeRandomness.ts';
+import { validateBackendProtection } from './protection.ts';
 
 const maxBackends = 10_000;
 
@@ -196,6 +197,7 @@ function validateState(
     resolveNetwork(defaultLinks, backend.network, profiles, `${backendPath}.network`, fixed.randomProfiles);
     validateHost(backend.host, duration, `${backendPath}.host`, fixed.randomProfiles);
     validateBackendAvailability(backend.availability, fixed.randomProfiles ?? {}, `${backendPath}.availability`);
+    validateBackendProtection(backend.protection, `${backendPath}.protection`);
     if (backend.availability?.group) {
       const availability = backend.availability;
       const settings = JSON.stringify([

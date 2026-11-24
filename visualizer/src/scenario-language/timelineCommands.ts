@@ -9,6 +9,7 @@ import { exactInteger } from './values.ts';
 import { compileBackend } from './resources.ts';
 import type { BackendPlan } from './resources.ts';
 import { compileClientGroup, prepareClientModeChange } from './workload.ts';
+import { lowerBackendProtection } from './protection.ts';
 
 // Apply source commands to a private copy; the builder publishes one complete state afterward.
 export function applyTimelineCommands(
@@ -109,7 +110,7 @@ export function applyTimelineCommands(
       const other = writeEndpointNetwork(command.properties, backend.network, writer, `${backendPath}.network`, {
         allowDirectionalOverrides: false,
       });
-      writer.apply(other, backendFields, backend, backendPath);
+      writer.apply(lowerBackendProtection(other), backendFields, backend, backendPath);
       continue;
     }
 

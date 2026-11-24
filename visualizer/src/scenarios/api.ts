@@ -12,6 +12,7 @@ import { capacityError } from './capacity.ts';
 import { parseTopologyDefinition } from '../telemetry/lifecycleParse.ts';
 import { resolveHealthChecks } from './health.ts';
 import { resolveControlPlane } from './controlPlane.ts';
+import { isResolvedBackendProtection } from './protection.ts';
 
 // Keep API failures readable while retaining the status for expected cases such as 404.
 export class ScenarioApiError extends Error {
@@ -258,6 +259,7 @@ function isResolvedBackend(value: unknown): boolean {
   return isRecord(value) && typeof value.id === 'string' && value.id.length > 0
     && isWeight(value.weight) && typeof value.weightDeclared === 'boolean'
     && isWeight(value.baseWeight)
+    && isResolvedBackendProtection(value.protection)
     && (value.capacity === undefined || capacityError(value.capacity, 'capacity') === null);
 }
 

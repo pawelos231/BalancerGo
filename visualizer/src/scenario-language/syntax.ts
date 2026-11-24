@@ -7,6 +7,8 @@ export interface Property {
   value: Token | Property[] | DistributionExpression;
   // `packet-time use cpu-time` selects a named distribution rather than a scalar.
   reference?: Token;
+  // `rate-limit scope ip` chooses a native bucket without changing distribution syntax.
+  scope?: Token;
 }
 
 // Keep distribution parameters as source syntax; later passes check units and domains.

@@ -16,6 +16,7 @@ import (
 const maxSafeDocumentInteger int64 = 1<<53 - 1
 
 var randomProfileType = reflect.TypeOf(randomness.Profile{})
+var normalizedRateLimitType = reflect.TypeOf(NormalizedRateLimitConfig{})
 
 // decodeDocument handles strict scenario document tokens.
 func decodeDocument(data []byte, target reflect.Value, path string) error {
@@ -37,6 +38,11 @@ func decodeDocument(data []byte, target reflect.Value, path string) error {
 
 // encodeDocumentValue follows Go field types so float settings stay JSON numbers.
 func encodeDocumentValue(value reflect.Value, path string) (any, error) {
+	// Comparable normalized scopes still expose disabled values as native null.
+	if value.Type() == normalizedRateLimitType {
+		encoded, err := value.Interface().(NormalizedRateLimitConfig).MarshalJSON()
+		return json.RawMessage(encoded), err
+	}
 	if value.Type() == randomProfileType {
 		encoded, err := randomness.EncodeProfile(value.Interface().(randomness.Profile))
 		if err != nil {

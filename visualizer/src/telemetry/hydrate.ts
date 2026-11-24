@@ -97,6 +97,7 @@ export function hydrateSnapshot(
     return {
       server: {
         ID: identity.id,
+        Admission: server.admission,
         Name: identity.name,
         Address: identity.address,
         Port: identity.port,

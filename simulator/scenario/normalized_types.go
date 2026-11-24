@@ -80,12 +80,13 @@ type DirectionalLinks struct {
 // NormalizedBackend contains checked endpoint, host and resolved link settings.
 // Its settings already include defaults, the selected profile and overrides.
 type NormalizedBackend struct {
-	ID      string               `json:"id"`
-	Name    string               `json:"name"`
-	Address string               `json:"address"`
-	Port    uint16               `json:"port"`
-	Network DirectionalLinks     `json:"network"`
-	Host    NormalizedHostConfig `json:"host"`
+	Protection NormalizedProtectionConfig `json:"protection"`
+	ID         string                     `json:"id"`
+	Name       string                     `json:"name"`
+	Address    string                     `json:"address"`
+	Port       uint16                     `json:"port"`
+	Network    DirectionalLinks           `json:"network"`
+	Host       NormalizedHostConfig       `json:"host"`
 
 	Weight float64 `json:"weight"`
 	// WeightDeclared distinguishes an explicit 1 from the same default value.

@@ -61,6 +61,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 		0, 1, 100, // Distance, initial weight and half-open limit.
 	)
 	srv.SetHostConfig(s.cpuHostConfig(BackendNodeID(config.ID), configuredHost(config.Host)))
+	srv.SetRateLimits(configuredRateLimits(config.Protection))
 	srv.SetReceiveBufferBytes(s.fixed.TCP.ReceiveBufferBytes)
 	srv.SetSACKEnabled(s.fixed.TCP.SACKEnabled)
 	srv.SetECNEnabled(s.fixed.TCP.ECNEnabled)

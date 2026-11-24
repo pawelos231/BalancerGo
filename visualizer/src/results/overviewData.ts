@@ -18,6 +18,11 @@ export interface OverviewTotals {
   readonly inProgress: string | null;
   readonly networkDrops: string | null;
   readonly cpuDrops: string | null;
+  readonly admissionDrops: string | null;
+  readonly globalRateLimitDrops: string | null;
+  readonly ipRateLimitDrops: string | null;
+  readonly ipStateLimitDrops: string | null;
+  readonly admissionSupported: boolean;
   readonly packetAttempts: string | null;
   readonly dropHistoryIncomplete: boolean;
 }
@@ -75,6 +80,22 @@ function cpuDrops(sample: CollectedSample, definition: Definition | undefined): 
       || metric.key === 'hostCPUEnabled' && counter(metric.value) === 1n);
     return measuredCPU || expectedCPU || counter(node.metrics.hostCPUEnabled) === 1n ? null : 0n;
   }));
+}
+
+// Add the aggregate once; the cause counters explain that same total, not extra drops.
+function admissionDrops(sample: CollectedSample, definition: Definition | undefined, configured: boolean) {
+  const servers = sample.snapshot.servers;
+  const supported = configured || servers.some(server => server.admission !== undefined)
+    || definition?.nodes.some(node => node.metrics.some(metric => metric.key === 'admissionDroppedPackets')) === true;
+  const missing = definition?.servers.some(server => !servers.some(observed => observed.id === server.id));
+  const stats = servers.map(server => server.admission);
+  const complete = supported && !missing && stats.length > 0 && stats.every(value => value !== undefined);
+  const total = (field: 'droppedPackets' | 'globalRateLimitDroppedPackets' | 'ipRateLimitDroppedPackets'
+    | 'ipStateLimitDroppedPackets') => complete ? sum(stats.map(value => counter(value![field]))) : null;
+  return {
+    supported, total: total('droppedPackets'), global: total('globalRateLimitDroppedPackets'),
+    ip: total('ipRateLimitDroppedPackets'), state: total('ipStateLimitDroppedPackets'),
+  };
 }
 
 function firstDefinitionLoss(definitions: readonly Definition[]): bigint | null {
@@ -166,17 +187,22 @@ function createdSources(sample: CollectedSample, definition: Definition | undefi
   return counter(measured?.metrics.createdClients);
 }
 
-function measurements(sample: CollectedSample, definition: Definition | undefined, historyIncomplete = false) {
+function measurements(
+  sample: CollectedSample, definition: Definition | undefined, historyIncomplete = false, admissionConfigured = false,
+) {
   // Removed resources hide their final counters between retained publications.
   const network = historyIncomplete ? null : networkDrops(sample, definition);
   const cpu = historyIncomplete ? null : cpuDrops(sample, definition);
-  const dropped = sum([network, cpu]);
+  const admission = admissionDrops(sample, definition, admissionConfigured);
+  if (historyIncomplete) admission.total = admission.global = admission.ip = admission.state = null;
+  // Old archives retain their recorded network+CPU scope, without inventing admission zeros.
+  const dropped = sum([network, cpu, ...(admission.supported ? [admission.total] : [])]);
   const attempts = historyIncomplete ? null : packetAttempts(sample, definition);
   const dropPercent = dropped === null || attempts === null || attempts === 0n || dropped > attempts
     ? null : approximate(Number(dropped) / Number(attempts) * 100);
 
   return {
-    network, cpu, dropped, attempts, dropPercent,
+    network, cpu, admission, dropped, attempts, dropPercent,
     active: activeClients(sample, definition), created: createdSources(sample, definition),
   };
 }
@@ -219,7 +245,11 @@ export function buildResultOverview(result: RunResult): { totals: OverviewTotals
   }
 
   const source = result.summary.observation ? raw.get(result.summary.observation.publicationSequence) : undefined;
-  const measured = source ? measurements(source, definitions.get(source.snapshot.topology.revision), dropHistoryIncomplete) : null;
+  const admissionConfigured = Object.values(result.context.scenario?.states ?? {}).some(state =>
+    state.resources.backends.some(backend => backend.protection?.rateLimits?.ip != null
+      || backend.protection?.rateLimits?.global != null));
+  const measured = source ? measurements(source, definitions.get(source.snapshot.topology.revision),
+    dropHistoryIncomplete, admissionConfigured) : null;
   const summary = result.summary;
   const hasSYNOnly = Object.values(result.context.scenario?.states ?? {}).some(state =>
     state.workload.clientGroups.some(group => group.sourceMode === 'syn-only'))
@@ -235,6 +265,9 @@ export function buildResultOverview(result: RunResult): { totals: OverviewTotals
       succeeded: exactText(summary.transfers?.succeeded), failed: exactText(summary.transfers?.failed),
       inProgress: exactText(summary.transfers?.inProgress),
       networkDrops: exactText(measured?.network), cpuDrops: exactText(measured?.cpu),
+      admissionDrops: exactText(measured?.admission.total),
+      globalRateLimitDrops: exactText(measured?.admission.global), ipRateLimitDrops: exactText(measured?.admission.ip),
+      ipStateLimitDrops: exactText(measured?.admission.state), admissionSupported: measured?.admission.supported ?? false,
       packetAttempts: exactText(measured?.attempts),
       dropHistoryIncomplete,
     },

@@ -2,7 +2,8 @@ import { Box, Card, CardContent, Tooltip, Typography } from '@mui/material';
 import type { buildResultOverview } from './overviewData';
 import { resultCount } from './presentation';
 
-const dropExplanation = 'All TCP packet attempts, including ACKs, retries and packet copies. '
+const dropExplanation = 'Network, CPU queue and recorded backend TCP admission drops. '
+  + 'All TCP packet attempts include ACKs, retries and packet copies. '
   + 'Each dropped packet is counted once.';
 
 function percent(value: number | null): string {

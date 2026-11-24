@@ -7,6 +7,7 @@ import { selectEndpointProfile, writeEndpointNetwork } from './network.ts';
 import { LanguageError } from './source.ts';
 import type { Command, Declaration, Program, Property } from './syntax.ts';
 import { countValue } from './values.ts';
+import { lowerBackendProtection } from './protection.ts';
 
 // Expand only backend templates; clients remain compact runtime generators.
 export function expandBackends(declarations: Declaration[], capacity = 10_000): Declaration[] {
@@ -100,6 +101,6 @@ export function compileBackend(
   };
   selectEndpointProfile(declaration.profile, backend.network, writer, `${path}.network`);
   const other = writeEndpointNetwork(declaration.properties, backend.network, writer, `${path}.network`);
-  writer.apply(other, initialBackendFields, backend, path);
+  writer.apply(lowerBackendProtection(other), initialBackendFields, backend, path);
   return backend;
 }

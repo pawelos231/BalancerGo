@@ -17,6 +17,7 @@ import type {
 import { applyStreamPatch, resolveNetwork } from './settings.ts';
 import type { RoutingWeight } from '../topology/types.ts';
 import { resolveControlPlane } from './controlPlane.ts';
+import { resolveBackendProtection, type ResolvedBackendProtection } from './protection.ts';
 
 export interface PlannedHost {
   cores: ExactInteger;
@@ -56,6 +57,7 @@ export interface PlannedBackend {
   physicalAvailable: boolean;
   administrativeState: 'active' | 'drain';
   availability?: ScenarioBackendAvailability | null;
+  protection: ResolvedBackendProtection;
   routingWeight: Omit<RoutingWeight, 'base' | 'proposed' | 'applied'>
     & Partial<Pick<RoutingWeight, 'base' | 'proposed' | 'applied'>>;
 }
@@ -155,6 +157,7 @@ export function projectPlannedTopology(
       host: resolveHost(backend.host),
       physicalAvailable: backend.physicalAvailable ?? true,
       administrativeState: backend.administrativeState ?? 'active',
+      protection: resolveBackendProtection(backend.protection),
       routingWeight: plannedRoutingWeight(backend, policy, resolvedBackends.get(backend.id)),
       ...(backend.availability ? { availability: { ...backend.availability } } : {}),
     })),

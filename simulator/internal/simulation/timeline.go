@@ -33,6 +33,7 @@ type configurationCommit struct {
 	added             []preparedBackend
 	removed           []string
 	backendStates     []backendStateChange
+	protections       []backendProtectionChange
 	groups            scenario.ClientGroupChanges
 	names             []backendNameChange
 	weights           []backendWeightChange
@@ -48,6 +49,11 @@ type configurationCommit struct {
 
 type backendNameChange struct {
 	id, name string
+}
+
+type backendProtectionChange struct {
+	id     string
+	config scenario.NormalizedProtectionConfig
 }
 
 // A weight edit changes future selections without replacing existing mappings.
@@ -175,6 +181,11 @@ func prepareConfigurationCommits(plan *scenario.Compiled) ([]configurationCommit
 			commit.timeoutsChanged = update.TimeoutsChanged
 		}
 		for _, update := range transition.Backends.Updated {
+			if update.ProtectionChanged {
+				commit.protections = append(commit.protections, backendProtectionChange{
+					id: update.Config.ID, config: update.Config.Protection,
+				})
+			}
 			if update.WeightChanged {
 				prepared, err := prepareBackend(update.Config.NormalizedBackend)
 				if err != nil {
@@ -270,6 +281,9 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 	}
 	for _, backend := range commit.added {
 		s.addBackend(backend)
+	}
+	for _, change := range commit.protections {
+		s.backends[change.id].server.SetRateLimits(configuredRateLimits(change.config))
 	}
 	for index := range commit.hosts {
 		change := &commit.hosts[index]

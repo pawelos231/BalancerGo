@@ -99,6 +99,7 @@ func BuildAggregateSnapshot(
 			{"activeConnections", "Active connections", "connections", integerMetric(server.ActiveConnections), false},
 			{"halfOpenConnections", "Half-open connections", "connections", integerMetric(server.HalfOpenConnections), false},
 		}, aggregateHostMetrics(server.Host)...)
+		metrics = appendAdmissionMetrics(metrics, server.Admission)
 		appendAggregateNode(&frame, document, definition, &active,
 			nodeTraffic(world, definition.ID), metrics)
 		appendAggregateServer(&frame, document, server)

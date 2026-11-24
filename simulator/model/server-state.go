@@ -3,6 +3,7 @@ package model
 import "load-balancer/host"
 
 type ServerState struct {
+	Admission              AdmissionStats
 	ID                     string
 	Name                   string
 	Address                string

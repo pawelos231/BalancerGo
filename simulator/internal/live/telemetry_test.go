@@ -180,6 +180,7 @@ func restoreTelemetryServers(t *testing.T, document *contract.TopologyDocument, 
 		}
 		servers = append(servers, contract.ServerStateWithClients{
 			Server: contract.ServerState{
+				Admission:              server.Admission,
 				RoutingWeight:          weights[server.ID],
 				ID:                     server.ID,
 				Name:                   definition.Name,

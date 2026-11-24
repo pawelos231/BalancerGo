@@ -34,6 +34,7 @@ const keywords = new Set([
   'latency-threshold', 'load-threshold', 'high', 'low', 'high-samples', 'low-samples', 'reduced-factor',
   'latency-feedback', 'reference', 'smoothing', 'minimum-factor',
   'load-feedback', 'target-pressure',
+  'protection', 'rate-limit', 'packets-per-second', 'burst-packets',
 ]);
 
 type Role = 'statement' | 'field' | 'value' | 'name' | 'target';
@@ -45,12 +46,13 @@ interface HighlightState {
   nextBlock: Block;
   command: string | null;
   afterName: 'field' | 'statement' | 'value';
+  expectsScope: boolean;
 }
 
 // Track token positions for color only; the compiler remains the semantic validator.
 const scenarioParser: StreamParser<HighlightState> = {
   startState: () => ({
-    role: 'statement', blocks: [], nextBlock: 'fields', command: null, afterName: 'field',
+    role: 'statement', blocks: [], nextBlock: 'fields', command: null, afterName: 'field', expectsScope: false,
   }),
   copyState: state => ({ ...state, blocks: [...state.blocks] }),
   token(stream, state) {
@@ -58,6 +60,7 @@ const scenarioParser: StreamParser<HighlightState> = {
       state.role = state.blocks[state.blocks.length - 1] === 'fields' ? 'field' : 'statement';
       state.nextBlock = 'fields';
       state.command = null;
+      state.expectsScope = false;
     }
     if (stream.eatSpace()) return null;
     if (stream.eat('#')) {
@@ -97,6 +100,10 @@ const scenarioParser: StreamParser<HighlightState> = {
         return 'variableName';
       }
       if (state.role === 'value') {
+        if (state.expectsScope) {
+          state.expectsScope = false;
+          if (word === 'scope') return 'keyword';
+        }
         state.role = 'field';
         if (familyBySource(word) && stream.match(/^\s*\{/, false)) return 'keyword';
         if (word === 'true' || word === 'false') return 'bool';
@@ -107,6 +114,7 @@ const scenarioParser: StreamParser<HighlightState> = {
         return keywords.has(word) ? 'keyword' : 'variableName';
       }
       if (state.role === 'field') {
+        state.expectsScope = word === 'rate-limit';
         state.role = word === 'use' ? 'name' : 'value';
         if (word === 'use') state.afterName = 'field';
       } else if (namedDeclarations.has(word)) {
@@ -133,6 +141,6 @@ export const scenarioLanguage = StreamLanguage.define(scenarioParser);
 export const scenarioFieldFragment = StreamLanguage.define({
   ...scenarioParser,
   startState: (): HighlightState => ({
-    role: 'field', blocks: ['fields'], nextBlock: 'fields', command: null, afterName: 'field',
+    role: 'field', blocks: ['fields'], nextBlock: 'fields', command: null, afterName: 'field', expectsScope: false,
   }),
 });

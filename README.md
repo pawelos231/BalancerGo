@@ -73,6 +73,9 @@ include these endpoints; ordinary transfer summaries and CLI incomplete-stream
 counts exclude both born and unborn SYN-only sources. See the
 [source model](docs/SYN_ONLY_SOURCES.md) and the
 [mixed ordinary/SYN example](examples/syn-flood/README.md).
+Backends can independently limit global and per-source-IP TCP packet admission
+before CPU work. See [rate-limit settings and counters](docs/RATE_LIMITS.md) and
+the [verified mixed quota example](examples/syn-flood/README.md#rate-limit-example).
 
 ## Run with Docker Compose
 

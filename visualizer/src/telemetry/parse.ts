@@ -2,6 +2,7 @@ import type { SimulationSnapshot } from './types.ts';
 import type { RoutingWeight } from '../topology/types.ts';
 import { isExperimentContext } from '../experiment.ts';
 import { isControlPlaneHistory, isControlPlaneSummary } from './controlPlane.ts';
+import { isAdmissionStats } from './admission.ts';
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -41,6 +42,7 @@ export function parseSnapshot(value: unknown, terminal = false): SimulationSnaps
   const validTime = typeof simulation.virtualTimeSeconds === 'number'
     && Number.isFinite(simulation.virtualTimeSeconds) && simulation.virtualTimeSeconds >= 0;
   const hasResources = Array.isArray(value.servers)
+    && value.servers.every(server => record(server) && (server.admission === undefined || isAdmissionStats(server.admission)))
     && Array.isArray(topology.nodes) && Array.isArray(topology.links)
     && topology.nodes.every(node => record(node)
       && (node.routingWeight === undefined || isWeightStages(node.routingWeight)));

@@ -25,6 +25,7 @@ import controlLoadThresholdSource from './presets/control-plane/control-load-thr
 import controlLatencyFeedbackSource from './presets/control-plane/control-latency-feedback.lb?raw';
 import controlLoadFeedbackSource from './presets/control-plane/control-load-feedback.lb?raw';
 import synOnlyMixedSource from './presets/syn-flood/syn-only-mixed.lb?raw';
+import rateLimitMixedSource from './presets/syn-flood/rate-limit-mixed.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -295,5 +296,13 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'Stop arrivals cancels future attack births; backend half-open state expires independently.',
     source: synOnlyMixedSource,
     documentationPath: '/docs/language/clients#syn-only-sources',
+  },
+  {
+    id: 'rate-limit-mixed', category: 'attacks', title: 'Backend rate limits: shared SYN burst',
+    description:
+      '20 TCP transfers share two backends with unique SYN-only arrivals from 2 s to 3 s. ' +
+      'Global admission limits packet CPU work until 5 s; IP limits remain configured afterward.',
+    source: rateLimitMixedSource,
+    documentationPath: '/docs/language/rate-limits#mixed-traffic-example',
   },
 ];

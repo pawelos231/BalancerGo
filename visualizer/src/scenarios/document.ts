@@ -13,6 +13,7 @@ type Shape =
 const int64: Shape = { kind: 'integer', minimum: INT64_MIN, maximum: INT64_MAX };
 const uint64: Shape = { kind: 'integer', minimum: 0n, maximum: UINT64_MAX };
 const uint16: Shape = { kind: 'integer', minimum: 0n, maximum: 65535n };
+const uint32: Shape = { kind: 'integer', minimum: 0n, maximum: 4294967295n };
 const text: Shape = { kind: 'string' };
 const boolean: Shape = { kind: 'boolean' };
 const float: Shape = { kind: 'float' };
@@ -138,6 +139,10 @@ const tcp = object({
   backendHalfOpenIdleTimeoutNanoseconds: pointer(int64),
   backendEstablishedIdleTimeoutNanoseconds: pointer(int64),
 });
+const rateLimit = object({ packetsPerSecond: uint32, burstPackets: uint32 });
+const protection = pointer(object({
+  rateLimits: pointer(object({ ip: pointer(rateLimit), global: pointer(rateLimit) })),
+}));
 const backend = object({
   id: text,
   weight: pointer(float),
@@ -149,6 +154,7 @@ const backend = object({
   physicalAvailable: pointer(boolean),
   administrativeState: pointer(text),
   availability: pointer(backendAvailability),
+  protection,
 });
 const group = object({
   id: text,

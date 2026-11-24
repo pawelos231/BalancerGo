@@ -36,6 +36,14 @@ test('client source mode uses a keyword for mode and a distinct value color for 
   ]);
 });
 
+test('scoped rate limits color scope as syntax while ip global and off remain values', () => {
+  assert.deepEqual(highlighted('backend api-0 { protection { rate-limit scope ip off } }'), [
+    { text: 'backend', style: 'keyword' }, { text: 'api-0', style: 'name' },
+    { text: 'protection', style: 'keyword' }, { text: 'rate-limit', style: 'keyword' },
+    { text: 'scope', style: 'keyword' }, { text: 'ip', style: 'name' }, { text: 'off', style: 'name' },
+  ]);
+});
+
 test('controller settings use keywords while policy and clock remain values', () => {
   assert.deepEqual(highlighted('control_plane { policy static decision-clock virtual report-interval 1s }'), [
     { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },

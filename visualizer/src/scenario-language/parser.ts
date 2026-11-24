@@ -93,6 +93,10 @@ class Parser {
         continue;
       }
       const key = this.expect('word', 'Expected a setting name or end of declaration.');
+      if (key.text === 'rate-limit') {
+        properties.push(this.scopedRateLimit(key));
+        continue;
+      }
       if (this.peek().kind === '{') {
         properties.push({ key, value: this.block() });
         continue;
@@ -111,6 +115,16 @@ class Parser {
       }
     }
     return properties;
+  }
+
+  // A scope owns either one complete bucket block or an explicit `off` value.
+  private scopedRateLimit(key: Token): Property {
+    this.expectWord('scope');
+    const scope = this.expect('word', 'Expected ip or global after scope.');
+    if (this.peek().kind === '{') return { key, scope, value: this.block() };
+    const value = this.expect('word', 'Expected a rate-limit block or off.');
+    if (value.text !== 'off') throw new LanguageError('Expected a rate-limit block or off.', value.range);
+    return { key, scope, value };
   }
 
   // Named and inline definitions keep the same parameter syntax and source positions.

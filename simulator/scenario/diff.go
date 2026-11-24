@@ -74,9 +74,10 @@ func compareBackends(previous, next []NormalizedBackendState) BackendChanges {
 			AdmissionChanged: old.AdministrativeState != backend.AdministrativeState,
 			WeightChanged: old.Weight != backend.Weight || old.WeightDeclared != backend.WeightDeclared ||
 				old.BaseWeight != backend.BaseWeight || !capacityEqual(old.Capacity, backend.Capacity),
+			ProtectionChanged: old.Protection != backend.Protection,
 		}
 		changed := update.LinksChanged || update.HostChanged || update.NameChanged ||
-			update.AvailabilityChanged || update.AdmissionChanged || update.WeightChanged
+			update.AvailabilityChanged || update.AdmissionChanged || update.WeightChanged || update.ProtectionChanged
 		if changed {
 			changes.Updated = append(changes.Updated, update)
 		}

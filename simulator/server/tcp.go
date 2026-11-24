@@ -18,6 +18,9 @@ func (s *Server) HandlePacketIf(packet model.Packet, valid func() bool) {
 	if s.Killed || !s.Active || packet.Key.Protocol != model.TCP {
 		return
 	}
+	if !s.admitTCP(packet.Key.SrcIP) {
+		return
+	}
 	s.processor.Submit(func() {
 		if s.Killed || !s.Active || (valid != nil && !valid()) {
 			return

@@ -95,6 +95,7 @@ const (
 // BackendStateConfig separates physical availability from health observed by the LB.
 // Nil availability/admin resolve to true/active in each state, without carrying past values.
 type BackendStateConfig struct {
+	Protection          *ProtectionConfig           `json:"protection,omitempty"`
 	Availability        *BackendAvailabilityConfig  `json:"availability,omitempty"`
 	ID                  string                      `json:"id"`
 	Name                string                      `json:"name,omitempty"`

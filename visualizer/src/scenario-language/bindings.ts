@@ -261,6 +261,22 @@ export const balancerFields: FieldRules = {
 export const backendFields: FieldRules = {
   name: { path: 'name', read: textValue },
   weight: { path: 'weight', read: weightValue, nullable: true },
+  protection: {
+    path: 'protection',
+    fields: {
+      rateLimits: {
+        path: 'rateLimits',
+        fields: Object.fromEntries(['ip', 'global'].map(scope => [scope, {
+          path: scope,
+          nullable: true,
+          fields: {
+            'packets-per-second': { path: 'packetsPerSecond', read: token => countValue(token, 1n, 4_294_967_295n) },
+            'burst-packets': { path: 'burstPackets', read: token => countValue(token, 1n, 4_294_967_295n) },
+          },
+        }])),
+      },
+    },
+  },
   host: { path: 'host', fields: hostFields },
   available: { path: 'physicalAvailable', read: booleanValue, nullable: true },
   admin: { path: 'administrativeState', read: token => choice(token, { active: 'active', drain: 'drain' }), nullable: true },

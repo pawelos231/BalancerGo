@@ -1,6 +1,7 @@
 import type { BackendCapacity } from '../src/scenarios/capacity.ts';
 import type { ResolvedScenario, Scenario } from '../src/scenarios/types.ts';
 import { resolveControlPlane } from '../src/scenarios/controlPlane.ts';
+import { resolveBackendProtection } from '../src/scenarios/protection.ts';
 
 export function capacityFixture(): BackendCapacity {
   return {
@@ -37,6 +38,7 @@ export function resolvedCapacityFixture(scenario: Scenario): ResolvedScenario {
         weightDeclared: backend.weight != null,
         baseWeight: 0.37,
         capacity: capacityFixture(),
+        protection: resolveBackendProtection(backend.protection),
       })),
       clientGroups: [],
       totalClients: 0,

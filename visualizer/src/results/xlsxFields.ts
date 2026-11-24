@@ -215,6 +215,7 @@ const UNIT_CONTAINERS = [
   /^collection\/samples\/\d+(\/snapshot\/simulation)?$/,
   /^collection\/samples\/\d+\/snapshot\/simulation\/(payload|performance|transfers)(\/(handshake|payload|completion))?$/,
   /^collection\/samples\/\d+\/snapshot\/servers\/\d+(\/clients\/\d+(\/(transfer|connection))?)?$/,
+  /^collection\/samples\/\d+\/snapshot\/servers\/\d+\/admission$/,
   /^collection\/samples\/\d+\/snapshot\/topology\/nodes\/\d+\/traffic$/,
   /^collection\/samples\/\d+\/snapshot\/topology\/links\/\d+\/stats$/,
   /^collection\/samples\/\d+\/snapshot\/topology\/ingress(\/queues\/\d+)?\/stats$/,
@@ -223,6 +224,7 @@ const UNIT_CONTAINERS = [
   /^summary\/resources\/(nodes|servers|clients|links|queues)\/\d+\/observation$/,
   /^summary\/resources\/ingress\/observation$/,
   /^summary\/resources\/(nodes|servers)\/\d+\/cpu$/,
+  /^summary\/resources\/servers\/\d+\/value\/admission$/,
   /^summary\/resources\/nodes\/\d+\/value\/traffic$/,
   /^summary\/resources\/servers\/\d+\/value(\/clients\/\d+(\/(transfer|connection))?)?$/,
   /^summary\/resources\/clients\/\d+\/value(\/(transfer|connection))?$/,
@@ -259,7 +261,8 @@ for (const [unit, names] of [
     + 'congestionDroppedPackets lostPackets deliveredPackets numberOfHandledPackets forwardedPackets '
     + 'ingressDeliveredPackets forwardingQueuedPackets forwardingQueueDroppedPackets receivedPackets '
     + 'hostQueuedPackets hostMaxQueuedPackets hostQueueDroppedPackets hostProcessedPackets queueCapacity '
-    + 'hostQueueCapacity'],
+    + 'hostQueueCapacity droppedPackets globalRateLimitDroppedPackets ipRateLimitDroppedPackets ipStateLimitDroppedPackets '
+    + 'admissionDroppedPackets'],
   ['1024 B payload units', 'packets'],
   ['MSS units', 'initialWindowSegments maximumWindowSegments'],
   ['segments / ACK', 'segmentsPerACK'],
@@ -285,6 +288,7 @@ for (const [unit, names] of [
   ['cores', 'cores hostCores hostBusyCores'],
   ['connections', 'activeConnections halfOpenConnections routedConnections'],
   ['clients', 'scheduledClients createdClients activeClients count'],
+  ['source IPs', 'trackedIPCount'],
   ['retries', 'retrySyn retryData synRetries dataRetries synRetransmissions dataRetransmissions finRetransmissions maxFINRetries'],
 ] as const) {
   for (const name of names.split(' ')) FIELD_UNITS.set(name, unit);

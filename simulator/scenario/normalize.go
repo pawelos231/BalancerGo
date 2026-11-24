@@ -307,9 +307,14 @@ func normalizeBackendState(
 	if err != nil {
 		return NormalizedBackendState{}, err
 	}
+	protection, err := normalizeProtection(input.Protection, path+".protection")
+	if err != nil {
+		return NormalizedBackendState{}, err
+	}
 
 	result := NormalizedBackendState{
 		NormalizedBackend: NormalizedBackend{
+			Protection:     protection,
 			ID:             input.ID,
 			Name:           input.Name,
 			Address:        input.Address,

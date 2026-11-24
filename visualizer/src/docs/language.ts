@@ -148,6 +148,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/clients.md?raw').then(module => module.default),
   },
   {
+    id: 'rate-limits', title: 'Backend TCP rate limits', path: '/docs/language/rate-limits',
+    loadMarkdown: () => import('../../docs/language/rate-limits.md?raw').then(module => module.default),
+  },
+  {
     id: 'defaults', title: 'Defaults, profiles and overrides', path: '/docs/language/defaults',
     loadMarkdown: () => import('../../docs/language/defaults.md?raw').then(module => module.default),
   },
@@ -282,6 +286,7 @@ export const languageNavigation = [
     sections: [],
   },
   navigationPage('clients'),
+  navigationPage('rate-limits'),
   navigationPage('defaults'),
   navigationPage('tcp'),
   navigationPage('timeline'),
