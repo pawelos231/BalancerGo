@@ -151,7 +151,7 @@ type TopologyNode struct {
 	TCPState     string           `json:"tcpState,omitempty"`
 	CloseOutcome string           `json:"closeOutcome,omitempty"`
 
-	WeightPolicy  string         `json:"weightPolicy,omitempty"`
+	WeightPolicy  string         `json:"weightPolicy,omitempty"` // Base-weight source: manual or auto.
 	RoutingWeight *RoutingWeight `json:"routingWeight,omitempty"`
 
 	PacketProcessingTimeProfile string `json:"packetProcessingTimeProfile,omitempty"`
@@ -247,7 +247,7 @@ type TopologyNodeDefinition struct {
 	Metrics     []TopologyMetricDefinition `json:"metrics"`
 	ClientKey   *ClientKey                 `json:"clientKey,omitempty"`
 
-	WeightPolicy  string         `json:"weightPolicy,omitempty"`
+	WeightPolicy  string         `json:"weightPolicy,omitempty"` // Base-weight source: manual or auto.
 	RoutingWeight *RoutingWeight `json:"routingWeight,omitempty"`
 
 	PacketProcessingTimeProfile string `json:"packetProcessingTimeProfile,omitempty"`

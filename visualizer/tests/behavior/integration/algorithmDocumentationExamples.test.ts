@@ -50,7 +50,7 @@ for (const [name, algorithm, counts] of expected) {
     assert.equal(fixture.windowSeconds, scenario.fixed.execution.durationNanoseconds / 1e9);
     assert.equal(fixture.clientCount, initial.workload.clientGroups[0].count);
     assert.equal(fixture.payloadBytesPerClient, initial.workload.clientGroups[0].stream.bytes);
-    assert.equal(scenario.fixed.weights?.policy, 'manual');
+    assert.equal(scenario.fixed.baseWeights?.policy, 'manual');
     assert.equal(scenario.fixed.execution.speed, 0);
     assert.equal(verified.measurement.windowSeconds, fixture.windowSeconds);
     assert.equal(verified.measurement.network.endpointBandwidthBitsPerSecond, scenario.fixed.network.defaults.bandwidthBitsPerSecond);

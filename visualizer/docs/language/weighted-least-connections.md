@@ -29,7 +29,7 @@ connections and 30 kB; B gets nine connections and 90 kB.
 
 Here 64 clients share five backends with 1, 2, 3, 4 and 6 CPU cores. Each packet
 costs 100 µs; links are fast enough for CPU to set the capacity estimate.
-`weights capacity` calculates all weights from those resources, with no manual
+`base-weights auto` calculates all weights from those resources, with no manual
 weight declarations. WLC compares each current mapping count with its applied weight.
 
 The topology and tables show the measured split. A finite number of connections

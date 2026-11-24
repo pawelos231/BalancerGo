@@ -32,7 +32,7 @@ test('XLSX preserves routing policy, weights and explicit declaration flags', as
 test('XLSX preserves raw capacity details and unrounded effective weights', async () => {
   const result = mutableFixture();
   const nodes = result.collection.definitions[0].nodes;
-  nodes[0].weightPolicy = 'capacity';
+  nodes[0].weightPolicy = 'auto';
   const capacity = capacityFixture();
   capacity.meanCPUCostNanoseconds.absoluteError = 0.000001;
   nodes[1].routingWeight = { declared: 0, explicit: true, effective: 0.015000000000000001, capacity };

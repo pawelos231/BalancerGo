@@ -119,8 +119,8 @@ export function projectPlannedTopology(
     fromLoadBalancer: fixed.network.defaults,
   };
   const loadBalancer = state.resources.loadBalancer;
-  const policy = fixed.weights?.policy ?? 'manual';
-  const resolvedState = (resolved?.fixed.weights?.policy ?? 'manual') === policy
+  const policy = fixed.baseWeights?.policy ?? 'manual';
+  const resolvedState = (resolved?.fixed.baseWeights?.policy ?? 'manual') === policy
     ? resolved?.states.find(entry => String(entry.atNanoseconds) === selectedAt) : undefined;
   const resolvedBackends = new Map(resolvedState?.backends.map(backend => [backend.id, backend]));
 

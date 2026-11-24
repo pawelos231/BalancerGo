@@ -22,8 +22,8 @@ backend api-2 { weight 0 }
 `;
 
 test('wrr compiles with existing manual and capacity weights and no new settings', () => {
-  for (const policy of [undefined, 'manual', 'capacity']) {
-    const prefix = policy === undefined ? '' : `weights ${policy}\n`;
+  for (const policy of [undefined, 'manual', 'auto']) {
+    const prefix = policy === undefined ? '' : `base-weights ${policy}\n`;
     const native = compileScenario(prefix + base);
     const source = prefix + base.replace('algo rr', 'algo wrr');
     native.states['0'].resources.loadBalancer.algorithm = 'weightedRoundRobin';
@@ -32,7 +32,7 @@ test('wrr compiles with existing manual and capacity weights and no new settings
     assert.deepEqual(compiled, parseScenario(JSON.stringify(native)));
     assert.equal(checkLanguageSource(source), null);
     assert.deepEqual(compiled.states['0'].resources.backends.map(backend => backend.weight), [undefined, 0.25, 0]);
-    assert.equal(compiled.fixed.weights?.policy, policy);
+    assert.equal(compiled.fixed.baseWeights?.policy, policy);
     assert.equal(Object.hasOwn(compiled.states['0'].resources.backends[0], 'weight'), false);
   }
   assert.throws(() => compileScenario(base.replace('algo rr', 'algo wrr smoothing true')), /Unknown setting/);

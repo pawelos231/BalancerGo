@@ -24,13 +24,13 @@ backend api-2 { weight 0 }
 
 // LC needs only mapping counts: the existing weight policies still decide eligibility.
 test('lc compiles with default, manual and capacity weights without extra settings', () => {
-  for (const policy of [undefined, 'manual', 'capacity']) {
-    const source = (policy ? `weights ${policy}\n` : '') + base;
+  for (const policy of [undefined, 'manual', 'auto']) {
+    const source = (policy ? `base-weights ${policy}\n` : '') + base;
     const scenario = compileScenario(source);
     const loadBalancer = scenario.states['0'].resources.loadBalancer;
 
     assert.equal(loadBalancer.algorithm, 'leastConnections');
-    assert.equal(scenario.fixed.weights?.policy, policy);
+    assert.equal(scenario.fixed.baseWeights?.policy, policy);
     assert.deepEqual(parseScenario(serializeScenario(scenario)), scenario);
     assert.equal(checkLanguageSource(source), null);
     assert.deepEqual(scenario.states['0'].resources.backends.map(backend => backend.weight), [undefined, 0.25, 0]);

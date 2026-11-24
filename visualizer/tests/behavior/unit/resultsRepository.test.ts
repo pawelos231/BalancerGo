@@ -8,6 +8,8 @@ import {
 import { parseRunResultJSON, ResultValidationError } from '../../../src/results/validation.ts';
 import type { RunResult } from '../../../src/results/types.ts';
 import { resultFixture } from '../../resultFixture.ts';
+import { scenarioFixture } from '../../scenarioFixture.ts';
+import { parseScenario } from '../../../src/scenarios/validation.ts';
 
 class MemoryStorage implements ResultsStorage {
   readonly values = new Map<string, string>();
@@ -72,7 +74,7 @@ test('archives round-trip manual weights and reject invalid declarations', () =>
   const storage = new MemoryStorage();
   const result = JSON.parse(JSON.stringify(resultFixture('weights')));
   const scenario = result.context.scenario;
-  scenario.fixed.weights = { policy: 'manual' };
+  scenario.fixed.baseWeights = { policy: 'manual' };
   const backend = scenario.states['0'].resources.backends[0];
   scenario.states['0'].resources.backends = [
     { ...backend, id: 'omitted' },
@@ -89,10 +91,27 @@ test('archives round-trip manual weights and reject invalid declarations', () =>
     assert.throws(() => parseRunResultJSON(JSON.stringify(result)), /weight/);
   }
   backend.weight = 1;
-  scenario.fixed.weights.policy = 'capacity';
+  scenario.fixed.baseWeights.policy = 'auto';
   assert.doesNotThrow(() => parseRunResultJSON(JSON.stringify(result)));
-  scenario.fixed.weights.policy = 'unknown';
-  assert.throws(() => parseRunResultJSON(JSON.stringify(result)), /weights.policy/);
+  scenario.fixed.baseWeights.policy = 'unknown';
+  assert.throws(() => parseRunResultJSON(JSON.stringify(result)), /baseWeights.policy/);
+});
+
+// Stored history keeps its original names; importing that document as a new run fails.
+test('archives retain old weight names without admitting them as a new scenario', () => {
+  const result = JSON.parse(JSON.stringify(resultFixture('old-weights')));
+  const scenario = JSON.parse(JSON.stringify(scenarioFixture()));
+  scenario.fixed.weights = { policy: 'capacity' };
+  result.context.scenario = scenario;
+  result.collection.definitions[0].nodes[0].weightPolicy = 'capacity';
+
+  const encoded = JSON.stringify(result);
+  assert.deepEqual(parseRunResultJSON(encoded), result);
+  assert.throws(() => parseScenario(JSON.stringify(scenario)), /fixed.weights: unknown field/);
+
+  delete scenario.fixed.weights;
+  scenario.fixed.baseWeights = { policy: 'capacity' };
+  assert.throws(() => parseScenario(JSON.stringify(scenario)), /fixed.baseWeights.policy: must be manual or auto/);
 });
 
 test('archives preserve optional current and future randomness models while accepting legacy absence', () => {

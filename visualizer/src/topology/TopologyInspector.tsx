@@ -91,7 +91,7 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
         {node.resourceId && <Fact label="Resource ID" value={node.resourceId} />}
         {node.groupId && <Fact label="Client group" value={node.groupId} />}
         {node.address && <Fact label="Address" value={node.address} />}
-        {node.weightPolicy && <Fact label="Weight policy" value={node.weightPolicy} />}
+        {node.weightPolicy && <Fact label="Base weights" value={node.weightPolicy} />}
         {node.routingWeight && (
           <>
             <Fact label="Declared routing weight" value={declaredWeightLabel(node.routingWeight)} />

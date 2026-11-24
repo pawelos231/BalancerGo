@@ -159,7 +159,7 @@ test('validation retains native data and a separate exact resolved preview', asy
 // The raw declaration and resolved default remain distinct across the HTTP response.
 test('validation retains manual weights and their resolved declaration flags', async () => {
   const scenario = scenarioFixture();
-  scenario.fixed.weights = { policy: 'manual' };
+  scenario.fixed.baseWeights = { policy: 'manual' };
   scenario.states['0'].resources.backends = fixtureBackends(3);
   scenario.states['0'].resources.backends[1].weight = 0;
   scenario.states['0'].resources.backends[2].weight = 1;
@@ -167,7 +167,7 @@ test('validation retains manual weights and their resolved declaration flags', a
     scenarioVersion: 2,
     fixed: {
       execution: scenario.fixed.execution, tcp: {}, loadBalancer: scenario.fixed.loadBalancer,
-      weights: { policy: 'manual' }, networkDefaults: scenario.fixed.network.defaults,
+      baseWeights: { policy: 'manual' }, networkDefaults: scenario.fixed.network.defaults,
       defaultStream: scenario.fixed.workload.defaults,
     },
     states: [{

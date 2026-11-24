@@ -111,7 +111,7 @@ export interface AlgorithmDocumentationExample extends VerifiedExample {
   source: string;
   variant: AlgorithmExampleVariant;
   measurement: ExampleMeasurement;
-  weightPolicy: 'manual' | 'capacity';
+  weightPolicy: 'manual' | 'auto';
 }
 
 // These totals come from the native simulator; opening the docs runs no experiment.
@@ -132,7 +132,7 @@ export function algorithmExample(
   const source = variant === 'capacity' && supportsCapacity ? capacitySources[page] : sources[page];
   return {
     ...result, source, variant, measurement: collection.measurement,
-    weightPolicy: variant === 'capacity' ? 'capacity' : 'manual',
+    weightPolicy: variant === 'capacity' ? 'auto' : 'manual',
   };
 }
 

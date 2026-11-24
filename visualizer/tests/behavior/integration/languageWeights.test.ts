@@ -11,17 +11,17 @@ import { ScenarioApi } from '../../../src/scenarios/api.ts';
 const base = 'run 30s\nbalancer lb {}\nbackend api-0 {}';
 
 // The language keeps omitted weights absent and writes explicit zero/one unchanged.
-test('manual and capacity declarations compile to the equivalent native JSON', () => {
+test('manual and auto declarations compile to the equivalent native JSON', () => {
   const native = compileScenario(base);
-  assert.equal(Object.hasOwn(native.fixed, 'weights'), false);
+  assert.equal(Object.hasOwn(native.fixed, 'baseWeights'), false);
   assert.equal(Object.hasOwn(native.states['0'].resources.backends[0], 'weight'), false);
 
-  for (const policy of ['manual', 'capacity'] as const) {
+  for (const policy of ['manual', 'auto'] as const) {
     for (const weight of [0, 0.25, 1]) {
       const expected = structuredClone(native);
-      expected.fixed.weights = { policy };
+      expected.fixed.baseWeights = { policy };
       expected.states['0'].resources.backends[0].weight = weight;
-      const source = `weights ${policy}\n${base.replace('api-0 {}', `api-0 {\n    weight ${weight}\n}`)}`;
+      const source = `base-weights ${policy}\n${base.replace('api-0 {}', `api-0 {\n    weight ${weight}\n}`)}`;
 
       assert.deepEqual(compileScenario(source), parseScenario(JSON.stringify(expected)));
       assert.equal(checkLanguageSource(source), null);
@@ -32,7 +32,7 @@ test('manual and capacity declarations compile to the equivalent native JSON', (
 // One bulk declaration gives each expanded backend its own optional weight.
 test('both weight policies preserve bulk backend declarations and timeline edits', () => {
   const source = `run 30s
-weights manual
+base-weights manual
 balancer lb {}
 backends api {
     count 2
@@ -48,9 +48,9 @@ at 10s {
     set backend api-0 weight null
 }
 `;
-  for (const policy of ['manual', 'capacity'] as const) {
-    const result = compileScenario(source.replace('weights manual', `weights ${policy}`));
-    assert.equal(result.fixed.weights?.policy, policy);
+  for (const policy of ['manual', 'auto'] as const) {
+    const result = compileScenario(source.replace('base-weights manual', `base-weights ${policy}`));
+    assert.equal(result.fixed.baseWeights?.policy, policy);
     const weightsAt = (time: string) => result.states[time].resources.backends.map(backend => backend.weight);
     assert.deepEqual(weightsAt('0'), [0.5, 0.5]);
     assert.deepEqual(weightsAt('5000000000'), [0, 0.5, 0.25]);
@@ -73,20 +73,26 @@ test('manual weight diagnostics reject units and values outside zero through one
 
 // Weight policy is fixed for the run and cannot silently accept future policies.
 test('weight policies reject unknown names, duplicates, extra properties and timeline policy changes', () => {
-  const unknown = `weights adaptive\n${base}`;
+  const unknown = `base-weights adaptive\n${base}`;
   const diagnostic = checkLanguageSource(unknown);
   assert.ok(diagnostic);
-  assert.match(diagnostic.message, /Expected one of: manual, capacity/);
+  assert.match(diagnostic.message, /Expected one of: manual, auto/);
   assert.equal(unknown.slice(diagnostic.range.start.offset, diagnostic.range.end.offset), 'adaptive');
-  assert.throws(() => compileScenario(`weights manual\nweights capacity\n${base}`), /Only one weights/);
-  for (const policy of ['manual', 'capacity']) {
-    assert.throws(() => compileScenario(`weights ${policy} extra true\n${base}`), /only its policy name/);
-    assert.throws(() => compileScenario(`${base}\nat 5s { weights ${policy} }`), /Unsupported timeline command/);
+  assert.throws(() => compileScenario(`base-weights manual\nbase-weights auto\n${base}`), /Only one base-weights/);
+  for (const policy of ['manual', 'auto']) {
+    assert.throws(() => compileScenario(`base-weights ${policy} extra true\n${base}`), /only its policy name/);
+    assert.throws(() => compileScenario(`${base}\nat 5s { base-weights ${policy} }`), /Unsupported timeline command/);
   }
 });
 
+// Old names are rejected rather than silently choosing a different source of weights.
+test('base weights reject the previous declaration and policy names', () => {
+  assert.throws(() => compileScenario(`weights manual\n${base}`), /Unsupported declaration "weights"/);
+  assert.throws(() => compileScenario(`base-weights capacity\n${base}`), /Expected one of: manual, auto/);
+});
+
 test('capacity diagnostics locate unsupported backend class selection in initial and future states', () => {
-  const definitions = `weights capacity
+  const definitions = `base-weights auto
 run 30s
 distribution classes weighted {
     entries {
@@ -112,13 +118,13 @@ balancer lb {}
     const source = definitions + resources;
     const diagnostic = checkLanguageSource(source);
     assert.ok(diagnostic);
-    assert.match(diagnostic.message, /initialProfileSelection: is not supported with capacity policy/);
+    assert.match(diagnostic.message, /initialProfileSelection: is not supported with auto base weights/);
     assert.equal(source.slice(diagnostic.range.start.offset, diagnostic.range.end.offset), 'initial-profile');
   }
 });
 
 test('compiled capacity Apply confirms a future explicit zero while undeclared default one needs no dialog', async () => {
-  const baseSource = `weights capacity
+  const baseSource = `base-weights auto
 run 30s
 balancer lb {}
 backends api {

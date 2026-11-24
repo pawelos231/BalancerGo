@@ -28,11 +28,11 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/backend-availability.md?raw').then(module => module.default),
   },
   {
-    id: 'manual-weights', title: 'Manual weights', path: '/docs/language/manual-weights',
+    id: 'manual-weights', title: 'Manual base weights', path: '/docs/language/manual-weights',
     loadMarkdown: () => import('../../docs/language/manual-weights.md?raw').then(module => module.default),
   },
   {
-    id: 'capacity-weights', title: 'Capacity weights', path: '/docs/language/capacity-weights',
+    id: 'capacity-weights', title: 'Automatic base weights', path: '/docs/language/capacity-weights',
     loadMarkdown: () => import('../../docs/language/capacity-weights.md?raw').then(module => module.default),
   },
   {

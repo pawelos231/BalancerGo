@@ -117,11 +117,12 @@ func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) [
 	// Playback now defaults to zero. Keep the original speed only for the frozen hash.
 	// Every network, TCP and workload setting still has to match the old experiment.
 	fixed["execution"].(map[string]any)["speed"] = originalSpeed
-	weights := fixed["weights"].(map[string]any)
-	if len(weights) != 1 || weights["policy"] != "manual" {
+	baseWeights := fixed["baseWeights"].(map[string]any)
+	if len(baseWeights) != 1 || baseWeights["policy"] != "manual" {
 		t.Fatal("a historical preset changed its default weight policy")
 	}
-	delete(fixed, "weights")
+	// The frozen format predates both the former weights block and its new name.
+	delete(fixed, "baseWeights")
 	health := fixed["healthChecks"].(map[string]any)
 	if len(health) != 4 || health["intervalNanoseconds"] != json.Number("2000000000") ||
 		health["timeoutNanoseconds"] != json.Number("1000000000") ||

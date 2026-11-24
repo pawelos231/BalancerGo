@@ -8,7 +8,7 @@ import { fixtureBackends, scenarioFixture } from '../../scenarioFixture.ts';
 
 function candidate(): ValidatedScenario {
   const scenario = scenarioFixture();
-  scenario.fixed.weights = { policy: 'capacity' };
+  scenario.fixed.baseWeights = { policy: 'auto' };
   scenario.states['0'].resources.backends = fixtureBackends(2);
   scenario.states['0'].resources.backends[0].weight = 1;
   scenario.states['9007199254740993'] = structuredClone(scenario.states['0']);
@@ -74,7 +74,7 @@ test('missing, empty or mismatched warning metadata cannot bypass a future expli
 
 test('manual policy and omitted or null weights proceed without opening a dialog', async () => {
   const manual = candidate();
-  manual.scenario.fixed.weights = { policy: 'manual' };
+  manual.scenario.fixed.baseWeights = { policy: 'manual' };
   const implicit = candidate();
   for (const state of Object.values(implicit.scenario.states)) {
     delete state.resources.backends[0].weight;
@@ -129,7 +129,7 @@ test('a confirmed but superseded or aborted operation cannot publish the candida
 });
 
 test('compiled candidates pass through the same confirmation boundary without modifying native JSON', async () => {
-  const source = 'weights capacity\nrun 1s\nbalancer lb {}\nbackend api-0 {\n    weight 0\n}';
+  const source = 'base-weights auto\nrun 1s\nbalancer lb {}\nbackend api-0 {\n    weight 0\n}';
   const scenario = compileScenario(source);
   const before = JSON.stringify(scenario);
   const dialog = presenter();

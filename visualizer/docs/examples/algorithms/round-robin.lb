@@ -4,7 +4,7 @@ run 1s {
     seed 42
     speed 0
 }
-weights manual
+base-weights manual
 defaults {
     link 10MB
     travel 1ms

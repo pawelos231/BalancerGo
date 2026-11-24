@@ -29,7 +29,7 @@ connections and 30 kB to A, and nine connections and 90 kB to B.
 
 Here 64 clients share five backends with 1, 2, 3, 4 and 6 CPU cores. Each packet
 costs 100 µs; fast links leave CPU as the limit in the capacity estimate.
-`weights capacity` derives the weights automatically. No backend supplies a manual
+`base-weights auto` derives the weights automatically. No backend supplies a manual
 weight. SED then uses `(mapping count + 1) / applied weight` for each choice.
 
 The tables separate the estimated capacity from the traffic actually sent.

@@ -21,7 +21,7 @@ test('manual and capacity comparisons keep the same resources and TCP workload',
   const second = projectPlannedTopology(capacity, 0n);
 
   assert.equal(first.loadBalancer.weightPolicy, 'manual');
-  assert.equal(second.loadBalancer.weightPolicy, 'capacity');
+  assert.equal(second.loadBalancer.weightPolicy, 'auto');
   assert.deepEqual(first.clientGroups, second.clientGroups);
   assert.deepEqual(manual.fixed.tcp, capacity.fixed.tcp);
   assert.deepEqual(first.backends.map(backend => backend.host), second.backends.map(backend => backend.host));

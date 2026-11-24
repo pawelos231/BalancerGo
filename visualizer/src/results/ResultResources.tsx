@@ -66,7 +66,7 @@ function ResourceMetrics({ row, kind, definition }: {
     ? definition?.nodes.find(value => value.kind === 'backend' && value.resourceId === row.id)
     : undefined);
   if (settings?.weightPolicy) {
-    fields.push({ key: 'weightPolicy', label: 'Weight policy', value: settings.weightPolicy });
+    fields.push({ key: 'weightPolicy', label: 'Base weights', value: settings.weightPolicy });
   }
   if (settings?.routingWeight) {
     const weight = settings.routingWeight;

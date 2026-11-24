@@ -51,7 +51,7 @@ export default function DocumentationAlgorithmExample({
         {' '}and the same budget on egress. Cards show assigned clients and received payload; arrows show limits.
         {' '}The client bundle represents {example.clientCount} independent links in each direction.
       </Typography>
-      {example.weightPolicy === 'capacity' && (
+      {example.weightPolicy === 'auto' && (
         <Stack spacing={1}>
           <Typography variant="body2">
             No backend declares a weight. Fast links leave CPU as the capacity limit;

@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileScenario } from '../src/scenario-language/compile.ts';
+import { retainRecordedWeightMetadata } from './algorithmEvidence.mjs';
 
 const update = process.argv.includes('--update');
 assert.ok(process.argv.slice(2).every(argument => argument === '--update'), 'Only --update is supported.');
@@ -13,6 +14,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const examples = join(root, 'visualizer', 'docs', 'examples', 'algorithms', 'capacity');
 const artifacts = join(root, '.repo-backups', 'capacity-algorithm-doc-examples');
 const executable = join(artifacts, process.platform === 'win32' ? 'simulator.exe' : 'simulator');
+const recorded = update ? undefined : JSON.parse(readFileSync(join(examples, 'verified-results.json'), 'utf8'));
 mkdirSync(artifacts, { recursive: true });
 
 function execute(command, args, options = {}) {
@@ -48,7 +50,7 @@ function measure(specification, input, report) {
   assert.equal(report.status, 'finished');
   assert.equal(result.VirtualTime, '1s');
   assert.equal(result.Seed, input.fixed.execution.seed);
-  assert.equal(result.State.weightPolicy, 'capacity');
+  assert.equal(result.State.weightPolicy, 'auto');
   assert.equal(result.CreatedClients, clientCount);
   assert.equal(result.CompletedStreams, clientCount);
   assert.equal(result.Transfers.succeeded, clientCount);
@@ -128,7 +130,7 @@ function measure(specification, input, report) {
     name: specification.name,
     sourceFile: `${specification.name}.lb`,
     algorithm: initial.resources.loadBalancer.algorithm,
-    weightPolicy: 'capacity',
+    weightPolicy: 'auto',
     seed: result.Seed,
     windowSeconds: input.fixed.execution.durationNanoseconds / 1e9,
     clientCount,
@@ -157,7 +159,7 @@ for (const specification of specifications) {
   const initial = input.states['0'];
   const resources = initial.resources;
   assert.equal(resources.loadBalancer.algorithm, specification.algorithm);
-  assert.equal(input.fixed.weights.policy, 'capacity');
+  assert.equal(input.fixed.baseWeights.policy, 'auto');
   assert.ok(resources.backends.every(backend => backend.weight === undefined), 'No manual weights are declared.');
   assert.deepEqual(resources.backends.map(backend => backend.host.cores), expectedCores);
   const comparable = structuredClone(input);
@@ -194,7 +196,9 @@ for (const specification of specifications) {
   writeFileSync(join(artifacts, `${specification.name}-report.json`), output);
   if (update) writeFileSync(join(examples, `${specification.name}.json`), encoded);
   else assert.deepEqual(JSON.parse(readFileSync(join(examples, `${specification.name}.json`), 'utf8')), JSON.parse(encoded));
-  fixtures.push(measured);
+  // Preserve old evidence only after proving the admitted controls match its input digest.
+  fixtures.push(update ? measured : retainRecordedWeightMetadata(measured,
+    recorded.fixtures.find(fixture => fixture.name === measured.name), report.manifest.scenario));
   console.log(`${specification.name}: ${measured.backends.map(backend => backend.assignedClients).join('/')} mappings, `
     + `${measured.clientCount} successful transfers, no loss or retransmissions.`);
 }

@@ -37,9 +37,9 @@ on queues, retransmissions and the run horizon.
 ## Capacity weights
 
 The [capacity scenario](examples/comparisons/routing-capacity-backends.lb) keeps
-the traffic and CPU resources, but selects `weights capacity`. It calculates
+the traffic and CPU resources, but selects `base-weights auto`. It calculates
 A/B weights `1/3:1`, the same relative ratio as `0.25:0.75`. C uses `admin drain`:
-capacity replaces manual weights, including zero.
+`auto` replaces manual weights, including zero.
 
 These are means across seeds 2333, 2334 and 2335. Goodput is received unique
 payload in decimal MB per virtual second; completed counts are out of 96.

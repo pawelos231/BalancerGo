@@ -61,7 +61,7 @@ func TestScenarioCLI(t *testing.T) {
 	// A zero-weight backend stays idle while the other backend completes every stream.
 	t.Run("manual weights survive CLI admission and the manifest", func(t *testing.T) {
 		input := testsupport.CLIScenario()
-		input.Fixed.Weights = &scenario.WeightConfig{Policy: "manual"}
+		input.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "manual"}
 		input.States["0"].Resources.Backends[0].Weight = testsupport.Pointer(0.0)
 		input.States["0"].Resources.Backends[1].Weight = testsupport.Pointer(1.0)
 		path := testsupport.WriteCLIInput(t, input)
@@ -83,7 +83,7 @@ func TestScenarioCLI(t *testing.T) {
 
 	t.Run("capacity warnings are structured JSON", func(t *testing.T) {
 		input := testsupport.CLIScenario()
-		input.Fixed.Weights = &scenario.WeightConfig{Policy: "capacity"}
+		input.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "auto"}
 		input.States["0"].Resources.Backends[0].Weight = testsupport.Pointer(0.0)
 		next := input.States["0"]
 		next.Resources.Backends = append([]scenario.BackendStateConfig(nil), next.Resources.Backends...)
@@ -95,7 +95,7 @@ func TestScenarioCLI(t *testing.T) {
 			t.Fatalf("CLI warning details were lost: %+v", report.Warnings)
 		}
 		weight := report.Result.State.Servers[0].Server.RoutingWeight
-		if report.Result.State.WeightPolicy != "capacity" || weight == nil || weight.Declared != 0 || !weight.Explicit || weight.Effective <= 0 || weight.Capacity == nil {
+		if report.Result.State.WeightPolicy != "auto" || weight == nil || weight.Declared != 0 || !weight.Explicit || weight.Effective <= 0 || weight.Capacity == nil {
 			t.Fatal("CLI lost computed capacity or the ignored declaration")
 		}
 		testsupport.AssertCLIManifest(t, report.Manifest, input, false)

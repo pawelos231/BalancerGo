@@ -22,7 +22,7 @@ func BackendNodeID(resourceID string) string { return "backend/" + resourceID }
 type Info struct {
 	LoadBalancerID                string
 	Algorithm                     string
-	WeightPolicy                  string
+	WeightPolicy                  string // Base-weight source: manual or auto.
 	ConfigurationRevision         uint64 // Committed world settings, independent of telemetry revisions.
 	Mode                          model.LBMode
 	Now                           time.Duration
@@ -100,7 +100,7 @@ type IngressObservation struct {
 func (s *World) Info() Info {
 	return Info{
 		LoadBalancerID: s.configuration.LoadBalancer.ID, Algorithm: s.algorithm, Mode: s.lb.Mode,
-		WeightPolicy:          s.fixed.Weights.Policy,
+		WeightPolicy:          s.fixed.BaseWeights.Policy,
 		ConfigurationRevision: s.configurationRevision(),
 		Now:                   s.engine.Now(), EndTime: s.engine.EndTime(),
 		SnapshotInterval: s.fixed.Execution.SnapshotInterval,

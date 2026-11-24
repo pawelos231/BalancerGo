@@ -33,7 +33,7 @@ func TestKnapsackLBScenarioCPUContentionKeepsMappingsAndRecovers(t *testing.T) {
 	}
 	for _, state := range plan.Normalized().States {
 		if len(state.Backends) != 4 || state.LoadBalancer.Algorithm != "roundRobin" ||
-			plan.Fixed().Weights.Policy != "manual" {
+			plan.Fixed().BaseWeights.Policy != "manual" {
 			t.Fatal("reference scenario must keep four backends with static round robin and manual weights")
 		}
 		for _, backend := range state.Backends {

@@ -83,7 +83,7 @@ type ForwardingStats struct {
 type LoadBalancerState struct {
 	Mode         LBMode                   `json:"mode"`
 	Algorithm    string                   `json:"algorithm"`
-	WeightPolicy string                   `json:"weightPolicy,omitempty"`
+	WeightPolicy string                   `json:"weightPolicy,omitempty"` // Base-weight source: manual or auto.
 	Servers      []ServerStateWithClients `json:"servers"`
 }
 

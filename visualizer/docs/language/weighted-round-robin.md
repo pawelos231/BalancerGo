@@ -1,4 +1,4 @@
-﻿# Weighted Round Robin
+# Weighted Round Robin
 
 ## Summary
 
@@ -28,7 +28,7 @@ connections and 90 kB; A gets three connections and 30 kB.
 
 Here 64 clients share five backends with 1, 2, 3, 4 and 6 CPU cores. Each packet
 costs 100 µs of CPU time; fast links leave CPU as the limit in the capacity estimate.
-`weights capacity` calculates the weights from these resources. No backend declares
+`base-weights auto` calculates the weights from these resources. No backend declares
 a manual weight. The larger estimates receive more turns.
 
 The topology and tables show the simulator's applied weights and measured traffic.

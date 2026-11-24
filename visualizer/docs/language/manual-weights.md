@@ -1,4 +1,4 @@
-# Manual weights
+# Manual base weights
 
 ## Summary
 
@@ -7,7 +7,7 @@ Manual weights are the default source of base routing weights. Declare a backend
 round robin uses positive magnitudes for relative connection assignments.
 Ordinary round-robin and random selection treat positive weights alike.
 
-**Weight initialization:** `manual` and `capacity` supply the base weights at
+**Base weight source:** `manual` and `auto` supply the base weights at
 startup and when the timeline changes their configuration. They do not choose
 how a controller reacts to measured load. The planned control plane will be able
 to propose different weights from telemetry; selecting `manual` will not disable
@@ -19,11 +19,11 @@ that controller. Adaptive control is not implemented yet.
 - [New mappings and timeline updates](#new-mappings-and-timeline-updates)
 - [Inspect declared and effective weights](#inspect-declared-and-effective-weights)
 - [Native JSON and complete states](#native-json-and-complete-states)
-- [Example files and capacity policy](#example-files-and-capacity-policy)
+- [Example files and automatic base weights](#example-files-and-automatic-base-weights)
 
 ## Select manual weights
 
-`weights manual` selects the run-wide policy explicitly. Leaving the declaration
+`base-weights manual` selects the run-wide policy explicitly. Leaving the declaration
 out selects the same policy. A backend's `weight` is a unitless fraction, not a
 percentage; values do not need to sum to one.
 
@@ -39,7 +39,7 @@ restores its default at 20s:
 
 ```lb
 run 30s
-weights manual
+base-weights manual
 balancer lb {
 }
 backend api-0 {
@@ -82,8 +82,8 @@ from an explicit `weight 1`. JSON and XLSX exports retain this distinction.
 
 ## Native JSON and complete states
 
-The native JSON fields are `fixed.weights.policy` and each state's
-`resources.backends[index].weight`. Set `fixed.weights` to
+The native JSON fields are `fixed.baseWeights.policy` and each state's
+`resources.backends[index].weight`. Set `fixed.baseWeights` to
 `{"policy":"manual"}`; one backend object can include `"weight": 0.25`.
 These are field fragments, not complete scenarios.
 
@@ -91,7 +91,7 @@ JSON states are complete: omitting a backend's weight in a later JSON state
 resolves it to default `1`. Language `at` blocks carry unchanged settings
 forward; use `set backend api-0 weight null` when you want to reset that setting.
 
-## Example files and capacity policy
+## Example files and automatic base weights
 
 The complete [manual weights](https://github.com/pawelos231/BalancerGo/blob/main/examples/weights/manual-weights.lb)
 and [timeline weight changes](https://github.com/pawelos231/BalancerGo/blob/main/examples/weights/timeline-manual-weights.lb)
@@ -104,6 +104,6 @@ twelve clients create `3`, `9` and `0` mappings with weights `0.25`, `0.75` and 
 also accepts weights for individual backends, using integer values. Our `[0,1]`
 contract is a simulator choice, rather than a copy of that configuration format.
 This manual policy supplies values unchanged; it does not infer capacity from
-CPU or links. [Capacity weights](/docs/language/capacity-weights) select a separate
+CPU or links. [Automatic base weights](/docs/language/capacity-weights) select a separate
 resource-based simulator heuristic; Apply asks for confirmation before ignoring
 explicit backend weights.

@@ -12,7 +12,7 @@ const distributionKeywords = familySpecs.flatMap(family => family.parameters.fla
   return [name];
 }));
 const keywords = new Set([
-  'language', 'run', 'defaults', 'tcp', 'weights', 'health_checks',
+  'language', 'run', 'defaults', 'tcp', 'base-weights', 'health_checks',
   ...namedDeclarations, ...commands, ...distributionKeywords,
   'use', 'at', 'arrivals',
   'seed', 'speed', 'snapshots', 'max-events', 'link', 'travel', 'queue', 'loss',
@@ -108,7 +108,7 @@ const scenarioParser: StreamParser<HighlightState> = {
       } else if (namedDeclarations.has(word)) {
         state.role = 'name';
         state.afterName = word === 'distribution' ? 'value' : 'field';
-      } else if (word === 'run' || word === 'language' || word === 'at' || word === 'weights') {
+      } else if (word === 'run' || word === 'language' || word === 'at' || word === 'base-weights') {
         state.role = 'value';
         if (word === 'at') state.nextBlock = 'statements';
       } else if (commands.has(word)) {

@@ -32,7 +32,7 @@ func TestRoutingComparisonsUseManualAndCapacityWeights(t *testing.T) {
 		weights      [3]float64
 	}{
 		{"routing-weighted-backends", "manual", [3]float64{.25, .75, 0}},
-		{"routing-capacity-backends", "capacity", [3]float64{1.0 / 3, 1, 1.0 / 3}},
+		{"routing-capacity-backends", "auto", [3]float64{1.0 / 3, 1, 1.0 / 3}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			definition := routingComparison(t, test.name)

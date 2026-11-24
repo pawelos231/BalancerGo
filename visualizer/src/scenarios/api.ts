@@ -177,11 +177,11 @@ function isScenario(value: unknown): value is Scenario {
 }
 
 function isResolvedScenario(value: unknown, scenario: Scenario): boolean {
-  const policy = scenario.fixed.weights?.policy ?? 'manual';
+  const policy = scenario.fixed.baseWeights?.policy ?? 'manual';
   return isRecord(value) && !('version' in value) && String(value.scenarioVersion) === '2'
     && isRecord(value.fixed) && isRecord(value.fixed.execution)
-    && (value.fixed.weights === undefined ? policy === 'manual' : (isRecord(value.fixed.weights)
-      && value.fixed.weights.policy === policy))
+    && (value.fixed.baseWeights === undefined ? policy === 'manual' : (isRecord(value.fixed.baseWeights)
+      && value.fixed.baseWeights.policy === policy))
     && (value.fixed.healthChecks === undefined || isResolvedHealthChecks(value.fixed.healthChecks, scenario))
     && isRecord(value.fixed.networkDefaults) && isRecord(value.fixed.defaultStream)
     && Array.isArray(value.states) && value.states.every(state => isRecord(state)

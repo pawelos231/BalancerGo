@@ -33,13 +33,13 @@ test('capacity figures show computed weights, CPU settings and all five backend 
     const backends = graph.nodes.filter(node => node.kind === 'backend');
 
     assert.equal(example.variant, 'capacity');
-    assert.equal(example.weightPolicy, 'capacity');
+    assert.equal(example.weightPolicy, 'auto');
     assert.equal(example.clientCount, 64);
     assert.equal(example.measurement.windowSeconds, 1);
     assert.equal(graph.nodes.length, 7);
     assert.equal(graph.links.length, 12);
     assert.equal(graph.links[0].config.bandwidthBitsPerSecond, 80_000_000_000);
-    assert.equal(graph.nodes.find(node => node.kind === 'loadBalancer')?.weightPolicy, 'capacity');
+    assert.equal(graph.nodes.find(node => node.kind === 'loadBalancer')?.weightPolicy, 'auto');
     assert.deepEqual(backends.map(node => node.routingWeight), [1, 2, 3, 4, 6].map(cores => ({
       declared: 1, effective: cores / 6, explicit: false,
     })));
@@ -51,7 +51,7 @@ test('capacity figures show computed weights, CPU settings and all five backend 
     assert.ok(backends.every(node => node.traffic === undefined));
     assert.equal(algorithmLinkRows(example).length, 12);
     assert.ok(algorithmLinkRows(example).at(-1)?.reason.includes('all backends'));
-    assert.match(example.source, /weights capacity/);
+    assert.match(example.source, /base-weights auto/);
     assert.doesNotMatch(example.source, /weight\s+[\d.]+/);
   }
 });

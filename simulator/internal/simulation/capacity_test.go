@@ -12,7 +12,7 @@ import (
 
 func TestCapacityMembershipCommitIsAtomicAndKeepsMappings(t *testing.T) {
 	definition := timelineDefinition()
-	definition.Fixed.Weights = &scenario.WeightConfig{Policy: "capacity"}
+	definition.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "auto"}
 	definition.Fixed.Network.Defaults.BandwidthBitsPerSecond = 1_000_000_000_000
 	initial := definition.States["0"]
 	initial.Resources.Backends[0].Weight = scenarioRuntimeValue(0.0)
@@ -74,7 +74,7 @@ func TestCapacityMembershipCommitIsAtomicAndKeepsMappings(t *testing.T) {
 func TestCapacityPreparationAndObservationKeepCPUStreams(t *testing.T) {
 	run := func(policy string) []time.Duration {
 		definition := timelineDefinition()
-		definition.Fixed.Weights = &scenario.WeightConfig{Policy: policy}
+		definition.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: policy}
 		definition.Fixed.RandomProfiles = map[string]randomness.Profile{"cpu": {
 			Kind: randomness.KindUniform, Unit: randomness.UnitNanoseconds,
 			Min: scenarioRuntimeValue("2"), Max: scenarioRuntimeValue("11"),
@@ -97,7 +97,7 @@ func TestCapacityPreparationAndObservationKeepCPUStreams(t *testing.T) {
 		}
 		return completed
 	}
-	manual, computed := run("manual"), run("capacity")
+	manual, computed := run("manual"), run("auto")
 	if len(manual) != 8 || !reflect.DeepEqual(manual, computed) {
 		t.Fatalf("capacity changed realized CPU work: manual=%v capacity=%v", manual, computed)
 	}

@@ -1,13 +1,13 @@
 # Capacity weights: model and limits
 
-The public JSON and scenario language both support `manual` and `capacity`.
-Use `fixed.weights.policy` in JSON or `weights capacity` in source. This policy
+The public JSON and scenario language both support `manual` and `auto` base weights.
+Use `fixed.baseWeights.policy` in JSON or `base-weights auto` in source. This policy
 selects effective weights. The `weightedRoundRobin` algorithm (`algo wrr` in
 source) uses their magnitudes for proportional new TCP mappings. Ordinary round
 robin and random still treat all positive weights alike.
 
 `manual` uses each backend's declared weight, defaulting to 1. The
-`capacity` policy estimates relative capacity from configured backend resources
+`auto` source estimates relative capacity from configured backend resources
 and replaces every manual weight, including an explicit zero. The declarations
 remain available for inspection and still undergo normal validation.
 This is a static baseline policy, not a measurement or feedback controller.
@@ -107,7 +107,7 @@ instead describe rates redrawn per packet. A packet keeping its start rate acros
 a period boundary is an additional approximation. Duration profiles do not
 weight rates because rate and duration draws are independent in this model.
 
-Backend `initialProfileSelection` with `capacity` is rejected at that field in
+Backend `initialProfileSelection` with `auto` is rejected at that field in
 every complete state; its correlated directional mixture is unsupported. It
 never falls back silently to unselected default links. Client profile selection
 is unrelated to estimating backend-relative resources and remains supported.
@@ -128,7 +128,7 @@ recalculate this baseline; dynamic feedback belongs to the future control plane.
 - Keep declared/default and effective weights separate, including explicit zero
   and explicit one, across normalized settings, live views and exports.
 
-When applying a valid `capacity` document that contains manual declarations,
+When applying a valid `auto` base-weight document that contains manual declarations,
 the frontend lists every ignored backend, state and declared value and asks for
 confirmation. Explicit zero and one both require confirmation. An omitted or
 null weight supplies default one without being a declaration, so it does not.

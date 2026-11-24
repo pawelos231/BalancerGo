@@ -69,7 +69,7 @@ func resolveCapacityWeights(
 	definitions map[string]randomness.Profile,
 	means map[string]summary.Result,
 ) error {
-	if fixed.Weights.Policy != "capacity" {
+	if fixed.BaseWeights.Policy != "auto" {
 		return nil
 	}
 	statePath := documentMapPath("states", strconv.FormatInt(int64(state.At), 10))
@@ -167,7 +167,7 @@ type Warning struct {
 
 // Warnings reports every ignored declaration, including future full states.
 func (plan *Compiled) Warnings() []Warning {
-	if plan.scenario.Fixed.Weights.Policy != "capacity" {
+	if plan.scenario.Fixed.BaseWeights.Policy != "auto" {
 		return nil
 	}
 	var warnings []Warning

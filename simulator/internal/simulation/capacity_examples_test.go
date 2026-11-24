@@ -61,7 +61,7 @@ func TestCapacityLibraryExamplesRunThroughTheNetwork(t *testing.T) {
 		t.Run(example.name, func(t *testing.T) {
 			definition, plan := capacityExample(t, example.name)
 			initial, _ := plan.StateAt(0)
-			if plan.Fixed().Weights.Policy != "capacity" {
+			if plan.Fixed().BaseWeights.Policy != "auto" {
 				t.Fatal("the example lost its capacity policy")
 			}
 			for index, weight := range example.weights {

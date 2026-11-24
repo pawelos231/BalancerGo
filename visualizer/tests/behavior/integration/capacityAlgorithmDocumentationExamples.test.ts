@@ -25,7 +25,7 @@ test('capacity documentation examples share one five-backend experiment without 
   assert.match(evidence.measurement.weightDefinition, /not measured throughput/);
   const comparable = expected.map(([name]) => {
     const scenario = compileScenario(source(name));
-    assert.equal(scenario.fixed.weights?.policy, 'capacity');
+    assert.equal(scenario.fixed.baseWeights?.policy, 'auto');
     assert.ok(scenario.states['0'].resources.backends.every(backend => backend.weight === undefined));
     assert.deepEqual(scenario.states['0'].resources.backends.map(backend => backend.host?.cores), cores);
     scenario.states['0'].resources.loadBalancer.algorithm = 'weightedRoundRobin';
@@ -44,6 +44,7 @@ for (const [name, algorithm] of expected) {
     assert.deepEqual(scenario, nativeInput);
     assert.equal(initial.resources.loadBalancer.algorithm, algorithm);
     assert.equal(fixture.algorithm, algorithm);
+    // The recorded experiment keeps its original policy spelling; only input syntax changed.
     assert.equal(fixture.weightPolicy, 'capacity');
     assert.equal(fixture.sourceFile, `${name}.lb`);
     assert.equal(fixture.seed, scenario.fixed.execution.seed);

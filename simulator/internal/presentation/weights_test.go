@@ -82,7 +82,7 @@ func TestRoutingWeightsArePublishedAndReviseWithTheTimeline(t *testing.T) {
 
 func TestCapacityExplanationsFollowCommittedTopologyAndReports(t *testing.T) {
 	definition := projectionScenario()
-	definition.Fixed.Weights = &scenario.WeightConfig{Policy: "capacity"}
+	definition.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "auto"}
 	definition.Fixed.TCP.MSSBytes = projectionWeightValue(1460)
 	definition.Fixed.TCP.DelayedACK.Enabled = projectionWeightValue(true)
 	definition.Fixed.TCP.DelayedACK.SegmentsPerACK = projectionWeightValue(2)
@@ -112,7 +112,7 @@ func TestCapacityExplanationsFollowCommittedTopologyAndReports(t *testing.T) {
 	}
 	result := BuildResult(world, 0)
 	capacity := result.State.Servers[0].Server.RoutingWeight.Capacity
-	if capacity == nil || capacity.MeanCPUCostNanoseconds.Mean != 20_000 || result.State.WeightPolicy != "capacity" {
+	if capacity == nil || capacity.MeanCPUCostNanoseconds.Mean != 20_000 || result.State.WeightPolicy != "auto" {
 		t.Fatal("the CLI result omitted the committed capacity explanation")
 	}
 	capacity.MeanCPUCostNanoseconds.Mean = 0

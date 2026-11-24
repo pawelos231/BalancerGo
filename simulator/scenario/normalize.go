@@ -78,11 +78,11 @@ func normalize(input Scenario) (Normalized, map[string]source.IntegerSampler, er
 
 // normalizeFixed resolves TCP and shared defaults once for the entire document.
 func normalizeFixed(input FixedConfig) (NormalizedFixedConfig, map[string]LinkPatch, error) {
-	weights := WeightConfig{Policy: "manual"}
-	if input.Weights != nil {
-		weights = *input.Weights
-		if weights.Policy != "manual" && weights.Policy != "capacity" {
-			return NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.weights.policy: must be manual or capacity")
+	baseWeights := BaseWeightConfig{Policy: "manual"}
+	if input.BaseWeights != nil {
+		baseWeights = *input.BaseWeights
+		if baseWeights.Policy != "manual" && baseWeights.Policy != "auto" {
+			return NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.baseWeights.policy: must be manual or auto")
 		}
 	}
 
@@ -122,7 +122,7 @@ func normalizeFixed(input FixedConfig) (NormalizedFixedConfig, map[string]LinkPa
 	return NormalizedFixedConfig{
 		Execution:       input.Execution,
 		TCP:             tcp,
-		Weights:         weights,
+		BaseWeights:     baseWeights,
 		HealthChecks:    healthChecks,
 		LoadBalancer:    input.LoadBalancer,
 		NetworkDefaults: input.Network.Defaults,
@@ -201,7 +201,7 @@ func normalizeState(
 	// Empty backend lists are legal, for example during a complete outage.
 	for index, backend := range input.Resources.Backends {
 		backendPath := fmt.Sprintf("%s.resources.backends[%d]", path, index)
-		if fixed.Weights != nil && fixed.Weights.Policy == "capacity" && backend.Network.InitialProfileSelection != nil {
+		if fixed.BaseWeights != nil && fixed.BaseWeights.Policy == "auto" && backend.Network.InitialProfileSelection != nil {
 			return NormalizedState{}, fmt.Errorf("%s.network.initialProfileSelection: is not supported with capacity weights", backendPath)
 		}
 		if err := registerID(usedIDs, backend.ID, backendPath+".id"); err != nil {

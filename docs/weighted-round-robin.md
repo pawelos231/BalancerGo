@@ -3,7 +3,7 @@
 Select `algo wrr` in the scenario language or `"weightedRoundRobin"` as the
 state's `resources.loadBalancer.algorithm` in native JSON. The CLI also accepts
 `-algorithm weightedRoundRobin`. The selector uses effective backend weights
-from the run's `manual` or `capacity` policy for **new TCP mappings**.
+from the run's `manual` or `auto` base-weight source for **new TCP mappings**.
 
 ## Selection rule
 

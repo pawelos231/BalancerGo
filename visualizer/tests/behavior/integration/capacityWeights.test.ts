@@ -9,7 +9,7 @@ import { fixtureBackends, fixtureClientGroup, scenarioFixture } from '../../scen
 
 function capacityScenario() {
   const scenario = scenarioFixture();
-  scenario.fixed.weights = { policy: 'capacity' };
+  scenario.fixed.baseWeights = { policy: 'auto' };
   scenario.states['0'].resources.backends = fixtureBackends(2);
   scenario.states['9007199254740993'] = structuredClone(scenario.states['0']);
   return scenario;
@@ -22,13 +22,13 @@ test('native capacity policy preserves omitted, null, zero and one declarations 
   later[0].weight = 0;
   later[1].weight = 1;
   const parsed = parseScenario(JSON.stringify(scenario));
-  assert.equal(parsed.fixed.weights?.policy, 'capacity');
+  assert.equal(parsed.fixed.baseWeights?.policy, 'auto');
   assert.deepEqual(Object.values(parsed.states).flatMap(state => state.resources.backends.map(backend => backend.weight)),
     [undefined, null, 0, 1]);
 
   const unknown = JSON.parse(JSON.stringify(scenario));
-  unknown.fixed.weights.formula = 'client-side';
-  assert.throws(() => validateScenario(unknown), /fixed.weights.formula: unknown field/);
+  unknown.fixed.baseWeights.formula = 'client-side';
+  assert.throws(() => validateScenario(unknown), /fixed.baseWeights.formula: unknown field/);
 });
 
 test('capacity rejects backend initial selection in every state while client selection stays supported', () => {
@@ -48,7 +48,7 @@ test('capacity rejects backend initial selection in every state while client sel
     assert.throws(() => validateScenario(edited), error => (
       error instanceof Error && error.message.includes(`states["${at}"].resources.backends[1].network.initialProfileSelection`)
     ));
-    edited.fixed.weights = { policy: 'manual' };
+    edited.fixed.baseWeights = { policy: 'manual' };
     assert.doesNotThrow(() => validateScenario(edited));
   }
 });

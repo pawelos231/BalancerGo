@@ -10,7 +10,7 @@ run 1s {
     max-events 100000000
 }
 
-weights manual
+base-weights manual
 
 defaults {
     link 125MB # Assumed 1 Gbit/s client access.

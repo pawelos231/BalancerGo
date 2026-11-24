@@ -9,7 +9,7 @@ run 1440m {
     max-events 50000000000
 }
 
-weights capacity
+base-weights auto
 
 defaults {
     link 312.5KB # 2.5 Mbit/s per long-transfer client.

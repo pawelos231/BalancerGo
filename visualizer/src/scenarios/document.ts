@@ -187,7 +187,7 @@ const scenario = object({
     }),
     tcp,
     loadBalancer: object({ id: text }),
-    weights: pointer(object({ policy: text })),
+    baseWeights: pointer(object({ policy: text })),
     healthChecks: pointer(object({
       intervalNanoseconds: pointer(int64),
       timeoutNanoseconds: pointer(int64),

@@ -241,7 +241,7 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
       </Stack>
       {node.weightPolicy && (
         <Typography variant="caption" color="text.secondary" display="block">
-          Weight policy: {node.weightPolicy}
+          Base weights: {node.weightPolicy}
         </Typography>
       )}
       {node.routingWeight && (

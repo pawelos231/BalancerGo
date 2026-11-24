@@ -45,7 +45,7 @@
     "loadBalancer": {
       "id": "lb"
     },
-    "weights": {
+    "baseWeights": {
       "policy": "manual"
     },
     "network": {

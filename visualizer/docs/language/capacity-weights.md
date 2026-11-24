@@ -1,13 +1,13 @@
-# Capacity weights
+# Automatic base weights
 
 ## Summary
 
-`weights capacity` estimates effective routing weights from each backend's CPU,
+`base-weights auto` estimates base routing weights from each backend's CPU,
 data link and ACK link. These are nominal model estimates, not measured
 throughput. The policy replaces explicit manual weights after confirmation and
 keeps existing TCP mappings pinned.
 
-**Weight initialization:** `capacity` supplies base weights from configured
+**Base weight source:** `auto` supplies base weights from configured
 resources at startup and recalculates them for subsequent timeline states.
 It does not respond to measured load. The planned control plane will be able to
 propose different weights from telemetry, independently of how the base weights
@@ -15,7 +15,7 @@ were initialized. Adaptive control is not implemented yet.
 
 ## On this page
 
-- [Select capacity weights](#select-capacity-weights)
+- [Select automatic base weights](#select-automatic-base-weights)
 - [Calculate nominal capacity](#calculate-nominal-capacity)
 - [Read estimate limits](#read-estimate-limits)
 - [Profile means and validation](#profile-means-and-validation)
@@ -23,15 +23,15 @@ were initialized. Adaptive control is not implemented yet.
 - [Initial profile compatibility](#initial-profile-compatibility)
 - [Examples](#examples)
 
-## Select capacity weights
+## Select automatic base weights
 
-Select `weights capacity` to calculate effective weights from configured backend
+Select `base-weights auto` to calculate effective weights from configured backend
 resources. The policy is fixed for the run; complete states prepare new estimates
 when resources or pool membership change. Estimates stay constant between those
 states, including during random outages. Existing TCP mappings stay pinned.
 
 ```lb-fragment context=top-level
-weights capacity
+base-weights auto
 ```
 
 See [declaring backends](/docs/language/backends),
@@ -96,7 +96,7 @@ arithmetic mean rate as the nominal approximation.
 ## Explicit weights and Apply confirmation
 
 All [manual weight declarations](/docs/language/manual-weights) remain visible and
-valid, including `weight 0`, but capacity replaces their effective values. Apply
+valid, including `weight 0`, but `auto` replaces their effective values. Apply
 lists every ignored declaration across all states and asks for confirmation.
 **Back to editing**, Escape and a backdrop click preserve the applied JSON and
 both editable drafts. Applying never starts a simulation.
@@ -106,7 +106,7 @@ confirmation. To stop new mappings independently of this policy, use `admin drai
 
 ## Initial profile compatibility
 
-Backend `initial-profile` selection is unsupported with capacity weights in any
+Backend `initial-profile` selection is unsupported with automatic base weights in any
 state; choose fixed backend links or a fixed profile instead. Client
 [initial profile selection](/docs/language/initial-endpoint-classes) remains supported.
 

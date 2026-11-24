@@ -55,7 +55,7 @@ func TestManualWeightDocumentKeepsDeclarations(t *testing.T) {
 			if backend.Weight != test.value || backend.WeightDeclared != test.declared {
 				t.Fatalf("resolved weight = %v, declared = %v", backend.Weight, backend.WeightDeclared)
 			}
-			if resolved.Fixed.Weights.Policy != "manual" || restored.Fixed.Weights != nil {
+			if resolved.Fixed.BaseWeights.Policy != "manual" || restored.Fixed.BaseWeights != nil {
 				t.Fatal("resolving the default policy must not add a raw declaration")
 			}
 		})
@@ -67,22 +67,22 @@ func TestManualWeightPolicyValidation(t *testing.T) {
 	for _, policy := range []string{"", "Manual", "unknown"} {
 		t.Run(policy, func(t *testing.T) {
 			input := exampleScenario()
-			input.Fixed.Weights = &scenario.WeightConfig{Policy: policy}
+			input.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: policy}
 			_, err := scenario.Compile(input)
-			if err == nil || !strings.Contains(err.Error(), "fixed.weights.policy") {
+			if err == nil || !strings.Contains(err.Error(), "fixed.baseWeights.policy") {
 				t.Fatalf("policy %q was not rejected at its field: %v", policy, err)
 			}
 		})
 	}
 
 	input := exampleScenario()
-	input.Fixed.Weights = &scenario.WeightConfig{Policy: "manual"}
+	input.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "manual"}
 	document, err := scenario.EncodeDocument(input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	restored, err := scenario.DecodeDocument(document)
-	if err != nil || restored.Fixed.Weights == nil || restored.Fixed.Weights.Policy != "manual" {
+	if err != nil || restored.Fixed.BaseWeights == nil || restored.Fixed.BaseWeights.Policy != "manual" {
 		t.Fatalf("an explicit manual policy did not round trip: %v", err)
 	}
 	if _, err := scenario.Compile(restored); err != nil {
@@ -90,14 +90,28 @@ func TestManualWeightPolicyValidation(t *testing.T) {
 	}
 
 	// A null block has the same meaning as leaving the optional block out.
-	source := strings.Replace(string(document), `"weights":{"policy":"manual"}`, `"weights":null`, 1)
+	source := strings.Replace(string(document), `"baseWeights":{"policy":"manual"}`, `"baseWeights":null`, 1)
 	restored, err = scenario.DecodeDocument([]byte(source))
-	if err != nil || restored.Fixed.Weights != nil {
+	if err != nil || restored.Fixed.BaseWeights != nil {
 		t.Fatalf("null did not omit the weight policy: %v", err)
 	}
 	resolved, err := scenario.Normalize(restored)
-	if err != nil || resolved.Fixed.Weights.Policy != "manual" {
+	if err != nil || resolved.Fixed.BaseWeights.Policy != "manual" {
 		t.Fatalf("a null weight policy did not resolve to manual: %v", err)
+	}
+}
+
+// Admission uses only the current base-weight field and source names.
+func TestBaseWeightPolicyRejectsFormerAliases(t *testing.T) {
+	oldField := `{"scenarioVersion":2,"fixed":{"weights":{"policy":"manual"}}}`
+	if _, err := scenario.DecodeDocument([]byte(oldField)); err == nil ||
+		!strings.Contains(err.Error(), "scenario.fixed.weights: unknown field") {
+		t.Fatalf("the former weights field was not rejected: %v", err)
+	}
+	input := exampleScenario()
+	input.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "capacity"}
+	if _, err := scenario.Compile(input); err == nil || !strings.Contains(err.Error(), "fixed.baseWeights.policy") {
+		t.Fatalf("the former capacity source was not rejected: %v", err)
 	}
 }
 
@@ -109,7 +123,7 @@ func TestWeightDocumentRejectsIncorrectTokenTypes(t *testing.T) {
 			t.Fatalf("weight token %s was not rejected at its field: %v", token, err)
 		}
 	}
-	numericPolicy := `{"scenarioVersion":2,"fixed":{"weights":{"policy":1}}}`
+	numericPolicy := `{"scenarioVersion":2,"fixed":{"baseWeights":{"policy":1}}}`
 	if _, err := scenario.DecodeDocument([]byte(numericPolicy)); err == nil {
 		t.Fatal("a numeric weight policy was accepted")
 	}
@@ -172,14 +186,14 @@ func TestCompiledWeightChangesTrackDeclarationsAndResetDefaults(t *testing.T) {
 // Raw pointers and returned views must not let a caller rewrite a compiled weight.
 func TestCompiledWeightsOwnTheirInputAndViews(t *testing.T) {
 	input := exampleScenario()
-	input.Fixed.Weights = &scenario.WeightConfig{Policy: "manual"}
+	input.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "manual"}
 	future := exampleScenario().States["0"]
 	future.Resources.Backends[0].Weight = pointer(0.25)
 	input.States["2"] = future
 	plan := compileTimeline(t, input)
 
 	*future.Resources.Backends[0].Weight = 0
-	input.Fixed.Weights.Policy = "capacity"
+	input.Fixed.BaseWeights.Policy = "auto"
 	view, err := plan.StateAt(2)
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +206,7 @@ func TestCompiledWeightsOwnTheirInputAndViews(t *testing.T) {
 	if err != nil || view.Backends[0].Weight != 0.25 || !view.Backends[0].WeightDeclared {
 		t.Fatal("editing the input or a view changed the compiled weight")
 	}
-	policyUnchanged := plan.Fixed().Weights.Policy == "manual"
+	policyUnchanged := plan.Fixed().BaseWeights.Policy == "manual"
 	declarationUnchanged := plan.Transitions()[0].Backends.Updated[0].Config.WeightDeclared
 	if !policyUnchanged || !declarationUnchanged {
 		t.Fatal("editing the input or a transition changed compiled declarations")

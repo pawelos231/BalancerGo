@@ -30,12 +30,12 @@ backend api-2 {
 
 // A default ring needs no extra settings; existing policies determine eligibility.
 test('ch compiles with weight policies and accepts only its short source name', () => {
-  for (const policy of [undefined, 'manual', 'capacity']) {
-    const source = (policy ? `weights ${policy}\n` : '') + base;
+  for (const policy of [undefined, 'manual', 'auto']) {
+    const source = (policy ? `base-weights ${policy}\n` : '') + base;
     const scenario = compileScenario(source);
 
     assert.equal(scenario.states['0'].resources.loadBalancer.algorithm, 'consistentHashing');
-    assert.equal(scenario.fixed.weights?.policy, policy);
+    assert.equal(scenario.fixed.baseWeights?.policy, policy);
     assert.deepEqual(parseScenario(serializeScenario(scenario)), scenario);
     assert.equal(checkLanguageSource(source), null);
   }

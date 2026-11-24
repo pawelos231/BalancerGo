@@ -13,7 +13,7 @@ Set a positive speed manually for slower observation.
 - `weighted-round-robin-manual`: smooth weighted round robin with fractional
   relative weights `0.25`, `0.75` and `0`. Twelve staggered clients create
   `3`, `9` and `0` new TCP mappings.
-- `weighted-round-robin-capacity`: `weights capacity` estimates weights `1/3`
+- `weighted-round-robin-capacity`: `base-weights auto` estimates weights `1/3`
   and `1` from one and three CPU cores at the same processing cost. Smooth
   weighted round robin gives twelve staggered clients a `3:9` mapping split.
 

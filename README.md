@@ -308,6 +308,11 @@ mappings. Select `algo wrr` in `.lb` source or `"weightedRoundRobin"` in native
 JSON; existing connections remain pinned. See the
 [scheduler contract and runnable examples](docs/weighted-round-robin.md).
 
+Select the run-wide base-weight source with `base-weights manual` or
+`base-weights auto` in source, or `fixed.baseWeights.policy` in native JSON.
+`manual` uses backend declarations; `auto` estimates nominal weights from
+configured CPU and link capacity.
+
 Least Connections selects the eligible backend with the fewest LB mappings,
 including handshakes and mappings awaiting idle cleanup. Use `algo lc` in source
 or `"leastConnections"` in JSON/CLI. Ties keep backend registration order;

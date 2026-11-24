@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileScenario } from '../src/scenario-language/compile.ts';
+import { retainRecordedWeightMetadata } from './algorithmEvidence.mjs';
 
 const update = process.argv.includes('--update');
 assert.ok(process.argv.slice(2).every(argument => argument === '--update'), 'Only --update is supported.');
@@ -13,6 +14,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const examples = join(root, 'visualizer', 'docs', 'examples', 'algorithms');
 const artifacts = join(root, '.repo-backups', 'algorithm-doc-examples');
 const executable = join(artifacts, process.platform === 'win32' ? 'simulator.exe' : 'simulator');
+const recorded = update ? undefined : JSON.parse(readFileSync(join(examples, 'verified-results.json'), 'utf8'));
 mkdirSync(artifacts, { recursive: true });
 
 function execute(command, args, options = {}) {
@@ -166,7 +168,9 @@ for (const specification of specifications) {
   writeFileSync(join(artifacts, `${specification.name}-report.json`), output);
   if (update) writeFileSync(join(examples, `${specification.name}.json`), encoded);
   else assert.deepEqual(JSON.parse(readFileSync(join(examples, `${specification.name}.json`), 'utf8')), JSON.parse(encoded));
-  fixtures.push(measured);
+  // Preserve old evidence only after proving the admitted controls match its input digest.
+  fixtures.push(update ? measured : retainRecordedWeightMetadata(measured,
+    recorded.fixtures.find(fixture => fixture.name === measured.name), report.manifest.scenario));
   console.log(`${specification.name}: ${measured.backends.map(backend => backend.assignedClients).join('/')} clients, 12 successes, no loss or retries.`);
 }
 

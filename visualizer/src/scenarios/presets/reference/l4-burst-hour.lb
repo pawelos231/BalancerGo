@@ -9,7 +9,7 @@ run 60m {
     max-events 100000000
 }
 
-weights capacity # Used by weighted algorithms; round robin ignores the weights.
+base-weights auto # Used by weighted algorithms; round robin ignores the weights.
 
 defaults {
     link 125MB # 1 Gbit/s per client, not the intended bottleneck.

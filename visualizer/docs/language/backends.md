@@ -60,8 +60,8 @@ settings while preserving existing identities.
 
 ## Related controls
 
-[Manual weights](/docs/language/manual-weights) use declared routing values;
-[capacity weights](/docs/language/capacity-weights) estimate them from configured
+[Manual base weights](/docs/language/manual-weights) use declared routing values;
+[automatic base weights](/docs/language/capacity-weights) estimate them from configured
 resources. [Initial endpoint classes](/docs/language/initial-endpoint-classes)
 select a link profile when an endpoint is created.
 

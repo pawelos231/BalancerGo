@@ -18,7 +18,7 @@ controller.
 | --- | --- |
 | Execution | 60 virtual minutes, seed `2333`, `speed 0`, snapshots target every **1 real second**, maximum 100,000,000 events. |
 | Backend pool | `api-0` through `api-3`, with **1 / 1 / 2 / 4 cores**. Each inbound TCP packet costs **1 ms** of CPU time; each host has **64 waiting slots**, separate from packets being processed. |
-| Routing | `algo rr` by default. `weights capacity` computes weights **0.25 / 0.25 / 0.5 / 1**, which RR ignores; switching to `wrr` uses them for new connections. |
+| Routing | `algo rr` by default. `base-weights auto` computes weights **0.25 / 0.25 / 0.5 / 1**, which RR ignores; switching to `wrr` uses them for new connections. |
 | Shared LB | 1 Tbit/s ingress and egress (`125GB` each in the source), zero ingress travel time and zero CPU packet cost. |
 | Endpoint links | Independent 1 Gbit/s client links (`125MB`) and 10 Gbit/s backend links (`1.25GB`), with 100 microseconds of travel per endpoint link. Link rates use decimal bytes per second. |
 | Network queues | 4096 waiting packets, tail drop, no random loss. Backend CPU queues also use tail drop. |
@@ -59,7 +59,7 @@ Change one setting at a time, keeping the seed, traffic and topology fixed.
 | TCP congestion control | In `tcp`, change `congestion newreno` to `reno` or `cubic`; keep the initial window and other transport settings fixed. Tahoe requires `SACK false`; `none` also requires `ECN false` and fast retransmit disabled. See [TCP settings](/docs/language/tcp#congestion-control) for compatible options. |
 | SACK recovery | Toggle `SACK true` / `SACK false` in `tcp` while keeping NewReno and fast retransmit enabled. |
 | ECN signaling | Set `ECN true` in `tcp` and configure the relevant **network** link with `queue-policy threshold`, an `ecn-threshold` and a nonzero `signal-probability`. See [network queues](/docs/language/queues). |
-| Routing across unequal CPUs | Change `algo rr` to `wrr` in `balancer lb`, keeping `weights capacity`. The configured CPU ratios yield weights in the ratio **1:1:2:4**. Existing TCP mappings retain their destination. |
+| Routing across unequal CPUs | Change `algo rr` to `wrr` in `balancer lb`, keeping `base-weights auto`. The configured CPU ratios yield weights in the ratio **1:1:2:4**. Existing TCP mappings retain their destination. |
 
 **Enabling ECN alone does not signal backend CPU congestion.** ECN marking is
 implemented by threshold network queues; host CPU queues remain tail drop.

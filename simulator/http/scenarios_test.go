@@ -104,7 +104,7 @@ func requestScenarioAPI(
 
 func TestCapacityValidationReturnsWarningsAndResolvedWeights(t *testing.T) {
 	definition := scenarioHTTPDefinition()
-	definition.Fixed.Weights = &scenario.WeightConfig{Policy: "capacity"}
+	definition.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "auto"}
 	zero, one := 0.0, 1.0
 	definition.States["0"].Resources.Backends[0].Weight = &zero
 	next := definition.States["0"]
@@ -151,7 +151,7 @@ func TestScenarioValidatePreservesExactDocument(t *testing.T) {
 	definition.Fixed.Network.Defaults.PacketTravelTime += 7 * time.Nanosecond
 
 	// Explicit zero and one must survive HTTP validation just like exact integers.
-	definition.Fixed.Weights = &scenario.WeightConfig{Policy: "manual"}
+	definition.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "manual"}
 	zero, one := 0.0, 1.0
 	definition.States["0"].Resources.Backends[0].Weight = &zero
 	definition.States["0"].Resources.Backends[1].Weight = &one

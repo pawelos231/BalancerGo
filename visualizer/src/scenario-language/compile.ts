@@ -1,4 +1,4 @@
-import type { Scenario, ScenarioWeightConfig } from '../scenarios/types.ts';
+import type { Scenario, ScenarioBaseWeightConfig } from '../scenarios/types.ts';
 import {
   balancerFields, executionFields, healthCheckFields, linkFields, streamFields, tcpFields,
 } from './bindings.ts';
@@ -32,17 +32,17 @@ export function compileScenario(source: string): Scenario {
   writer.locations.set('fixed.execution.durationNanoseconds', run.argument!.range);
   writer.apply(run.properties, executionFields, scenario.fixed.execution, 'fixed.execution');
 
-  const weights = optionalDeclaration(program, 'weights');
-  if (weights) {
-    if (weights.properties.length > 0) {
-      throw new LanguageError('weights accepts only its policy name.', weights.properties[0].key.range);
+  const baseWeights = optionalDeclaration(program, 'base-weights');
+  if (baseWeights) {
+    if (baseWeights.properties.length > 0) {
+      throw new LanguageError('base-weights accepts only its policy name.', baseWeights.properties[0].key.range);
     }
-    const policy = choice(weights.argument!, {
+    const policy = choice(baseWeights.argument!, {
       manual: 'manual',
-      capacity: 'capacity',
-    }) as ScenarioWeightConfig['policy'];
-    scenario.fixed.weights = { policy };
-    writer.locations.set('fixed.weights.policy', weights.argument!.range);
+      auto: 'auto',
+    }) as ScenarioBaseWeightConfig['policy'];
+    scenario.fixed.baseWeights = { policy };
+    writer.locations.set('fixed.baseWeights.policy', baseWeights.argument!.range);
   }
 
   const healthChecks = optionalDeclaration(program, 'health_checks');
@@ -136,7 +136,7 @@ export function compileScenario(source: string): Scenario {
 function checkSupported(program: Program): void {
   const supported = [
     'language', 'run', 'defaults', 'tcp', 'balancer', 'backend', 'backends', 'clients', 'client', 'profile',
-    'distribution', 'weights', 'health_checks',
+    'distribution', 'base-weights', 'health_checks',
   ];
   for (const declaration of program.declarations) {
     if (!supported.includes(declaration.keyword.text)) {

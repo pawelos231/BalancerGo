@@ -22,7 +22,7 @@ export function resolvedCapacityFixture(scenario: Scenario): ResolvedScenario {
       execution: scenario.fixed.execution,
       tcp: {},
       loadBalancer: scenario.fixed.loadBalancer,
-      weights: { policy: 'capacity' },
+      baseWeights: { policy: 'auto' },
       networkDefaults: scenario.fixed.network.defaults,
       defaultStream: scenario.fixed.workload.defaults,
     },

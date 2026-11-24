@@ -18,7 +18,7 @@ for (const name of names) {
     assert.deepEqual(scenario, parseScenario(document));
     assert.equal(scenario.fixed.execution.durationNanoseconds, 180_000_000_000);
     assert.equal(scenario.fixed.execution.speed, 0);
-    assert.equal(scenario.fixed.weights?.policy, 'capacity');
+    assert.equal(scenario.fixed.baseWeights?.policy, 'auto');
     assert.ok(Number(scenario.states['0'].workload.clientGroups[0].count) <= 12);
 
   });

@@ -10,10 +10,10 @@ import (
 // An initial drained A leaves one half-open mapping on B. SED then prefers B
 // despite A becoming empty and available; a later weight swap makes A win instead.
 func TestShortestExpectedDelayTimelineUsesReservationsAndCurrentWeights(t *testing.T) {
-	for _, policy := range []string{"manual", "capacity"} {
+	for _, policy := range []string{"manual", "auto"} {
 		t.Run(policy, func(t *testing.T) {
 			definition := timelineDefinition()
-			definition.Fixed.Weights = &scenario.WeightConfig{Policy: policy}
+			definition.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: policy}
 			state := func(algorithm string, first, second int) scenario.StateConfig {
 				config := timelineDefinition().States["0"]
 				config.Resources.LoadBalancer.Algorithm = algorithm

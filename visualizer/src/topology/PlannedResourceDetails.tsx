@@ -58,7 +58,7 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
       <Typography variant="h6" component="h2">Load balancer: {lb.id}</Typography>
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         <Fact label="Algorithm for new mappings" value={lb.algorithm} />
-        <Fact label="Weight policy" value={lb.weightPolicy} />
+        <Fact label="Base weights" value={lb.weightPolicy} />
         <Fact
           label="Shared forwarding budget (all outputs)"
           value={`${integer(lb.forwardingBitsPerSecond)} bit/s`}

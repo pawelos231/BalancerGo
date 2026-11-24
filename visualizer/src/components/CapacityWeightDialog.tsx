@@ -19,10 +19,10 @@ function CapacityWeightDialog({ confirmation }: CapacityWeightDialogProps) {
       fullWidth
       sx={{ zIndex: theme => theme.zIndex.modal + 1 }}
     >
-      <DialogTitle id="capacity-weight-title">Apply capacity policy?</DialogTitle>
+      <DialogTitle id="capacity-weight-title">Apply automatic base weights?</DialogTitle>
       <DialogContent>
         <DialogContentText id="capacity-weight-description">
-          Capacity policy ignores the backend weights you entered and calculates weights from configured resources.
+          Auto ignores the backend weights you entered and calculates base weights from configured resources.
         </DialogContentText>
         <Box component="ul" sx={{ mt: 2, mb: 0, pl: 3, maxHeight: 240, overflow: 'auto' }}>
           {confirmation?.warnings.map(warning => (
@@ -35,7 +35,7 @@ function CapacityWeightDialog({ confirmation }: CapacityWeightDialogProps) {
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={() => confirmation?.respond(false)} autoFocus>Back to editing</Button>
-        <Button onClick={() => confirmation?.respond(true)} variant="contained">Apply capacity policy</Button>
+        <Button onClick={() => confirmation?.respond(true)} variant="contained">Apply automatic base weights</Button>
       </DialogActions>
     </Dialog>
   );

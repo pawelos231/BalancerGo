@@ -244,6 +244,11 @@ function scenario(value: unknown, path: string): void {
   integer(execution.seed, `${path}.fixed.execution.seed`);
   nonnegative(execution.speed, `${path}.fixed.execution.speed`);
   id(object(fixed.loadBalancer, `${path}.fixed.loadBalancer`).id, `${path}.fixed.loadBalancer.id`);
+  if (fixed.baseWeights != null) {
+    const weights = object(fixed.baseWeights, `${path}.fixed.baseWeights`);
+    oneOf(weights.policy, `${path}.fixed.baseWeights.policy`, ['manual', 'auto']);
+  }
+  // Read old Results unchanged; current scenario admission rejects this old field.
   if (fixed.weights != null) {
     const weights = object(fixed.weights, `${path}.fixed.weights`);
     oneOf(weights.policy, `${path}.fixed.weights.policy`, ['manual', 'capacity']);
@@ -439,7 +444,7 @@ function definition(value: unknown, path: string, runId: unknown): void {
     const node = object(value, where);
     fields(node, ['id', 'kind', 'label'], text, where);
     for (const key of ['resourceId', 'groupId', 'description', 'address', 'packetProcessingTimeProfile']) optional(node[key], `${where}.${key}`, text);
-    optional(node.weightPolicy, `${where}.weightPolicy`, (value, path) => oneOf(value, path, ['manual', 'capacity']));
+    optional(node.weightPolicy, `${where}.weightPolicy`, (value, path) => oneOf(value, path, ['manual', 'auto', 'capacity']));
     optional(node.routingWeight, `${where}.routingWeight`, routingWeight);
     list(node.metrics, `${where}.metrics`, (value, where) => {
       const metric = object(value, where);

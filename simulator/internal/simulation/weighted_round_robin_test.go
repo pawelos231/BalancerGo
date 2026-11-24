@@ -75,10 +75,10 @@ func TestWeightedRoundRobinExamplesDeliverProportionalPayload(t *testing.T) {
 // A rename keeps the current 1:2 cycle. Swapping manual weights or CPU cores
 // changes the next choice, while old routes survive this and algorithm switches.
 func TestWeightedRoundRobinTimelinePreservesRoutesAndUpdatesWeights(t *testing.T) {
-	for _, policy := range []string{"manual", "capacity"} {
+	for _, policy := range []string{"manual", "auto"} {
 		t.Run(policy, func(t *testing.T) {
 			definition := timelineDefinition()
-			definition.Fixed.Weights = &scenario.WeightConfig{Policy: policy}
+			definition.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: policy}
 			state := func(first, second int) scenario.StateConfig {
 				config := timelineDefinition().States["0"]
 				config.Resources.LoadBalancer.Algorithm = "weightedRoundRobin"

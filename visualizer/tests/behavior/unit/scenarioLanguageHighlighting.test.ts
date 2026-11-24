@@ -41,8 +41,8 @@ test('health check declarations highlight settings and nullable scalar values', 
 });
 
 test('manual weights distinguish the policy value and numeric weight from keywords', () => {
-  assert.deepEqual(highlighted('weights manual\nbackend api-0 { weight 0.5 }'), [
-    { text: 'weights', style: 'keyword' },
+  assert.deepEqual(highlighted('base-weights manual\nbackend api-0 { weight 0.5 }'), [
+    { text: 'base-weights', style: 'keyword' },
     { text: 'manual', style: 'name' },
     { text: 'backend', style: 'keyword' },
     { text: 'api-0', style: 'name' },
@@ -51,10 +51,10 @@ test('manual weights distinguish the policy value and numeric weight from keywor
   ]);
 });
 
-test('capacity remains a policy value rather than a keyword', () => {
-  assert.deepEqual(highlighted('weights capacity'), [
-    { text: 'weights', style: 'keyword' },
-    { text: 'capacity', style: 'name' },
+test('auto remains a base weight source rather than a keyword', () => {
+  assert.deepEqual(highlighted('base-weights auto'), [
+    { text: 'base-weights', style: 'keyword' },
+    { text: 'auto', style: 'name' },
   ]);
 });
 

@@ -21,7 +21,7 @@ type Scenario struct {
 type FixedConfig struct {
 	Execution    ExecutionConfig        `json:"execution"`
 	TCP          TCPConfig              `json:"tcp"`
-	Weights      *WeightConfig          `json:"weights,omitempty"`
+	BaseWeights  *BaseWeightConfig      `json:"baseWeights,omitempty"`
 	HealthChecks *HealthCheckConfig     `json:"healthChecks,omitempty"`
 	LoadBalancer LoadBalancerIdentity   `json:"loadBalancer"`
 	Network      NetworkConfig          `json:"network"`
@@ -30,9 +30,10 @@ type FixedConfig struct {
 	RandomProfiles map[string]randomness.Profile `json:"randomProfiles,omitempty"`
 }
 
-// WeightConfig selects the run-wide source of backend routing weights.
+// BaseWeightConfig selects the run-wide source of nominal backend weights.
 // Manual uses each backend's declaration, or 1 when its weight is omitted.
-type WeightConfig struct {
+// Auto derives them from configured CPU and link capacity estimates.
+type BaseWeightConfig struct {
 	Policy string `json:"policy"`
 }
 

@@ -24,7 +24,7 @@ test('endurance preset defines a bounded virtual day and its TCP profile', () =>
     speed: 0,
     maxEvents: 50_000_000_000,
   });
-  assert.deepEqual(scenario.fixed.weights, { policy: 'capacity' });
+  assert.deepEqual(scenario.fixed.baseWeights, { policy: 'auto' });
   assert.equal(scenario.fixed.tcp.congestionControl?.mode, 'newReno');
   assert.equal(scenario.fixed.tcp.sackEnabled, true);
   assert.equal(scenario.fixed.tcp.mssBytes, 1460);

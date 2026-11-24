@@ -12,7 +12,7 @@ import { resultFixture } from '../../resultFixture.ts';
 
 test('planned capacity joins server weights by exact state timestamp and backend ID', () => {
   const scenario = scenarioFixture();
-  scenario.fixed.weights = { policy: 'capacity' };
+  scenario.fixed.baseWeights = { policy: 'auto' };
   scenario.states['0'].resources.backends = fixtureBackends(2);
   scenario.states['9007199254740993'] = structuredClone(scenario.states['0']);
   const resolved = resolvedCapacityFixture(scenario);
@@ -22,7 +22,7 @@ test('planned capacity joins server weights by exact state timestamp and backend
   resolved.states[0].backends[1].effectiveWeight = 0.8766;
 
   const plan = projectPlannedTopology(scenario, 9_007_199_254_740_993n, resolved);
-  assert.equal(plan.loadBalancer.weightPolicy, 'capacity');
+  assert.equal(plan.loadBalancer.weightPolicy, 'auto');
   assert.deepEqual(plan.backends.map(backend => backend.routingWeight.effective), [0.8766, 0.1234]);
   assert.deepEqual(plan.backends[0].routingWeight.capacity, capacityFixture());
   const graph = projectPlannedTopologyGraph(plan).graph;
@@ -32,7 +32,7 @@ test('planned capacity joins server weights by exact state timestamp and backend
 
 test('missing capacity resolution never falls back to declared or default one', () => {
   const scenario = scenarioFixture();
-  scenario.fixed.weights = { policy: 'capacity' };
+  scenario.fixed.baseWeights = { policy: 'auto' };
   scenario.states['0'].resources.backends = fixtureBackends(2);
   scenario.states['0'].resources.backends[0].weight = 0.25;
   const resolved = resolvedCapacityFixture(scenario);
@@ -41,7 +41,7 @@ test('missing capacity resolution never falls back to declared or default one', 
   const missingBackend = structuredClone(resolved);
   missingBackend.states[0].backends = [];
   const wrongPolicy = structuredClone(resolved);
-  wrongPolicy.fixed.weights = { policy: 'manual' };
+  wrongPolicy.fixed.baseWeights = { policy: 'manual' };
 
   for (const serverView of [undefined, missingState, missingBackend, wrongPolicy]) {
     const plan = projectPlannedTopology(scenario, 0n, serverView);
@@ -55,13 +55,18 @@ test('missing capacity resolution never falls back to declared or default one', 
 
 test('live and HTTP topology parsing retain capacity estimates and reject malformed details', async () => {
   const definition = topologyDefinition();
-  definition.nodes[0].weightPolicy = 'capacity';
+  definition.nodes[0].weightPolicy = 'auto';
   definition.nodes[1].routingWeight = {
     declared: 0, explicit: true, effective: 0.37, capacity: capacityFixture(),
   };
   assert.deepEqual(parseTopologyDefinition(definition), definition);
   const api = new ScenarioApi('http://backend.test', async () => Response.json(definition));
   assert.deepEqual(await api.topology(), definition);
+
+  // Old policy names remain readable in saved Results, not in new live definitions.
+  const previousPolicy = structuredClone(definition);
+  previousPolicy.nodes[0].weightPolicy = 'capacity';
+  assert.throws(() => parseTopologyDefinition(previousPolicy));
 
   for (const edit of [
     (capacity: Record<string, unknown>) => { capacity.cpu = { segmentsPerSecond: -1, unlimited: false }; },
@@ -79,9 +84,9 @@ test('live and HTTP topology parsing retain capacity estimates and reject malfor
 
 test('Results preserve capacity explanations and exact numeric strings while old manual data remains readable', () => {
   const result = JSON.parse(JSON.stringify(resultFixture()));
-  result.context.scenario.fixed.weights = { policy: 'capacity' };
+  result.context.scenario.fixed.baseWeights = { policy: 'auto' };
   const nodes = result.collection.definitions[0].nodes;
-  nodes[0].weightPolicy = 'capacity';
+  nodes[0].weightPolicy = 'auto';
   nodes[1].routingWeight = {
     declared: 1, explicit: false, effective: 0.37, capacity: capacityFixture(),
   };

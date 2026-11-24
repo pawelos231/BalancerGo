@@ -26,14 +26,14 @@ for (const name of names) {
 test('manual WRR preset supplies fractional 1:3 weights and a zero-weight backend', () => {
   const preset = scenarioSourceFixture('weighted-round-robin-manual');
   const scenario = compileScenario(preset.source);
-  assert.equal(scenario.fixed.weights?.policy, 'manual');
+  assert.equal(scenario.fixed.baseWeights?.policy, 'manual');
   assert.deepEqual(scenario.states['0'].resources.backends.map(backend => backend.weight), [0.25, 0.75, 0]);
 });
 
 test('capacity WRR preset derives relative CPU weights without explicit declarations', () => {
   const preset = scenarioSourceFixture('weighted-round-robin-capacity');
   const scenario = compileScenario(preset.source);
-  assert.equal(scenario.fixed.weights?.policy, 'capacity');
+  assert.equal(scenario.fixed.baseWeights?.policy, 'auto');
   const backends = scenario.states['0'].resources.backends;
   assert.deepEqual(backends.map(backend => backend.host?.cores), [1, 3]);
   assert.ok(backends.every(backend => backend.host?.packetProcessingTimeNanoseconds === 100_000));

@@ -120,7 +120,7 @@ The same conflict rule covers aliases: `down` and `set available` write one fiel
 | --- | --- |
 | Run duration, seed, speed, snapshots and event limit | LB algorithm, ingress, egress and mapping idle timeouts |
 | TCP settings | LB/backend host cores, packet time and CPU queue |
-| Weight policy (`weights manual`) | Backend `weight`, including `null` to restore default 1 |
+| Base weight source (`base-weights manual`) | Backend `weight`, including `null` to restore default 1 |
 | Global defaults, network profiles and named distributions | Endpoint network fields, network profile selection and host CPU distribution selection |
 | LB ID and resource roles | Backend display name, physical availability and administrative state |
 | Backend ID, address and port | Group count, `every`, stream settings and sparse client overrides |

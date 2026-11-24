@@ -11,10 +11,10 @@ import (
 // RR creates [2, 1] mappings, then WLC reads those same reservations. A later
 // manual-weight or CPU-capacity change affects the next choice, not existing routes.
 func TestWeightedLeastConnectionsTimelineUsesCurrentCountsAndWeights(t *testing.T) {
-	for _, policy := range []string{"manual", "capacity"} {
+	for _, policy := range []string{"manual", "auto"} {
 		t.Run(policy, func(t *testing.T) {
 			definition := timelineDefinition()
-			definition.Fixed.Weights = &scenario.WeightConfig{Policy: policy}
+			definition.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: policy}
 			state := func(algorithm string, first, second int) scenario.StateConfig {
 				config := timelineDefinition().States["0"]
 				config.Resources.LoadBalancer.Algorithm = algorithm

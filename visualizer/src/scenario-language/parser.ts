@@ -46,7 +46,7 @@ class Parser {
     const keyword = this.expect('word', 'Expected a declaration.');
     const named = ['balancer', 'backend', 'backends', 'clients', 'client', 'profile', 'distribution']
       .includes(keyword.text);
-    if (!named && !['run', 'defaults', 'tcp', 'language', 'weights', 'health_checks'].includes(keyword.text)) {
+    if (!named && !['run', 'defaults', 'tcp', 'language', 'base-weights', 'health_checks'].includes(keyword.text)) {
       throw new LanguageError(`Unsupported declaration ${JSON.stringify(keyword.text)}.`, keyword.range);
     }
 
@@ -55,8 +55,8 @@ class Parser {
     if (keyword.text === 'run' || keyword.text === 'language') {
       argument = this.expect('number', `Expected a numeric value after ${keyword.text}.`);
     }
-    if (keyword.text === 'weights') {
-      argument = this.expect('word', 'Expected a weight policy after weights.');
+    if (keyword.text === 'base-weights') {
+      argument = this.expect('word', 'Expected a base weight source after base-weights.');
     }
     if (named) {
       argument = this.expect('word', `Expected a name after ${keyword.text}.`);

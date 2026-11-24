@@ -35,7 +35,7 @@ export function confirmCapacityWeights(
 
 // Server warnings supply metadata; raw declarations also cover incomplete responses.
 function ignoredWeights(result: ValidatedScenario): ScenarioValidationWarning[] {
-  if (result.scenario.fixed.weights?.policy !== 'capacity') return [];
+  if (result.scenario.fixed.baseWeights?.policy !== 'auto') return [];
   const reported = new Map(result.warnings?.map(warning => [warning.path, warning]));
   const warnings: ScenarioValidationWarning[] = [];
   const states = Object.entries(result.scenario.states).sort(([left], [right]) => (

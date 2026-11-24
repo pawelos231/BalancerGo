@@ -38,7 +38,7 @@ Each chapter compares the same twelve-client simulation using a topology diagram
 and measured link traffic.
 
 WRR, WLC, SED and NQ also include a second example: 64 clients, five different CPU
-configurations and weights calculated by `capacity`. NQ uses those weights after
+configurations and weights calculated by `auto`. NQ uses those weights after
 its idle-first choices. The other algorithms ignore positive weight sizes, so
 their chapters keep the shared example.
 
@@ -68,13 +68,13 @@ can still split unevenly.
 
 ## Choose a weight policy
 
-The algorithm chooses a backend; `manual` or `capacity` supplies its base weight.
+The algorithm chooses a backend; `manual` or `auto` supplies its base weight.
 These settings initialize weights at startup and update the base values when
 their timeline configuration changes. The planned control plane will be able to
 adjust weights separately using telemetry; it is not implemented yet.
 
-[Manual weights](/docs/language/manual-weights) use declared values, while
-[capacity weights](/docs/language/capacity-weights) estimate them from CPU and
+[Manual base weights](/docs/language/manual-weights) use declared values, while
+[automatic base weights](/docs/language/capacity-weights) estimate them from CPU and
 links. All algorithms exclude effective zero. Weighted Round Robin, Weighted
 Least Connections and Shortest Expected Delay also use the relative sizes of
 positive weights. Never Queue uses those sizes only when every eligible backend

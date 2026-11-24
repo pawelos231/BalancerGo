@@ -13,7 +13,7 @@ import (
 
 func capacityScenario() scenario.Scenario {
 	input := exampleScenario()
-	input.Fixed.Weights = &scenario.WeightConfig{Policy: "capacity"}
+	input.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "auto"}
 	input.Fixed.Network.Defaults.BandwidthBitsPerSecond = 1_000_000_000_000
 	input.Fixed.TCP.MSSBytes = pointer(1460)
 	editInitialState(&input, func(state *scenario.StateConfig) {
@@ -126,7 +126,7 @@ func TestCapacityProfileMeansAndPreparationPreserveRandomDraws(t *testing.T) {
 		value.MeanToLBBitsPerSecond.AbsoluteError != 1 || value.MeanToLBBitsPerSecond.Method != "fixed" {
 		t.Fatalf("wrong whole-unit or scalar-conversion means: %+v", value)
 	}
-	input.Fixed.Weights.Policy = "manual"
+	input.Fixed.BaseWeights.Policy = "manual"
 	manual := compileTimeline(t, input)
 	first, second := rand.New(rand.NewSource(17)), rand.New(rand.NewSource(17))
 	for range 50 {
@@ -163,7 +163,7 @@ func TestCapacityWarningsRetainEveryStateAndDeclaration(t *testing.T) {
 	if plan.Warnings()[0].Code != "manual_weight_ignored" || plan.Warnings()[0].BackendID != "backend" {
 		t.Fatal("editing warnings changed the compiled plan")
 	}
-	input.Fixed.Weights.Policy = "manual"
+	input.Fixed.BaseWeights.Policy = "manual"
 	if warnings := compileTimeline(t, input).Warnings(); len(warnings) != 0 {
 		t.Fatal("manual declarations were reported as ignored")
 	}
@@ -177,7 +177,7 @@ func TestCapacityRejectsBackendSelectionAndUnresolvedFutureMeans(t *testing.T) {
 	if _, err := scenario.Compile(input); err != nil {
 		t.Fatal("manual backend selection must remain valid:", err)
 	}
-	input.Fixed.Weights = &scenario.WeightConfig{Policy: "capacity"}
+	input.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "auto"}
 	next := input.States["0"]
 	next.Resources.Backends = append([]scenario.BackendStateConfig(nil), next.Resources.Backends...)
 	input.States["2"] = next
@@ -187,7 +187,7 @@ func TestCapacityRejectsBackendSelectionAndUnresolvedFutureMeans(t *testing.T) {
 	}
 
 	input = networkRandomScenario()
-	input.Fixed.Weights = &scenario.WeightConfig{Policy: "capacity"}
+	input.Fixed.BaseWeights = &scenario.BaseWeightConfig{Policy: "auto"}
 	input.Fixed.Network.Profiles = []scenario.LinkProfile{{ID: "slow"}, {ID: "fast"}}
 	input.States["0"].Workload.ClientGroups[0].Network.InitialProfileSelection = selection
 	if _, err := scenario.Compile(input); err != nil {

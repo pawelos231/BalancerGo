@@ -138,9 +138,9 @@ export interface ScenarioExecution {
   maxEvents: ExactInteger;
 }
 
-// Manual uses backend declarations; capacity uses authoritative resolved resources.
-export interface ScenarioWeightConfig {
-  policy: 'manual' | 'capacity';
+// Manual uses backend declarations; auto calculates base weights from configured resources.
+export interface ScenarioBaseWeightConfig {
+  policy: 'manual' | 'auto';
 }
 
 // Omitted and null values use the run-wide backend probe defaults.
@@ -173,7 +173,7 @@ export interface Scenario {
     execution: ScenarioExecution;
     tcp: ScenarioTCPConfig;
     loadBalancer: { id: string };
-    weights?: ScenarioWeightConfig | null;
+    baseWeights?: ScenarioBaseWeightConfig | null;
     healthChecks?: ScenarioHealthCheckConfig | null;
     network: ScenarioNetworkConfig;
     workload: { defaults: ScenarioStream };
@@ -313,7 +313,7 @@ export interface ResolvedScenario {
     execution: ScenarioExecution;
     tcp: Record<string, unknown>;
     loadBalancer: { id: string };
-    weights?: ScenarioWeightConfig;
+    baseWeights?: ScenarioBaseWeightConfig;
     healthChecks?: ResolvedHealthCheckConfig;
     networkDefaults: ScenarioLinkConfig;
     defaultStream: ScenarioStream;

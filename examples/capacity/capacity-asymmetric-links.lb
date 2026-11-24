@@ -5,7 +5,7 @@ run 180s {
     speed 0
     snapshots 100ms
 }
-weights capacity
+base-weights auto
 defaults {
     link 100MB
     travel 1ms

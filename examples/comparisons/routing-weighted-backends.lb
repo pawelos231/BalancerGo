@@ -7,7 +7,7 @@ run 4s {
     snapshots 100ms
     max-events 5000000
 }
-weights manual
+base-weights manual
 
 defaults {
     link 100MB

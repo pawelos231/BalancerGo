@@ -19,7 +19,7 @@ for (const name of names) {
     assert.deepEqual(compiled, parseScenario(document));
     assert.equal(compiled.fixed.execution.durationNanoseconds, 180_000_000_000);
     assert.equal(compiled.fixed.execution.speed, 0);
-    assert.deepEqual(compiled.fixed.weights, { policy: 'manual' });
+    assert.deepEqual(compiled.fixed.baseWeights, { policy: 'manual' });
   });
 }
 

@@ -30,7 +30,7 @@ connections and 30 kB, and B with nine connections and 90 kB.
 
 Here 64 clients share five backends with 1, 2, 3, 4 and 6 CPU cores. Each packet
 costs 100 µs; fast links leave CPU as the limit in the capacity estimate.
-`weights capacity` derives the weights without any manual declarations.
+`base-weights auto` derives the weights without any manual declarations.
 
 The first five connections fill the idle backends in registration order. Later
 choices use SED with the computed weights. The topology and tables show that result;
