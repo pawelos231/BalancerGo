@@ -115,8 +115,11 @@ func TestHealthProbesRequireExplicitTransportAndRespectCPUQueueDrops(t *testing.
 	}).Apply()
 	lb.HandleClientPacket(model.Packet{})
 	runHealthUntil(t, lb, 225*time.Millisecond)
+	observation, ok := lb.ProbeObservation(backend)
 	if lb.HostStats().QueueDroppedPackets != 1 || lb.health[backend].pendingProbeID != 0 ||
-		lb.health[backend].healthy || backend.HostStats().OfferedPackets != 0 {
+		lb.health[backend].healthy || backend.HostStats().OfferedPackets != 0 || !ok ||
+		observation.AttemptCount != 2 || observation.TimeoutCount != 2 || observation.HasResponse ||
+		observation.LastAttemptAt != 200*time.Millisecond || observation.LastResultAt != 225*time.Millisecond {
 		t.Fatal("a dropped CPU request skipped its timeout or reached the backend")
 	}
 }

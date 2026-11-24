@@ -15,6 +15,7 @@ Observed LB health and existing TCP mappings follow their own lifecycle.
 - [Shared outage groups](#shared-outage-groups)
 - [Health check settings](#health-check-settings)
 - [Probe traffic](#probe-traffic)
+- [Probe observations](#probe-observations)
 - [Observed health and existing connections](#observed-health-and-existing-connections)
 
 ## Physical availability and drain
@@ -158,6 +159,22 @@ A timeout ends the LB's attempt, not the packet's journey. Requests and replies
 already in queues or on links continue consuming resources. A late or duplicate
 reply cannot change the finished result. Stopping/resetting the entire world is
 the explicit exception that discards queued work.
+
+## Probe observations
+
+Probe observations are recorded independently from frontend snapshots. They
+include the LB's observed health, attempt count, timely reply count, timeout
+count, last result time and last valid response time. An attempt starts before
+the request waits for LB CPU, so even a locally dropped request can time out.
+
+No reply yet is an explicit missing measurement, not a response time of zero.
+The sum of response times and the reply count can be used to calculate an
+average over successive observations. Late or duplicate replies still use
+physical resources but do not add another successful result.
+
+One attempt may still be pending when the run ends, so the attempt count can
+exceed the sum of completed replies and timeouts. The future control plane will
+consume these observations directly, without waiting for a UI refresh.
 
 ## Observed health and existing connections
 

@@ -110,10 +110,18 @@ func TestProbeRepliesWaitForSharedIngressAndLateRepliesStillUseCPU(t *testing.T)
 		world.lb.HostStats().ProcessedPackets != 1 {
 		t.Fatal("probe reply bypassed shared RX or its deadline did not include queueing")
 	}
+	timedOut := readWorld(world).Backends[0].Probe
+	if timedOut.AttemptCount != 1 || timedOut.TimeoutCount != 1 || timedOut.ReplyCount != 0 ||
+		timedOut.LastResultAt != 38*time.Millisecond || timedOut.HasResponse {
+		t.Fatalf("timeout invented a response sample: %+v", timedOut)
+	}
 	advanceTimelinePolicy(t, world, 40*time.Millisecond)
 	if observedProbeHealth(world) || world.backendIngress.Stats().DeliveredPackets != 1 ||
 		world.lb.HostStats().ProcessedPackets != 2 {
 		t.Fatal("expired reply disappeared before network/CPU service or restored health")
+	}
+	if readWorld(world).Backends[0].Probe != timedOut {
+		t.Fatal("a physically processed late reply changed the resolved probe measurements")
 	}
 }
 
@@ -160,10 +168,20 @@ func TestDuplicatedProbeRepliesResolveOneAttempt(t *testing.T) {
 		backend.server.HostStats().ProcessedPackets != 2 || world.lb.HostStats().ProcessedPackets != 4 {
 		t.Fatal("duplicate replies disappeared before service or counted as distinct successful attempts")
 	}
+	observation := readWorld(world).Backends[0].Probe
+	if observation.AttemptCount != 2 || observation.TimeoutCount != 1 || observation.ReplyCount != 1 ||
+		observation.LastReplyAt != 63*time.Millisecond || observation.ResponseTimeTotal != 3*time.Millisecond {
+		t.Fatalf("physical duplicates changed the valid result counters: %+v", observation)
+	}
 	advanceTimelinePolicy(t, world, 94*time.Millisecond)
 	if !observedProbeHealth(world) || backend.server.HostStats().ProcessedPackets != 4 ||
 		world.lb.HostStats().ProcessedPackets != 7 {
 		t.Fatal("a second successful physical attempt did not recover the backend")
+	}
+	observation = readWorld(world).Backends[0].Probe
+	if observation.AttemptCount != 3 || observation.ReplyCount != 2 || observation.TimeoutCount != 1 ||
+		observation.ResponseTimeTotal != 6*time.Millisecond {
+		t.Fatalf("a second valid result has incorrect cumulative measurements: %+v", observation)
 	}
 }
 

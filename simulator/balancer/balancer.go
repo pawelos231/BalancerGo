@@ -41,6 +41,7 @@ type LoadBalancer struct {
 	timeouts      TimeoutConfig
 	healthConfig  model.HealthCheckConfig
 	healthStarted bool
+	probeObserver func(string, ProbeObservation)
 }
 
 func NewLoadBalancer(e *engine.Engine, mode model.LBMode, algo algorithms.Algorithm, rng *rand.Rand) *LoadBalancer {
@@ -413,6 +414,7 @@ func (lb *LoadBalancer) VisitBackends(visit func(BackendView)) {
 		visit(BackendView{
 			State: state, DeclaredWeight: check.weights.declared,
 			EffectiveWeight: check.weights.effective,
+			Probe:           check.observation(),
 		})
 	}
 }
@@ -431,6 +433,7 @@ func (lb *LoadBalancer) Shutdown() {
 		return
 	}
 	lb.closed = true
+	lb.probeObserver = nil
 	lb.processor.Stop()
 	lb.engine.Cancel(lb.cleanup)
 	lb.ClearConnectionTable()

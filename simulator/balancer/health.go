@@ -24,6 +24,12 @@ type healthCheck struct {
 	maxConnections       uint32 // Backend capacity recorded by the LB at registration.
 	weights              backendWeights
 	probeSender          func(model.Probe)
+	replyCount           uint64
+	timeoutCount         uint64
+	lastResultAt         time.Duration
+	lastReplyAt          time.Duration
+	lastResponseTime     time.Duration
+	responseTimeTotal    time.Duration
 }
 
 // SetHealthCheckConfig installs checked run-wide settings before backend registration.
@@ -62,6 +68,8 @@ func (lb *LoadBalancer) scheduleHealthCheck(srv *server.Server, check *healthChe
 			lb.resolveHealthCheck(srv, check, serial, false)
 		})
 		probe := model.Probe{ID: serial}
+		// Install the next tick before a synchronous result observer can retire or stop us.
+		lb.scheduleHealthCheck(srv, check)
 		lb.processor.Submit(func() {
 			valid := func() bool { return !lb.closed && lb.health[srv] == check }
 			if !valid() {
@@ -71,7 +79,6 @@ func (lb *LoadBalancer) scheduleHealthCheck(srv *server.Server, check *healthChe
 				lb.forwardTraffic(func() { send(probe) }, valid)
 			}
 		})
-		lb.scheduleHealthCheck(srv, check)
 	})
 }
 
@@ -98,7 +105,12 @@ func (lb *LoadBalancer) resolveHealthCheck(srv *server.Server, check *healthChec
 	lb.engine.Cancel(check.timeout)
 	check.timeout = 0
 	check.pendingProbeID = 0
+	check.lastResultAt = lb.engine.Now()
 	if success {
+		check.replyCount++
+		check.lastReplyAt = check.lastResultAt
+		check.lastResponseTime = check.lastReplyAt - check.probeStartedAt
+		check.responseTimeTotal += check.lastResponseTime
 		check.consecutiveFailures = 0
 		if check.consecutiveSuccesses < lb.healthConfig.SuccessThreshold {
 			check.consecutiveSuccesses++
@@ -106,13 +118,17 @@ func (lb *LoadBalancer) resolveHealthCheck(srv *server.Server, check *healthChec
 		if check.consecutiveSuccesses == lb.healthConfig.SuccessThreshold {
 			check.healthy = true
 		}
-		return
+	} else {
+		check.timeoutCount++
+		check.consecutiveSuccesses = 0
+		if check.consecutiveFailures < lb.healthConfig.FailureThreshold {
+			check.consecutiveFailures++
+		}
+		if check.consecutiveFailures == lb.healthConfig.FailureThreshold {
+			check.healthy = false
+		}
 	}
-	check.consecutiveSuccesses = 0
-	if check.consecutiveFailures < lb.healthConfig.FailureThreshold {
-		check.consecutiveFailures++
-	}
-	if check.consecutiveFailures == lb.healthConfig.FailureThreshold {
-		check.healthy = false
+	if observer := lb.probeObserver; observer != nil {
+		observer(srv.ID, check.observation())
 	}
 }

@@ -15,12 +15,13 @@ type backendWeights struct {
 	effective algorithms.Weight
 }
 
-// BackendView pairs server counters with the weights owned by this LB.
+// BackendView pairs server counters with LB-owned weights and probe observations.
 // For example, declared 0 remains visible even while existing routes stay active.
 type BackendView struct {
 	State           model.ServerState
 	DeclaredWeight  algorithms.Weight
 	EffectiveWeight algorithms.Weight
+	Probe           ProbeObservation
 }
 
 // SetBackendManualWeight applies a checked declaration to new mapping choices.
