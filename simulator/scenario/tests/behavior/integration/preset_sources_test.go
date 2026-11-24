@@ -103,7 +103,7 @@ func TestPresetSourcesPreserveNativeConfiguration(t *testing.T) {
 	}
 }
 
-// These presets predate weights. Check their new defaults before comparing the frozen format.
+// Check newly added defaults before comparing the frozen preset format.
 func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) []byte {
 	t.Helper()
 	decoder := json.NewDecoder(bytes.NewReader(document))
@@ -122,6 +122,13 @@ func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) [
 		t.Fatal("a historical preset changed its default weight policy")
 	}
 	delete(fixed, "weights")
+	health := fixed["healthChecks"].(map[string]any)
+	if len(health) != 4 || health["intervalNanoseconds"] != json.Number("2000000000") ||
+		health["timeoutNanoseconds"] != json.Number("1000000000") ||
+		health["failureThreshold"] != json.Number("3") || health["successThreshold"] != json.Number("2") {
+		t.Fatal("a historical preset changed its default health-check policy")
+	}
+	delete(fixed, "healthChecks")
 	for _, item := range object["states"].([]any) {
 		state := item.(map[string]any)
 		for _, item := range state["backends"].([]any) {

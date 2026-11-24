@@ -192,6 +192,10 @@ func TestBackendCrashDoesNotEraseItsTravellingSYNACK(t *testing.T) {
 // The LB initially still selects a crashed backend, then excludes it after a probe timeout.
 func TestBalancerLearnsBackendFailureThroughItsProbe(t *testing.T) {
 	definition := lifecycleScenario()
+	definition.Fixed.HealthChecks = &scenario.HealthCheckConfig{
+		Interval: scenarioRuntimeValue(time.Second), Timeout: scenarioRuntimeValue(500 * time.Millisecond),
+		FailureThreshold: scenarioRuntimeValue(1), SuccessThreshold: scenarioRuntimeValue(1),
+	}
 	editInitialState(&definition, func(state *scenario.StateConfig) {
 		state.Workload.ClientGroups[0].Count = 2
 		state.Workload.ClientGroups[0].ClientGap = 1600 * time.Millisecond

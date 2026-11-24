@@ -16,12 +16,21 @@ type Normalized struct {
 // NormalizedFixedConfig holds settings shared by the entire checked timeline.
 // Profiles have been applied to each state's links and are no longer needed here.
 type NormalizedFixedConfig struct {
-	Execution       ExecutionConfig      `json:"execution"`
-	TCP             NormalizedTCPConfig  `json:"tcp"`
-	Weights         WeightConfig         `json:"weights"`
-	LoadBalancer    LoadBalancerIdentity `json:"loadBalancer"`
-	NetworkDefaults LinkConfig           `json:"networkDefaults"`
-	DefaultStream   StreamConfig         `json:"defaultStream"`
+	Execution       ExecutionConfig             `json:"execution"`
+	TCP             NormalizedTCPConfig         `json:"tcp"`
+	Weights         WeightConfig                `json:"weights"`
+	HealthChecks    NormalizedHealthCheckConfig `json:"healthChecks"`
+	LoadBalancer    LoadBalancerIdentity        `json:"loadBalancer"`
+	NetworkDefaults LinkConfig                  `json:"networkDefaults"`
+	DefaultStream   StreamConfig                `json:"defaultStream"`
+}
+
+// NormalizedHealthCheckConfig records the concrete virtual probe timings and streaks.
+type NormalizedHealthCheckConfig struct {
+	Interval         time.Duration `json:"intervalNanoseconds"`
+	Timeout          time.Duration `json:"timeoutNanoseconds"`
+	FailureThreshold int           `json:"failureThreshold"`
+	SuccessThreshold int           `json:"successThreshold"`
 }
 
 // NormalizedState is a full configuration at At, sorted by virtual time.

@@ -38,7 +38,9 @@ type LoadBalancer struct {
 	cleanup     engine.EventID
 	closed      bool
 
-	timeouts TimeoutConfig
+	timeouts      TimeoutConfig
+	healthConfig  model.HealthCheckConfig
+	healthStarted bool
 }
 
 func NewLoadBalancer(e *engine.Engine, mode model.LBMode, algo algorithms.Algorithm, rng *rand.Rand) *LoadBalancer {
@@ -47,14 +49,15 @@ func NewLoadBalancer(e *engine.Engine, mode model.LBMode, algo algorithms.Algori
 	}
 	lb := &LoadBalancer{
 		engine: e, Mode: mode, algo: algo, rng: rng,
-		processor:   host.New(e, host.DefaultConfig()),
-		clients:     make(map[model.ClientKey]*client.Client),
-		connTable:   make(map[*server.Server][]*client.Client),
-		byKey:       make(map[model.ClientKey]*server.Server),
-		connections: make(map[model.ClientKey]*connectionState),
-		clientTx:    make(map[model.ClientKey]Sender),
-		toServer:    make(map[*server.Server]Sender),
-		health:      make(map[*server.Server]*healthCheck),
+		processor:    host.New(e, host.DefaultConfig()),
+		clients:      make(map[model.ClientKey]*client.Client),
+		connTable:    make(map[*server.Server][]*client.Client),
+		byKey:        make(map[model.ClientKey]*server.Server),
+		connections:  make(map[model.ClientKey]*connectionState),
+		clientTx:     make(map[model.ClientKey]Sender),
+		toServer:     make(map[*server.Server]Sender),
+		health:       make(map[*server.Server]*healthCheck),
+		healthConfig: model.DefaultHealthCheckConfig(),
 		timeouts: TimeoutConfig{
 			HalfOpen:    model.DefaultLBHalfOpenIdleTimeout,
 			Established: model.DefaultLBEstablishedIdleTimeout,
@@ -122,6 +125,7 @@ func (lb *LoadBalancer) AddServer(srv *server.Server, send Sender) error {
 		maxConnections: srv.MaxConnections,
 	}
 	lb.health[srv] = check
+	lb.healthStarted = true
 	lb.scheduleHealthCheck(srv, check)
 	return nil
 }
@@ -150,6 +154,7 @@ func (lb *LoadBalancer) RetireServer(srv *server.Server) {
 	}
 	lb.engine.Cancel(check.tick)
 	lb.engine.Cancel(check.timeout)
+	check.pendingProbeID = 0
 	delete(lb.health, srv)
 	for index, backend := range lb.servers {
 		if backend == srv {
@@ -423,6 +428,7 @@ func (lb *LoadBalancer) Shutdown() {
 	for _, check := range lb.health {
 		lb.engine.Cancel(check.tick)
 		lb.engine.Cancel(check.timeout)
+		check.pendingProbeID = 0
 	}
 	clear(lb.clients)
 	clear(lb.clientTx)

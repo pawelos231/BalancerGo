@@ -1,0 +1,229 @@
+package balancer
+
+import (
+	"math/rand"
+	"testing"
+	"time"
+
+	"load-balancer/algorithms"
+	"load-balancer/engine"
+	"load-balancer/model"
+	"load-balancer/server"
+)
+
+// healthFixture registers one real backend without creating any packet traffic.
+func healthFixture(t *testing.T, config *model.HealthCheckConfig) (*LoadBalancer, *server.Server) {
+	t.Helper()
+	e := engine.New(time.Minute)
+	lb := NewLoadBalancer(e, model.LBModeNAT, &algorithms.RoundRobin{}, rand.New(rand.NewSource(1)))
+	t.Cleanup(lb.Shutdown)
+	if config != nil {
+		lb.SetHealthCheckConfig(*config)
+	}
+	backend := server.NewServer(e, "backend", "Backend", "10.0.0.1", 80, 0, 1, 100)
+	backend.MaxConnections = 7
+	if err := lb.AddServer(backend, func(model.Packet) { t.Error("ideal health probe used the packet path") }); err != nil {
+		t.Fatal(err)
+	}
+	return lb, backend
+}
+
+func runHealthUntil(t *testing.T, lb *LoadBalancer, at time.Duration) {
+	t.Helper()
+	if err := lb.engine.RunUntil(at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Physical failure stays unknown until three default probe attempts time out.
+func TestHealthCheckDefaultsDelayFirstProbeAndRequireThreeFailures(t *testing.T) {
+	lb, backend := healthFixture(t, nil)
+	if lb.healthConfig != model.DefaultHealthCheckConfig() {
+		t.Fatalf("direct constructor has different health defaults: %+v", lb.healthConfig)
+	}
+	backend.MarkFailed()
+	check := lb.health[backend]
+	runHealthUntil(t, lb, 2*time.Second-time.Nanosecond)
+	if !check.healthy || check.serial != 0 {
+		t.Fatal("initial health changed or a probe started before its interval")
+	}
+	for index, at := range []time.Duration{3 * time.Second, 5 * time.Second, 7 * time.Second} {
+		runHealthUntil(t, lb, at)
+		if check.healthy != (index < 2) || check.consecutiveFailures != index+1 || check.pendingProbeID != 0 {
+			t.Fatalf("after failure %d: %+v", index+1, check)
+		}
+	}
+}
+
+// Opposite results break streaks while drain, zero weight and old mappings survive.
+func TestHealthCheckConsecutiveResultsPreserveAdmissionAndMappings(t *testing.T) {
+	config := model.HealthCheckConfig{
+		Interval: 10 * time.Millisecond, Timeout: 5 * time.Millisecond,
+		FailureThreshold: 3, SuccessThreshold: 2,
+	}
+	lb, backend := healthFixture(t, &config)
+	endpoint := routingClient(t, lb, 40000)
+	if _, err := lb.Route(endpoint); err != nil {
+		t.Fatal(err)
+	}
+	lb.SetBackendDraining(backend, true)
+	zero, err := algorithms.NewWeight(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lb.SetBackendManualWeight(backend, zero); err != nil {
+		t.Fatal(err)
+	}
+	check := lb.health[backend]
+	for _, step := range []struct {
+		at        time.Duration
+		available bool
+		healthy   bool
+	}{
+		{15 * time.Millisecond, false, true},
+		{25 * time.Millisecond, false, true},
+		{30 * time.Millisecond, true, true}, // A success breaks the two failures.
+		{45 * time.Millisecond, false, true},
+		{55 * time.Millisecond, false, true},
+		{65 * time.Millisecond, false, false},
+		{70 * time.Millisecond, true, false},
+		{85 * time.Millisecond, false, false}, // A failure breaks partial recovery.
+		{90 * time.Millisecond, true, false},
+		{100 * time.Millisecond, true, true},
+	} {
+		backend.SetPhysicalAvailable(step.available)
+		runHealthUntil(t, lb, step.at)
+		if check.healthy != step.healthy {
+			t.Fatalf("health at %s = %v, want %v", step.at, check.healthy, step.healthy)
+		}
+		if selected, err := lb.Route(endpoint); err != nil || selected != backend {
+			t.Fatalf("probe moved the existing mapping at %s: %v, %v", step.at, selected, err)
+		}
+	}
+	if !check.draining || !backend.Draining || check.weights.effective.Value() != 0 || check.maxConnections != 7 {
+		t.Fatal("probe results changed drain, routing weight or registration capacity")
+	}
+	if _, err := lb.Route(routingClient(t, lb, 40001)); err == nil {
+		t.Fatal("recovery bypassed administrative admission policy")
+	}
+	if check.serial != 10 || lb.HostStats().OfferedPackets != 0 || backend.HostStats().OfferedPackets != 0 {
+		t.Fatal("probes stopped on an excluded backend or consumed packet CPU work")
+	}
+}
+
+// Only the pending attempt can resolve, and replies must arrive before its deadline.
+func TestHealthCheckIgnoresDuplicateExpiredAndOldAttemptReplies(t *testing.T) {
+	config := model.HealthCheckConfig{
+		Interval: 10 * time.Millisecond, Timeout: 5 * time.Millisecond,
+		FailureThreshold: 1, SuccessThreshold: 1,
+	}
+	lb, backend := healthFixture(t, &config)
+	backend.MarkFailed()
+	check := lb.health[backend]
+	runHealthUntil(t, lb, 10*time.Millisecond)
+	first := check.pendingProbeID
+	lb.resolveHealthCheck(backend, check, first, true)
+	lb.resolveHealthCheck(backend, check, first, false)
+	lb.resolveHealthCheck(backend, check, first, true)
+	if !check.healthy || check.pendingProbeID != 0 || check.consecutiveFailures != 0 || check.consecutiveSuccesses != 1 {
+		t.Fatal("a resolved attempt accepted a duplicate result")
+	}
+	runHealthUntil(t, lb, 20*time.Millisecond)
+	second := check.pendingProbeID
+	lb.resolveHealthCheck(backend, check, first, true)
+	if check.pendingProbeID != second {
+		t.Fatal("an old reply resolved the new pending attempt")
+	}
+	runHealthUntil(t, lb, 25*time.Millisecond)
+	lb.resolveHealthCheck(backend, check, second, true)
+	if check.healthy || check.pendingProbeID != 0 {
+		t.Fatal("an expired reply restored health")
+	}
+	// Insert the deadline reply before the timeout itself is scheduled. Its earlier
+	// EventID must not make a reply at the deadline count as a success.
+	sawPending := false
+	lb.engine.ScheduleAt(35*time.Millisecond, func() {
+		sawPending = check.pendingProbeID != 0
+		lb.resolveHealthCheck(backend, check, check.pendingProbeID, true)
+	})
+	runHealthUntil(t, lb, 35*time.Millisecond)
+	if !sawPending || check.healthy || check.pendingProbeID != 0 || check.consecutiveFailures != 1 {
+		t.Fatal("a reply at its deadline won a tie with the timeout")
+	}
+}
+
+// Equal timer boundaries keep one pending attempt; lifecycle changes cancel its work.
+func TestHealthCheckEqualTimeoutIntervalRetirementAndShutdown(t *testing.T) {
+	config := model.HealthCheckConfig{
+		Interval: 10 * time.Millisecond, Timeout: 10 * time.Millisecond,
+		FailureThreshold: 1, SuccessThreshold: 1,
+	}
+	lb, backend := healthFixture(t, &config)
+	backend.MarkFailed()
+	check := lb.health[backend]
+	runHealthUntil(t, lb, 20*time.Millisecond)
+	if check.healthy || check.consecutiveFailures != 1 || check.pendingProbeID != 2 {
+		t.Fatal("equal timeout and interval did not resolve the old attempt before starting the next")
+	}
+	tick, timeout, serial := check.tick, check.timeout, check.pendingProbeID
+	lb.RetireServer(backend)
+	if lb.engine.Cancel(tick) || lb.engine.Cancel(timeout) {
+		t.Fatal("retirement retained a probe timer")
+	}
+	replacement := server.NewServer(lb.engine, backend.ID, "Replacement", "10.0.0.2", 80, 0, 1, 100)
+	if err := lb.AddServer(replacement, func(model.Packet) {}); err != nil {
+		t.Fatal(err)
+	}
+	lb.resolveHealthCheck(backend, check, serial, true)
+	if lb.health[backend] != nil || lb.health[replacement].serial != 0 {
+		t.Fatal("an old backend's reply changed its replacement")
+	}
+	replacement.MarkFailed()
+	runHealthUntil(t, lb, 30*time.Millisecond)
+	current := lb.health[replacement]
+	tick, timeout, serial = current.tick, current.timeout, current.pendingProbeID
+	lb.Shutdown()
+	lb.resolveHealthCheck(replacement, current, serial, true)
+	if lb.engine.Cancel(tick) || lb.engine.Cancel(timeout) || len(lb.health) != 0 {
+		t.Fatal("shutdown retained probe work or accepted a late reply")
+	}
+}
+
+// Invalid settings never apply, and retiring the last backend does not unlock settings.
+func TestHealthCheckConfigurationValidatesAndFreezesBeforeRegistration(t *testing.T) {
+	e := engine.New(time.Second)
+	lb := NewLoadBalancer(e, model.LBModeNAT, &algorithms.RoundRobin{}, rand.New(rand.NewSource(1)))
+	t.Cleanup(lb.Shutdown)
+	defaults := model.DefaultHealthCheckConfig()
+	for _, invalid := range []model.HealthCheckConfig{
+		{},
+		{Interval: -time.Second, Timeout: time.Second, FailureThreshold: 1, SuccessThreshold: 1},
+		{Interval: time.Second, Timeout: 0, FailureThreshold: 1, SuccessThreshold: 1},
+		{Interval: time.Second, Timeout: 2 * time.Second, FailureThreshold: 1, SuccessThreshold: 1},
+		{Interval: time.Second, Timeout: time.Second, FailureThreshold: 0, SuccessThreshold: 1},
+		{Interval: time.Second, Timeout: time.Second, FailureThreshold: 1, SuccessThreshold: -1},
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("invalid health config accepted: %+v", invalid)
+				}
+			}()
+			lb.SetHealthCheckConfig(invalid)
+		}()
+		if lb.healthConfig != defaults {
+			t.Fatal("invalid configuration changed active defaults")
+		}
+	}
+	backend := server.NewServer(e, "backend", "Backend", "10.0.0.1", 80, 0, 1, 100)
+	if err := lb.AddServer(backend, func(model.Packet) {}); err != nil {
+		t.Fatal(err)
+	}
+	lb.RetireServer(backend)
+	defer func() {
+		if recover() == nil {
+			t.Fatal("health settings changed after backend retirement")
+		}
+	}()
+	lb.SetHealthCheckConfig(defaults)
+}

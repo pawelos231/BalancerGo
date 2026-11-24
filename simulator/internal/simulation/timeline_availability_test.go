@@ -11,6 +11,10 @@ import (
 // Failure and recovery are learned by probes; drain is independent LB policy.
 func TestTimelineAvailabilityDoesNotRevealPhysicalHealthToSelection(t *testing.T) {
 	definition := timelineDefinition()
+	definition.Fixed.HealthChecks = &scenario.HealthCheckConfig{
+		Interval: scenarioRuntimeValue(time.Second), Timeout: scenarioRuntimeValue(500 * time.Millisecond),
+		FailureThreshold: scenarioRuntimeValue(1), SuccessThreshold: scenarioRuntimeValue(1),
+	}
 	definition.Fixed.Execution.Duration = 3 * time.Second
 	initial := definition.States["0"]
 	initial.Resources.Backends = initial.Resources.Backends[:1]

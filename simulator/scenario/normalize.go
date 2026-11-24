@@ -103,6 +103,10 @@ func normalizeFixed(input FixedConfig) (NormalizedFixedConfig, map[string]LinkPa
 	if err != nil {
 		return NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.%w", err)
 	}
+	healthChecks, err := normalizeHealthChecks(input.HealthChecks)
+	if err != nil {
+		return NormalizedFixedConfig{}, nil, err
+	}
 	if err := validateLink(input.Network.Defaults, "fixed.network.defaults"); err != nil {
 		return NormalizedFixedConfig{}, nil, err
 	}
@@ -119,6 +123,7 @@ func normalizeFixed(input FixedConfig) (NormalizedFixedConfig, map[string]LinkPa
 		Execution:       input.Execution,
 		TCP:             tcp,
 		Weights:         weights,
+		HealthChecks:    healthChecks,
 		LoadBalancer:    input.LoadBalancer,
 		NetworkDefaults: input.Network.Defaults,
 		DefaultStream:   stream,

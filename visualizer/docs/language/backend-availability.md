@@ -13,6 +13,7 @@ Observed LB health and existing TCP mappings follow their own lifecycle.
 - [Change availability on the timeline](#change-availability-on-the-timeline)
 - [Random reachable and failed periods](#random-reachable-and-failed-periods)
 - [Shared outage groups](#shared-outage-groups)
+- [Health check settings](#health-check-settings)
 - [Observed health and existing connections](#observed-health-and-existing-connections)
 
 ## Physical availability and drain
@@ -88,14 +89,39 @@ random link effects are described in
 [random network conditions](/docs/language/random-network-conditions), and
 [outside CPU work](/docs/language/outside-cpu-work) models temporary CPU limits.
 
-## Observed health and existing connections
+## Health check settings
 
-The LB currently checks each registered backend every virtual second and waits
-up to 500 virtual milliseconds for a reply. One failed check excludes a backend
-from new mappings; one successful check restores its observed health. New
-backends initially count as healthy, and draining backends are still checked.
-These checks currently use a direct callback, without network or CPU work.
-Networked probes and configurable thresholds are the next implementation steps.
+Health checks always run for every registered backend, including unhealthy,
+draining and zero-weight backends. Their settings are global for the run.
+In native JSON, put these fields inside `fixed.healthChecks`. Durations are
+integer nanoseconds: one virtual second is `1000000000`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `intervalNanoseconds` | 2 virtual seconds | Time between starting checks of each backend. |
+| `timeoutNanoseconds` | 1 virtual second | Deadline for a valid response to one check. |
+| `failureThreshold` | 3 | Consecutive failed checks needed to exclude a healthy backend from new mappings. |
+| `successThreshold` | 2 | Consecutive successful checks needed to restore an unhealthy backend. |
+
+Durations and thresholds must be positive. Timeout cannot exceed the interval,
+so one backend has at most one pending check. A success resets the failure
+streak; a failure resets the success streak. New backends initially count as
+healthy, and the first check starts after one interval.
+
+For example, a backend unavailable from registration is checked at 2s, 4s and
+6s. With the defaults, the third timeout excludes it at 7s. Shorter intervals
+and lower thresholds detect outages sooner, but react more readily to temporary
+delays or loss. Longer settings tolerate transient problems and take longer to
+detect a persistent outage.
+
+The 2-second interval and thresholds of three failures and two successes follow
+[HAProxy's documented defaults](https://www.haproxy.com/documentation/haproxy-configuration-tutorials/reliability/health-checks).
+The 1-second timeout is a simulator choice.
+
+Checks currently use a direct callback without network or CPU work. Networked
+probes and the language declaration are added in the following implementation steps.
+
+## Observed health and existing connections
 
 A failure does not instantly change the LB's observed health, notify remote
 clients or reroute established TCP mappings. Drain keeps existing mappings; it

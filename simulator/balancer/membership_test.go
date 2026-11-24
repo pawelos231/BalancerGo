@@ -70,7 +70,7 @@ func TestRetireServerCancelsHealthAndQueuedServerReplies(t *testing.T) {
 	key := fixture.endpoint.Key()
 	before := *fixture.lb.connections[key]
 	fixture.backend.MarkFailed()
-	fixture.runUntil(t, time.Second)
+	fixture.runUntil(t, fixture.lb.healthConfig.Interval)
 	check := fixture.lb.health[fixture.backend]
 	fixture.lb.PrepareHostConfig(host.Config{
 		Cores: 1, PacketProcessingTime: time.Second, QueueCapacity: 2,

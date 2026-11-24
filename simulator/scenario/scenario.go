@@ -22,6 +22,7 @@ type FixedConfig struct {
 	Execution    ExecutionConfig        `json:"execution"`
 	TCP          TCPConfig              `json:"tcp"`
 	Weights      *WeightConfig          `json:"weights,omitempty"`
+	HealthChecks *HealthCheckConfig     `json:"healthChecks,omitempty"`
 	LoadBalancer LoadBalancerIdentity   `json:"loadBalancer"`
 	Network      NetworkConfig          `json:"network"`
 	Workload     WorkloadDefaultsConfig `json:"workload"`

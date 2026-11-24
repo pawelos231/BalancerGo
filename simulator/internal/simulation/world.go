@@ -99,6 +99,12 @@ func newWorld(
 		s.newRoutingAlgorithm(initial.LoadBalancer),
 		s.randomGenerators.Stream("balancer", randomness.PacketLoss),
 	)
+	s.lb.SetHealthCheckConfig(model.HealthCheckConfig{
+		Interval:         fixed.HealthChecks.Interval,
+		Timeout:          fixed.HealthChecks.Timeout,
+		FailureThreshold: fixed.HealthChecks.FailureThreshold,
+		SuccessThreshold: fixed.HealthChecks.SuccessThreshold,
+	})
 	s.lb.SetMappingTimeouts(configuredMappingTimeouts(initial.LoadBalancer))
 	s.lb.SetHostConfig(s.cpuHostConfig(s.loadBalancerCPUID(), configuredHost(initial.LoadBalancer.Host)))
 	s.egress = network.NewEgress(e, initial.LoadBalancer.ForwardingBitsPerSecond)

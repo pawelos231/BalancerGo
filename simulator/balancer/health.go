@@ -4,42 +4,85 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/model"
 	"load-balancer/server"
 )
-
-const healthInterval = time.Second
 
 // healthCheck keeps one backend's probe timers and selection settings.
 // The LB's observed health is separate from the backend's physical availability.
 type healthCheck struct {
-	tick           engine.EventID
-	timeout        engine.EventID
-	serial         uint64
-	healthy        bool
-	draining       bool
-	maxConnections uint32 // Backend capacity recorded by the LB at registration.
-	weights        backendWeights
+	tick                 engine.EventID
+	timeout              engine.EventID
+	serial               uint64
+	pendingProbeID       uint64
+	probeStartedAt       time.Duration
+	consecutiveFailures  int
+	consecutiveSuccesses int
+	healthy              bool
+	draining             bool
+	maxConnections       uint32 // Backend capacity recorded by the LB at registration.
+	weights              backendWeights
+}
+
+// SetHealthCheckConfig installs checked run-wide settings before backend registration.
+func (lb *LoadBalancer) SetHealthCheckConfig(config model.HealthCheckConfig) {
+	if !config.Valid() {
+		panic("balancer: health check durations and thresholds must be positive, with timeout <= interval")
+	}
+	if lb.closed || lb.healthStarted {
+		panic("balancer: health check settings must be installed before backend registration")
+	}
+	lb.healthConfig = config
 }
 
 // Probes retain the old idealised path. They do not yet consume link capacity.
 func (lb *LoadBalancer) scheduleHealthCheck(srv *server.Server, check *healthCheck) {
-	check.tick = lb.engine.ScheduleAfter(healthInterval, func() {
+	check.tick = lb.engine.ScheduleAfter(lb.healthConfig.Interval, func() {
 		if lb.closed || lb.health[srv] != check {
 			return
 		}
+		check.tick = 0
 		check.serial++
 		serial := check.serial
-		check.timeout = lb.engine.ScheduleAfter(healthInterval/2, func() {
-			if lb.health[srv] == check && check.serial == serial {
-				check.healthy = false
-			}
+		check.pendingProbeID = serial
+		check.probeStartedAt = lb.engine.Now()
+		check.timeout = lb.engine.ScheduleAfter(lb.healthConfig.Timeout, func() {
+			lb.resolveHealthCheck(srv, check, serial, false)
 		})
 		srv.HandleProbe(func() {
-			if lb.health[srv] == check && check.serial == serial {
-				lb.engine.Cancel(check.timeout)
-				check.healthy = true
-			}
+			lb.resolveHealthCheck(srv, check, serial, true)
 		})
 		lb.scheduleHealthCheck(srv, check)
 	})
+}
+
+// An attempt resolves once, and replies must precede its deadline even at equal time.
+// The check instance also prevents callbacks from affecting a replacement backend.
+func (lb *LoadBalancer) resolveHealthCheck(srv *server.Server, check *healthCheck, serial uint64, success bool) {
+	if lb.closed || lb.health[srv] != check || check.pendingProbeID == 0 || check.pendingProbeID != serial {
+		return
+	}
+	if success && lb.engine.Now()-check.probeStartedAt >= lb.healthConfig.Timeout {
+		return
+	}
+	lb.engine.Cancel(check.timeout)
+	check.timeout = 0
+	check.pendingProbeID = 0
+	if success {
+		check.consecutiveFailures = 0
+		if check.consecutiveSuccesses < lb.healthConfig.SuccessThreshold {
+			check.consecutiveSuccesses++
+		}
+		if check.consecutiveSuccesses == lb.healthConfig.SuccessThreshold {
+			check.healthy = true
+		}
+		return
+	}
+	check.consecutiveSuccesses = 0
+	if check.consecutiveFailures < lb.healthConfig.FailureThreshold {
+		check.consecutiveFailures++
+	}
+	if check.consecutiveFailures == lb.healthConfig.FailureThreshold {
+		check.healthy = false
+	}
 }
