@@ -23,11 +23,24 @@ export const healthCheckFields: FieldRules = {
 
 // These settings choose when the controller observes data, not the UI refresh rate.
 export const controlPlaneFields: FieldRules = {
-  policy: { path: 'policy', read: token => choice(token, { static: 'static' }), nullable: true },
+  policy: {
+    path: 'policy', read: token => choice(token, { static: 'static', 'latency-threshold': 'latency-threshold' }), nullable: true,
+  },
   'report-interval': { path: 'reportIntervalNanoseconds', read: token => timeValue(token, 1n), nullable: true },
   'decision-clock': { path: 'decisionClock', read: token => choice(token, { virtual: 'virtual', real: 'real' }), nullable: true },
   'decision-interval': { path: 'decisionIntervalNanoseconds', read: token => timeValue(token), nullable: true },
   'freshness-window': { path: 'freshnessWindowNanoseconds', read: token => timeValue(token, 1n), nullable: true },
+  'latency-threshold': {
+    path: 'latencyThreshold',
+    nullable: true,
+    fields: {
+      high: { path: 'highNanoseconds', read: token => timeValue(token, 1n), nullable: true },
+      low: { path: 'lowNanoseconds', read: token => timeValue(token), nullable: true },
+      'high-samples': { path: 'highSamples', read: token => countValue(token, 1n, 1_000_000n), nullable: true },
+      'low-samples': { path: 'lowSamples', read: token => countValue(token, 1n, 1_000_000n), nullable: true },
+      'reduced-factor': { path: 'reducedFactor', read: weightValue, nullable: true },
+    },
+  },
 };
 
 // A scalar and `use name` share one logical field and replace each other.

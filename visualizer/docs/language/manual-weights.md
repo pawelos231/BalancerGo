@@ -10,7 +10,8 @@ Ordinary round-robin and random selection treat positive weights alike.
 **Base weight source:** `manual` and `auto` supply the base weights at
 startup and when the timeline changes their configuration. They do not choose
 how a controller reacts to measured load. The separate [control plane](/docs/language/control-plane)
-currently keeps those values with `static`; adaptive policies are planned.
+keeps those values with `static`, or can reduce them using
+[latency thresholds](/docs/language/latency-threshold).
 
 ## On this page
 

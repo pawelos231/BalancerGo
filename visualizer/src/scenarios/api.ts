@@ -206,9 +206,17 @@ function isResolvedHealthChecks(value: unknown, scenario: Scenario): boolean {
 function isResolvedControlPlane(value: unknown, scenario: Scenario): boolean {
   if (!isRecord(value)) return false;
   const expected = resolveControlPlane(scenario.fixed.controlPlane);
-  return value.policy === expected.policy && value.decisionClock === expected.decisionClock
+  const common = value.policy === expected.policy && value.decisionClock === expected.decisionClock
     && (['reportIntervalNanoseconds', 'decisionIntervalNanoseconds', 'freshnessWindowNanoseconds'] as const)
       .every(field => isExactInteger(value[field]) && BigInt(value[field]) === BigInt(expected[field]));
+  if (!common) return false;
+
+  const threshold = expected.latencyThreshold;
+  if (!threshold) return value.latencyThreshold === undefined;
+  const actual = value.latencyThreshold;
+  return isRecord(actual) && actual.reducedFactor === threshold.reducedFactor
+    && (['highNanoseconds', 'lowNanoseconds', 'highSamples', 'lowSamples'] as const)
+      .every(field => isExactInteger(actual[field]) && BigInt(actual[field]) === BigInt(threshold[field]));
 }
 
 function isResolvedBackend(value: unknown): boolean {

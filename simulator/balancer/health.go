@@ -14,6 +14,7 @@ import (
 // The LB's observed health is separate from the backend's physical availability.
 type healthCheck struct {
 	nodeLifetime         uint64
+	baseRevision         uint64 // Numeric base changes, including coalesced round trips.
 	tick                 engine.EventID
 	timeout              engine.EventID
 	serial               uint64

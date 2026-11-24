@@ -25,7 +25,15 @@ type controlPlaneRuntime struct {
 }
 
 func (s *World) startControlPlane() {
-	policy, requirements, err := controlplane.New(controlplane.PolicyConfig{Name: s.fixed.ControlPlane.Policy})
+	config := controlplane.PolicyConfig{Name: s.fixed.ControlPlane.Policy}
+	if parameters := s.fixed.ControlPlane.LatencyThreshold; parameters != nil {
+		config.LatencyThreshold = &controlplane.LatencyThresholdConfig{
+			High: parameters.High, Low: parameters.Low,
+			HighSamples: parameters.HighSamples, LowSamples: parameters.LowSamples,
+			ReducedFactor: parameters.ReducedFactor,
+		}
+	}
+	policy, requirements, err := controlplane.New(config)
 	if err != nil {
 		panic(err) // Admission checked the policy before constructing this world.
 	}

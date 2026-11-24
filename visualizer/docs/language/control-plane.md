@@ -7,9 +7,9 @@ plane proposes the weights used by that choice. These are separate settings:
 `base-weights manual` or `auto` supplies the starting values, while
 `control_plane` selects how those values may be adjusted.
 
-The current policy is `static`: keep the base weights. Health and drain checks
-still prevent new assignments to excluded backends. Adaptive policies are
-planned; their names and parameters are not accepted yet.
+Choose `static` to keep base weights, or `latency-threshold` to adjust them from
+probe response times. Health and drain checks still prevent new assignments to
+excluded backends. Other adaptive policies are planned.
 
 The [static weights example](/docs/language/static-controller#timeline-example)
 shows a complete library experiment with edited base weights and drain.
@@ -17,6 +17,7 @@ shows a complete library experiment with edited base weights and drain.
 ## On this page
 
 - [Start with static weights](#start-with-static-weights)
+- [Choose a policy](#choose-a-policy)
 - [Read the three weights](#read-the-three-weights)
 - [Controller settings](#controller-settings)
 - [Decision clocks and CPU](#decision-clocks-and-cpu)
@@ -57,6 +58,17 @@ does not turn on adaptive control. See [manual base weights](/docs/language/manu
 [automatic base weights](/docs/language/capacity-weights) and
 [routing algorithms](/docs/language/algorithms).
 
+## Choose a policy
+
+| Policy | Observations | Effect |
+| --- | --- | --- |
+| [Static weights](/docs/language/static-controller) | No extra resource reports; health checks remain active. | Keep the configured base values. |
+| [Latency thresholds](/docs/language/latency-threshold) | Delivered probe results and response times. | Reduce or restore proposed weights after consecutive high or low results. |
+
+Adaptive control requires `wrr`, `wlc`, `sed` or `nq` in every timeline state.
+These routing algorithms use weight magnitudes. Static control also works with
+the algorithms that treat positive weights alike.
+
 ## Read the three weights
 
 | Value | Meaning |
@@ -67,12 +79,13 @@ does not turn on adaptive control. See [manual base weights](/docs/language/manu
 
 For example, a controller could request `0.4` from a base of `1`. If the backend
 is draining, the applied weight is `0`: **base `1` → proposed `0.4` → applied `0`**.
-This illustrates the contract; `static` itself proposes the base value.
+Static proposes the base value; latency thresholds can propose a reduced value.
 
 The declared backend `weight` is separate input metadata. With `auto`, that
 declaration may differ from the base weight. It is not a fourth control stage.
-A timeline base-weight edit resets the proposed value to the new base until
-another controller decision. Existing mappings stay pinned.
+Changing the numeric base value on the timeline resets the proposed value to
+that new base until another controller decision. Metadata-only changes with an
+unchanged base value preserve the proposal. Existing mappings stay pinned.
 
 ## Controller settings
 

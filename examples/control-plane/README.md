@@ -40,6 +40,38 @@ not adapt to measured load, queue occupancy or probe RTT. The
 [control-plane contract](../../docs/CONTROL_PLANE.md) explains the three stages,
 freshness and optional clock settings.
 
+## Latency threshold
+
+`control-latency-threshold.lb` and its neighboring JSON select
+`policy latency-threshold` with high `20ms`, low `10ms`, three consecutive samples
+on each side, and reduced factor `0.25`. The 30-second run creates 300 regular
+64 KB clients, one every 100 ms. Both manual bases stay one, and weighted round
+robin uses the proposed magnitudes.
+
+Backend B's forward and return travel times rise from 1 ms to 25 ms at 5 seconds,
+then return to 1 ms at 15 seconds. Native probes run every second with a 500 ms
+deadline and health thresholds of two failures and two successes. The increased
+RTT stays below that deadline: both backends remain physically available and
+probe-healthy throughout. The controller, rather than health exclusion, reduces
+B's proposed and applied weights to `0.25` after its third high result and restores
+them to one after three low results.
+
+| Checked arrival window | Proposed A / B | Verified new mappings A / B |
+| --- | --- | --- |
+| 0–4 s | 1 / 1 | 20 / 20 |
+| 8–14 s | 1 / 0.25 | 48 / 12 |
+| 18–24 s | 1 / 1 | 30 / 30 |
+
+All 300 streams complete in the checked-in run. Earlier B mappings stay pinned
+during the restriction. The policy consumes native probe results without resource
+report traffic, and repeated decisions cannot manufacture extra high or low
+samples from a cached result. These mapping windows demonstrate steering; they
+do not promise a corresponding payload-byte or goodput ratio.
+
+```sh
+go run . -scenario ../examples/control-plane/control-latency-threshold.json
+```
+
 Run the native example from `simulator/`:
 
 ```sh

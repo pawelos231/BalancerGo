@@ -28,11 +28,21 @@ type NormalizedFixedConfig struct {
 
 // NormalizedControlPlaneConfig holds concrete policy, sampling and decision timing.
 type NormalizedControlPlaneConfig struct {
-	Policy           string        `json:"policy"`
-	ReportInterval   time.Duration `json:"reportIntervalNanoseconds"`
-	DecisionClock    string        `json:"decisionClock"`
-	DecisionInterval time.Duration `json:"decisionIntervalNanoseconds"`
-	FreshnessWindow  time.Duration `json:"freshnessWindowNanoseconds"`
+	Policy           string                            `json:"policy"`
+	ReportInterval   time.Duration                     `json:"reportIntervalNanoseconds"`
+	DecisionClock    string                            `json:"decisionClock"`
+	DecisionInterval time.Duration                     `json:"decisionIntervalNanoseconds"`
+	FreshnessWindow  time.Duration                     `json:"freshnessWindowNanoseconds"`
+	LatencyThreshold *NormalizedLatencyThresholdConfig `json:"latencyThreshold,omitempty"`
+}
+
+// NormalizedLatencyThresholdConfig contains the selected policy's concrete RTT boundaries.
+type NormalizedLatencyThresholdConfig struct {
+	High          time.Duration `json:"highNanoseconds"`
+	Low           time.Duration `json:"lowNanoseconds"`
+	HighSamples   int           `json:"highSamples"`
+	LowSamples    int           `json:"lowSamples"`
+	ReducedFactor float64       `json:"reducedFactor"`
 }
 
 // NormalizedHealthCheckConfig records the concrete virtual probe timings and streaks.

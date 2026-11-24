@@ -37,6 +37,16 @@ test('controller settings use keywords while policy and clock remain values', ()
   ]);
 });
 
+test('latency-threshold is a selected value and a nested field in their respective positions', () => {
+  const source = 'control_plane { policy latency-threshold latency-threshold { high 50ms reduced-factor 0.25 } }';
+  assert.deepEqual(highlighted(source), [
+    { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },
+    { text: 'latency-threshold', style: 'name' }, { text: 'latency-threshold', style: 'keyword' },
+    { text: 'high', style: 'keyword' }, { text: '50ms', style: 'number' },
+    { text: 'reduced-factor', style: 'keyword' }, { text: '0.25', style: 'number' },
+  ]);
+});
+
 // The global probe block and its field fragments share the editor's keyword colors.
 test('health check declarations highlight settings and nullable scalar values', () => {
   const fields = 'interval 2s\ntimeout 1s\nfailures 3\nsuccesses null';

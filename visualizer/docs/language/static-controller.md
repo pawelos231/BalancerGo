@@ -68,6 +68,6 @@ atomic configuration behavior.
 
 Explicit [periodic decisions](/docs/language/control-plane#decision-clocks-and-cpu)
 use the LB's shared CPU. Reporting and UI intervals remain separate. Static is a
-baseline for comparing later adaptive policies: it does not guarantee that CPU,
+baseline for comparing adaptive policies: it does not guarantee that CPU,
 links or queues are balanced, and proportional mapping counts do not guarantee
 proportional throughput.

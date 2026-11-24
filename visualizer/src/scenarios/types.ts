@@ -146,20 +146,39 @@ export interface ScenarioBaseWeightConfig {
 // Control-plane settings are independent of the algorithm that selects a backend.
 // Omitted or null fields keep the defaults without changing the source document.
 export interface ScenarioControlPlaneConfig {
-  policy?: 'static' | null;
+  policy?: 'static' | 'latency-threshold' | null;
   reportIntervalNanoseconds?: ExactInteger | null;
   decisionClock?: 'virtual' | 'real' | null;
   decisionIntervalNanoseconds?: ExactInteger | null;
   freshnessWindowNanoseconds?: ExactInteger | null;
+  latencyThreshold?: ScenarioLatencyThresholdConfig | null;
+}
+
+// Consecutive high/low probe results reduce or restore a fraction of the base weight.
+export interface ScenarioLatencyThresholdConfig {
+  highNanoseconds?: ExactInteger | null;
+  lowNanoseconds?: ExactInteger | null;
+  highSamples?: ExactInteger | null;
+  lowSamples?: ExactInteger | null;
+  reducedFactor?: number | null;
+}
+
+export interface ResolvedLatencyThresholdConfig {
+  highNanoseconds: ExactInteger;
+  lowNanoseconds: ExactInteger;
+  highSamples: ExactInteger;
+  lowSamples: ExactInteger;
+  reducedFactor: number;
 }
 
 // Concrete controller settings returned by authoritative scenario validation.
 export interface ResolvedControlPlaneConfig {
-  policy: 'static';
+  policy: 'static' | 'latency-threshold';
   reportIntervalNanoseconds: ExactInteger;
   decisionClock: 'virtual' | 'real';
   decisionIntervalNanoseconds: ExactInteger;
   freshnessWindowNanoseconds: ExactInteger;
+  latencyThreshold?: ResolvedLatencyThresholdConfig;
 }
 
 // Omitted and null values use the run-wide backend probe defaults.

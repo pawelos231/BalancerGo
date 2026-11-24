@@ -25,6 +25,7 @@ type Observation struct {
 type Backend struct {
 	ID                  string
 	NodeLifetime        uint64
+	BaseRevision        uint64 // Numeric base changes, even when one decision coalesces them.
 	BaseWeight          float64
 	ProposedWeight      float64
 	AppliedWeight       float64
@@ -43,7 +44,8 @@ type Proposal struct {
 
 // PolicyConfig selects the concrete implementation used for weight proposals.
 type PolicyConfig struct {
-	Name string
+	Name             string
+	LatencyThreshold *LatencyThresholdConfig
 }
 
 // Requirements selects inputs needed by a policy, separately from decision clock settings.
@@ -54,8 +56,23 @@ type Requirements struct {
 
 // New constructs a policy and declares the measurements it needs.
 func New(config PolicyConfig) (Policy, Requirements, error) {
-	if config.Name != "static" {
+	switch config.Name {
+	case "static":
+		if config.LatencyThreshold != nil {
+			return nil, Requirements{}, fmt.Errorf("controlplane: latency-threshold settings require that policy")
+		}
+		return StaticPolicy{}, Requirements{}, nil
+	case "latency-threshold":
+		parameters := DefaultLatencyThresholdConfig()
+		if config.LatencyThreshold != nil {
+			parameters = *config.LatencyThreshold
+		}
+		if err := parameters.Validate(); err != nil {
+			return nil, Requirements{}, err
+		}
+		policy := &latencyThresholdPolicy{config: parameters, backends: make(map[string]*latencyThresholdState)}
+		return policy, Requirements{ProbeResults: true}, nil
+	default:
 		return nil, Requirements{}, fmt.Errorf("controlplane: unsupported policy %q", config.Name)
 	}
-	return StaticPolicy{}, Requirements{}, nil
 }

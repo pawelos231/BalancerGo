@@ -45,19 +45,29 @@ func (plan *Compiled) RandomSampler(name string) source.IntegerSampler {
 	return plan.preparedSamplers[name]
 }
 
-// Fixed returns run-wide settings, such as TCP and execution limits, by value.
+// Fixed returns independent run-wide settings, such as TCP and policy parameters.
 func (plan *Compiled) Fixed() NormalizedFixedConfig {
-	return plan.scenario.Fixed
+	return cloneFixed(plan.scenario.Fixed)
 }
 
 // Normalized returns an independent view of every checked full state.
 func (plan *Compiled) Normalized() Normalized {
 	result := plan.scenario
+	result.Fixed = cloneFixed(result.Fixed)
 	result.States = make([]NormalizedState, len(plan.scenario.States))
 	for index, state := range plan.scenario.States {
 		result.States[index] = cloneState(state)
 	}
 	return result
+}
+
+// cloneFixed detaches selected policy parameters from compiled and inspection values.
+func cloneFixed(fixed NormalizedFixedConfig) NormalizedFixedConfig {
+	if fixed.ControlPlane.LatencyThreshold != nil {
+		parameters := *fixed.ControlPlane.LatencyThreshold
+		fixed.ControlPlane.LatencyThreshold = &parameters
+	}
+	return fixed
 }
 
 // TotalClients returns reserved client slots across the entire run, not active clients.

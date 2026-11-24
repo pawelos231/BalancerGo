@@ -11,9 +11,9 @@ import (
 )
 
 // Load the complete compiler-produced document shared by the CLI and library.
-func staticControlExample(t *testing.T) scenario.Scenario {
+func controlPlaneExample(t *testing.T, name string) scenario.Scenario {
 	t.Helper()
-	path := filepath.Join("..", "..", "..", "examples", "control-plane", "control-static-timeline.json")
+	path := filepath.Join("..", "..", "..", "examples", "control-plane", name+".json")
 	document, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -26,7 +26,7 @@ func staticControlExample(t *testing.T) scenario.Scenario {
 }
 
 // Route windows use actual client keys, including completed flows whose mappings remain pinned.
-func staticExampleRoutes(t *testing.T, world *World, first, end int) [2]int {
+func controlExampleRoutes(t *testing.T, world *World, first, end int) [2]int {
 	t.Helper()
 	var routes [2]int
 	for index := first; index < end; index++ {
@@ -47,7 +47,7 @@ func staticExampleRoutes(t *testing.T, world *World, first, end int) [2]int {
 
 // Continuous real TCP arrivals follow the static base, while drain changes only the applied stage.
 func TestStaticControlLibraryTimelineAndDefaultEquivalence(t *testing.T) {
-	definition := staticControlExample(t)
+	definition := controlPlaneExample(t, "control-static-timeline")
 	world := newTimelineWorld(t, definition)
 	if world.fixed.ControlPlane.Policy != "static" || world.fixed.ControlPlane.DecisionInterval != 0 ||
 		world.fixed.BaseWeights.Policy != "manual" || world.EndTime() != 20*time.Second ||
@@ -69,7 +69,7 @@ func TestStaticControlLibraryTimelineAndDefaultEquivalence(t *testing.T) {
 		{20 * time.Second, 1000, 1, false, [2]int{100, 100}},
 	} {
 		advanceTimelinePolicy(t, world, window.at)
-		if got := staticExampleRoutes(t, world, first, window.end); got != window.routes {
+		if got := controlExampleRoutes(t, world, first, window.end); got != window.routes {
 			t.Fatalf("new mappings during clients %d..%d = %v, want %v", first, window.end-1, got, window.routes)
 		}
 		world.VisitBackends(func(backend BackendObservation) {
@@ -94,7 +94,7 @@ func TestStaticControlLibraryTimelineAndDefaultEquivalence(t *testing.T) {
 		first = window.end
 	}
 	if world.resourceReports != nil || world.controlPlane.pending || world.createdClients != 1000 ||
-		world.completedStreams < 999 || staticExampleRoutes(t, world, 0, 1000) != [2]int{540, 460} {
+		world.completedStreams < 999 || controlExampleRoutes(t, world, 0, 1000) != [2]int{540, 460} {
 		t.Fatal("complete static workload lost its progress, routing totals or default cost behavior")
 	}
 	t.Logf("completed %d/%d streams; final mappings api-0=540 api-1=460", world.completedStreams, world.createdClients)

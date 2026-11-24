@@ -20,6 +20,7 @@ import healthFailureRecoverySource from './presets/health-checks/health-check-fa
 import healthCPUOverloadSource from './presets/health-checks/health-check-cpu-overload.lb?raw';
 import healthReturnLinkSource from './presets/health-checks/health-check-return-link.lb?raw';
 import controlStaticTimelineSource from './presets/control-plane/control-static-timeline.lb?raw';
+import controlLatencyThresholdSource from './presets/control-plane/control-latency-threshold.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -240,5 +241,15 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'and draining api-1 from 6 s to 12 s. New mappings follow the current weights; earlier flows stay pinned.',
     source: controlStaticTimelineSource,
     documentationPath: '/docs/language/static-controller#timeline-example',
+  },
+  {
+    id: 'control-latency-threshold',
+    category: 'control-plane',
+    title: 'Latency thresholds: a slower healthy backend',
+    description:
+      '300 transfers arrive over 30 virtual seconds. api-1 stays healthy while its path slows from 5 s to 15 s. ' +
+      'Three high probe RTTs reduce its proposed weight; three low RTTs restore it. Existing flows stay pinned.',
+    source: controlLatencyThresholdSource,
+    documentationPath: '/docs/language/latency-threshold#slower-path-example',
   },
 ];

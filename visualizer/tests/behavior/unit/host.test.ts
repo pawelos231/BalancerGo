@@ -109,7 +109,7 @@ test('CPU presets and the sampled timeline select their intended hosts', () => {
         backend.host?.packetProcessingTimeNanoseconds === 10_000));
       continue;
     }
-    if (preset.id === 'control-static-timeline') {
+    if (['control-static-timeline', 'control-latency-threshold'].includes(preset.id)) {
       assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 5_000);
       assert.ok(scenario.states['0'].resources.backends.every(backend =>
         backend.host?.packetProcessingTimeNanoseconds === 5_000));

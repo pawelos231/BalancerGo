@@ -320,6 +320,11 @@ value to zero without discarding that proposal. Configure the optional
 decision cadence and freshness settings. Default static execution adds no
 periodic decisions or resource reports. See the
 [control-plane contract and defaults](docs/CONTROL_PLANE.md).
+The `latency-threshold` controller uses consecutive native probe RTT results to
+reduce and restore relative proposals, while probe health independently controls
+availability. It requires a weight-aware selector throughout the timeline; its
+[runnable example](examples/control-plane/README.md#latency-threshold) keeps both
+backends healthy while changing one path's latency.
 
 Least Connections selects the eligible backend with the fewest LB mappings,
 including handshakes and mappings awaiting idle cleanup. Use `algo lc` in source
@@ -583,6 +588,8 @@ separate from the applied eligibility mask; existing mappings remain pinned.
 Its [canonical source, native JSON and verified mapping windows](examples/control-plane/README.md)
 also explain why automatic capacity bases remain configured estimates rather
 than measured feedback.
+The same category includes a latency-threshold case: a reachable backend's slower
+path reduces its share of new mappings, then recovery restores its proposal.
 Ordinary experiments use 180 virtual seconds and 1 GiB per client, except
 deliberately short or empty streams. The active run's exact configuration can be
 expanded below the catalog.

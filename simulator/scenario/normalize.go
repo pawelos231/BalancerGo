@@ -66,6 +66,11 @@ func normalize(input Scenario) (Normalized, map[string]source.IntegerSampler, er
 		if err != nil {
 			return Normalized{}, nil, err
 		}
+		if err := validateControlPlaneAlgorithm(
+			fixed.ControlPlane, state.LoadBalancer.Algorithm, documentMapPath("states", key)+".resources.loadBalancer.algorithm",
+		); err != nil {
+			return Normalized{}, nil, err
+		}
 		if err := resolveCapacityWeights(&state, fixed, input.Fixed.RandomProfiles, preparedMeans); err != nil {
 			return Normalized{}, nil, err
 		}

@@ -10,7 +10,8 @@ keeps existing TCP mappings pinned.
 **Base weight source:** `auto` supplies base weights from configured
 resources at startup and recalculates them for subsequent timeline states.
 It does not respond to measured load. The separate [control plane](/docs/language/control-plane)
-currently keeps these values with `static`; adaptive policies are planned.
+keeps these values with `static`, or can reduce them using
+[latency thresholds](/docs/language/latency-threshold).
 
 ## On this page
 

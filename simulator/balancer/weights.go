@@ -40,7 +40,7 @@ func (lb *LoadBalancer) SetBackendManualWeight(
 	return lb.SetBackendBaseWeights(backend, weight, weight)
 }
 
-// SetBackendBaseWeights records the base source and resets its controller proposal.
+// SetBackendBaseWeights records source metadata; a numeric base change resets its proposal.
 func (lb *LoadBalancer) SetBackendBaseWeights(
 	backend *server.Server,
 	declared, base algorithms.Weight,
@@ -50,7 +50,17 @@ func (lb *LoadBalancer) SetBackendBaseWeights(
 		return errors.New("balancer: cannot set weight for an unregistered backend")
 	}
 
-	check.weights = backendWeights{declared: declared, base: base, proposed: base}
+	previousBase := check.weights.base.Value()
+	baseChanged := base.Value() != previousBase
+	if baseChanged {
+		check.baseRevision++
+	}
+	proposalStillAtBase := check.weights.proposed.Value() == previousBase
+	// Refresh default/explicit metadata too when the controller still uses the base.
+	if baseChanged || proposalStillAtBase {
+		check.weights.proposed = base
+	}
+	check.weights.declared, check.weights.base = declared, base
 	return nil
 }
 

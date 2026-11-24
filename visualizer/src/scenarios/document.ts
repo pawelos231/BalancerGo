@@ -194,6 +194,13 @@ const scenario = object({
       decisionClock: pointer(text),
       decisionIntervalNanoseconds: pointer(int64),
       freshnessWindowNanoseconds: pointer(int64),
+      latencyThreshold: pointer(object({
+        highNanoseconds: pointer(int64),
+        lowNanoseconds: pointer(int64),
+        highSamples: pointer(int64),
+        lowSamples: pointer(int64),
+        reducedFactor: pointer(float),
+      })),
     })),
     healthChecks: pointer(object({
       intervalNanoseconds: pointer(int64),

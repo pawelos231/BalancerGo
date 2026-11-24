@@ -19,7 +19,7 @@ func (lb *LoadBalancer) VisitControlBackends(visit func(controlplane.Backend)) {
 	for _, backend := range lb.servers {
 		check := lb.health[backend]
 		visit(controlplane.Backend{
-			ID: backend.ID, NodeLifetime: check.nodeLifetime,
+			ID: backend.ID, NodeLifetime: check.nodeLifetime, BaseRevision: check.baseRevision,
 			BaseWeight: check.weights.base.Value(), ProposedWeight: check.weights.proposed.Value(),
 			AppliedWeight: check.appliedWeight(), Draining: check.draining,
 			Probe: check.observation(), ResourceReport: check.resourceReport,

@@ -117,6 +117,12 @@ function validateState(
       'maglev, shortestExpectedDelay, neverQueue or random',
     );
   }
+  const controller = fixed.controlPlane?.policy ?? 'static';
+  const weightAware = ['weightedRoundRobin', 'weightedLeastConnections', 'shortestExpectedDelay', 'neverQueue'];
+  if (controller !== 'static' && !weightAware.includes(loadBalancer.algorithm)) {
+    throw new Error(`${lbPath}.algorithm: adaptive control requires weightedRoundRobin, weightedLeastConnections, `
+      + 'shortestExpectedDelay or neverQueue');
+  }
   const virtualNodes = BigInt(loadBalancer.hashVirtualNodes ?? 128);
   if (virtualNodes < 1n || virtualNodes > 1024n) {
     throw new Error(`${lbPath}.hashVirtualNodes: must be between 1 and 1024`);
