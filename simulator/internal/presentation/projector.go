@@ -64,6 +64,7 @@ func BuildSnapshot(world *simulation.World, projector *Projector, state RunState
 	snapshot.Servers, snapshot.Topology = sample.Servers, sample.Topology
 	snapshot.Simulation.Algorithm = info.Algorithm
 	snapshot.Simulation.VirtualTimeSeconds = info.Now.Seconds()
+	snapshot.Simulation.ControlPlane = controlValue(controlSummary(world.ControlSummary()))
 	snapshot.Simulation.Performance = MeasurePerformance(state.Elapsed, info.EventsExecuted, info.Forwarding.ForwardedPackets)
 	snapshot.Simulation.Payload = &contract.PayloadProgress{
 		ReceivedBytes: info.Payload.ReceivedBytes, AcknowledgedBytes: info.Payload.AcknowledgedBytes,

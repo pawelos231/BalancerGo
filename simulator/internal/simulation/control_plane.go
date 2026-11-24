@@ -63,13 +63,25 @@ func (s *World) startControlPlane() {
 
 // installControlPlane binds a policy's input requirements to owner caches and timers.
 func (s *World) installControlPlane(policy controlplane.Policy, requirements controlplane.Requirements) {
+	replacing := s.controlPlane != nil
 	s.stopControlPlane()
 	current := &controlPlaneRuntime{policy: policy, requirements: requirements}
 	s.controlPlane = current
-	config := s.fixed.ControlPlane
-	if requirements.ProbeResults {
-		s.lb.SetProbeObserver(func(string, telemetry.ProbeObservation) { s.requestFreshControlDecision() })
+	s.configureControlDiagnostics()
+	if replacing {
+		s.controlGlobalHold = ""
+		s.appendControlRecord(controlplane.ReasonControllerReplaced, nil, controlplane.Source{Kind: controlplane.SourceNone})
+		for _, backend := range s.controlBackends {
+			backend.hold = ""
+		}
 	}
+	config := s.fixed.ControlPlane
+	s.lb.SetProbeObserver(func(id string, _ telemetry.ProbeObservation) {
+		s.recordControlHealth(id)
+		if requirements.ProbeResults {
+			s.requestFreshControlDecision()
+		}
+	})
 	if requirements.ResourceReports {
 		s.lb.SetResourceReportObserver(func(string, telemetry.Observation) { s.requestFreshControlDecision() })
 		if s.resourceReports == nil {
@@ -103,6 +115,8 @@ func (s *World) requestControlDecision() bool {
 		current.request = 0
 		if !s.lb.SubmitControlDecision(func() { s.completeControlDecision(current) }) && s.controlPlane == current {
 			current.pending = false
+			s.controlSummary.CPUAdmissionDrops++
+			s.recordControlGlobalHold(controlplane.ReasonDecisionCPURejected)
 		}
 	})
 	return true
@@ -115,6 +129,10 @@ func (s *World) completeControlDecision(current *controlPlaneRuntime) {
 	}
 	current.pending = false
 	observation := s.controlObservation()
+	s.controlSummary.CompletedDecisions++
+	s.controlSummary.HasRead = true
+	s.controlSummary.LastReadAt = observation.Now
+	s.recordControlSourceHolds(observation.Backends, current.requirements)
 	byID := make(map[string]controlplane.Backend, len(observation.Backends))
 	for _, backend := range observation.Backends {
 		byID[backend.ID] = backend
@@ -125,6 +143,8 @@ func (s *World) completeControlDecision(current *controlPlaneRuntime) {
 	}
 	if observation.ConfigurationRevision != s.configurationRevision() {
 		current.lastError = errors.New("control plane: configuration changed during decision")
+		s.controlSummary.RejectedBatches++
+		s.recordControlGlobalHold(controlplane.ReasonConfigurationChanged)
 		return
 	}
 	weights, err := checkedControlWeights(proposals, byID, current.requirements)
@@ -132,6 +152,17 @@ func (s *World) completeControlDecision(current *controlPlaneRuntime) {
 		err = s.lb.ApplyProposedWeights(weights)
 	}
 	current.lastError = err
+	if err != nil {
+		s.controlSummary.RejectedBatches++
+		s.recordControlGlobalHold(controlplane.ReasonProposalRejected)
+		return
+	}
+	s.controlGlobalHold = ""
+	if len(weights) > 0 {
+		s.controlSummary.HasApply = true
+		s.controlSummary.LastApplyAt = s.engine.Now()
+	}
+	s.recordControlWeightChanges(proposals, weights, byID, current.requirements)
 }
 
 func (s *World) controlObservation() controlplane.Observation {
@@ -142,11 +173,7 @@ func (s *World) controlObservation() controlplane.Observation {
 		FreshnessWindow:       freshness,
 	}
 	s.lb.VisitControlBackends(func(backend controlplane.Backend) {
-		hasProbeResult := backend.Probe.ReplyCount != 0 || backend.Probe.TimeoutCount != 0
-		backend.ProbeFresh = hasProbeResult && backend.Probe.LastResultAt <= now &&
-			now-backend.Probe.LastResultAt <= freshness
-		backend.ResourceReportFresh = backend.ResourceReport.HasReport && backend.ResourceReport.Report.MeasuredAt <= now &&
-			now-backend.ResourceReport.Report.MeasuredAt <= freshness
+		s.fillControlFreshness(&backend)
 		observation.Backends = append(observation.Backends, backend)
 	})
 	return observation

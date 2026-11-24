@@ -75,15 +75,17 @@ type TransferSummary struct {
 
 // SimulationMetadata describes the browser-controlled experiment lifecycle.
 type SimulationMetadata struct {
-	Status             string                 `json:"status"`
-	RunID              string                 `json:"runId,omitempty"`
-	Experiment         *ExperimentContext     `json:"experiment,omitempty"`
-	Algorithm          string                 `json:"algorithm"`
-	VirtualTimeSeconds float64                `json:"virtualTimeSeconds"`
-	Error              string                 `json:"error,omitempty"`
-	Performance        *SimulationPerformance `json:"performance,omitempty"`
-	Payload            *PayloadProgress       `json:"payload,omitempty"`
-	Transfers          *TransferSummary       `json:"transfers,omitempty"`
+	Status              string                 `json:"status"`
+	RunID               string                 `json:"runId,omitempty"`
+	Experiment          *ExperimentContext     `json:"experiment,omitempty"`
+	Algorithm           string                 `json:"algorithm"`
+	VirtualTimeSeconds  float64                `json:"virtualTimeSeconds"`
+	Error               string                 `json:"error,omitempty"`
+	Performance         *SimulationPerformance `json:"performance,omitempty"`
+	Payload             *PayloadProgress       `json:"payload,omitempty"`
+	Transfers           *TransferSummary       `json:"transfers,omitempty"`
+	ControlPlane        *ControlPlaneSummary   `json:"controlPlane,omitempty"`
+	ControlPlaneHistory *ControlPlaneHistory   `json:"controlPlaneHistory,omitempty"`
 
 	// PublicationSequence counts snapshots before WS queuing, starting at 1 per run.
 	// Decimal text preserves large sequence numbers in JavaScript.

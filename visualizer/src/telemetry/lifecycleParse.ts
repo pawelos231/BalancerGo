@@ -151,7 +151,7 @@ export interface ParsedSimulationEnded {
 // Validate and hydrate before changing command state or notifying lifecycle consumers.
 export function parseFinalSample(runId: string, snapshot: unknown, definition: unknown): FinalSample | null {
   if (snapshot === null && definition === null) return null;
-  const frame = parseSnapshot(snapshot);
+  const frame = parseSnapshot(snapshot, true);
   const topology = parseTopologyDefinition(definition);
   if (frame.simulation.status === 'idle' || frame.simulation.runId !== runId || topology.runId !== runId
     || frame.topology.revision !== topology.revision) {

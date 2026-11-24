@@ -338,6 +338,9 @@ delivered pressure, then smooths toward that bounded desired value. Its
 [CPU slowdown example](examples/control-plane/README.md#load-feedback) verifies
 gradual correction and recovery while probes stay healthy; target pressure is
 not a guaranteed SLO or a remedy for shared overload.
+The [control diagnostics](docs/CONTROL_DIAGNOSTICS.md) expose a small live summary
+and up to 256 recent changes on inspection and final results, including source
+age, reasons and the three weight stages. Periodic frames carry no history ring.
 
 Least Connections selects the eligible backend with the fewest LB mappings,
 including handshakes and mappings awaiting idle cleanup. Use `algo lc` in source

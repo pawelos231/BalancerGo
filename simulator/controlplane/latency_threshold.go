@@ -81,12 +81,18 @@ func (policy *latencyThresholdPolicy) Decide(observation Observation) []Proposal
 		state.consumed = sample.token
 		high := sample.timedOut || sample.responseTime >= policy.config.High
 		low := !sample.timedOut && sample.responseTime <= policy.config.Low
+		reason := ReasonLatencyBand
+		if high {
+			reason = ReasonLatencyHigh
+		} else if low {
+			reason = ReasonLatencyLow
+		}
 		state.threshold.step(high, low, policy.config.HighSamples, policy.config.LowSamples)
 		weight := backend.BaseWeight
 		if state.threshold.reduced {
 			weight *= policy.config.ReducedFactor
 		}
-		proposals = append(proposals, Proposal{BackendID: backend.ID, Weight: weight})
+		proposals = append(proposals, Proposal{BackendID: backend.ID, Weight: weight, Reason: reason})
 	}
 	for id := range policy.backends {
 		if !present[id] {

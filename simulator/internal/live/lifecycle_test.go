@@ -69,6 +69,11 @@ func assertLifecycleMeasurement(t *testing.T, ended contract.SimulationEndedFram
 	if ended.FinalSnapshot.Simulation.RunID != ended.RunID || ended.FinalSnapshot.Simulation.PublicationSequence == "" {
 		t.Fatal("final measurement lost its run identity or publication sequence")
 	}
+	metadata := ended.FinalSnapshot.Simulation
+	if metadata.ControlPlane == nil || metadata.ControlPlaneHistory == nil || metadata.ControlPlaneHistory.Capacity != 256 ||
+		len(metadata.ControlPlaneHistory.Records) > 256 {
+		t.Fatal("terminal measurement omitted bounded controller diagnostics")
+	}
 	var definition contract.TopologyDocument
 	decodeLifecycleMessage(t, ended.TopologyDefinition, &definition)
 	assertTelemetryReferences(t, *ended.FinalSnapshot, definition)

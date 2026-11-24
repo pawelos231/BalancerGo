@@ -137,6 +137,9 @@ func TestControlDecisionUsesDeliveredSourcesAndHoldsLastWhenStale(t *testing.T) 
 		readWorld(world).Backends[0].ProposedWeight != 0.25 || readWorld(world).Backends[1].ProposedWeight != 1 {
 		t.Fatal("a fresh receipt failed to update only the backend with delivered data")
 	}
+	if len(controlRecords(world, controlplane.ReasonUnknownPressure)) != 0 {
+		t.Fatal("diagnostics imposed built-in pressure requirements on a custom report policy")
+	}
 	advanceTimelinePolicy(t, world, 7*time.Millisecond)
 	world.requestControlDecision()
 	advanceTimelinePolicy(t, world, 7*time.Millisecond)

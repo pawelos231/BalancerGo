@@ -178,6 +178,10 @@ func assertCompactTelemetry(t *testing.T, frame telemetryFrame) {
 		switch value := value.(type) {
 		case map[string]any:
 			for key, child := range value {
+				// Terminal decision sources are diagnostics, separate from graph definitions.
+				if path == "snapshot.simulation" && key == "controlPlaneHistory" {
+					continue
+				}
 				if forbidden[key] {
 					t.Errorf("static field repeated in WS: %s.%s", path, key)
 				}

@@ -24,6 +24,7 @@ shows a complete library experiment with edited base weights and drain.
 - [Delivered measurements](#delivered-measurements)
 - [Validation examples](#validation-examples)
 - [Planned topology and saved Results](#planned-topology-and-saved-results)
+- [Inspect controller decisions](#inspect-controller-decisions)
 
 ## Start with static weights
 
@@ -188,3 +189,28 @@ topology revision. Results reads the stages from the selected observation and
 preserves them in JSON and XLSX exports. Older Results retain their original
 `effective` value, labeled **Recorded nominal weight**; that old measurement did
 not include today's health and drain restrictions.
+
+## Inspect controller decisions
+
+In live topology, select the load balancer to inspect its controller summary and
+recent decision history. Select a backend to focus on its current lifetime.
+In saved Results, expand **Control plane** to see the terminal decision history.
+The table is loaded into the view when expanded; no chart or per-client log is
+required.
+
+Records explain weight changes and important restrictions, including observed
+health, drain, missing or stale measurements, base changes and rejected work.
+When available, the source measurement, its age and the base/proposed/applied
+weights explain why a decision happened. A declared physical failure does not
+pretend that a health probe has already discovered it.
+
+The simulator keeps the latest **256 records** in one bounded history. If older
+records are replaced, the dropped-record count makes that explicit. Repeated
+unchanged decisions and unchanged restrictions do not create a record for every
+packet or probe. Summary counters can therefore exceed the number of rows.
+
+Ordinary live publications carry only the compact controller summary. History
+travels on demand when inspecting a resource, and in the final publication used
+by Results and JSON/XLSX exports. A missing terminal sample or a collection
+memory limit can make saved history unavailable; it does not mean that no
+decisions occurred. Older saved Results without diagnostics remain readable.

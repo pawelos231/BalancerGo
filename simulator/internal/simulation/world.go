@@ -9,6 +9,7 @@ import (
 
 	"load-balancer/algorithms"
 	"load-balancer/balancer"
+	"load-balancer/controlplane"
 	"load-balancer/engine"
 	"load-balancer/host"
 	"load-balancer/model"
@@ -53,6 +54,10 @@ type World struct {
 	backendAvailability   map[string]*backendAvailabilityRuntime
 	resourceReports       *telemetry.Config
 	controlPlane          *controlPlaneRuntime
+	controlSummary        controlplane.Summary
+	controlHistory        controlplane.HistoryRing
+	controlBackends       map[string]*controlBackendState
+	controlGlobalHold     controlplane.Reason
 }
 
 // namedLink identifies a physical path and its optional LB output.

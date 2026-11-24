@@ -1,5 +1,6 @@
 import type { ClientKey } from '../types';
 import type { TopologyGraph, TopologyLink, TopologyNode } from '../topology/types';
+import { isControlPlaneDiagnostics, type ControlPlaneDiagnostics } from './controlPlane.ts';
 
 export interface InspectionTarget {
   kind: 'loadBalancer' | 'backend' | 'clientGroup' | 'client' | 'link';
@@ -24,6 +25,7 @@ export interface InspectionClient {
 }
 
 export interface InspectionData {
+  controlPlane?: ControlPlaneDiagnostics;
   node?: TopologyNode;
   link?: TopologyLink;
   links?: TopologyLink[];
@@ -113,8 +115,18 @@ export function parseInspection(value: unknown): InspectionSnapshot | null {
       || (data.link !== undefined && !validLink(data.link))
       || (data.links !== undefined && (!Array.isArray(data.links) || !data.links.every(validLink)))
       || (data.clients !== undefined && (!Array.isArray(data.clients)
-        || data.clients.length > 50 || !data.clients.every(validClient)))) {
+        || data.clients.length > 50 || !data.clients.every(validClient)))
+      || (data.controlPlane !== undefined && !isControlPlaneDiagnostics(data.controlPlane))) {
       throw new Error('The server sent invalid inspection details.');
+    }
+    if (data.controlPlane !== undefined) {
+      const target = value.target as InspectionTarget | null;
+      const backend = (data.controlPlane as ControlPlaneDiagnostics).backend;
+      if (target?.kind !== 'loadBalancer' && target?.kind !== 'backend'
+        || target.kind === 'loadBalancer' && backend !== undefined
+        || target.kind === 'backend' && backend === undefined) {
+        throw new Error('The server sent controller details for a different resource kind.');
+      }
     }
   }
   return value as unknown as InspectionSnapshot;

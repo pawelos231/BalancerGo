@@ -40,6 +40,7 @@ type Backend struct {
 type Proposal struct {
 	BackendID string
 	Weight    float64
+	Reason    Reason // Policy intent; the owner supplies restriction and rejection reasons.
 }
 
 // PolicyConfig selects the concrete implementation used for weight proposals.

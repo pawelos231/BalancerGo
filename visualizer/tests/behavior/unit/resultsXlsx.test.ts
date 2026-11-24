@@ -6,6 +6,7 @@ import { XLSX_HEADERS, XLSX_TABLES, type XlsxLimits } from '../../../src/results
 import type { RunResult } from '../../../src/results/types.ts';
 import { resultFixture } from '../../resultFixture.ts';
 import { capacityFixture } from '../../capacityFixture.ts';
+import { controlHistory, controlSummary } from '../../controlPlaneFixture.ts';
 
 type ExportRecord = Record<typeof XLSX_HEADERS[number], string | number | boolean | undefined>;
 
@@ -57,6 +58,38 @@ test('XLSX preserves separate base proposed and applied weights at their observa
   assert.equal(field(records, `${prefix}/base`).value, 1);
   assert.equal(field(records, `${prefix}/proposed`).value, 0.4);
   assert.equal(field(records, `${prefix}/applied`).value, 0);
+  assert.deepEqual(restoredSource(records), result);
+});
+
+// One terminal history becomes its own sheet, with exact decision identity on every source row.
+test('XLSX retains controller reasons, lifetimes, source values and weight stages without rounding', async () => {
+  const result = mutableFixture();
+  const metadata = result.collection.samples[0].snapshot.simulation;
+  metadata.controlPlane = controlSummary();
+  metadata.controlPlaneHistory = controlHistory();
+  const record = metadata.controlPlaneHistory.records[1];
+  record.sequence = '9007199254740993';
+  record.configurationRevision = '18446744073709551615';
+  record.virtualTimeSeconds = 0.5;
+  record.source.measuredAtSeconds = 0.4;
+  const { workbook, records } = await exported(result);
+  assert.ok(workbook.getWorksheet('ControlPlane'));
+
+  const prefix = '/collection/samples/0/snapshot/simulation/controlPlaneHistory/records/1';
+  const applied = field(records, `${prefix}/weights/applied`);
+  assert.equal(applied.value, 0);
+  assert.equal(applied.unit, 'ratio');
+  assert.equal(applied.controlSequence, '9007199254740993');
+  assert.equal(applied.configurationRevision, '18446744073709551615');
+  assert.equal(applied.nodeLifetime, '7');
+  assert.equal(applied.baseRevision, '2');
+  assert.equal(applied.backendId, 'srv');
+  assert.equal(applied.controlReason, 'load-feedback');
+  assert.equal(applied.sourceKind, 'resourceReport');
+  assert.equal(applied.virtualTimeSeconds, 0.5);
+  assert.equal(field(records, `${prefix}/source/measuredAtSeconds`).unit, 's');
+  assert.equal(field(records, `${prefix}/source/loadPressure`).value, 0.9);
+  assert.equal(field(records, `${prefix}/source/reportSequence`).value, '9007199254740993');
   assert.deepEqual(restoredSource(records), result);
 });
 
@@ -131,7 +164,7 @@ function field(records: ExportRecord[], sourcePath: string) {
   return record;
 }
 
-test('XLSX round-trips all nine tables, original JSON fields and exact counters without mutating the archive', async () => {
+test('XLSX round-trips all tables, original JSON fields and exact counters without mutating the archive', async () => {
   const result = mutableFixture();
   result.extra = JSON.parse('{"__proto__":{"retained":true},"a/b~c":[null,{},[],"",true]}');
   result.collection.samples[0].snapshot.servers[0].future = { metrics: [1, { stats: 2 }] };

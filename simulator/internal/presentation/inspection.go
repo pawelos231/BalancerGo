@@ -39,6 +39,7 @@ func BuildInspection(world *simulation.World, target contract.InspectionTarget) 
 			Label: "Load balancer", ResourceID: info.LoadBalancerID, WeightPolicy: info.WeightPolicy,
 		}, nil, nodeTraffic(world, simulation.LoadBalancerNodeID), metrics)
 		data.Ingress = inspectionIngress(world)
+		data.ControlPlane = BuildControlDiagnostics(world.ControlDiagnostics(), world.Now())
 	case contract.TopologyNodeBackend:
 		backendID := strings.TrimPrefix(target.ID, "backend/")
 		world.VisitBackends(func(backend simulation.BackendObservation) {
@@ -53,6 +54,9 @@ func BuildInspection(world *simulation.World, target contract.InspectionTarget) 
 		})
 		if data.Node == nil {
 			return nil, false, nil
+		}
+		if diagnostics, found := world.BackendControlDiagnostics(backendID); found {
+			data.ControlPlane = BuildControlDiagnostics(diagnostics, world.Now())
 		}
 		data.Links = inspectionLinks(world, data.Node.ID)
 		fillInspectionClients(world, target, data, func(client simulation.ClientObservation) bool {

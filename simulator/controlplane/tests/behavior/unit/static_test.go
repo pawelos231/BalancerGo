@@ -22,7 +22,10 @@ func TestStaticPolicyUsesOnlyBaseWeightsAndReturnsIndependentProposals(t *testin
 		{ID: "second", NodeLifetime: 2, BaseWeight: 0, ProposedWeight: 1, AppliedWeight: 1},
 	}}
 	// The drained first backend still proposes its nominal 0.25; routing applies the drain gate.
-	want := []controlplane.Proposal{{BackendID: "first", Weight: 0.25}, {BackendID: "second", Weight: 0}}
+	want := []controlplane.Proposal{
+		{BackendID: "first", Weight: 0.25, Reason: controlplane.ReasonStaticBase},
+		{BackendID: "second", Weight: 0, Reason: controlplane.ReasonStaticBase},
+	}
 	proposals := policy.Decide(input)
 	if !reflect.DeepEqual(proposals, want) || input.Backends[0].ProposedWeight != 0.1 {
 		t.Fatalf("static changed observation data or lost base weights: %+v", proposals)

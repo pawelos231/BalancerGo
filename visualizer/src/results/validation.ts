@@ -1,6 +1,7 @@
 import { freezeTree } from './immutable.ts';
 import { COLLECTION_VERSION, RUN_RESULT_VERSION, type RunResult } from './types.ts';
 import { capacityError } from '../scenarios/capacity.ts';
+import { isControlPlaneHistory, isControlPlaneSummary } from '../telemetry/controlPlane.ts';
 
 export const RESULT_RECORD_BYTE_LIMIT = 64 * 1024 * 1024;
 export type ResultValidationCode = 'invalid' | 'unsupported-version' | 'too-large';
@@ -431,6 +432,11 @@ function snapshot(value: unknown, path: string, runId: unknown): ObjectValue {
   optional(simulation.payload, `${path}.simulation.payload`, payload);
   optional(simulation.performance, `${path}.simulation.performance`, performance);
   optional(simulation.transfers, `${path}.simulation.transfers`, transfers);
+  if (simulation.controlPlane !== undefined && !isControlPlaneSummary(simulation.controlPlane)) {
+    invalid(`${path}.simulation.controlPlane`);
+  }
+  if (simulation.controlPlaneHistory !== undefined && (simulation.controlPlane === undefined
+    || !isControlPlaneHistory(simulation.controlPlaneHistory))) invalid(`${path}.simulation.controlPlaneHistory`);
   list(entry.servers, `${path}.servers`, server);
   const topology = object(entry.topology, `${path}.topology`);
   revision(topology.revision, `${path}.topology.revision`);
@@ -558,6 +564,9 @@ export function validateRunResult(value: unknown, expectedId?: string): asserts 
     timestamp(sample.receivedAt, `${path}.receivedAt`);
     const simulation = snapshot(sample.snapshot, `${path}.snapshot`, result.runId);
     if (simulation.publicationSequence !== sample.publicationSequence) invalid(`${path}.snapshot publication identity`);
+    if (simulation.controlPlaneHistory !== undefined && sample.publicationSequence !== collection.terminalPublicationSequence) {
+      invalid(`${path}.snapshot terminal control history`);
+    }
     if (Number(simulation.virtualTimeSeconds) !== sample.virtualTimeSeconds) invalid(`${path}.snapshot virtual time`);
     samples.set(sample.index, sample);
   });

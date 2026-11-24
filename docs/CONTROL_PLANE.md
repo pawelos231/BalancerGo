@@ -366,3 +366,6 @@ Live topology samples carry only `{base, proposed, applied}` for each backend.
 The immutable topology definition retains declared-weight and capacity metadata.
 Health and controller changes therefore appear without resending definitions or
 client metadata; final results read the current three stages directly.
+
+The [control diagnostics guide](CONTROL_DIAGNOSTICS.md) describes the bounded
+history, source evidence, summary counters and terminal/inspection delivery.

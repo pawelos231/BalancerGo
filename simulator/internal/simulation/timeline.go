@@ -264,6 +264,7 @@ func (s *World) prepareResourceCommits(commits []configurationCommit) {
 // commitConfiguration runs to completion as one configuration-priority event.
 // Publish the new configuration and its generation only after every edit is applied.
 func (s *World) commitConfiguration(commit *configurationCommit) {
+	retiring := s.retiringControlBackends(commit.removed)
 	for _, id := range commit.removed {
 		s.removeBackend(id)
 	}
@@ -329,6 +330,7 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 	s.configuration = commit.configuration
 	s.timeline.committedAt = commit.at
 	s.timeline.revision++
+	s.recordControlConfiguration(retiring)
 	s.requestControlDecision()
 }
 

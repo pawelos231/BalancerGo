@@ -4,6 +4,7 @@ import type { InspectionState, InspectionTarget } from '../telemetry/inspection'
 import type { TopologyGraph } from './types';
 import { formatNumber } from './format';
 import TopologyInspector from './TopologyInspector';
+import ControlPlaneDetails from '../components/ControlPlaneDetails';
 
 interface InspectionPanelProps {
   inspection: InspectionState;
@@ -73,6 +74,7 @@ export default function InspectionPanel({
         {inspection.status === 'ready' && details && <>
           <TopologyInspector node={node} link={link} nodeLabels={labels}
             running={running} topology={detailGraph} />
+          {details.controlPlane && <ControlPlaneDetails diagnostics={details.controlPlane} />}
 
           {(details.links?.length ?? 0) > 0 && <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             {details.links!.map(item => <Button key={item.id} size="small" variant="outlined"

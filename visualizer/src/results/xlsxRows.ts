@@ -11,6 +11,7 @@ export const XLSX_HEADERS = [
   'recordId', 'sourcePath', 'sourceType', 'sampleIndex', 'publicationSequence', 'virtualTimeSeconds',
   'receivedAtUnixMs', 'topologyRevision', 'resourceKind', 'resourceId', 'backendId', 'source', 'target',
   'queueSide', 'metric', 'value', 'unit', 'availability', 'note', 'encodedColumns', 'segment', 'segments',
+  'controlSequence', 'nodeLifetime', 'baseRevision', 'configurationRevision', 'controlPolicy', 'controlReason', 'sourceKind',
 ] as const;
 
 export interface XlsxLimits {
@@ -206,6 +207,9 @@ export function* resultXlsxRows(result: RunResult, limits: XlsxLimits): Generato
       context.topologyRevision, context.resourceKind, context.resourceId, context.backendId,
       context.source, context.target, context.queueSide, key, sourceValue(value),
       metadata.unit(path, parent, context), availability, note,
+      undefined, undefined, undefined,
+      context.controlSequence, context.nodeLifetime, context.baseRevision, context.configurationRevision,
+      context.controlPolicy, context.controlReason, context.sourceKind,
     ];
     yield* splitRow(tableForPath(path), cells, limits.cellCharacters);
 

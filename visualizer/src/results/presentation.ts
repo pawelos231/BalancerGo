@@ -3,9 +3,25 @@ import type { ResultsHistoryState } from './history.ts';
 import type { CollectedSample, PublicationRange, ResultCoverage, RunResult, SampleReference } from './types.ts';
 import type { ExactTelemetry } from '../telemetry/exact.ts';
 import type { NodeDefinition } from '../telemetry/types.ts';
+import { isControlPlaneHistory, isControlPlaneSummary, type ControlPlaneView } from '../telemetry/controlPlane.ts';
 
 export type DisplayValue = number | string | boolean | null | undefined;
 export type FinishedResultSaveState = 'unavailable' | 'preparing' | 'ready' | 'saved';
+
+// Only the recorded terminal publication owns history; earlier samples supply summary at most.
+export function resultControlPlane(result: RunResult): ControlPlaneView | undefined {
+  const terminal = result.collection.samples.find(sample =>
+    sample.publicationSequence === result.collection.terminalPublicationSequence);
+  const latest = terminal ?? result.collection.samples.find(sample =>
+    sample.publicationSequence === result.summary.observation?.publicationSequence);
+  const metadata = latest?.snapshot.simulation;
+  if (!isControlPlaneSummary(metadata?.controlPlane)) return undefined;
+  const history = terminal?.snapshot.simulation.controlPlaneHistory;
+  return {
+    summary: metadata.controlPlane,
+    ...(isControlPlaneHistory(history) ? { history } : {}),
+  };
+}
 
 // A cached definition keeps input metadata; its selected sample supplies current weights.
 // This also reads old Results unchanged when they have only a recorded nominal value.

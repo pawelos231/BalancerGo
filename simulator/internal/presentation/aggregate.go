@@ -62,6 +62,7 @@ func BuildAggregateSnapshot(
 	frame.Algorithm = AlgorithmLabel(info.Algorithm)
 	frame.Simulation.Algorithm = info.Algorithm
 	frame.Simulation.VirtualTimeSeconds = info.Now.Seconds()
+	frame.Simulation.ControlPlane = controlValue(controlSummary(world.ControlSummary()))
 	frame.Simulation.Performance = MeasurePerformance(state.Elapsed, info.EventsExecuted, info.Forwarding.ForwardedPackets)
 	frame.Simulation.Payload = &contract.PayloadProgress{
 		ReceivedBytes: info.Payload.ReceivedBytes, AcknowledgedBytes: info.Payload.AcknowledgedBytes,

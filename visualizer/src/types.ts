@@ -2,6 +2,7 @@ import type { CommandType } from './commands';
 import type { ExperimentContext } from './experiment';
 import type { TopologyGraph } from './topology/types';
 import type { SimulationSnapshot, TopologyDefinition } from './telemetry/types';
+import type { ControlPlaneHistory, ControlPlaneSummary } from './telemetry/controlPlane';
 
 export interface ClientKey {
   SrcIP: string;
@@ -119,6 +120,8 @@ export type SimulationMetadata = {
   performance?: SimulationPerformanceMetrics;
   payload?: SimulationPayloadProgress;
   transfers?: SimulationTransferResults;
+  controlPlane?: ControlPlaneSummary;
+  controlPlaneHistory?: ControlPlaneHistory;
 } & (
   | { status: 'idle'; runId?: string; experiment?: never; publicationSequence?: never }
   | {

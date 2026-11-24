@@ -270,6 +270,7 @@ type LBIdleTimeoutConfig struct {
 // SimulationResult preserves the legacy headless report, including PascalCase
 // fields outside its preexisting nested HTTP summaries and balancer state.
 type SimulationResult struct {
+	ControlPlane     *ControlPlaneDiagnostics `json:"controlPlane,omitempty"`
 	VirtualTime      string
 	WallTime         string
 	Seed             int64

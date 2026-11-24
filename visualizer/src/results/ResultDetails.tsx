@@ -11,11 +11,13 @@ import type { RunResult } from './types';
 import {
   approximateValue, coverageNotes, exactValue, publicationRange, resultDate,
   resultAlgorithm, resultDuration, resultListEntry, sourceExecutionError, virtualRange,
+  resultControlPlane,
 } from './presentation';
 import ResultResources from './ResultResources';
 import ResultExports from './ResultExports';
 import ResultOverview from './ResultOverview';
 import { buildResultOverview, type OverviewTotals } from './overviewData';
+import ControlPlaneDetails from '../components/ControlPlaneDetails';
 
 interface Metric {
   label: string;
@@ -376,6 +378,7 @@ export default function ResultDetails({ result }: { result: RunResult }) {
         <DetailGroup title="Transfers and performance"><Summary result={result} /></DetailGroup>
         <DetailGroup title="Packet drop details"><PacketDropDetails totals={overview.totals} /></DetailGroup>
         <DetailGroup title="Resources"><ResultResources result={result} /></DetailGroup>
+        <DetailGroup title="Control plane"><ControlPlaneDetails diagnostics={resultControlPlane(result)} /></DetailGroup>
         <DetailGroup title="Data quality"><Coverage result={result} /></DetailGroup>
         <DetailGroup title="Configuration and run details"><Context result={result} /></DetailGroup>
       </Stack>

@@ -67,7 +67,7 @@ func (policy *loadFeedbackPolicy) Decide(observation Observation) []Proposal {
 		state.consumed = sample.sequence
 		desired := policy.desiredWeight(backend, sample.pressure)
 		weight := smoothedWeight(backend.ProposedWeight, desired, policy.config.Smoothing)
-		proposals = append(proposals, Proposal{BackendID: backend.ID, Weight: weight})
+		proposals = append(proposals, Proposal{BackendID: backend.ID, Weight: weight, Reason: ReasonLoadFeedback})
 	}
 	for id := range policy.backends {
 		if !present[id] {

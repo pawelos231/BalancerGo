@@ -71,11 +71,17 @@ func (policy *loadThresholdPolicy) Decide(observation Observation) []Proposal {
 		state.consumed = sample.sequence
 		state.threshold.step(sample.pressure >= policy.config.High, sample.pressure <= policy.config.Low,
 			policy.config.HighSamples, policy.config.LowSamples)
+		reason := ReasonLoadBand
+		if sample.pressure >= policy.config.High {
+			reason = ReasonLoadHigh
+		} else if sample.pressure <= policy.config.Low {
+			reason = ReasonLoadLow
+		}
 		weight := backend.BaseWeight
 		if state.threshold.reduced {
 			weight *= policy.config.ReducedFactor
 		}
-		proposals = append(proposals, Proposal{BackendID: backend.ID, Weight: weight})
+		proposals = append(proposals, Proposal{BackendID: backend.ID, Weight: weight, Reason: reason})
 	}
 	for id := range policy.backends {
 		if !present[id] {

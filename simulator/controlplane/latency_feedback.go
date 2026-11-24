@@ -74,7 +74,7 @@ func (policy *latencyFeedbackPolicy) Decide(observation Observation) []Proposal 
 		}
 		desired := backend.BaseWeight * factor
 		weight := smoothedWeight(backend.ProposedWeight, desired, policy.config.Smoothing)
-		proposals = append(proposals, Proposal{BackendID: backend.ID, Weight: weight})
+		proposals = append(proposals, Proposal{BackendID: backend.ID, Weight: weight, Reason: ReasonLatencyFeedback})
 	}
 	for id := range policy.backends {
 		if !present[id] {

@@ -107,6 +107,10 @@ func (publication *runPublication) end(
 		if err != nil {
 			return stopObservation{}, err
 		}
+		if world != nil {
+			history := presentation.BuildControlHistory(world.ControlDiagnostics().History)
+			frame.Simulation.ControlPlaneHistory = &history
+		}
 		ended := contract.SimulationEndedFrame{
 			Type:               "simulationEnded",
 			RunID:              publication.runID,

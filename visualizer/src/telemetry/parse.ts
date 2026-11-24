@@ -1,6 +1,7 @@
 import type { SimulationSnapshot } from './types.ts';
 import type { RoutingWeight } from '../topology/types.ts';
 import { isExperimentContext } from '../experiment.ts';
+import { isControlPlaneHistory, isControlPlaneSummary } from './controlPlane.ts';
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -21,7 +22,7 @@ export function isWeightStages(value: unknown): value is Pick<RoutingWeight, 'ba
 }
 
 // Validate the envelope before enabling controls; individual resources are checked at hydration.
-export function parseSnapshot(value: unknown): SimulationSnapshot {
+export function parseSnapshot(value: unknown, terminal = false): SimulationSnapshot {
   if (!record(value) || value.type !== 'simulationSnapshot'
     || value.snapshotVersion !== 1 || 'version' in value) {
     throw new Error('The server sent an unsupported simulation snapshot.');
@@ -51,8 +52,11 @@ export function parseSnapshot(value: unknown): SimulationSnapshot {
   const validPublication = simulation.status === 'idle'
     ? !('publicationSequence' in simulation)
     : validPublicationSequence(simulation.publicationSequence);
+  const validControl = (simulation.controlPlane === undefined || isControlPlaneSummary(simulation.controlPlane))
+    && (simulation.controlPlaneHistory === undefined || terminal && simulation.controlPlane !== undefined
+      && isControlPlaneHistory(simulation.controlPlaneHistory));
   if (!validStatus || !validAlgorithm || !validRevision || !validTime
-    || !hasResources || !hasRun || !validExperiment || !validPublication) {
+    || !hasResources || !hasRun || !validExperiment || !validPublication || !validControl) {
     throw new Error('The live snapshot is incomplete.');
   }
   return value as unknown as SimulationSnapshot;

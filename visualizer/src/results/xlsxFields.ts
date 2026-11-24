@@ -4,6 +4,7 @@ import type { RunResult } from './types.ts';
 
 export const XLSX_TABLES = [
   'Run', 'Summary', 'Scenario', 'Samples', 'Nodes', 'Backends', 'LinksQueues', 'Clients', 'Definitions',
+  'ControlPlane',
 ] as const;
 
 export type XlsxTable = typeof XLSX_TABLES[number];
@@ -28,6 +29,13 @@ export interface FieldContext {
   source?: string;
   target?: string;
   queueSide?: string;
+  controlSequence?: string;
+  nodeLifetime?: string;
+  baseRevision?: string;
+  configurationRevision?: string;
+  controlPolicy?: string;
+  controlReason?: string;
+  sourceKind?: string;
 }
 
 export function sourceObject(value: unknown): SourceObject | undefined {
@@ -41,6 +49,7 @@ export function tableForPath(path: readonly string[]): XlsxTable {
   if (path[1] === 'metadata' && path[2] === 'scenario') return 'Scenario';
   if (path[1] === 'definitions') return 'Definitions';
   if (path[1] !== 'samples') return 'Run';
+  if (controlPath(path)) return 'ControlPlane';
   if (path[3] === 'snapshot' && path[4] === 'servers') {
     return path[6] === 'clients' ? 'Clients' : 'Backends';
   }
@@ -49,6 +58,11 @@ export function tableForPath(path: readonly string[]): XlsxTable {
     if (path[5] === 'links' || path[5] === 'ingress') return 'LinksQueues';
   }
   return 'Samples';
+}
+
+function controlPath(path: readonly string[]): boolean {
+  return path[0] === 'collection' && path[1] === 'samples' && path[3] === 'snapshot'
+    && path[4] === 'simulation' && (path[5] === 'controlPlane' || path[5] === 'controlPlaneHistory');
 }
 
 function reference(value: unknown): FieldContext {
@@ -118,6 +132,17 @@ export class XlsxFieldMetadata {
     }
     if (path[3] !== 'snapshot') return context;
 
+    if (controlPath(path) && path[5] === 'controlPlaneHistory' && path[6] === 'records' && path.length === 8) {
+      return {
+        ...context, resourceKind: 'controlDecision', resourceId: entry.sequence as string,
+        backendId: entry.backendId as string, virtualTimeSeconds: entry.virtualTimeSeconds as number,
+        controlSequence: entry.sequence as string, nodeLifetime: entry.nodeLifetime as string,
+        baseRevision: entry.baseRevision as string, configurationRevision: entry.configurationRevision as string,
+        controlPolicy: entry.policy as string, controlReason: entry.reason as string,
+        sourceKind: sourceObject(entry.source)?.kind as string,
+      };
+    }
+
     if (path[4] === 'servers' && path.length === 6) {
       context = { ...context, resourceKind: 'backend', resourceId: entry.id as string, backendId: entry.id as string };
     }
@@ -154,6 +179,15 @@ export class XlsxFieldMetadata {
 
   unit(path: readonly string[], parent: SourceObject | undefined, context: FieldContext): string | undefined {
     const key = path[path.length - 1] ?? '';
+    if (controlPath(path)) {
+      if (key.endsWith('Seconds')) return 's';
+      if (['base', 'proposed', 'applied', 'loadPressure'].includes(key)) return 'ratio';
+      if (['completedDecisions', 'changedDecisions'].includes(key)) return 'decisions';
+      if (key === 'rejectedBatches') return 'batches';
+      if (key === 'cpuAdmissionDrops') return 'jobs';
+      if (['healthTransitions', 'drainTransitions'].includes(key)) return 'transitions';
+      if (['capacity', 'droppedRecordCount'].includes(key)) return 'records';
+    }
     if (path[path.length - 2] === 'metrics' && knownNodeMetrics(path)) {
       const node = this.definitions.get(context.topologyRevision ?? '')?.nodes.get(context.resourceId ?? '');
       return node?.metrics.find(metric => metric.key === key)?.unit;

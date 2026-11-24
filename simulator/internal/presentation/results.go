@@ -290,6 +290,7 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 	info := world.Info()
 	ingress := world.Ingress()
 	result := contract.SimulationResult{
+		ControlPlane:     BuildControlDiagnostics(world.ControlDiagnostics(), world.Now()),
 		LoadBalancerHost: hostState(info.LoadBalancerHost),
 		VirtualTime:      info.Now.String(),
 		WallTime:         elapsed.String(),
