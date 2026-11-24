@@ -13,6 +13,14 @@ export const executionFields: FieldRules = {
   'max-events': { path: 'maxEvents', read: eventLimit },
 };
 
+// Keep only supplied values; null retains the native default for that setting.
+export const healthCheckFields: FieldRules = {
+  interval: { path: 'intervalNanoseconds', read: token => timeValue(token, 1n), nullable: true },
+  timeout: { path: 'timeoutNanoseconds', read: token => timeValue(token, 1n), nullable: true },
+  failures: { path: 'failureThreshold', read: token => countValue(token, 1n), nullable: true },
+  successes: { path: 'successThreshold', read: token => countValue(token, 1n), nullable: true },
+};
+
 // A scalar and `use name` share one logical field and replace each other.
 const sampledTime = (path: string, referencePath: string, minimum = 0n) => ({
   path,

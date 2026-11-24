@@ -12,7 +12,8 @@ const distributionKeywords = familySpecs.flatMap(family => family.parameters.fla
   return [name];
 }));
 const keywords = new Set([
-  'language', 'run', 'defaults', 'tcp', 'weights', ...namedDeclarations, ...commands, ...distributionKeywords,
+  'language', 'run', 'defaults', 'tcp', 'weights', 'health_checks',
+  ...namedDeclarations, ...commands, ...distributionKeywords,
   'use', 'at', 'arrivals',
   'seed', 'speed', 'snapshots', 'max-events', 'link', 'travel', 'queue', 'loss',
   'queue-policy', 'ecn-threshold', 'signal-probability', 'to-lb', 'from-lb',
@@ -28,6 +29,7 @@ const keywords = new Set([
   'hold-open', 'disconnect-after', 'activity', 'active-for', 'idle-for',
   'bandwidth-process', 'loss-process', 'good-loss', 'bad-loss', 'good-duration', 'bad-duration',
   'duplication', 'probability', 'delay', 'initial-profile', 'distribution', 'choices',
+  'interval', 'timeout', 'failures', 'successes',
 ]);
 
 type Role = 'statement' | 'field' | 'value' | 'name' | 'target';
@@ -113,7 +115,7 @@ const scenarioParser: StreamParser<HighlightState> = {
         state.role = 'target';
         state.command = word;
         state.afterName = word === 'add' || word === 'set' ? 'field' : 'statement';
-      } else if (word === 'defaults' || word === 'tcp') {
+      } else if (word === 'defaults' || word === 'tcp' || word === 'health_checks') {
         state.role = 'field';
       }
       return keywords.has(word) ? 'keyword' : 'variableName';

@@ -143,6 +143,22 @@ export interface ScenarioWeightConfig {
   policy: 'manual' | 'capacity';
 }
 
+// Omitted and null values use the run-wide backend probe defaults.
+export interface ScenarioHealthCheckConfig {
+  intervalNanoseconds?: ExactInteger | null;
+  timeoutNanoseconds?: ExactInteger | null;
+  failureThreshold?: ExactInteger | null;
+  successThreshold?: ExactInteger | null;
+}
+
+// Effective probe settings returned by authoritative backend validation.
+export interface ResolvedHealthCheckConfig {
+  intervalNanoseconds: ExactInteger;
+  timeoutNanoseconds: ExactInteger;
+  failureThreshold: ExactInteger;
+  successThreshold: ExactInteger;
+}
+
 // Go pointer fields accept omission or null; explicit zero remains an override.
 export type NullablePatch<T> = { [Key in keyof T]?: T[Key] | null };
 export type ScenarioLinkPatch = NullablePatch<ScenarioLinkConfig>;
@@ -158,6 +174,7 @@ export interface Scenario {
     tcp: ScenarioTCPConfig;
     loadBalancer: { id: string };
     weights?: ScenarioWeightConfig | null;
+    healthChecks?: ScenarioHealthCheckConfig | null;
     network: ScenarioNetworkConfig;
     workload: { defaults: ScenarioStream };
     // Definitions affect execution only when a model field explicitly selects one.
@@ -297,6 +314,7 @@ export interface ResolvedScenario {
     tcp: Record<string, unknown>;
     loadBalancer: { id: string };
     weights?: ScenarioWeightConfig;
+    healthChecks?: ResolvedHealthCheckConfig;
     networkDefaults: ScenarioLinkConfig;
     defaultStream: ScenarioStream;
   };

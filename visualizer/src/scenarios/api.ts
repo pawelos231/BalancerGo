@@ -10,6 +10,7 @@ import { validateScenario } from './validation.ts';
 import { readTelemetryJSON } from '../telemetry/exact.ts';
 import { capacityError } from './capacity.ts';
 import { parseTopologyDefinition } from '../telemetry/lifecycleParse.ts';
+import { resolveHealthChecks } from './health.ts';
 
 // Keep API failures readable while retaining the status for expected cases such as 404.
 export class ScenarioApiError extends Error {
@@ -181,6 +182,7 @@ function isResolvedScenario(value: unknown, scenario: Scenario): boolean {
     && isRecord(value.fixed) && isRecord(value.fixed.execution)
     && (value.fixed.weights === undefined ? policy === 'manual' : (isRecord(value.fixed.weights)
       && value.fixed.weights.policy === policy))
+    && (value.fixed.healthChecks === undefined || isResolvedHealthChecks(value.fixed.healthChecks, scenario))
     && isRecord(value.fixed.networkDefaults) && isRecord(value.fixed.defaultStream)
     && Array.isArray(value.states) && value.states.every(state => isRecord(state)
       && isExactInteger(state.atNanoseconds) && isRecord(state.loadBalancer)
@@ -188,6 +190,15 @@ function isResolvedScenario(value: unknown, scenario: Scenario): boolean {
       && Array.isArray(state.clientGroups)
       && isExactInteger(state.totalClients))
     && isExactInteger(value.totalClients);
+}
+
+// Older responses may omit this block; supplied effective settings must match admission.
+function isResolvedHealthChecks(value: unknown, scenario: Scenario): boolean {
+  if (!isRecord(value)) return false;
+  return Object.entries(resolveHealthChecks(scenario.fixed.healthChecks)).every(([field, expected]) => {
+    const actual = value[field];
+    return isExactInteger(actual) && BigInt(actual) === BigInt(expected);
+  });
 }
 
 function isResolvedBackend(value: unknown, policy: string): boolean {
@@ -209,7 +220,7 @@ function isWeight(value: unknown): boolean {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
-function isExactInteger(value: unknown): boolean {
+function isExactInteger(value: unknown): value is string | number {
   return typeof value === 'number'
     ? Number.isSafeInteger(value)
     : typeof value === 'string' && /^-?\d+$/.test(value);

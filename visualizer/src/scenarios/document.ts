@@ -188,6 +188,12 @@ const scenario = object({
     tcp,
     loadBalancer: object({ id: text }),
     weights: pointer(object({ policy: text })),
+    healthChecks: pointer(object({
+      intervalNanoseconds: pointer(int64),
+      timeoutNanoseconds: pointer(int64),
+      failureThreshold: pointer(int64),
+      successThreshold: pointer(int64),
+    })),
     network: object({ defaults: link, profiles: array(object({ id: text, config: linkPatch })) }),
     workload: object({ defaults: stream }),
     randomProfiles: { kind: 'optional', item: { kind: 'map', item: profileShape } },

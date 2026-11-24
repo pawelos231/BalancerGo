@@ -93,6 +93,21 @@ random link effects are described in
 
 Health checks always run for every registered backend, including unhealthy,
 draining and zero-weight backends. Their settings are global for the run.
+Use one top-level declaration; leaving it out keeps all defaults:
+
+```lb-fragment context=top-level
+health_checks {
+    interval 2s
+    timeout 1s
+    failures 3
+    successes 2
+}
+```
+
+`interval` and `timeout` use virtual time. `failures` and `successes` count
+consecutive results, not totals across the whole simulation. These settings
+remain fixed during the run; they cannot be changed in an `at` block.
+
 In native JSON, put these fields inside `fixed.healthChecks`. Durations are
 integer nanoseconds: one virtual second is `1000000000`.
 
@@ -119,7 +134,7 @@ The 2-second interval and thresholds of three failures and two successes follow
 The 1-second timeout is a simulator choice.
 
 Checks currently use a direct callback without network or CPU work. Networked
-probes and the language declaration are added in the following implementation steps.
+probes are added in the following implementation step.
 
 ## Observed health and existing connections
 

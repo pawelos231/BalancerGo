@@ -27,6 +27,19 @@ function highlighted(source: string, language: Extension = scenarioLanguage) {
   return tokens;
 }
 
+// The global probe block and its field fragments share the editor's keyword colors.
+test('health check declarations highlight settings and nullable scalar values', () => {
+  const fields = 'interval 2s\ntimeout 1s\nfailures 3\nsuccesses null';
+  assert.deepEqual(highlighted(`health_checks {\n${fields}\n}`), [
+    { text: 'health_checks', style: 'keyword' },
+    { text: 'interval', style: 'keyword' }, { text: '2s', style: 'number' },
+    { text: 'timeout', style: 'keyword' }, { text: '1s', style: 'number' },
+    { text: 'failures', style: 'keyword' }, { text: '3', style: 'number' },
+    { text: 'successes', style: 'keyword' }, { text: 'null', style: 'null' },
+  ]);
+  assert.deepEqual(highlighted(fields, scenarioFieldFragment), highlighted(`health_checks {\n${fields}\n}`).slice(1));
+});
+
 test('manual weights distinguish the policy value and numeric weight from keywords', () => {
   assert.deepEqual(highlighted('weights manual\nbackend api-0 { weight 0.5 }'), [
     { text: 'weights', style: 'keyword' },

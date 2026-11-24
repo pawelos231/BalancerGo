@@ -17,6 +17,7 @@ import {
   validateStream,
 } from './settings.ts';
 import { validateTCP } from './tcp.ts';
+import { validateHealthChecks } from './health.ts';
 import { endpointKey, INT64_MAX } from './values.ts';
 import { validateRandomProfile } from './randomness.ts';
 import { validateBackendAvailability, validateRandomBinding } from './runtimeRandomness.ts';
@@ -39,6 +40,7 @@ export function checkScenario(input: Scenario): void {
     throw new Error('fixed.weights.policy: must be manual or capacity');
   }
   validateTCP(fixed.tcp, 'fixed.tcp');
+  validateHealthChecks(fixed.healthChecks);
   validateLink(fixed.network.defaults, 'fixed.network.defaults', fixed.randomProfiles);
   const profiles = validateProfiles(fixed.network, 'fixed.network', fixed.randomProfiles);
   validateStream(fixed.workload.defaults, 'fixed.workload.defaults', fixed.randomProfiles);

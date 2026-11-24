@@ -1,5 +1,7 @@
 import type { Scenario, ScenarioWeightConfig } from '../scenarios/types.ts';
-import { balancerFields, executionFields, linkFields, streamFields, tcpFields } from './bindings.ts';
+import {
+  balancerFields, executionFields, healthCheckFields, linkFields, streamFields, tcpFields,
+} from './bindings.ts';
 import { LANGUAGE_VERSION, scenarioDefaults } from './defaults.ts';
 import { FieldWriter } from './fields.ts';
 import { endpointName, prefixName } from './identity.ts';
@@ -41,6 +43,13 @@ export function compileScenario(source: string): Scenario {
     }) as ScenarioWeightConfig['policy'];
     scenario.fixed.weights = { policy };
     writer.locations.set('fixed.weights.policy', weights.argument!.range);
+  }
+
+  const healthChecks = optionalDeclaration(program, 'health_checks');
+  if (healthChecks) {
+    scenario.fixed.healthChecks = {};
+    writer.locations.set('fixed.healthChecks', healthChecks.range);
+    writer.apply(healthChecks.properties, healthCheckFields, scenario.fixed.healthChecks, 'fixed.healthChecks');
   }
 
   const defaults = optionalDeclaration(program, 'defaults');
@@ -127,7 +136,7 @@ export function compileScenario(source: string): Scenario {
 function checkSupported(program: Program): void {
   const supported = [
     'language', 'run', 'defaults', 'tcp', 'balancer', 'backend', 'backends', 'clients', 'client', 'profile',
-    'distribution', 'weights',
+    'distribution', 'weights', 'health_checks',
   ];
   for (const declaration of program.declarations) {
     if (!supported.includes(declaration.keyword.text)) {
