@@ -12,7 +12,8 @@ resources at startup and recalculates them for subsequent timeline states.
 It does not respond to measured load. The separate [control plane](/docs/language/control-plane)
 keeps these values with `static`, or can reduce them using
 [latency thresholds](/docs/language/latency-threshold) or
-[load thresholds](/docs/language/load-threshold).
+[load thresholds](/docs/language/load-threshold), or adjust them gradually with
+[latency feedback](/docs/language/latency-feedback).
 
 ## On this page
 

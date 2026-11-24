@@ -22,6 +22,7 @@ import healthReturnLinkSource from './presets/health-checks/health-check-return-
 import controlStaticTimelineSource from './presets/control-plane/control-static-timeline.lb?raw';
 import controlLatencyThresholdSource from './presets/control-plane/control-latency-threshold.lb?raw';
 import controlLoadThresholdSource from './presets/control-plane/control-load-threshold.lb?raw';
+import controlLatencyFeedbackSource from './presets/control-plane/control-latency-feedback.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -262,5 +263,15 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'Delivered load reports reduce its proposed weight, then restore it. Existing flows stay pinned.',
     source: controlLoadThresholdSource,
     documentationPath: '/docs/language/load-threshold#busy-cpu-example',
+  },
+  {
+    id: 'control-latency-feedback',
+    category: 'control-plane',
+    title: 'Latency feedback: gradual path steering',
+    description:
+      '300 transfers arrive over 30 virtual seconds. api-1 stays healthy while its path slows from 5 s to 15 s. ' +
+      'Probe response times gradually reduce its proposed share, then raise it after recovery.',
+    source: controlLatencyFeedbackSource,
+    documentationPath: '/docs/language/latency-feedback#slower-path-example',
   },
 ];

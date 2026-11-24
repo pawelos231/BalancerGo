@@ -208,6 +208,11 @@ const scenario = object({
           lowSamples: pointer(int64),
           reducedFactor: pointer(float),
         })),
+        latencyFeedback: pointer(object({
+          referenceNanoseconds: pointer(int64),
+          smoothing: pointer(float),
+          minimumFactor: pointer(float),
+        })),
     })),
     healthChecks: pointer(object({
       intervalNanoseconds: pointer(int64),

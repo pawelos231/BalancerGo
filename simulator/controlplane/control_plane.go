@@ -47,6 +47,7 @@ type PolicyConfig struct {
 	Name             string
 	LatencyThreshold *LatencyThresholdConfig
 	LoadThreshold    *LoadThresholdConfig
+	LatencyFeedback  *LatencyFeedbackConfig
 }
 
 // Requirements selects inputs needed by a policy, separately from decision clock settings.
@@ -62,6 +63,9 @@ func New(config PolicyConfig) (Policy, Requirements, error) {
 	}
 	if config.LoadThreshold != nil && config.Name != "load-threshold" {
 		return nil, Requirements{}, fmt.Errorf("controlplane: load-threshold settings require that policy")
+	}
+	if config.LatencyFeedback != nil && config.Name != "latency-feedback" {
+		return nil, Requirements{}, fmt.Errorf("controlplane: latency-feedback settings require that policy")
 	}
 	switch config.Name {
 	case "static":
@@ -86,6 +90,19 @@ func New(config PolicyConfig) (Policy, Requirements, error) {
 		}
 		policy := &loadThresholdPolicy{config: parameters, backends: make(map[string]*loadThresholdState)}
 		return policy, Requirements{ResourceReports: true}, nil
+	case "latency-feedback":
+		parameters := DefaultLatencyFeedbackConfig()
+		if config.LatencyFeedback != nil {
+			parameters = *config.LatencyFeedback
+		}
+		if err := parameters.Validate(); err != nil {
+			return nil, Requirements{}, err
+		}
+		policy := &latencyFeedbackPolicy{
+			config:   parameters,
+			backends: make(map[string]*latencyFeedbackState),
+		}
+		return policy, Requirements{ProbeResults: true}, nil
 	default:
 		return nil, Requirements{}, fmt.Errorf("controlplane: unsupported policy %q", config.Name)
 	}

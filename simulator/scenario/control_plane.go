@@ -15,6 +15,7 @@ type ControlPlaneConfig struct {
 	FreshnessWindow  *time.Duration          `json:"freshnessWindowNanoseconds,omitempty"`
 	LatencyThreshold *LatencyThresholdConfig `json:"latencyThreshold,omitempty"`
 	LoadThreshold    *LoadThresholdConfig    `json:"loadThreshold,omitempty"`
+	LatencyFeedback  *LatencyFeedbackConfig  `json:"latencyFeedback,omitempty"`
 }
 
 // normalizeControlPlane fills defaults and checks the selected decision clock's timing.
@@ -42,9 +43,11 @@ func normalizeControlPlane(input *ControlPlaneConfig) (NormalizedControlPlaneCon
 			resolved.FreshnessWindow = *input.FreshnessWindow
 		}
 	}
-	if resolved.Policy != "static" && resolved.Policy != "latency-threshold" && resolved.Policy != "load-threshold" {
+	switch resolved.Policy {
+	case "static", "latency-threshold", "load-threshold", "latency-feedback":
+	default:
 		return NormalizedControlPlaneConfig{}, fmt.Errorf(
-			"fixed.controlPlane.policy: must be static, latency-threshold or load-threshold",
+			"fixed.controlPlane.policy: must be static, latency-threshold, load-threshold or latency-feedback",
 		)
 	}
 	if resolved.ReportInterval <= 0 {
@@ -75,6 +78,11 @@ func normalizeControlPlane(input *ControlPlaneConfig) (NormalizedControlPlaneCon
 				"fixed.controlPlane.loadThreshold: requires the load-threshold policy",
 			)
 		}
+		if input.LatencyFeedback != nil && resolved.Policy != "latency-feedback" {
+			return NormalizedControlPlaneConfig{}, fmt.Errorf(
+				"fixed.controlPlane.latencyFeedback: requires the latency-feedback policy",
+			)
+		}
 	}
 	switch resolved.Policy {
 	case "latency-threshold":
@@ -89,6 +97,12 @@ func normalizeControlPlane(input *ControlPlaneConfig) (NormalizedControlPlaneCon
 			return NormalizedControlPlaneConfig{}, err
 		}
 		resolved.LoadThreshold = &parameters
+	case "latency-feedback":
+		parameters, err := normalizeLatencyFeedback(input.LatencyFeedback)
+		if err != nil {
+			return NormalizedControlPlaneConfig{}, err
+		}
+		resolved.LatencyFeedback = &parameters
 	}
 	return resolved, nil
 }

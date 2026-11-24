@@ -110,6 +110,42 @@ shortcut for a missing report.
 go run . -scenario ../examples/control-plane/control-load-threshold.json
 ```
 
+## Latency feedback
+
+`control-latency-feedback.lb` and its JSON repeat the two-path latency episode
+with `policy latency-feedback`, a 10 ms reference, `0.2` smoothing and minimum
+factor `0.1`. The default reference is 20 ms; this example explicitly uses 10 ms.
+The 30-second workload has 300 clients arriving every 100 ms with 64 KB each.
+B's forward and return travel rise from 1 ms to 25 ms at 5 seconds and recover
+at 15 seconds. Native probes run every second with a 500 ms health deadline.
+
+The controller smooths from the accepted proposal toward
+`base * clamp(reference / RTT, minimumFactor, 1)`. Probe RTT is about 50 ms during
+the slow path, giving a desired factor near `0.2`; repeated results approach that
+score instead of compounding a weight decrease toward the floor. After recovery
+the desired factor returns to one, and the proposal approaches it gradually.
+The reference is a scoring baseline; it does not guarantee a latency objective.
+
+| Checked virtual time | Approximate B proposal |
+| --- | --- |
+| 4 s | 1.000 |
+| 6 s | 0.840 |
+| 8 s | 0.610 |
+| 14 s | 0.307 |
+| 16 s | 0.429 |
+| 24 s | 0.904 |
+| 30 s | 0.975 |
+
+Both backends remain physically available and probe-healthy, with no timeouts.
+All 300 streams complete. The verified new-mapping windows are 42 to A and 18 to
+B from 8 to 14 seconds, then 33 and 27 from 18 to 24 seconds; final totals are
+176 and 124. B's proposal has not reached exactly one at the horizon. Earlier B
+mappings remain pinned, and no resource reports are requested.
+
+```sh
+go run . -scenario ../examples/control-plane/control-latency-feedback.json
+```
+
 Run the native example from `simulator/`:
 
 ```sh

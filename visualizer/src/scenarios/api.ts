@@ -214,6 +214,7 @@ function isResolvedControlPlane(value: unknown, scenario: Scenario): boolean {
   // Only the selected parameter block may appear in a resolved response.
   if (!expected.latencyThreshold && value.latencyThreshold !== undefined) return false;
   if (!expected.loadThreshold && value.loadThreshold !== undefined) return false;
+  if (!expected.latencyFeedback && value.latencyFeedback !== undefined) return false;
   if (expected.latencyThreshold) {
     const threshold = expected.latencyThreshold;
     const actual = value.latencyThreshold;
@@ -228,6 +229,13 @@ function isResolvedControlPlane(value: unknown, scenario: Scenario): boolean {
       && actual.reducedFactor === threshold.reducedFactor
       && (['highSamples', 'lowSamples'] as const)
         .every(field => isExactInteger(actual[field]) && BigInt(actual[field]) === BigInt(threshold[field]));
+  }
+  if (expected.latencyFeedback) {
+    const feedback = expected.latencyFeedback;
+    const actual = value.latencyFeedback;
+    return isRecord(actual) && actual.smoothing === feedback.smoothing && actual.minimumFactor === feedback.minimumFactor
+      && isExactInteger(actual.referenceNanoseconds)
+      && BigInt(actual.referenceNanoseconds) === BigInt(feedback.referenceNanoseconds);
   }
   return true;
 }

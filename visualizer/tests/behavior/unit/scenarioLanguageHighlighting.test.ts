@@ -57,6 +57,16 @@ test('load-threshold keeps a value color after policy and a keyword color for it
   ]);
 });
 
+test('latency-feedback distinguishes the selected value from its property block', () => {
+  const source = 'control_plane { policy latency-feedback latency-feedback { reference 20ms smoothing 0.2 } }';
+  assert.deepEqual(highlighted(source), [
+    { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },
+    { text: 'latency-feedback', style: 'name' }, { text: 'latency-feedback', style: 'keyword' },
+    { text: 'reference', style: 'keyword' }, { text: '20ms', style: 'number' },
+    { text: 'smoothing', style: 'keyword' }, { text: '0.2', style: 'number' },
+  ]);
+});
+
 // The global probe block and its field fragments share the editor's keyword colors.
 test('health check declarations highlight settings and nullable scalar values', () => {
   const fields = 'interval 2s\ntimeout 1s\nfailures 3\nsuccesses null';

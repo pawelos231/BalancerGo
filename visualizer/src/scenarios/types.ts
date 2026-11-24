@@ -146,14 +146,17 @@ export interface ScenarioBaseWeightConfig {
 // Control-plane settings are independent of the algorithm that selects a backend.
 // Omitted or null fields keep the defaults without changing the source document.
 export interface ScenarioControlPlaneConfig {
-  policy?: 'static' | 'latency-threshold' | 'load-threshold' | null;
+  policy?: ControlPlanePolicy | null;
   reportIntervalNanoseconds?: ExactInteger | null;
   decisionClock?: 'virtual' | 'real' | null;
   decisionIntervalNanoseconds?: ExactInteger | null;
   freshnessWindowNanoseconds?: ExactInteger | null;
   latencyThreshold?: ScenarioLatencyThresholdConfig | null;
   loadThreshold?: ScenarioLoadThresholdConfig | null;
+  latencyFeedback?: ScenarioLatencyFeedbackConfig | null;
 }
+
+export type ControlPlanePolicy = 'static' | 'latency-threshold' | 'load-threshold' | 'latency-feedback';
 
 // Consecutive high/low probe results reduce or restore a fraction of the base weight.
 export interface ScenarioLatencyThresholdConfig {
@@ -189,15 +192,29 @@ export interface ResolvedLoadThresholdConfig {
   reducedFactor: number;
 }
 
+// A reference RTT sets the desired weight; smoothing controls each step toward it.
+export interface ScenarioLatencyFeedbackConfig {
+  referenceNanoseconds?: ExactInteger | null;
+  smoothing?: number | null;
+  minimumFactor?: number | null;
+}
+
+export interface ResolvedLatencyFeedbackConfig {
+  referenceNanoseconds: ExactInteger;
+  smoothing: number;
+  minimumFactor: number;
+}
+
 // Concrete controller settings returned by authoritative scenario validation.
 export interface ResolvedControlPlaneConfig {
-  policy: 'static' | 'latency-threshold' | 'load-threshold';
+  policy: ControlPlanePolicy;
   reportIntervalNanoseconds: ExactInteger;
   decisionClock: 'virtual' | 'real';
   decisionIntervalNanoseconds: ExactInteger;
   freshnessWindowNanoseconds: ExactInteger;
   latencyThreshold?: ResolvedLatencyThresholdConfig;
   loadThreshold?: ResolvedLoadThresholdConfig;
+  latencyFeedback?: ResolvedLatencyFeedbackConfig;
 }
 
 // Omitted and null values use the run-wide backend probe defaults.

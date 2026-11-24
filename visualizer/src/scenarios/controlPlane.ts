@@ -28,17 +28,25 @@ export function resolveControlPlane(config?: ScenarioControlPlaneConfig | null):
         reducedFactor: config.loadThreshold?.reducedFactor ?? 0.25,
       },
     } : {}),
+    ...(config?.policy === 'latency-feedback' ? {
+      latencyFeedback: {
+        referenceNanoseconds: config.latencyFeedback?.referenceNanoseconds ?? 20_000_000,
+        smoothing: config.latencyFeedback?.smoothing ?? 0.2,
+        minimumFactor: config.latencyFeedback?.minimumFactor ?? 0.1,
+      },
+    } : {}),
   };
 }
 
 // Real decisions require a positive cadence; zero virtual cadence reacts to fresh delivery.
 export function validateControlPlane(config?: ScenarioControlPlaneConfig | null): void {
   const resolved = resolveControlPlane(config);
-  if (!['static', 'latency-threshold', 'load-threshold'].includes(resolved.policy)) {
-    throw new Error('fixed.controlPlane.policy: must be static, latency-threshold or load-threshold');
+  if (!['static', 'latency-threshold', 'load-threshold', 'latency-feedback'].includes(resolved.policy)) {
+    throw new Error('fixed.controlPlane.policy: must be static, latency-threshold, load-threshold or latency-feedback');
   }
   for (const [field, policy] of [
     ['latencyThreshold', 'latency-threshold'], ['loadThreshold', 'load-threshold'],
+    ['latencyFeedback', 'latency-feedback'],
   ] as const) {
     if (resolved.policy !== policy && config?.[field] != null) {
       throw new Error(`fixed.controlPlane.${field}: requires ${policy} policy`);
@@ -69,6 +77,18 @@ export function validateControlPlane(config?: ScenarioControlPlaneConfig | null)
       throw new Error('fixed.controlPlane.loadThreshold: high must exceed low, with both finite and between 0 and 1');
     }
     validateThresholdResponse(resolved.loadThreshold, 'loadThreshold');
+  }
+  if (resolved.latencyFeedback) {
+    const { referenceNanoseconds, smoothing, minimumFactor } = resolved.latencyFeedback;
+    if (BigInt(referenceNanoseconds) <= 0n) {
+      throw new Error('fixed.controlPlane.latencyFeedback.referenceNanoseconds: must be positive');
+    }
+    if (!Number.isFinite(smoothing) || smoothing <= 0 || smoothing > 1) {
+      throw new Error('fixed.controlPlane.latencyFeedback.smoothing: must be finite, greater than 0 and at most 1');
+    }
+    if (!Number.isFinite(minimumFactor) || minimumFactor < 0 || minimumFactor > 1) {
+      throw new Error('fixed.controlPlane.latencyFeedback.minimumFactor: must be finite and between 0 and 1');
+    }
   }
 }
 

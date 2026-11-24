@@ -1,0 +1,73 @@
+language 1
+# Probe RTT gradually changes a reference score while health stays available.
+run 30s {
+    seed 84
+    speed 0
+    snapshots 100ms
+    max-events 5000000
+}
+base-weights manual
+control_plane {
+    policy latency-feedback
+    latency-feedback {
+        reference 10ms
+        smoothing 0.2
+        minimum-factor 0.1
+    }
+}
+health_checks {
+    interval 1s
+    timeout 500ms
+    failures 2
+    successes 2
+}
+defaults {
+    link 100MB
+    travel 1ms
+    queue 256
+}
+tcp {
+    congestion reno
+    mss 1460B
+    SACK true
+    client-idle 300s
+}
+balancer lb {
+    algo wrr
+    ingress 100MB
+    egress 100MB
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-0 {
+    name "Stable probe latency"
+    weight 1
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-1 {
+    name "Slower path from 5 to 15 seconds"
+    weight 1
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+clients regular {
+    count 300
+    every 100ms
+    payload 64KB
+}
+at 5s {
+    set backend api-1 travel 25ms
+}
+at 15s {
+    set backend api-1 travel 1ms
+}

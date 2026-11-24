@@ -27,6 +27,7 @@ export const controlPlaneFields: FieldRules = {
     path: 'policy',
     read: token => choice(token, {
       static: 'static', 'latency-threshold': 'latency-threshold', 'load-threshold': 'load-threshold',
+      'latency-feedback': 'latency-feedback',
     }),
     nullable: true,
   },
@@ -54,6 +55,15 @@ export const controlPlaneFields: FieldRules = {
       'high-samples': { path: 'highSamples', read: token => countValue(token, 1n, 1_000_000n), nullable: true },
       'low-samples': { path: 'lowSamples', read: token => countValue(token, 1n, 1_000_000n), nullable: true },
       'reduced-factor': { path: 'reducedFactor', read: weightValue, nullable: true },
+    },
+  },
+  'latency-feedback': {
+    path: 'latencyFeedback',
+    nullable: true,
+    fields: {
+      reference: { path: 'referenceNanoseconds', read: token => timeValue(token, 1n), nullable: true },
+      smoothing: { path: 'smoothing', read: weightValue, nullable: true },
+      'minimum-factor': { path: 'minimumFactor', read: weightValue, nullable: true },
     },
   },
 };

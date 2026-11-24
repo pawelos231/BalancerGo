@@ -40,6 +40,13 @@ func (s *World) startControlPlane() {
 			ReducedFactor: parameters.ReducedFactor,
 		}
 	}
+	if parameters := s.fixed.ControlPlane.LatencyFeedback; parameters != nil {
+		config.LatencyFeedback = &controlplane.LatencyFeedbackConfig{
+			Reference:     parameters.Reference,
+			Smoothing:     parameters.Smoothing,
+			MinimumFactor: parameters.MinimumFactor,
+		}
+	}
 	policy, requirements, err := controlplane.New(config)
 	if err != nil {
 		panic(err) // Admission checked the policy before constructing this world.

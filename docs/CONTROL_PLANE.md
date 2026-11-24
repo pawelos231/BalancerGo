@@ -3,8 +3,8 @@
 The control plane proposes relative weights for new TCP mappings. It uses a
 separate policy from the connection selector: `static` supplies nominal base
 weights, while algorithms such as weighted round robin choose among eligible
-backends. The available policies are `static`, `latency-threshold` and
-`load-threshold`.
+backends. The available policies are `static`, `latency-threshold`,
+`load-threshold` and `latency-feedback`.
 
 Each backend has three current numeric values:
 
@@ -176,6 +176,59 @@ keeps both backends probe-healthy while temporarily increasing one CPU's cost.
 Its wider low threshold holds the reduced regime until resources recover.
 With other settings, steering can itself lower pressure enough for re-entry
 before a physical slowdown ends; this is a consequence of the feedback loop.
+
+## Latency-feedback controller
+
+`latency-feedback` gradually adjusts a reference-latency score from fresh native
+probe outcomes. It uses the same weight-aware selectors and probe-only source as
+latency threshold. Its selected optional parameters default to:
+
+```json
+{
+  "policy": "latency-feedback",
+  "latencyFeedback": {
+    "referenceNanoseconds": 20000000,
+    "smoothing": 0.2,
+    "minimumFactor": 0.1
+  }
+}
+```
+
+Reference must be positive, smoothing finite in `(0,1]`, and minimum factor finite
+in `[0,1]`. Omitted or null selected fields inherit defaults. Other policies
+reject a nonnull `latencyFeedback` block, and this policy rejects other selected
+parameter objects. Normalized output and compiled inspection values detach the
+concrete settings from input and each other.
+
+For a timely positive RTT, one fresh outcome applies:
+
+```text
+factor = clamp(reference / RTT, minimumFactor, 1)
+desiredWeight = base * factor
+nextWeight = proposed + smoothing * (desiredWeight - proposed)
+```
+
+A valid zero RTT makes the desired weight equal to base. Timeout makes it
+`base * minimumFactor`. Smoothing one applies the desired score immediately;
+smaller gains approach it over distinct outcomes. An intrinsic 50 ms RTT with a
+20 ms reference therefore approaches factor `0.4` on repeated results. It does
+not repeatedly multiply the existing proposal by `0.4` toward the floor. The
+reference defines a relative score and supplies no promise that RTT will reach
+that value. Changing weights also cannot remove intrinsic path travel time.
+
+The accepted LB proposal is the smoothing state. The policy retains only one
+backend lifetime and consumed probe-counter pair per present ID. Missing or stale
+results, repeated clock decisions and another backend's receipt do not add a
+smoothing step. Numeric base edits reset the accepted proposal in its owner while
+preserving consumed tokens, including coalesced base round trips. There is no
+second private filter value to fall out of sync after a rejected proposal batch.
+Replacement lifetimes reset sample identity and removed IDs are pruned.
+
+The [latency-feedback example](../examples/control-plane/README.md#latency-feedback)
+uses a 10 ms reference and 0.2 smoothing. Its physically available, healthy backend
+gradually receives fewer new mappings as its path slows, then gradually recovers.
+Finite smoothing generally leaves its proposal below one at the run horizon.
+Earlier TCP mappings remain pinned, and the policy requests no resource reports.
 
 ## Common configuration
 

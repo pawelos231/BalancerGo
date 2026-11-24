@@ -12,7 +12,8 @@ startup and when the timeline changes their configuration. They do not choose
 how a controller reacts to measured load. The separate [control plane](/docs/language/control-plane)
 keeps those values with `static`, or can reduce them using
 [latency thresholds](/docs/language/latency-threshold) or
-[load thresholds](/docs/language/load-threshold).
+[load thresholds](/docs/language/load-threshold), or adjust them gradually with
+[latency feedback](/docs/language/latency-feedback).
 
 ## On this page
 

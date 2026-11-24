@@ -97,6 +97,7 @@ test('language navigation lists every chapter once within its topic group', () =
   assert.deepEqual(controllers.pages.map(page => [page.id, page.title]), [
     ['control-plane', 'Overview'], ['static-controller', 'Static weights'], ['latency-threshold', 'Latency thresholds'],
     ['load-threshold', 'Load thresholds'],
+    ['latency-feedback', 'Latency feedback'],
   ]);
 });
 
@@ -160,7 +161,7 @@ test('all authored language pages expose a summary and a working table of conten
     'cpu', 'outside-cpu-work', 'algorithms', 'round-robin', 'weighted-round-robin', 'random-routing',
     'least-connections', 'weighted-least-connections', 'power-of-two-choices', 'source-hashing', 'flow-hashing',
     'consistent-hashing', 'maglev', 'shortest-expected-delay', 'never-queue', 'routing-comparisons', 'control-plane', 'static-controller',
-    'latency-threshold', 'load-threshold',
+    'latency-threshold', 'load-threshold', 'latency-feedback',
     'clients', 'defaults', 'tcp', 'timeline', 'examples', 'errors',
   ];
   assert.deepEqual(languagePages.map(page => page.id), ids);
