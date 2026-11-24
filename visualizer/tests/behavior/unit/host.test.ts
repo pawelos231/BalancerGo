@@ -91,6 +91,12 @@ test('CPU presets and the sampled timeline select their intended hosts', () => {
         backend.host?.packetProcessingTimeNanoseconds === 10_000));
       continue;
     }
+    if (preset.id === 'l4-burst-hour') {
+      assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 0);
+      assert.ok(scenario.states['0'].resources.backends.every(backend =>
+        backend.host?.packetProcessingTimeNanoseconds === 1_000_000));
+      continue;
+    }
     if (['routing-weighted-backends', 'routing-capacity-backends'].includes(preset.id)) {
       assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 0);
       assert.ok(scenario.states['0'].resources.backends.every(backend =>

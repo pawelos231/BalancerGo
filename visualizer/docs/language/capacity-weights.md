@@ -7,6 +7,12 @@ data link and ACK link. These are nominal model estimates, not measured
 throughput. The policy replaces explicit manual weights after confirmation and
 keeps existing TCP mappings pinned.
 
+**Weight initialization:** `capacity` supplies base weights from configured
+resources at startup and recalculates them for subsequent timeline states.
+It does not respond to measured load. The planned control plane will be able to
+propose different weights from telemetry, independently of how the base weights
+were initialized. Adaptive control is not implemented yet.
+
 ## On this page
 
 - [Select capacity weights](#select-capacity-weights)

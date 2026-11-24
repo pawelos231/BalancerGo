@@ -14,7 +14,7 @@
   \- Interfejs użytkownika do wizualizacji pracy systemu w czasie rzeczywistym, obejmujący \
   &#x20;\- wykresy metryk takich jak p95/p99, throughput, obciążenie backendów, \
   &#x20;\- eksport metryk oraz możliwość zapisu danych co X milisekund do pliku (np. XLSX). \
-  \- Własna, minimalna implementacja TCP oraz UDP umożliwiająca pominięcie systemowego stosu sieciowego w celu \
+  \- Własny model protokołu TCP umożliwiający pominięcie systemowego stosu sieciowego w celu \
   uzyskania pełnej kontroli nad przepływem ruchu. \
   \- Badanie efektywności mechanizmów ‘self healingu’ \
   \- Analiza stabilności systemu dla różnych algorytmów load balancingu \

@@ -9,6 +9,7 @@ An algorithm decides which backend receives each new connection.
 - [Choose an algorithm](#choose-an-algorithm)
 - [What a turn assigns](#what-a-turn-assigns)
 - [Choose a weight policy](#choose-a-weight-policy)
+- [Planned control plane](#planned-control-plane)
 
 ## Choose an algorithm
 
@@ -67,10 +68,44 @@ can still split unevenly.
 
 ## Choose a weight policy
 
-The algorithm chooses a backend; the policy supplies its effective weight.
+The algorithm chooses a backend; `manual` or `capacity` supplies its base weight.
+These settings initialize weights at startup and update the base values when
+their timeline configuration changes. The planned control plane will be able to
+adjust weights separately using telemetry; it is not implemented yet.
+
 [Manual weights](/docs/language/manual-weights) use declared values, while
 [capacity weights](/docs/language/capacity-weights) estimate them from CPU and
 links. All algorithms exclude effective zero. Weighted Round Robin, Weighted
 Least Connections and Shortest Expected Delay also use the relative sizes of
 positive weights. Never Queue uses those sizes only when every eligible backend
 already has a mapping and it falls back to SED.
+
+## Planned control plane
+
+Adaptive control is planned for E7; the following policy names are not supported
+configuration yet. A controller will receive delivered observations and propose
+weights. The simulator will check and apply them locally in the LB for new
+connections, respecting observed health and administrative drain.
+
+The selected policy will determine which telemetry is collected and sent;
+there will be no separate telemetry-profile selector.
+
+| Planned policy | Required observations | Reaction |
+| --- | --- | --- |
+| `static` | No additional backend resource reports; availability probes still run. | Keep base weights, subject to availability. |
+| `latency-threshold` | Probe outcomes, response times and measurement age. | Reduce or restore weights after crossing configured thresholds. |
+| `latency-feedback` | Probe outcomes, response times and measurement age. | Gradually adjust weights using response-time observations. |
+| `load-threshold` | Backend CPU use, queue occupancy, traffic and drops, in addition to probes. | Reduce or restore weights after crossing load thresholds. |
+| `load-feedback` | Backend CPU use, queue occupancy, traffic and drops, in addition to probes. | Gradually adjust weights using reported load. |
+
+Reporting frequency will remain configurable. Resource reports must travel
+through the modeled network and CPU queues, so collecting and processing more
+information has a cost. Missing or stale reports are distinct from measured
+zero load. Each policy's documentation will explain its required measurements,
+units, reporting cost and behavior when observations are unavailable.
+
+The initial control plane will offer predefined policies. Running user-supplied
+controller code is a future extension. For comparison, IPVS exposes a control
+interface which an external program can use; Keepalived supplies checker logic
+and updates IPVS through its wrapper. IPVS itself is not a programmable learning
+controller. See [Keepalived's architecture](https://www.keepalived.org/documentation/user-guide/software-design).

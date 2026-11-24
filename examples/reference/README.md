@@ -88,3 +88,43 @@ or GridFTP throughput calibration.
 
 Both examples are available under **Scenario library → Real scenarios**, with
 **View Docs** linking to their topology, timeline and modeling assumptions.
+
+## L4 endurance: 24-hour operating cycle
+
+[l4-endurance-day.json](l4-endurance-day.json) and its
+[editable source](../../visualizer/src/scenarios/presets/reference/l4-endurance-day.lb)
+define a synthetic day of long TCP streams, short connection churn, eight bursts,
+scale-out, rolling replacement, a temporary LB bottleneck, a quiet period and
+backend failure/recovery. This is an assumed operational workload, without a
+paper trace, production validation or CPU hardware calibration. See its
+[configuration, workload and timeline guide](../../visualizer/docs/real-scenarios/l4-endurance-day.md).
+
+The preset offers 28,840 transfers totaling 1,470,626,529,280 payload bytes
+(about 1.338 TiB) over 24 virtual hours. It runs unpaced (`speed 0`), targets
+snapshots every **1 real second**, and permits at most 50 billion events.
+Packet-level execution may require billions of events; reaching the horizon
+and wall-clock runtime are not guaranteed. This is a heavy manual run, excluded
+from automatic full runs in CI and the existing routing comparison matrices.
+The complete 28,840-client workload has not been run through all 24 hours as
+part of the smoke checks. The
+[pilot measurements](measurements/l4-endurance-day-pilot.json) record independent
+60-second samples of baseline, LB-bottleneck and quiet configurations, without
+earlier connection history or a whole-day runtime extrapolation.
+
+## L4 stress: one-hour burst cycles
+
+[l4-burst-hour.json](l4-burst-hour.json) and its
+[editable source](../../visualizer/src/scenarios/presets/reference/l4-burst-hour.lb)
+define a controlled synthetic hour: 696 paced 64 KiB transfers and six waves of
+256 simultaneous 512 KiB transfers, totaling **2232 clients** and **811.5 MiB**
+of offered payload. Four backends have 1 / 1 / 2 / 4 cores, a 1 ms cost per
+inbound TCP packet and 64 CPU waiting slots. Fixed topology and fast links
+expose burst recovery and CPU queue drops without outages or scale changes.
+
+Default routing is RR; switch to WRR to use the computed capacity weights.
+NewReno and SACK are enabled, ECN is disabled. ECN only marks configured
+threshold network queues; enabling it alone cannot signal CPU queue pressure.
+The preset uses `speed 0`, snapshots every **1 real second** and a 100-million
+event ceiling. See the [configuration and comparison guide](../../visualizer/docs/real-scenarios/l4-burst-hour.md)
+for the timeline, editable TCP settings and interpretation limits. Its settings
+are assumptions, without production validation or hardware calibration.

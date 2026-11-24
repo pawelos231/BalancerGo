@@ -2,10 +2,16 @@
 
 ## Summary
 
-Manual weights are the default run-wide routing policy. Declare a backend's
+Manual weights are the default source of base routing weights. Declare a backend's
 `weight` as a fraction from `0` through `1`; zero prevents new mappings. Weighted
 round robin uses positive magnitudes for relative connection assignments.
 Ordinary round-robin and random selection treat positive weights alike.
+
+**Weight initialization:** `manual` and `capacity` supply the base weights at
+startup and when the timeline changes their configuration. They do not choose
+how a controller reacts to measured load. The planned control plane will be able
+to propose different weights from telemetry; selecting `manual` will not disable
+that controller. Adaptive control is not implemented yet.
 
 ## On this page
 

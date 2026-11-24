@@ -532,7 +532,8 @@ the CLI in `examples/scenarios/`, `examples/capacity/` and `examples/weights/`.
 Additional examples remain as documentation and test fixtures outside the visible
 library. No JSON-to-language translator is needed.
 
-The **Real scenarios** category groups experiments inspired by real systems.
+The **Real scenarios** category groups paper-inspired experiments and synthetic
+operational workloads.
 Each card's **View Docs** opens its source, topology mapping and simplifications
 in the frontend documentation. The library can grow without replacing existing presets.
 **LVS/GridFTP: burst and scale-out** starts with six 10 Gbit/s backends, creates 5000
@@ -547,6 +548,12 @@ TCP arrivals, with long transfers continuing through the drain period.
 two-core to one-core reduction. Both have dedicated guides under **Real scenarios**
 and CLI configurations in `examples/reference/`; their timings and processing
 costs are simulation assumptions, rather than calibrated production measurements.
+**L4 endurance: 24-hour operating cycle** adds long streams, connection churn,
+bursts and backend operations across a synthetic day. Its
+[guide](visualizer/docs/real-scenarios/l4-endurance-day.md) explains the workload
+and limits: about 1.338 TiB offered payload, potentially billions of events,
+one-second real-time snapshots and a heavy manual run excluded from routine
+full-run checks. It is not a validated production trace.
 All presets run unpaced (`speed 0`). Set a positive speed manually to observe
 changes more slowly; this preserves virtual link rates, CPU costs and timelines.
 The **Routing** category also contains three comparison presets: unequal manual

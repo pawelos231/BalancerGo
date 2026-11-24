@@ -16,12 +16,16 @@ test('every real scenario links to its own documentation page', async () => {
     const page = realScenarioPages.find(page => page.path === entry.documentationPath);
     assert.ok(page, entry.id);
     assert.equal(page.id, entry.id);
-    assert.ok((await page.loadMarkdown()).trim(), entry.id);
+    assert.equal((await page.loadMarkdown()).split(/\r?\n/, 1)[0], `# ${entry.title}`, entry.id);
   }
 
   // The category overview is a separate destination, with no runnable preset of its own.
   const overview = realScenarioPages.find(page => page.path === '/docs/real-scenarios');
   assert.ok(overview);
-  assert.match(await overview.loadMarkdown(), /LVS\/GridFTP/);
+  const overviewMarkdown = await overview.loadMarkdown();
+  for (const entry of entries) {
+    assert.ok(overviewMarkdown.includes(`[${entry.title}](${entry.documentationPath})`), entry.id);
+  }
+  assert.equal(realScenarioPages.length, entries.length + 1);
   assert.equal(new Set(realScenarioPages.map(page => page.path)).size, realScenarioPages.length);
 });

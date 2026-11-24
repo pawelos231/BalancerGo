@@ -1,0 +1,143 @@
+language 1
+
+# Synthetic stress test, listed under Real scenarios for comparison convenience.
+# Six finite bursts overload backend CPUs; quiet intervals allow TCP recovery.
+run 60m {
+    seed 2333
+    speed 0
+    snapshots 1s # Real time; virtual time still advances without pacing.
+    max-events 100000000
+}
+
+weights capacity # Used by weighted algorithms; round robin ignores the weights.
+
+defaults {
+    link 125MB # 1 Gbit/s per client, not the intended bottleneck.
+    travel 100us
+    queue 4096
+    loss 0%
+    queue-policy tail-drop
+    payload 65536B # 64 KiB for the quiet background traffic.
+    segment-gap 0ns
+}
+
+tcp {
+    congestion newreno
+    mss 1460B
+    receive-buffer 65535B
+    SACK true
+    ECN false
+    client-idle 300s
+    backend-half-open-idle 300s
+    backend-established-idle 300s
+    congestion-control {
+        initial-window 4
+    }
+    rto {
+        mode adaptive
+        backoff true
+        initial 1s
+        minimum 200ms
+        maximum 60s
+    }
+}
+
+balancer lb {
+    algo rr # Start with equal connection counts on unequal CPUs.
+    ingress {
+        link 125GB # 1 Tbit/s shared RX/TX budgets keep pressure on the backends.
+        travel 0ns
+        queue 4096
+    }
+    egress 125GB
+    host {
+        cores 1
+        packet-time 0ns
+    }
+    mapping-timeouts {
+        half-open 300s
+        established 300s
+    }
+}
+
+# 1 ms is a deliberately assumed service cost, not a calibrated CPU profile.
+backends api {
+    count 2 # api-0 and api-1: one core each.
+    link 1.25GB # 10 Gbit/s in each direction.
+    host {
+        cores 1
+        packet-time 1ms
+        queue 64 # Waiting packets; active CPU work is separate.
+    }
+}
+
+backend api-2 {
+    link 1.25GB
+    host {
+        cores 2
+        packet-time 1ms
+        queue 64
+    }
+}
+
+backend api-3 {
+    link 1.25GB
+    host {
+        cores 4
+        packet-time 1ms
+        queue 64
+    }
+}
+
+clients baseline {
+    count 696 # One every five seconds, last arrival at 57 min 55 s.
+    every 5s
+}
+
+at 5m {
+    add clients burst-01 {
+        count 256
+        every 0ns
+        payload 524288B # 512 KiB per transfer, then no more data from this client.
+    }
+}
+
+at 15m {
+    add clients burst-02 {
+        count 256
+        every 0ns
+        payload 524288B
+    }
+}
+
+at 25m {
+    add clients burst-03 {
+        count 256
+        every 0ns
+        payload 524288B
+    }
+}
+
+at 35m {
+    add clients burst-04 {
+        count 256
+        every 0ns
+        payload 524288B
+    }
+}
+
+at 45m {
+    add clients burst-05 {
+        count 256
+        every 0ns
+        payload 524288B
+    }
+}
+
+at 55m {
+    add clients burst-06 {
+        count 256
+        every 0ns
+        payload 524288B
+    }
+}

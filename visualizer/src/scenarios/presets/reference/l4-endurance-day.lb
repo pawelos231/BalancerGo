@@ -1,0 +1,362 @@
+language 1
+
+# One virtual day of scheduled traffic and backend operations.
+# Times use minutes: 60m = 1h. CPU costs are uncalibrated and disabled.
+run 1440m {
+    seed 2333
+    speed 0
+    snapshots 1s # Real-time UI publication interval.
+    max-events 50000000000
+}
+
+weights capacity
+
+defaults {
+    link 312.5KB # 2.5 Mbit/s per long-transfer client.
+    travel 1ms
+    queue 256
+    loss 0%
+    queue-policy tail-drop
+    payload 1073741824B # 1 GiB.
+    segment-gap 0ns
+}
+
+tcp {
+    congestion newreno
+    mss 1460B
+    receive-buffer 65535B
+    SACK true
+    ECN false
+    client-idle 180s # Keep idle limits above the maximum RTO.
+    backend-half-open-idle 180s
+    backend-established-idle 180s
+    rto {
+        mode adaptive
+        backoff true
+        initial 1s
+        minimum 200ms
+        maximum 60s
+    }
+}
+
+balancer lb {
+    algo wrr
+    ingress {
+        link 31.25MB # 250 Mbit/s shared ingress and egress.
+        travel 0ns
+        queue 1024
+        loss 0%
+    }
+    egress 31.25MB
+    host {
+        cores 1
+        packet-time 0ns
+    }
+    mapping-timeouts {
+        half-open 180s
+        established 180s
+    }
+}
+
+backends api {
+    count 8 # api-0 through api-7.
+    link 3.125MB # 25 Mbit/s per backend.
+    host {
+        cores 1
+        packet-time 0ns
+    }
+}
+
+clients long-00 {
+    count 64
+    every 0ns
+}
+
+clients churn {
+    count 8280 # One every ten seconds; last birth at 22h 59m 50s.
+    every 10s
+    payload 32768B # 32 KiB.
+    link 12.5MB # 100 Mbit/s for short transfers and bursts.
+}
+
+at 60m {
+    add clients long-01 {
+        count 64
+        every 0ns
+    }
+}
+
+at 120m {
+    add clients long-02 {
+        count 64
+        every 0ns
+    }
+    add clients burst-02 {
+        count 2400
+        every 50ms
+        payload 524288B # 512 KiB per connection.
+        link 12.5MB
+    }
+}
+
+at 180m {
+    add clients long-03 {
+        count 64
+        every 0ns
+    }
+}
+
+at 240m {
+    add clients long-04 {
+        count 64
+        every 0ns
+    }
+    add clients burst-04 {
+        count 2400
+        every 50ms
+        payload 524288B
+        link 12.5MB
+    }
+}
+
+at 300m {
+    add clients long-05 {
+        count 64
+        every 0ns
+    }
+}
+
+# 6h: scheduled scale-out to twelve active backends.
+at 360m {
+    add backends surge {
+        count 4
+        link 3.125MB
+        host {
+            cores 1
+            packet-time 0ns
+        }
+    }
+    add clients long-06 {
+        count 64
+        every 0ns
+    }
+    add clients burst-06 {
+        count 2400
+        every 50ms
+        payload 524288B
+        link 12.5MB
+    }
+}
+
+at 420m {
+    add clients long-07 {
+        count 64
+        every 0ns
+    }
+}
+
+at 480m {
+    add clients long-08 {
+        count 64
+        every 0ns
+    }
+    add clients burst-08 {
+        count 2400
+        every 50ms
+        payload 524288B
+        link 12.5MB
+    }
+}
+
+# 8h15: new mappings use the replacement; older mappings stay pinned.
+at 495m {
+    add backend api-8 {
+        link 3.125MB
+        host {
+            cores 1
+            packet-time 0ns
+        }
+    }
+    drain backend api-0
+}
+
+at 540m {
+    add clients long-09 {
+        count 64
+        every 0ns
+    }
+}
+
+at 555m {
+    down backend api-0 # One hour after drain begins.
+}
+
+# 10h: halve both shared LB budgets for fifteen minutes.
+at 600m {
+    set balancer {
+        ingress 15.625MB
+        egress 15.625MB
+    }
+    add clients long-10 {
+        count 64
+        every 0ns
+    }
+    add clients burst-10 {
+        count 2400
+        every 50ms
+        payload 524288B
+        link 12.5MB
+    }
+}
+
+at 615m {
+    set balancer {
+        ingress 31.25MB
+        egress 31.25MB
+    }
+}
+
+at 660m {
+    add clients long-11 {
+        count 64
+        every 0ns
+    }
+}
+
+# 12h: quiet cohorts and four active backends, api-1 through api-4.
+at 720m {
+    drain backend surge-0
+    drain backend surge-1
+    drain backend surge-2
+    drain backend surge-3
+    drain backend api-5
+    drain backend api-6
+    drain backend api-7
+    drain backend api-8
+    add clients long-12 {
+        count 8
+        every 0ns
+    }
+}
+
+at 725m {
+    down backend surge-0
+    down backend surge-1
+    down backend surge-2
+    down backend surge-3
+    down backend api-5
+    down backend api-6
+    down backend api-7
+    down backend api-8
+}
+
+at 780m {
+    add clients long-13 {
+        count 8
+        every 0ns
+    }
+}
+
+# 14h: restore physical availability and admission to eight backends.
+at 840m {
+    up backend api-5
+    set backend api-5 admin active
+    up backend api-6
+    set backend api-6 admin active
+    up backend api-7
+    set backend api-7 admin active
+    up backend api-8
+    set backend api-8 admin active
+    add clients long-14 {
+        count 64
+        every 0ns
+    }
+}
+
+at 900m {
+    add clients long-15 {
+        count 64
+        every 0ns
+    }
+}
+
+at 960m {
+    add clients long-16 {
+        count 64
+        every 0ns
+    }
+    add clients burst-16 {
+        count 2400
+        every 50ms
+        payload 524288B
+        link 12.5MB
+    }
+}
+
+at 1020m {
+    add clients long-17 {
+        count 64
+        every 0ns
+    }
+}
+
+at 1080m {
+    add clients long-18 {
+        count 64
+        every 0ns
+    }
+}
+
+# 18h15: interrupt established transfers fifteen minutes into the hourly cohort.
+at 1095m {
+    down backend api-1
+}
+
+at 1105m {
+    up backend api-1
+}
+
+at 1140m {
+    add clients long-19 {
+        count 64
+        every 0ns
+    }
+}
+
+at 1200m {
+    add clients long-20 {
+        count 64
+        every 0ns
+    }
+    add clients burst-20 {
+        count 2400
+        every 50ms
+        payload 524288B
+        link 12.5MB
+    }
+}
+
+at 1260m {
+    add clients long-21 {
+        count 64
+        every 0ns
+    }
+}
+
+at 1320m {
+    add clients long-22 {
+        count 64
+        every 0ns
+    }
+    add clients burst-22 {
+        count 2400
+        every 50ms
+        payload 524288B
+        link 12.5MB
+    }
+}
+
+# 23h: all bounded cohorts have arrived. Settle existing work until 24h.
+at 1380m {
+    stop arrivals churn
+}

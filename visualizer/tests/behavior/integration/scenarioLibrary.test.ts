@@ -59,7 +59,10 @@ test('library category counts and search describe only the curated presets', () 
   assert.equal(filterLibraryEntries('all', 'invalid-parameters').length, 0);
   assert.deepEqual(
     filterLibraryEntries('real-scenarios', '').map(entry => entry.id),
-    ['lvs-gridftp-burst-scaleout', 'ipvs-rolling-update', 'knapsacklb-noisy-neighbor'],
+    [
+      'lvs-gridftp-burst-scaleout', 'ipvs-rolling-update', 'knapsacklb-noisy-neighbor',
+      'l4-burst-hour', 'l4-endurance-day',
+    ],
   );
   assert.ok(filterLibraryEntries('timeline', '').some(entry => entry.id === 'timeline-arrival-burst'));
 });

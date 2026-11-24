@@ -233,7 +233,7 @@ test('catalog retains its core experiments and keeps limits on the first page', 
     'simulator-limits', 'simulator-throughput', 'mixed-backends', 'ingress-bottleneck',
     'ecn-congestion', 'backend-cpu-bottleneck', 'lossy-access', 'lvs-gridftp-burst-scaleout',
     'weighted-round-robin-capacity', 'capacity-sampled-timeline', 'timeline-arrival-burst',
-    'ipvs-rolling-update', 'knapsacklb-noisy-neighbor',
+    'ipvs-rolling-update', 'knapsacklb-noisy-neighbor', 'l4-burst-hour', 'l4-endurance-day',
   ]) {
     assert.ok(ids.has(id), id);
   }
@@ -257,7 +257,7 @@ test('catalog retains its core experiments and keeps limits on the first page', 
   }
 
   // Curation must not silently remove model regression cases from this suite.
-  assert.equal(scenarioSourceFixtures.length, 59);
+  assert.equal(scenarioSourceFixtures.length, 61);
 });
 
 test('every source compilation is deterministic and isolates nested configuration', () => {
@@ -296,6 +296,12 @@ test('catalog sources contain only the states belonging to their experiment', ()
       : preset.id === 'routing-weight-transition' ? ['0', '1000000000', '2000000000']
       : preset.id === 'ipvs-rolling-update' ? ['0', '4000000000', '8000000000']
       : preset.id === 'knapsacklb-noisy-neighbor' ? ['0', '200000000', '300000000', '700000000']
+      : preset.id === 'l4-burst-hour' ? [0, 5, 15, 25, 35, 45, 55]
+        .map(minutes => String(BigInt(minutes) * 60_000_000_000n))
+      : preset.id === 'l4-endurance-day' ? [
+        0, 60, 120, 180, 240, 300, 360, 420, 480, 495, 540, 555, 600, 615, 660,
+        720, 725, 780, 840, 900, 960, 1020, 1080, 1095, 1105, 1140, 1200, 1260, 1320, 1380,
+      ].map(minutes => String(BigInt(minutes) * 60_000_000_000n))
       : preset.id === 'capacity-sampled-timeline' ? ['0', '60000000000', '120000000000']
       : ['consistent-hashing-membership', 'maglev-membership'].includes(preset.id) ? ['0', '6000000000', '9000000000']
       : preset.id.startsWith('timeline-') ? ['0', '30000000000', '90000000000'] : ['0'];

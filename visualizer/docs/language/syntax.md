@@ -58,8 +58,11 @@ Declare exactly one `run` and one `balancer`. Put initial resources before any
 [`at` blocks](/docs/language/timeline). If present, `language 1` must be the first
 declaration. There are no variables, loops or expressions.
 
-`weights manual` (the default) and `weights capacity` select a fixed routing-weight
-policy. Capacity calculates weights from configured resources. Apply asks for
+`weights manual` (the default) and `weights capacity` select the run-wide source
+of base routing weights. They initialize weights at startup, and timeline changes
+can update the base values. This choice is separate from the planned adaptive
+control plane, which is not implemented yet.
+Capacity calculates weights from configured resources. Apply asks for
 confirmation before ignoring explicit backend weights, including `weight 0`.
 The policy cannot change inside `at` blocks.
 

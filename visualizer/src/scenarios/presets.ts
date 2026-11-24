@@ -9,6 +9,8 @@ import timelineArrivalBurstSource from './presets/sources/timeline-arrival-burst
 import lvsGridftpBurstSource from './presets/reference/lvs-gridftp-burst-scaleout.lb?raw';
 import ipvsRollingUpdateSource from './presets/reference/ipvs-rolling-update.lb?raw';
 import knapsackNoisyNeighborSource from './presets/reference/knapsacklb-noisy-neighbor.lb?raw';
+import enduranceDaySource from './presets/reference/l4-endurance-day.lb?raw';
+import burstHourSource from './presets/reference/l4-burst-hour.lb?raw';
 import capacityTimelineSource from './presets/weights/capacity-sampled-timeline.lb?raw';
 import weightedRoundRobinCapacitySource from './presets/weights/weighted-round-robin-capacity.lb?raw';
 import weightedBackendsSource from './presets/comparisons/routing-weighted-backends.lb?raw';
@@ -123,6 +125,28 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'capacity experiments; no adaptive controller is modeled.',
     source: knapsackNoisyNeighborSource,
     documentationPath: '/docs/real-scenarios/knapsacklb-noisy-neighbor',
+  },
+  {
+    id: 'l4-burst-hour',
+    category: 'real-scenarios',
+    title: 'L4 stress: one-hour burst cycles',
+    description:
+      'Synthetic stress test: six 256-client bursts alternate with quiet background traffic ' +
+      'over one virtual hour. Unequal backend CPUs and 64-slot CPU queues expose overload ' +
+      'drops and TCP recovery. Compare congestion control and routing; no random loss.',
+    source: burstHourSource,
+    documentationPath: '/docs/real-scenarios/l4-burst-hour',
+  },
+  {
+    id: 'l4-endurance-day',
+    category: 'real-scenarios',
+    title: 'L4 endurance: 24-hour operating cycle',
+    description:
+      'A full virtual day of long transfers, short connection churn and eight bursts. Scheduled ' +
+      'scale-out, replacement, quiet hours, an LB capacity dip and a backend outage exercise ' +
+      'the operating cycle. Unpaced, with capacity-weighted round robin and no CPU cost.',
+    source: enduranceDaySource,
+    documentationPath: '/docs/real-scenarios/l4-endurance-day',
   },
   {
     id: 'weighted-round-robin-capacity',

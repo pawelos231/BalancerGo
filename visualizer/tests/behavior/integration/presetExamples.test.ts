@@ -14,7 +14,10 @@ function readExample(id: string): Scenario {
   let folder = 'scenarios';
   if (id.startsWith('routing-')) folder = 'comparisons';
   if (id.startsWith('capacity-')) folder = 'capacity';
-  if (['lvs-gridftp-burst-scaleout', 'ipvs-rolling-update', 'knapsacklb-noisy-neighbor'].includes(id)) {
+  if ([
+    'lvs-gridftp-burst-scaleout', 'ipvs-rolling-update', 'knapsacklb-noisy-neighbor',
+    'l4-burst-hour', 'l4-endurance-day',
+  ].includes(id)) {
     folder = 'reference';
   }
   if (['manual-weights', 'timeline-manual-weights'].includes(id) || id.startsWith('weighted-round-robin-')) {
