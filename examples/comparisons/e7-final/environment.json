@@ -1,0 +1,22 @@
+{
+  "os": "Microsoft Windows 10 Home",
+  "osVersion": "10.0.19045",
+  "osBuild": "19045",
+  "cpu": "AMD Ryzen 9 9950X3D 16-Core Processor",
+  "physicalCores": 16,
+  "logicalProcessors": 32,
+  "memoryBytes": 66156699648,
+  "powerPlan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Zrównoważony)",
+  "goEnvironment": [
+    "go1.23.2",
+    "windows",
+    "amd64",
+    "v1"
+  ],
+  "buildCommand": "go build -o .repo-backups/e7compare.exe ./cmd/e7compare",
+  "gomaxprocsEnvironment": null,
+  "gogcEnvironment": null,
+  "gomemlimitEnvironment": null,
+  "engineOwner": "One goroutine per fresh serial worker; UI and pacing disabled.",
+  "isolation": "No affinity or machine-wide isolation; local services and heavy frontend checks stopped."
+}

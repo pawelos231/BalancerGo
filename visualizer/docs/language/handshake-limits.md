@@ -153,3 +153,11 @@ backend api-0 {
 A backend handshake cap does not bound the LB's routing mappings, stop a packet
 flood or reserve slots for legitimate clients. [SYN cookies](/docs/language/syn-cookies)
 provide a separate overflow mechanism without reserving another half-open slot.
+
+The [final E7 comparisons](https://github.com/pawelos231/BalancerGo/blob/main/examples/comparisons/e7-final/README.md)
+compare finite backlog budgets of 100 and 20 alongside rate limits and cookies.
+Read peak half-open state together with completed transfers and packet-drop
+causes. The separate [bounded and unlimited example](#bounded-and-unlimited-example)
+demonstrates the `0` setting; that case is not part of the final comparison campaign.
+The [measurement reading guide](/docs/language/control-plane#read-the-final-e7-comparisons)
+explains the separate time and drop units.

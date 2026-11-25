@@ -79,6 +79,9 @@ func BuildAggregateSnapshot(
 		ID: simulation.LoadBalancerNodeID, Kind: contract.TopologyNodeLoadBalancer,
 		Label: "Load balancer", ResourceID: info.LoadBalancerID, WeightPolicy: info.WeightPolicy,
 	}, nil, nodeTraffic(world, simulation.LoadBalancerNodeID), append([]nodeMetric{
+		{"createdClients", "Created sources", "sources", integerMetric(info.CreatedClients), false},
+		{"scheduledClients", "Scheduled sources", "sources", integerMetric(info.ScheduledClients), false},
+		{"activeClients", "Active source endpoints", "sources", integerMetric(info.ActiveSources), false},
 		{"forwardingBitsPerSecond", "Shared forwarding limit", "bit/s", integerMetric(info.Forwarding.ForwardingBitsPerSecond), false},
 		{"ingressBitsPerSecond", "Shared physical input bandwidth", "bit/s", integerMetric(world.Ingress().Config.BandwidthBitsPerSecond), false},
 		{"forwardingQueuedPackets", "Packets waiting across LB outputs", "packets", integerMetric(info.Forwarding.QueuedPackets), false},

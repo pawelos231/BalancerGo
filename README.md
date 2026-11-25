@@ -21,6 +21,11 @@ before previewing or starting. The frontend exports native JSON for the Go CLI;
 the backend contract is unchanged. See the
 [language guide and experiment recipes](visualizer/docs/scenario-language.md).
 
+The [final E7 comparisons](examples/comparisons/e7-final/README.md) retain matched
+policy and SYN-defense inputs, scalar measurements and a native reproduction
+wrapper. They distinguish virtual ACK-confirmed goodput from real simulator
+execution rate.
+
 ## Code organization
 
 The simulator keeps one owner for the world and reads it synchronously before

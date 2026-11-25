@@ -165,3 +165,9 @@ backend api-0 {
 Protection is configured per backend. It does not create a global LB packet-rate
 limit or protect a shared LB mapping table. Limits act on TCP packets, so byte
 throughput also depends on packet sizes, links and TCP behavior.
+
+The [final E7 comparisons](https://github.com/pawelos231/BalancerGo/blob/main/examples/comparisons/e7-final/README.md)
+include separate defense configurations under shared traffic. Compare legitimate
+transfer outcomes alongside admission drops and CPU work; rejecting more packets
+is not automatically a better result. See the [measurement reading guide](/docs/language/control-plane#read-the-final-e7-comparisons)
+for units and recorded populations.

@@ -25,6 +25,7 @@ shows a complete library experiment with edited base weights and drain.
 - [Validation examples](#validation-examples)
 - [Planned topology and saved Results](#planned-topology-and-saved-results)
 - [Inspect controller decisions](#inspect-controller-decisions)
+- [Read the final E7 comparisons](#read-the-final-e7-comparisons)
 
 ## Start with static weights
 
@@ -214,3 +215,32 @@ travels on demand when inspecting a resource, and in the final publication used
 by Results and JSON/XLSX exports. A missing terminal sample or a collection
 memory limit can make saved history unavailable; it does not mean that no
 decisions occurred. Older saved Results without diagnostics remain readable.
+
+## Read the final E7 comparisons
+
+The [final E7 comparison guide](https://github.com/pawelos231/BalancerGo/blob/main/examples/comparisons/e7-final/README.md)
+compares all five controller policies on the same CPU workload and seed. Separate
+cases exercise health changes, four backend defense configurations and the usual
+simulator-throughput reference. These cases test different tradeoffs; they do not
+establish a universally best policy or calibrate the model against a real system.
+
+Read the measurements with these distinctions:
+
+- **ACK goodput, bytes per virtual second:** payload confirmed by clients divided
+  by simulated duration. This describes transfer progress in the modeled network.
+- **LB egress packets per real second:** forwarded packets divided by execution
+  time. This describes how quickly the simulator computes the experiment.
+- **Completed, failed and in-progress transfers:** legitimate TCP outcomes;
+  SYN-only sources are counted separately. Timing sample counts show which
+  transfers contributed to a reported duration.
+- **Drop categories:** CPU queue rejection counts describe rejected work, while
+  network and TCP admission counters describe packet drops. Keep their recorded
+  units and causes separate. Cookie challenges and accepted-cookie connections
+  are events, not drops.
+
+The guide links the exact inputs, raw CLI reports,
+[measurements](https://github.com/pawelos231/BalancerGo/blob/main/examples/comparisons/e7-final/measurements.json),
+[environment](https://github.com/pawelos231/BalancerGo/blob/main/examples/comparisons/e7-final/environment.json)
+and [runner](https://github.com/pawelos231/BalancerGo/blob/main/examples/comparisons/e7-final/run.ps1).
+Use those artifacts when comparing results, rather than treating one summary
+number as evidence of general superiority.

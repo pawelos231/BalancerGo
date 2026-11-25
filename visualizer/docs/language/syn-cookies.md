@@ -160,3 +160,10 @@ This is backend protection, not an LB SYN proxy. It does not move active TCP
 connections, bound LB routing mappings or remove CPU/link bottlenecks. Backend
 latency samples requiring an unavailable original SYN timestamp are omitted for
 cookie-established connections; client-side timing still measures the attempt.
+
+The [final E7 comparisons](https://github.com/pawelos231/BalancerGo/blob/main/examples/comparisons/e7-final/README.md)
+include cookies with the same finite backlog as the unprotected case. Compare
+retained state and legitimate transfers as well as validation drops; challenges
+and accepted-cookie connections remain separate events. See the
+[measurement reading guide](/docs/language/control-plane#read-the-final-e7-comparisons)
+for timing coverage and throughput units.
