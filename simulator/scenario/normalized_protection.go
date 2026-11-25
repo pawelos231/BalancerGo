@@ -4,7 +4,8 @@ import "encoding/json"
 
 // NormalizedProtectionConfig owns the concrete backend limits without optional pointers.
 type NormalizedProtectionConfig struct {
-	RateLimits NormalizedRateLimitsConfig `json:"rateLimits"`
+	RateLimits     NormalizedRateLimitsConfig `json:"rateLimits"`
+	HandshakeLimit uint32                     `json:"handshakeLimit"`
 }
 
 // NormalizedRateLimitsConfig keeps independently enabled scopes comparable by value.

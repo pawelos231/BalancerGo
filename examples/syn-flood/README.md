@@ -27,7 +27,7 @@ but do not become failed or not-started ordinary transfers. Backlog pressure
 delays ordinary handshakes during the burst; eventual completion here is a
 verified result of these finite arrivals and this horizon.
 
-The example introduces no new protection setting. The [source model and
+The example configures no additional admission setting. The [source model and
 counting rules](../../docs/SYN_ONLY_SOURCES.md) explain mode changes, inherited
 defaults and the difference between stopping arrivals and shutting down sources.
 
@@ -47,7 +47,9 @@ replies and zero timeouts each. IP tables are empty at the final observation.
 
 Compared with the identical run with both scopes disabled, the backend CPUs
 process exactly 338 and 385 fewer jobs respectively. This verifies that the
-723 classified admission drops happen before CPU work. Attack links and shared
+723 global rate-limit drops happen before CPU work. The newly observed backlog
+cause adds 75 and 23 handshake drops, for 821 total classified admission drops;
+those 98 handshake rejections still pay backend CPU cost. Attack links and shared
 LB resources still carry the offered packets. Both existing 100-entry half-open
 backlogs nevertheless fill by 3 s. The quota therefore demonstrates packet
 admission and CPU savings, rather than a guarantee of spare handshake capacity.
@@ -58,3 +60,28 @@ The [rate-limit model](../../docs/RATE_LIMITS.md) defines token refill, independ
 scope resets, bounded IP state and counter semantics. A per-IP quota alone grants
 a fresh burst to each of these unique attack IPs and cannot reject their first
 SYN on that basis.
+
+## Handshake-limit example
+
+[`handshake-limit-mixed.lb`](handshake-limit-mixed.lb) and its neighboring JSON
+use the same 20 ordinary transfers, 1,000 actual SYN-only births and 15-second
+horizon. Backend A starts with a pending-handshake limit of 20; backend B uses
+explicit zero for unlimited reservations. At 4 s, A's limit drops to 10. At 8 s,
+it returns to 20. No rate quota is configured.
+
+| Virtual time | Verified observation |
+| --- | --- |
+| 3 s | A holds 20 half-open connections; B holds 499. Five ordinary transfers have completed. |
+| 4 s | A's new limit is 10 but all 20 existing reservations remain. B's peak has reached 501. |
+| 8 s | A has no half-open connections and its limit is restored to 20. Ten ordinary transfers have completed. |
+| 15 s | All 20 ordinary transfers complete; both backends have no half-open connections. A's retained peak is 20 and B's is 501. |
+
+A records 494 actual new-SYN backlog rejections and B records zero. The sources
+still emit through their ordinary links and both backends pay packet-processing
+cost, including CPU work for refused SYNs. Both native health observers remain
+healthy with seven timely replies and zero timeouts. Existing LB mappings stay
+pinned. The comparison demonstrates a pending-state cap, without promising
+bandwidth protection or fairness for ordinary handshakes during the burst.
+
+The [handshake-limit model](../../docs/HANDSHAKE_LIMITS.md) explains the default,
+unlimited value, shrink semantics and retained peak/counter observations.

@@ -93,22 +93,24 @@ type ServerStateWithClients struct {
 }
 
 type ServerState struct {
-	Admission              *AdmissionStats `json:",omitempty"`
-	RoutingWeight          *RoutingWeight  `json:",omitempty"`
-	ID                     string
-	Name                   string
-	Address                string
-	Port                   uint16
-	Active                 bool
-	ActiveConnections      uint32
-	HalfOpenConnections    uint32
-	LatencyP95Milli        uint32
-	NumberOfHandledPackets uint32
-	ReceivedPayloadBytes   uint64
-	CpuUsage               float32
-	Host                   *HostState `json:",omitempty"`
-	ECN                    *ECNState  `json:",omitempty"`
-	ACK                    *ACKState  `json:",omitempty"`
+	Admission               *AdmissionStats `json:",omitempty"`
+	RoutingWeight           *RoutingWeight  `json:",omitempty"`
+	ID                      string
+	Name                    string
+	Address                 string
+	Port                    uint16
+	Active                  bool
+	ActiveConnections       uint32
+	HalfOpenConnections     uint32
+	MaxHalfOpen             uint32
+	PeakHalfOpenConnections uint32
+	LatencyP95Milli         uint32
+	NumberOfHandledPackets  uint32
+	ReceivedPayloadBytes    uint64
+	CpuUsage                float32
+	Host                    *HostState `json:",omitempty"`
+	ECN                     *ECNState  `json:",omitempty"`
+	ACK                     *ACKState  `json:",omitempty"`
 }
 
 // HostState describes modeled CPU work in virtual time, not the Go process CPU.

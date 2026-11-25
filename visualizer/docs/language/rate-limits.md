@@ -6,7 +6,8 @@ Backend rate limits reject excess incoming TCP packets before they use backend
 CPU. Configure a global bucket, one bucket per source IP, or both. Each bucket
 starts with its full burst allowance and refills continuously in virtual time.
 It limits admission; it is not a packet queue or a guarantee against SYN backlog
-exhaustion.
+exhaustion. Configure a separate [handshake limit](/docs/language/handshake-limits)
+to cap retained half-open state.
 
 ## On this page
 
@@ -102,11 +103,12 @@ configuration. Native JSON states are complete: absent scopes there are disabled
 
 Select a backend in live topology to inspect cumulative admission counters.
 Results includes them in **Packets dropped**, with details under **Packet drop
-details**. The aggregate is added once; the cause counters are its breakdown:
+details**. The aggregate is added once; its causes include:
 
 - **Global rate-limit drops:** the shared bucket had no permit.
 - **Per-IP rate-limit drops:** the source's bucket had no permit.
 - **IP tracking-capacity drops:** a new source IP could not acquire a bounded tracking slot.
+- **Handshake-limit drops:** backend TCP refused a new half-open reservation after CPU processing.
 
 At most 65,536 IP buckets are tracked per backend. Older Results without these
 counters retain their recorded network/CPU drop scope and show admission detail
@@ -125,9 +127,12 @@ remains configured. The preset runs unpaced; use `speed 1` to watch it live.
 
 The verified run completes all 20 legitimate transfers and receives 1,280,000
 payload bytes. Global admission refuses **338 packets on A and 385 on B**, or
-**723 total**. Per-IP and tracking-capacity drops are zero. Against the same
+**723 global rate-limit rejections**. Per-IP and tracking-capacity drops are zero. Against the same
 unlimited run, backend CPU jobs decrease by exactly those counts, confirming the
-pre-CPU gate. Health probes remain timely with no timeout.
+pre-CPU gate. Health probes remain timely with no timeout. The existing handshake
+caps separately reject 75 and 23 SYN packets after CPU processing: 98 handshake
+drops and **821 total admission drops**. Those handshake rejections do not save
+the CPU jobs already completed.
 
 Both existing 100-entry half-open backlogs still fill during the burst. A packet
 rate limit does not guarantee backlog protection. The sources use distinct IPs,
@@ -137,7 +142,7 @@ also shares permits with legitimate traffic and can delay its transfers.
 The [canonical source](https://github.com/pawelos231/BalancerGo/blob/main/examples/syn-flood/rate-limit-mixed.lb)
 and [native JSON](https://github.com/pawelos231/BalancerGo/blob/main/examples/syn-flood/rate-limit-mixed.json)
 match the library source. These are configurable model controls, not a calibrated
-production firewall profile. Handshake limits and SYN cookies are separate mechanisms.
+production firewall profile. SYN cookies are a separate later mechanism.
 
 ## Validation and limits
 

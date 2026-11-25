@@ -30,6 +30,7 @@ function readable(key: string): string {
 }
 
 function metricValue(key: string, value: unknown, unit?: string): string {
+  if (key === 'maxHalfOpen' && Number(value) === 0) return 'Unlimited';
   if (typeof value !== 'number' && typeof value !== 'string' && typeof value !== 'boolean') {
     return 'Unavailable';
   }

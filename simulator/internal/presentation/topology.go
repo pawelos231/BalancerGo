@@ -79,6 +79,8 @@ func loadBalancerMetrics(info simulation.Info, ingress simulation.IngressObserva
 
 func backendMetrics(server model.ServerState) []nodeMetric {
 	metrics := []nodeMetric{
+		{"maxHalfOpen", "Pending-handshake limit (0 = unlimited)", "connections", integerMetric(server.MaxHalfOpen), true},
+		{"peakHalfOpenConnections", "Peak half-open connections", "connections", integerMetric(server.PeakHalfOpenConnections), false},
 		{"physicalAvailable", "Physically available (1 = yes)", "", boolMetric(server.Active), false},
 		{"administrativeDrain", "Administrative drain (1 = yes)", "", boolMetric(server.Draining), false},
 		{"observedHealthy", "LB observed healthy (1 = yes)", "", boolMetric(server.HealthTCP), false},

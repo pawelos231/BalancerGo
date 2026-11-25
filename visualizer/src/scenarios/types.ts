@@ -331,8 +331,9 @@ export interface ScenarioBackendState {
   protection?: ScenarioBackendProtection | null;
 }
 
-// Optional backend TCP admission buckets; an absent or null scope is disabled.
+// Omitted handshake limits use 100; absent/null rate scopes stay disabled.
 export interface ScenarioBackendProtection {
+  handshakeLimit?: ExactInteger | null;
   rateLimits?: {
     ip?: ScenarioRateLimit | null;
     global?: ScenarioRateLimit | null;

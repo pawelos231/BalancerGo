@@ -50,6 +50,15 @@ test('Results adds backend admission once and keeps old or missing admission cov
   assert.equal(totals.ipRateLimitDrops, '2');
   assert.equal(totals.ipStateLimitDrops, '1');
   assert.equal(totals.admissionSupported, true);
+  assert.equal(totals.handshakeLimitDrops, null);
+
+  // An older three-cause total is unchanged; current totals include the new cause only once.
+  snapshot.servers[0].admission!.droppedPackets = '10';
+  snapshot.servers[0].admission!.handshakeLimitDroppedPackets = '4';
+  const current = buildResultOverview(result([snapshot])).totals;
+  assert.equal(current.droppedPackets, '13');
+  assert.equal(current.admissionDrops, '10');
+  assert.equal(current.handshakeLimitDrops, '4');
 
   const legacy = buildResultOverview(result([frame('1', 5)])).totals;
   assert.equal(legacy.admissionSupported, false);

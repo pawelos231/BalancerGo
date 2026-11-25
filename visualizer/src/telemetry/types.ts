@@ -86,6 +86,8 @@ export interface ServerTelemetry {
   active: boolean;
   activeConnections: number;
   halfOpenConnections: number;
+  maxHalfOpen?: number;
+  peakHalfOpenConnections?: number;
   latencyP95Milli: number;
   numberOfHandledPackets: number;
   receivedPayloadBytes?: number;

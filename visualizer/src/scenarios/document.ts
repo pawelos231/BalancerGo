@@ -141,6 +141,7 @@ const tcp = object({
 });
 const rateLimit = object({ packetsPerSecond: uint32, burstPackets: uint32 });
 const protection = pointer(object({
+  handshakeLimit: pointer(uint32),
   rateLimits: pointer(object({ ip: pointer(rateLimit), global: pointer(rateLimit) })),
 }));
 const backend = object({

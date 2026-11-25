@@ -21,6 +21,7 @@ type RateLimitsConfig struct {
 
 // AdmissionStats counts each rejected packet once, with exactly one classified cause.
 type AdmissionStats struct {
+	HandshakeLimitDroppedPackets  uint64
 	DroppedPackets                uint64
 	GlobalRateLimitDroppedPackets uint64
 	IPRateLimitDroppedPackets     uint64

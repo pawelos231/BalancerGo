@@ -96,6 +96,8 @@ func BuildAggregateSnapshot(
 		definition.RoutingWeight.Capacity = nil
 		active := server.Active
 		metrics := append([]nodeMetric{
+			{"maxHalfOpen", "Pending-handshake limit (0 = unlimited)", "connections", integerMetric(server.MaxHalfOpen), true},
+			{"peakHalfOpenConnections", "Peak half-open connections", "connections", integerMetric(server.PeakHalfOpenConnections), false},
 			{"activeConnections", "Active connections", "connections", integerMetric(server.ActiveConnections), false},
 			{"halfOpenConnections", "Half-open connections", "connections", integerMetric(server.HalfOpenConnections), false},
 		}, aggregateHostMetrics(server.Host)...)

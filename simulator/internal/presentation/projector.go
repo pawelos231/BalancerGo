@@ -112,8 +112,10 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 		serverIndex[server.ID] = index
 		backends = append(backends, backend)
 		servers = append(servers, contract.TelemetryServer{
-			Admission: admissionStats(server.Admission),
-			ID:        server.ID, Active: server.Active,
+			MaxHalfOpen:             server.MaxHalfOpen,
+			PeakHalfOpenConnections: server.PeakHalfOpenConnections,
+			Admission:               admissionStats(server.Admission),
+			ID:                      server.ID, Active: server.Active,
 			ActiveConnections: server.ActiveConnections, HalfOpenConnections: server.HalfOpenConnections,
 			LatencyP95Milli: server.LatencyP95Milli, NumberOfHandledPackets: server.NumberOfHandledPackets,
 			ReceivedPayloadBytes: server.ReceivedPayloadBytes,

@@ -14,6 +14,7 @@ import (
 type ReceiverCallbacks struct {
 	Send               func(model.Packet)
 	CanOpen            func() bool
+	OnNewSYNRejected   func(model.Packet)
 	CanEstablish       func() bool
 	OnConnectionCounts func(active, halfOpen uint32)
 	OnPayloadReceived  func(int)

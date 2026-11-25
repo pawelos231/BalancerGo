@@ -35,6 +35,7 @@ const keywords = new Set([
   'latency-feedback', 'reference', 'smoothing', 'minimum-factor',
   'load-feedback', 'target-pressure',
   'protection', 'rate-limit', 'packets-per-second', 'burst-packets',
+  'handshake-limit',
 ]);
 
 type Role = 'statement' | 'field' | 'value' | 'name' | 'target';

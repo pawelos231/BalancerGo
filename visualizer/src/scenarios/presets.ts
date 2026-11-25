@@ -26,6 +26,7 @@ import controlLatencyFeedbackSource from './presets/control-plane/control-latenc
 import controlLoadFeedbackSource from './presets/control-plane/control-load-feedback.lb?raw';
 import synOnlyMixedSource from './presets/syn-flood/syn-only-mixed.lb?raw';
 import rateLimitMixedSource from './presets/syn-flood/rate-limit-mixed.lb?raw';
+import handshakeLimitMixedSource from './presets/syn-flood/handshake-limit-mixed.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -304,5 +305,13 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'Global admission limits packet CPU work until 5 s; IP limits remain configured afterward.',
     source: rateLimitMixedSource,
     documentationPath: '/docs/language/rate-limits#mixed-traffic-example',
+  },
+  {
+    id: 'handshake-limit-mixed', category: 'attacks', title: 'Handshake limits: bounded and unlimited',
+    description:
+      'The same SYN burst reaches a 20-slot backend and one without a handshake cap. ' +
+      'Shrink the bounded backlog to 10 at 4 s, keeping existing reservations; restore 20 at 8 s.',
+    source: handshakeLimitMixedSource,
+    documentationPath: '/docs/language/handshake-limits#bounded-and-unlimited-example',
   },
 ];

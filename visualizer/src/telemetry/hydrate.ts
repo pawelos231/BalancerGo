@@ -104,6 +104,8 @@ export function hydrateSnapshot(
         Active: server.active,
         ActiveConnections: server.activeConnections,
         HalfOpenConnections: server.halfOpenConnections,
+        MaxHalfOpen: server.maxHalfOpen,
+        PeakHalfOpenConnections: server.peakHalfOpenConnections,
         LatencyP95Milli: server.latencyP95Milli,
         NumberOfHandledPackets: server.numberOfHandledPackets,
         ReceivedPayloadBytes: server.receivedPayloadBytes,

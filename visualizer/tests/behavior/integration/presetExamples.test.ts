@@ -16,7 +16,7 @@ function readExample(id: string): Scenario {
   if (id.startsWith('capacity-')) folder = 'capacity';
   if (id.startsWith('health-check-')) folder = 'health-checks';
   if (id.startsWith('control-')) folder = 'control-plane';
-  if (['syn-only-mixed', 'rate-limit-mixed'].includes(id)) folder = 'syn-flood';
+  if (['syn-only-mixed', 'rate-limit-mixed', 'handshake-limit-mixed'].includes(id)) folder = 'syn-flood';
   if ([
     'lvs-gridftp-burst-scaleout', 'ipvs-rolling-update', 'knapsacklb-noisy-neighbor',
     'l4-burst-hour', 'l4-endurance-day',

@@ -70,6 +70,8 @@ export interface ServerState {
   Active: boolean;
   ActiveConnections: number;
   HalfOpenConnections: number;
+  MaxHalfOpen?: number;
+  PeakHalfOpenConnections?: number;
   LatencyP95Milli: number;
   NumberOfHandledPackets: number;
   ReceivedPayloadBytes?: number;

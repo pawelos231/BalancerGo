@@ -382,16 +382,18 @@ type TelemetryInputQueue struct {
 
 // TelemetryServer sends live dashboard state without repeating server addresses.
 type TelemetryServer struct {
-	Admission              *AdmissionStats   `json:"admission,omitempty"`
-	ID                     string            `json:"id"`
-	Active                 bool              `json:"active"`
-	ActiveConnections      uint32            `json:"activeConnections"`
-	HalfOpenConnections    uint32            `json:"halfOpenConnections"`
-	LatencyP95Milli        uint32            `json:"latencyP95Milli"`
-	NumberOfHandledPackets uint32            `json:"numberOfHandledPackets"`
-	ReceivedPayloadBytes   uint64            `json:"receivedPayloadBytes"`
-	CpuUsage               float32           `json:"cpuUsage"`
-	Clients                []TelemetryClient `json:"clients"`
+	Admission               *AdmissionStats   `json:"admission,omitempty"`
+	ID                      string            `json:"id"`
+	Active                  bool              `json:"active"`
+	ActiveConnections       uint32            `json:"activeConnections"`
+	HalfOpenConnections     uint32            `json:"halfOpenConnections"`
+	MaxHalfOpen             uint32            `json:"maxHalfOpen"`
+	PeakHalfOpenConnections uint32            `json:"peakHalfOpenConnections"`
+	LatencyP95Milli         uint32            `json:"latencyP95Milli"`
+	NumberOfHandledPackets  uint32            `json:"numberOfHandledPackets"`
+	ReceivedPayloadBytes    uint64            `json:"receivedPayloadBytes"`
+	CpuUsage                float32           `json:"cpuUsage"`
+	Clients                 []TelemetryClient `json:"clients"`
 }
 
 // TelemetryClient refers to the full client key in its node definition.

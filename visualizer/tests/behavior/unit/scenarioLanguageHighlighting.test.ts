@@ -44,6 +44,14 @@ test('scoped rate limits color scope as syntax while ip global and off remain va
   ]);
 });
 
+test('handshake-limit is a keyword with a numeric value and allows a zero setting', () => {
+  assert.deepEqual(highlighted('backend api-0 { protection { handshake-limit 0 } }'), [
+    { text: 'backend', style: 'keyword' }, { text: 'api-0', style: 'name' },
+    { text: 'protection', style: 'keyword' }, { text: 'handshake-limit', style: 'keyword' },
+    { text: '0', style: 'number' },
+  ]);
+});
+
 test('controller settings use keywords while policy and clock remain values', () => {
   assert.deepEqual(highlighted('control_plane { policy static decision-clock virtual report-interval 1s }'), [
     { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },

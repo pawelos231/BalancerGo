@@ -47,8 +47,10 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
         </Typography>
         {backend.routingWeight.capacity && <CapacityDetails capacity={backend.routingWeight.capacity} />}
         <Stack spacing={1}>
-          <Typography variant="subtitle2">TCP admission rate limits</Typography>
+          <Typography variant="subtitle2">Backend TCP protection</Typography>
           <Stack component="dl" spacing={1} sx={{ m: 0 }}>
+            <Fact label="Maximum half-open handshakes" value={BigInt(backend.protection.handshakeLimit) === 0n
+              ? 'Unlimited' : integer(backend.protection.handshakeLimit)} />
             {(['global', 'ip'] as const).map(scope => {
               const limit = backend.protection.rateLimits[scope];
               const value = limit ? `${integer(limit.packetsPerSecond)} packets/s · burst ${integer(limit.burstPackets)} packets`

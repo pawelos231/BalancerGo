@@ -333,18 +333,25 @@ function PacketDropDetails({ totals }: { totals: OverviewTotals }) {
         { label: 'Global rate-limit drops', value: exactValue(totals.globalRateLimitDrops) },
         { label: 'Per-IP rate-limit drops', value: exactValue(totals.ipRateLimitDrops) },
         { label: 'IP tracking-capacity drops', value: exactValue(totals.ipStateLimitDrops) },
+        { label: 'Handshake-limit drops', value: exactValue(totals.handshakeLimitDrops) },
         { label: 'Packet attempts', value: exactValue(totals.packetAttempts) },
       ]} />
       <Typography variant="body2" color="text.secondary">
         Drop percentage divides total drops by all TCP packet attempts since the run began,
         including ACKs, retries and packet copies. Each dropped packet is counted once.
         Network drops include queue drops and link loss. Backend admission is added once;
-        its three causes break down that same total. Repeated samples are not added together.
+        its recorded causes break down that same total. Repeated samples are not added together.
       </Typography>
       {!totals.admissionSupported && <Typography variant="body2" color="text.secondary">
         Admission counters were not recorded in this archive. Its drop total retains the
         recorded network and CPU queue scope; unavailable admission detail does not mean zero.
       </Typography>}
+      {totals.admissionSupported && totals.handshakeLimitDrops === null && !totals.dropHistoryIncomplete && (
+        <Typography variant="body2" color="text.secondary">
+          Handshake-limit drops were not recorded in this observation. Older rate-only admission
+          totals keep their original scope; unavailable handshake detail does not mean zero.
+        </Typography>
+      )}
       {totals.dropHistoryIncomplete && (
         <Typography variant="body2" color="text.secondary">
           Removed resources no longer report their link and CPU counters. The remaining counters

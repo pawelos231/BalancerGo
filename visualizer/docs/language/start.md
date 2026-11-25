@@ -65,11 +65,12 @@
     5. [Load feedback](/docs/language/load-feedback)
 7. [Clients and traffic](/docs/language/clients)
 8. [Backend TCP rate limits](/docs/language/rate-limits)
-9. [Defaults, profiles and overrides](/docs/language/defaults)
-10. [TCP settings](/docs/language/tcp)
-11. [Timeline changes](/docs/language/timeline)
-12. [Small experiments](/docs/language/examples)
-13. [Fixing errors](/docs/language/errors)
+9. [Backend handshake limits](/docs/language/handshake-limits)
+10. [Defaults, profiles and overrides](/docs/language/defaults)
+11. [TCP settings](/docs/language/tcp)
+12. [Timeline changes](/docs/language/timeline)
+13. [Small experiments](/docs/language/examples)
+14. [Fixing errors](/docs/language/errors)
 
 ## On this page
 

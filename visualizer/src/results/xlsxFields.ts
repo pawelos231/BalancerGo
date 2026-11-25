@@ -236,6 +236,7 @@ const UNIT_CONTAINERS = [
   /^(context\/scenario|collection\/metadata\/scenario)\/fixed\/(network\/(defaults|profiles\/\d+\/config)|workload\/defaults)$/,
   /^(context\/scenario|collection\/metadata\/scenario)\/states\/[^/]+\/resources\/loadBalancer(\/(host|ingress|mappingTimeouts))?$/,
   /^(context\/scenario|collection\/metadata\/scenario)\/states\/[^/]+\/resources\/backends\/\d+(\/host)?$/,
+  /^(context\/scenario|collection\/metadata\/scenario)\/states\/[^/]+\/resources\/backends\/\d+\/protection$/,
 ] as const;
 
 function knownUnitContainer(path: readonly string[]): boolean {
@@ -262,7 +263,7 @@ for (const [unit, names] of [
     + 'ingressDeliveredPackets forwardingQueuedPackets forwardingQueueDroppedPackets receivedPackets '
     + 'hostQueuedPackets hostMaxQueuedPackets hostQueueDroppedPackets hostProcessedPackets queueCapacity '
     + 'hostQueueCapacity droppedPackets globalRateLimitDroppedPackets ipRateLimitDroppedPackets ipStateLimitDroppedPackets '
-    + 'admissionDroppedPackets'],
+    + 'admissionDroppedPackets handshakeLimitDroppedPackets'],
   ['1024 B payload units', 'packets'],
   ['MSS units', 'initialWindowSegments maximumWindowSegments'],
   ['segments / ACK', 'segmentsPerACK'],
@@ -286,7 +287,7 @@ for (const [unit, names] of [
   ['packets / real s', 'forwardedPacketsPerWallSecond'],
   ['events', 'eventsExecuted maxEvents'],
   ['cores', 'cores hostCores hostBusyCores'],
-  ['connections', 'activeConnections halfOpenConnections routedConnections'],
+  ['connections', 'activeConnections halfOpenConnections routedConnections maxHalfOpen peakHalfOpenConnections handshakeLimit'],
   ['clients', 'scheduledClients createdClients activeClients count'],
   ['source IPs', 'trackedIPCount'],
   ['retries', 'retrySyn retryData synRetries dataRetries synRetransmissions dataRetransmissions finRetransmissions maxFINRetries'],

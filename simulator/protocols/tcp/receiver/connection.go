@@ -146,6 +146,9 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 	}
 	if conn == nil {
 		if r.callbacks.CanOpen != nil && !r.callbacks.CanOpen() {
+			if !r.stopped && r.connections[pkt.Key] == nil && r.callbacks.OnNewSYNRejected != nil {
+				r.callbacks.OnNewSYNRejected(pkt)
+			}
 			return
 		}
 		if r.stopped || r.connections[pkt.Key] != nil {

@@ -55,5 +55,6 @@ preserving the meaning of already born transfers. Stop, removal and budget
 reduction keep all historical ordinary births.
 
 The [mixed example](../examples/syn-flood/README.md) verifies these distinctions
-through the real network. It uses the existing receiver half-open limit; this
-stage adds no protection controls, LB mapping limit or cookie implementation.
+through the real network. It uses the default receiver half-open limit and
+configures no additional admission controls. The
+[handshake-limit setting](HANDSHAKE_LIMITS.md) exposes that same receiver budget.

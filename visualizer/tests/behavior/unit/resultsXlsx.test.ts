@@ -75,6 +75,25 @@ test('XLSX preserves exact admission totals and exclusive causes with packet uni
   assert.deepEqual(restoredSource(records), result);
 });
 
+test('XLSX keeps handshake drop causes and a shrunken cap below its recorded peak', async () => {
+  const result = mutableFixture();
+  const server = result.collection.samples[0].snapshot.servers[0];
+  server.admission = {
+    droppedPackets: '5', globalRateLimitDroppedPackets: '0', ipRateLimitDroppedPackets: '0',
+    ipStateLimitDroppedPackets: '0', handshakeLimitDroppedPackets: '5', trackedIPCount: 0,
+  };
+  server.maxHalfOpen = 10;
+  server.peakHalfOpenConnections = 20;
+  const { records } = await exported(result);
+  const prefix = '/collection/samples/0/snapshot/servers/0';
+  assert.equal(field(records, `${prefix}/maxHalfOpen`).value, 10);
+  assert.equal(field(records, `${prefix}/peakHalfOpenConnections`).value, 20);
+  assert.equal(field(records, `${prefix}/peakHalfOpenConnections`).unit, 'connections');
+  assert.equal(field(records, `${prefix}/admission/handshakeLimitDroppedPackets`).value, '5');
+  assert.equal(field(records, `${prefix}/admission/handshakeLimitDroppedPackets`).unit, 'packets');
+  assert.deepEqual(restoredSource(records), result);
+});
+
 // One terminal history becomes its own sheet, with exact decision identity on every source row.
 test('XLSX retains controller reasons, lifetimes, source values and weight stages without rounding', async () => {
   const result = mutableFixture();

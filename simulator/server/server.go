@@ -28,12 +28,13 @@ type Server struct {
 	HealthTCP       bool
 	LatencyP95Milli uint32
 
-	MaxConnections      uint32
-	ActiveConnections   uint32
-	HalfOpenConnections uint32
-	MaxHalfOpen         uint32
-	DrainTimeout        time.Duration
-	DrainStartedAt      time.Duration
+	MaxConnections          uint32
+	ActiveConnections       uint32
+	HalfOpenConnections     uint32
+	MaxHalfOpen             uint32
+	PeakHalfOpenConnections uint32
+	DrainTimeout            time.Duration
+	DrainStartedAt          time.Duration
 
 	Version       string
 	ConfigVersion string
@@ -76,19 +77,16 @@ func NewServer(
 		processor: host.New(e, host.DefaultConfig()),
 	}
 	s.transport = receiver.NewReceiver(e, receiver.ReceiverCallbacks{
-		Send: s.emit,
-		CanOpen: func() bool {
-			halfOpenFull := s.MaxHalfOpen > 0 && s.HalfOpenConnections >= s.MaxHalfOpen
-			// The balancer owns drain and health policy for new flow selection.
-			return !s.Killed && s.Active && !halfOpenFull &&
-				(s.MaxConnections == 0 || s.ActiveConnections < s.MaxConnections)
-		},
+		Send:             s.emit,
+		CanOpen:          s.canOpenHandshake,
+		OnNewSYNRejected: s.recordRejectedSYN,
 		CanEstablish: func() bool {
 			return s.MaxConnections == 0 || s.ActiveConnections < s.MaxConnections
 		},
 		OnConnectionCounts: func(active, halfOpen uint32) {
 			s.ActiveConnections = active
 			s.HalfOpenConnections = halfOpen
+			s.PeakHalfOpenConnections = max(s.PeakHalfOpenConnections, halfOpen)
 			s.LastUpdated = e.Now()
 		},
 		OnPayloadReceived: func(bytes int) {
@@ -217,8 +215,10 @@ func (s *Server) Score() float64 {
 func (s *Server) GetState() model.ServerState {
 	processing := s.processor.Stats()
 	return model.ServerState{
-		Admission: s.AdmissionStats(),
-		ID:        s.ID, Name: s.Name, Address: s.Address, Port: s.Port,
+		MaxHalfOpen:             s.MaxHalfOpen,
+		PeakHalfOpenConnections: s.PeakHalfOpenConnections,
+		Admission:               s.AdmissionStats(),
+		ID:                      s.ID, Name: s.Name, Address: s.Address, Port: s.Port,
 		Active: s.Active, Draining: s.Draining, HealthTCP: s.HealthTCP,
 		ActiveConnections:   s.ActiveConnections,
 		HalfOpenConnections: s.HalfOpenConnections, LatencyP95Milli: s.LatencyP95Milli,

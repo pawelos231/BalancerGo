@@ -58,7 +58,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 	config.Network = selectedNetwork
 	srv := server.NewServer(
 		s.engine, config.ID, config.Name, config.Address, config.Port,
-		0, 1, 100, // Distance, initial weight and half-open limit.
+		0, 1, config.Protection.HandshakeLimit, // Distance, initial weight and pending-handshake budget.
 	)
 	srv.SetHostConfig(s.cpuHostConfig(BackendNodeID(config.ID), configuredHost(config.Host)))
 	srv.SetRateLimits(configuredRateLimits(config.Protection))

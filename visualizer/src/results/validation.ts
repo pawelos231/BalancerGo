@@ -2,7 +2,7 @@ import { freezeTree } from './immutable.ts';
 import { COLLECTION_VERSION, RUN_RESULT_VERSION, type RunResult } from './types.ts';
 import { capacityError } from '../scenarios/capacity.ts';
 import { isControlPlaneHistory, isControlPlaneSummary } from '../telemetry/controlPlane.ts';
-import { isAdmissionStats } from '../telemetry/admission.ts';
+import { isAdmissionStats, isHalfOpenGauge } from '../telemetry/admission.ts';
 
 export const RESULT_RECORD_BYTE_LIMIT = 64 * 1024 * 1024;
 export type ResultValidationCode = 'invalid' | 'unsupported-version' | 'too-large';
@@ -112,6 +112,7 @@ const INTEGER_METRICS = new Set([
   'halfOpenConnections', 'receivedPackets', 'sentACKCount', 'timerTriggeredACKCount', 'payloadBytes',
   'admissionDroppedPackets', 'globalRateLimitDroppedPackets', 'ipRateLimitDroppedPackets',
   'ipStateLimitDroppedPackets', 'trackedIPCount',
+  'handshakeLimitDroppedPackets', 'maxHalfOpen', 'peakHalfOpenConnections',
   'synRetries', 'dataRetries', 'finRetransmissions', 'closeElapsedNanoseconds', 'bytesInFlight',
   'duplicateACKs', 'fastRetransmissions', 'congestionWindowBytes', 'slowStartThresholdBytes',
   'ecnReceivedCEPacketCount', 'ecnSentECECount', 'ecnReceivedECECount', 'ecnSentCWRCount',
@@ -331,6 +332,7 @@ function scenario(value: unknown, path: string): void {
 
 function backendProtection(value: unknown, path: string): void {
   const protection = object(value, path);
+  if (protection.handshakeLimit != null) counter(protection.handshakeLimit, `${path}.handshakeLimit`);
   if (protection.rateLimits == null) return;
   const limits = object(protection.rateLimits, `${path}.rateLimits`);
   for (const scope of ['ip', 'global']) {
@@ -383,6 +385,9 @@ function server(value: unknown, path: string): void {
   optional(entry.receivedPayloadBytes, `${path}.receivedPayloadBytes`, counter);
   optional(entry.cpuUsage, `${path}.cpuUsage`, nonnegative);
   if (entry.admission !== undefined && !isAdmissionStats(entry.admission)) invalid(`${path}.admission`);
+  for (const field of ['maxHalfOpen', 'peakHalfOpenConnections']) {
+    if (entry[field] !== undefined && !isHalfOpenGauge(entry[field])) invalid(`${path}.${field}`);
+  }
   list(entry.clients, `${path}.clients`, client);
 }
 

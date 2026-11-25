@@ -116,21 +116,23 @@ func congestionState(state model.CongestionState) contract.CongestionState {
 
 func serverState(state model.ServerState) contract.ServerState {
 	return contract.ServerState{
-		Admission:              admissionStats(state.Admission),
-		ID:                     state.ID,
-		Name:                   state.Name,
-		Address:                state.Address,
-		Port:                   state.Port,
-		Active:                 state.Active,
-		ActiveConnections:      state.ActiveConnections,
-		HalfOpenConnections:    state.HalfOpenConnections,
-		LatencyP95Milli:        state.LatencyP95Milli,
-		NumberOfHandledPackets: state.NumberOfHandledPackets,
-		ReceivedPayloadBytes:   state.ReceivedPayloadBytes,
-		CpuUsage:               float32(state.CpuUsage),
-		Host:                   hostState(state.Host),
-		ECN:                    ecnState(state.ECN),
-		ACK:                    ackState(state.ACK),
+		Admission:               admissionStats(state.Admission),
+		ID:                      state.ID,
+		Name:                    state.Name,
+		Address:                 state.Address,
+		Port:                    state.Port,
+		Active:                  state.Active,
+		ActiveConnections:       state.ActiveConnections,
+		HalfOpenConnections:     state.HalfOpenConnections,
+		MaxHalfOpen:             state.MaxHalfOpen,
+		PeakHalfOpenConnections: state.PeakHalfOpenConnections,
+		LatencyP95Milli:         state.LatencyP95Milli,
+		NumberOfHandledPackets:  state.NumberOfHandledPackets,
+		ReceivedPayloadBytes:    state.ReceivedPayloadBytes,
+		CpuUsage:                float32(state.CpuUsage),
+		Host:                    hostState(state.Host),
+		ECN:                     ecnState(state.ECN),
+		ACK:                     ackState(state.ACK),
 	}
 }
 

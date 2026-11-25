@@ -114,6 +114,7 @@ test('CPU presets and the sampled timeline select their intended hosts', () => {
       'control-load-feedback',
       'syn-only-mixed',
       'rate-limit-mixed',
+      'handshake-limit-mixed',
     ].includes(preset.id)) {
       assert.equal(scenario.states['0'].resources.loadBalancer.host?.packetProcessingTimeNanoseconds, 5_000);
       assert.ok(scenario.states['0'].resources.backends.every(backend =>

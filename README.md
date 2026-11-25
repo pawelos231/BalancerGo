@@ -76,6 +76,10 @@ counts exclude both born and unborn SYN-only sources. See the
 Backends can independently limit global and per-source-IP TCP packet admission
 before CPU work. See [rate-limit settings and counters](docs/RATE_LIMITS.md) and
 the [verified mixed quota example](examples/syn-flood/README.md#rate-limit-example).
+The [pending-handshake limit](docs/HANDSHAKE_LIMITS.md) exposes the existing
+backend reservation budget, including explicit unlimited capacity and retained
+peak measurements; a [bounded/unlimited example](examples/syn-flood/README.md#handshake-limit-example)
+shows its effect on connection state.
 
 ## Run with Docker Compose
 

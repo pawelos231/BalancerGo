@@ -9,6 +9,7 @@ import (
 
 func admissionStats(state model.AdmissionStats) *contract.AdmissionStats {
 	return &contract.AdmissionStats{
+		HandshakeLimitDroppedPackets:  strconv.FormatUint(state.HandshakeLimitDroppedPackets, 10),
 		DroppedPackets:                strconv.FormatUint(state.DroppedPackets, 10),
 		GlobalRateLimitDroppedPackets: strconv.FormatUint(state.GlobalRateLimitDroppedPackets, 10),
 		IPRateLimitDroppedPackets:     strconv.FormatUint(state.IPRateLimitDroppedPackets, 10),
@@ -17,9 +18,13 @@ func admissionStats(state model.AdmissionStats) *contract.AdmissionStats {
 	}
 }
 
-// Admission drops are separate from CPU queue drops: these packets never reach that queue.
+// Rate-limit drops precede CPU; handshake-limit drops occur after CPU at new-SYN admission.
 func appendAdmissionMetrics(metrics []nodeMetric, state model.AdmissionStats) []nodeMetric {
 	return append(metrics,
+		nodeMetric{
+			"handshakeLimitDroppedPackets", "Pending-handshake limit drops", "packets",
+			integerMetric(state.HandshakeLimitDroppedPackets), false,
+		},
 		nodeMetric{"admissionDroppedPackets", "TCP admission drops", "packets", integerMetric(state.DroppedPackets), false},
 		nodeMetric{
 			"globalRateLimitDroppedPackets", "Backend-wide rate-limit drops", "packets",

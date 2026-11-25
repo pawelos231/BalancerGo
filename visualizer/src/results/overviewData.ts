@@ -22,6 +22,7 @@ export interface OverviewTotals {
   readonly globalRateLimitDrops: string | null;
   readonly ipRateLimitDrops: string | null;
   readonly ipStateLimitDrops: string | null;
+  readonly handshakeLimitDrops: string | null;
   readonly admissionSupported: boolean;
   readonly packetAttempts: string | null;
   readonly dropHistoryIncomplete: boolean;
@@ -91,10 +92,12 @@ function admissionDrops(sample: CollectedSample, definition: Definition | undefi
   const stats = servers.map(server => server.admission);
   const complete = supported && !missing && stats.length > 0 && stats.every(value => value !== undefined);
   const total = (field: 'droppedPackets' | 'globalRateLimitDroppedPackets' | 'ipRateLimitDroppedPackets'
-    | 'ipStateLimitDroppedPackets') => complete ? sum(stats.map(value => counter(value![field]))) : null;
+    | 'ipStateLimitDroppedPackets' | 'handshakeLimitDroppedPackets') => complete
+    ? sum(stats.map(value => counter(value![field]))) : null;
   return {
     supported, total: total('droppedPackets'), global: total('globalRateLimitDroppedPackets'),
     ip: total('ipRateLimitDroppedPackets'), state: total('ipStateLimitDroppedPackets'),
+    handshake: total('handshakeLimitDroppedPackets'),
   };
 }
 
@@ -194,7 +197,7 @@ function measurements(
   const network = historyIncomplete ? null : networkDrops(sample, definition);
   const cpu = historyIncomplete ? null : cpuDrops(sample, definition);
   const admission = admissionDrops(sample, definition, admissionConfigured);
-  if (historyIncomplete) admission.total = admission.global = admission.ip = admission.state = null;
+  if (historyIncomplete) admission.total = admission.global = admission.ip = admission.state = admission.handshake = null;
   // Old archives retain their recorded network+CPU scope, without inventing admission zeros.
   const dropped = sum([network, cpu, ...(admission.supported ? [admission.total] : [])]);
   const attempts = historyIncomplete ? null : packetAttempts(sample, definition);
@@ -268,6 +271,7 @@ export function buildResultOverview(result: RunResult): { totals: OverviewTotals
       admissionDrops: exactText(measured?.admission.total),
       globalRateLimitDrops: exactText(measured?.admission.global), ipRateLimitDrops: exactText(measured?.admission.ip),
       ipStateLimitDrops: exactText(measured?.admission.state), admissionSupported: measured?.admission.supported ?? false,
+      handshakeLimitDrops: exactText(measured?.admission.handshake),
       packetAttempts: exactText(measured?.attempts),
       dropHistoryIncomplete,
     },

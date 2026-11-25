@@ -64,14 +64,17 @@ burst. Global rejection does not allocate or update IP state.
 
 ## Counters and interpretation
 
-Each rejection increments `DroppedPackets` and exactly one cause:
+Each rate rejection increments `DroppedPackets` and exactly one rate cause:
 `GlobalRateLimitDroppedPackets`, `IPRateLimitDroppedPackets`, or
 `IPStateLimitDroppedPackets`. The global cause wins when its quota is exhausted.
-`TrackedIPCount` is current occupancy, rather than a cumulative counter. Detached
+The total also includes the separate
+[`HandshakeLimitDroppedPackets`](HANDSHAKE_LIMITS.md) cause for a full TCP
+backlog; those rejections happen after CPU work. `TrackedIPCount` is current
+occupancy, rather than a cumulative counter. Detached
 observations expose these values without token state or mutable IP maps.
 
 The CLI backend `Admission` object and periodic backend `admission` object encode
-the four counters as decimal strings. Backend topology and inspection provide
+the counters as decimal strings. Backend topology and inspection provide
 exact integer metrics too. Results adds total admission drops once to network
 and CPU drops and shows the admission breakdown separately. Missing historical
 measurements or removed backend counters retain their unknown semantics.

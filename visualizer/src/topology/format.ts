@@ -82,6 +82,7 @@ export function formatBytesPerSecond(value: number | undefined): string {
 }
 
 export function formatMetric(metric: TopologyMetric): string {
+  if (metric.key === 'maxHalfOpen' && metric.value === 0) return 'Unlimited';
   if (metric.key === 'hostUtilization') return `${formatNumber(metric.value * 100)}%`;
   switch (metric.unit) {
     case 'bytes':

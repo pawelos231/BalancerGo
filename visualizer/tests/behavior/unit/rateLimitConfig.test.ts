@@ -15,7 +15,7 @@ test('backend rate limits preserve nullable input and resolve disabled scopes ex
     const restored = parseScenario(JSON.stringify(scenario));
     assert.deepEqual(restored.states['0'].resources.backends[0].protection, protection);
     assert.deepEqual(projectPlannedTopology(restored, 0n).backends[0].protection,
-      { rateLimits: { ip: null, global: null } });
+      { handshakeLimit: 100, rateLimits: { ip: null, global: null } });
   }
   const source = { rateLimits: { ip: { packetsPerSecond: 1, burstPackets: 1 } } };
   const resolved = resolveBackendProtection(source);

@@ -152,6 +152,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/rate-limits.md?raw').then(module => module.default),
   },
   {
+    id: 'handshake-limits', title: 'Backend handshake limits', path: '/docs/language/handshake-limits',
+    loadMarkdown: () => import('../../docs/language/handshake-limits.md?raw').then(module => module.default),
+  },
+  {
     id: 'defaults', title: 'Defaults, profiles and overrides', path: '/docs/language/defaults',
     loadMarkdown: () => import('../../docs/language/defaults.md?raw').then(module => module.default),
   },
@@ -287,6 +291,7 @@ export const languageNavigation = [
   },
   navigationPage('clients'),
   navigationPage('rate-limits'),
+  navigationPage('handshake-limits'),
   navigationPage('defaults'),
   navigationPage('tcp'),
   navigationPage('timeline'),

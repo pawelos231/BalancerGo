@@ -1,10 +1,15 @@
 package scenario
 
-import "fmt"
+import (
+	"fmt"
 
-// ProtectionConfig contains optional backend admission limits; omitted blocks are disabled.
+	"load-balancer/model"
+)
+
+// ProtectionConfig contains optional backend admission settings.
 type ProtectionConfig struct {
-	RateLimits *RateLimitsConfig `json:"rateLimits,omitempty"`
+	RateLimits     *RateLimitsConfig `json:"rateLimits,omitempty"`
+	HandshakeLimit *uint32           `json:"handshakeLimit,omitempty"` // Nil uses 100; zero removes the limit.
 }
 
 // RateLimitsConfig independently enables per-IP and shared backend packet limits.
@@ -21,8 +26,15 @@ type RateLimitConfig struct {
 
 // normalizeProtection copies optional raw scopes into detached comparable values.
 func normalizeProtection(input *ProtectionConfig, path string) (NormalizedProtectionConfig, error) {
-	if input == nil || input.RateLimits == nil {
-		return NormalizedProtectionConfig{}, nil
+	resolved := NormalizedProtectionConfig{HandshakeLimit: model.DefaultHandshakeLimit}
+	if input == nil {
+		return resolved, nil
+	}
+	if input.HandshakeLimit != nil {
+		resolved.HandshakeLimit = *input.HandshakeLimit
+	}
+	if input.RateLimits == nil {
+		return resolved, nil
 	}
 	ip, err := normalizeRateLimit(input.RateLimits.IP, path+".rateLimits.ip")
 	if err != nil {
@@ -32,7 +44,8 @@ func normalizeProtection(input *ProtectionConfig, path string) (NormalizedProtec
 	if err != nil {
 		return NormalizedProtectionConfig{}, err
 	}
-	return NormalizedProtectionConfig{RateLimits: NormalizedRateLimitsConfig{IP: ip, Global: global}}, nil
+	resolved.RateLimits = NormalizedRateLimitsConfig{IP: ip, Global: global}
+	return resolved, nil
 }
 
 // normalizeRateLimit enables a present scope only after checking both required values.

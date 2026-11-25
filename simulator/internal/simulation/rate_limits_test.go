@@ -74,7 +74,8 @@ func TestRateLimitMixedLibraryExample(t *testing.T) {
 		drops := backend.server.AdmissionStats()
 		saved := ordinary.backends[id].server.HostStats().ProcessedPackets - backend.server.HostStats().ProcessedPackets
 		want := map[string]uint64{"api-0": 338, "api-1": 385}[id]
-		if saved != want || drops.DroppedPackets != want || drops.GlobalRateLimitDroppedPackets != want ||
+		if saved != want || drops.DroppedPackets != want+drops.HandshakeLimitDroppedPackets ||
+			drops.GlobalRateLimitDroppedPackets != want ||
 			drops.TrackedIPCount != 0 || backend.server.HalfOpenConnections != 0 {
 			t.Fatalf("the pre-CPU gate did not account for saved work or retained state: %s saved=%d drops=%+v", id, saved, drops)
 		}

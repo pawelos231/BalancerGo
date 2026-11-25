@@ -151,8 +151,9 @@ func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) [
 			backend := item.(map[string]any)
 			protection := backend["protection"].(map[string]any)
 			rateLimits := protection["rateLimits"].(map[string]any)
-			if len(protection) != 1 || len(rateLimits) != 2 || rateLimits["ip"] != nil || rateLimits["global"] != nil {
-				t.Fatal("a historical preset enabled backend packet rate limits")
+			if len(protection) != 2 || protection["handshakeLimit"] != json.Number("100") ||
+				len(rateLimits) != 2 || rateLimits["ip"] != nil || rateLimits["global"] != nil {
+				t.Fatal("a historical preset changed backend admission defaults")
 			}
 			delete(backend, "protection")
 			if backend["weight"] != json.Number("1") || backend["weightDeclared"] != false {
