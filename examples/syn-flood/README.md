@@ -85,3 +85,30 @@ bandwidth protection or fairness for ordinary handshakes during the burst.
 
 The [handshake-limit model](../../docs/HANDSHAKE_LIMITS.md) explains the default,
 unlimited value, shrink semantics and retained peak/counter observations.
+
+## SYN-cookie example
+
+[`syn-cookies-mixed.lb`](syn-cookies-mixed.lb) and its neighboring JSON give both
+backends the same finite handshake limit of 20. A uses `syn-cookies off`; B uses
+`syn-cookies on-overflow`. The arrival workload and 15-second horizon match the
+other mixed examples, with SACK and ECN enabled.
+
+Both backends retain a peak of 20 half-open connections and finish with zero
+half-open connections. A records 493 actual handshake-limit drops. B sends 484
+cookie challenges and accepts four ordinary connections through cookie
+recovery, with zero admission drops or validation failures. At 5 s, seven
+ordinary transfers have completed and two cookie connections have been
+accepted; at 8 s those counts are eleven and four. All 20 ordinary 64 KB
+transfers finish by 15 s, with 1,020 created sources and 1,280,000 delivered
+payload bytes. Native health stays healthy with seven timely replies and zero
+timeouts per backend.
+
+The challenge replies traverse the actual return links, shared LB ingress and
+LB/client paths. The cookie backend offers over 400 additional return packets
+compared with A. Both backends still pay CPU work for incoming packets, and the
+LB retains its normal mappings. This compares bounded pending state and
+ordinary overflow recovery, without claiming protection of bandwidth or CPU.
+
+The [cookie model](../../docs/SYN_COOKIES.md) explains the fixed virtual validity
+window, mode/reset invalidation, first-data recovery after a lost third ACK,
+authenticated options and the omission of unknown SYN-time backend samples.

@@ -59,6 +59,18 @@ test('Results adds backend admission once and keeps old or missing admission cov
   assert.equal(current.droppedPackets, '13');
   assert.equal(current.admissionDrops, '10');
   assert.equal(current.handshakeLimitDrops, '4');
+  assert.equal(current.synCookieChallenges, null);
+
+  snapshot.servers[0].admission!.droppedPackets = '12';
+  snapshot.servers[0].admission!.synCookieValidationDroppedPackets = '2';
+  snapshot.servers[0].admission!.synCookieChallengesSent = '100';
+  snapshot.servers[0].admission!.synCookieAcceptedConnections = '5';
+  const cookies = buildResultOverview(result([snapshot])).totals;
+  assert.equal(cookies.droppedPackets, '15');
+  assert.equal(cookies.admissionDrops, '12');
+  assert.equal(cookies.synCookieValidationDrops, '2');
+  assert.equal(cookies.synCookieChallenges, '100');
+  assert.equal(cookies.synCookieConnections, '5');
 
   const legacy = buildResultOverview(result([frame('1', 5)])).totals;
   assert.equal(legacy.admissionSupported, false);
@@ -71,6 +83,14 @@ test('Results adds backend admission once and keeps old or missing admission cov
   assert.equal(missing.admissionSupported, true);
   assert.equal(missing.admissionDrops, null);
   assert.equal(missing.droppedPackets, null);
+
+  // A current protection selector without its counters cannot establish a complete drop total.
+  const configured = JSON.parse(JSON.stringify(result([frame('1', 5)]))) as RunResult;
+  configured.context.scenario!.states['0'].resources.backends[0].protection = { synCookies: 'on-overflow' };
+  const unavailable = buildResultOverview(configured).totals;
+  assert.equal(unavailable.admissionSupported, true);
+  assert.equal(unavailable.admissionDrops, null);
+  assert.equal(unavailable.droppedPackets, null);
 });
 
 type Frame = ExactTelemetry<SimulationSnapshot>;

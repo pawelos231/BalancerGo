@@ -23,6 +23,9 @@ export interface OverviewTotals {
   readonly ipRateLimitDrops: string | null;
   readonly ipStateLimitDrops: string | null;
   readonly handshakeLimitDrops: string | null;
+  readonly synCookieChallenges: string | null;
+  readonly synCookieConnections: string | null;
+  readonly synCookieValidationDrops: string | null;
   readonly admissionSupported: boolean;
   readonly packetAttempts: string | null;
   readonly dropHistoryIncomplete: boolean;
@@ -92,12 +95,15 @@ function admissionDrops(sample: CollectedSample, definition: Definition | undefi
   const stats = servers.map(server => server.admission);
   const complete = supported && !missing && stats.length > 0 && stats.every(value => value !== undefined);
   const total = (field: 'droppedPackets' | 'globalRateLimitDroppedPackets' | 'ipRateLimitDroppedPackets'
-    | 'ipStateLimitDroppedPackets' | 'handshakeLimitDroppedPackets') => complete
+    | 'ipStateLimitDroppedPackets' | 'handshakeLimitDroppedPackets' | 'synCookieChallengesSent'
+    | 'synCookieAcceptedConnections' | 'synCookieValidationDroppedPackets') => complete
     ? sum(stats.map(value => counter(value![field]))) : null;
   return {
     supported, total: total('droppedPackets'), global: total('globalRateLimitDroppedPackets'),
     ip: total('ipRateLimitDroppedPackets'), state: total('ipStateLimitDroppedPackets'),
     handshake: total('handshakeLimitDroppedPackets'),
+    cookieChallenges: total('synCookieChallengesSent'), cookieConnections: total('synCookieAcceptedConnections'),
+    cookieValidation: total('synCookieValidationDroppedPackets'),
   };
 }
 
@@ -197,7 +203,10 @@ function measurements(
   const network = historyIncomplete ? null : networkDrops(sample, definition);
   const cpu = historyIncomplete ? null : cpuDrops(sample, definition);
   const admission = admissionDrops(sample, definition, admissionConfigured);
-  if (historyIncomplete) admission.total = admission.global = admission.ip = admission.state = admission.handshake = null;
+  if (historyIncomplete) {
+    admission.total = admission.global = admission.ip = admission.state = admission.handshake = null;
+    admission.cookieChallenges = admission.cookieConnections = admission.cookieValidation = null;
+  }
   // Old archives retain their recorded network+CPU scope, without inventing admission zeros.
   const dropped = sum([network, cpu, ...(admission.supported ? [admission.total] : [])]);
   const attempts = historyIncomplete ? null : packetAttempts(sample, definition);
@@ -250,7 +259,8 @@ export function buildResultOverview(result: RunResult): { totals: OverviewTotals
   const source = result.summary.observation ? raw.get(result.summary.observation.publicationSequence) : undefined;
   const admissionConfigured = Object.values(result.context.scenario?.states ?? {}).some(state =>
     state.resources.backends.some(backend => backend.protection?.rateLimits?.ip != null
-      || backend.protection?.rateLimits?.global != null));
+      || backend.protection?.rateLimits?.global != null || backend.protection?.handshakeLimit != null
+      || backend.protection?.synCookies != null));
   const measured = source ? measurements(source, definitions.get(source.snapshot.topology.revision),
     dropHistoryIncomplete, admissionConfigured) : null;
   const summary = result.summary;
@@ -272,6 +282,9 @@ export function buildResultOverview(result: RunResult): { totals: OverviewTotals
       globalRateLimitDrops: exactText(measured?.admission.global), ipRateLimitDrops: exactText(measured?.admission.ip),
       ipStateLimitDrops: exactText(measured?.admission.state), admissionSupported: measured?.admission.supported ?? false,
       handshakeLimitDrops: exactText(measured?.admission.handshake),
+      synCookieChallenges: exactText(measured?.admission.cookieChallenges),
+      synCookieConnections: exactText(measured?.admission.cookieConnections),
+      synCookieValidationDrops: exactText(measured?.admission.cookieValidation),
       packetAttempts: exactText(measured?.attempts),
       dropHistoryIncomplete,
     },

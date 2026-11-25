@@ -285,6 +285,7 @@ func (s *World) commitConfiguration(commit *configurationCommit) {
 	for _, change := range commit.protections {
 		s.backends[change.id].server.SetRateLimits(configuredRateLimits(change.config))
 		s.backends[change.id].server.SetHandshakeLimit(change.config.HandshakeLimit)
+		s.backends[change.id].server.SetSYNCookies(change.config.SYNCookies)
 	}
 	for index := range commit.hosts {
 		change := &commit.hosts[index]

@@ -265,6 +265,9 @@ export const backendFields: FieldRules = {
     path: 'protection',
     fields: {
       'handshake-limit': { path: 'handshakeLimit', read: token => countValue(token, 0n, 4_294_967_295n), nullable: true },
+      'syn-cookies': {
+        path: 'synCookies', read: token => choice(token, { off: 'off', 'on-overflow': 'on-overflow' }), nullable: true,
+      },
       rateLimits: {
         path: 'rateLimits',
         fields: Object.fromEntries(['ip', 'global'].map(scope => [scope, {

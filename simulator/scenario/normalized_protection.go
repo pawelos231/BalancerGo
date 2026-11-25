@@ -1,11 +1,15 @@
 package scenario
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"load-balancer/model"
+)
 
 // NormalizedProtectionConfig owns the concrete backend limits without optional pointers.
 type NormalizedProtectionConfig struct {
 	RateLimits     NormalizedRateLimitsConfig `json:"rateLimits"`
 	HandshakeLimit uint32                     `json:"handshakeLimit"`
+	SYNCookies     model.SYNCookieMode        `json:"synCookies"`
 }
 
 // NormalizedRateLimitsConfig keeps independently enabled scopes comparable by value.

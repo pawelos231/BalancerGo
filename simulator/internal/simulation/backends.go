@@ -62,6 +62,8 @@ func (s *World) addBackend(prepared preparedBackend) {
 	)
 	srv.SetHostConfig(s.cpuHostConfig(BackendNodeID(config.ID), configuredHost(config.Host)))
 	srv.SetRateLimits(configuredRateLimits(config.Protection))
+	srv.SetSYNCookieKey(s.nextSYNCookieKey(config.ID))
+	srv.SetSYNCookies(config.Protection.SYNCookies)
 	srv.SetReceiveBufferBytes(s.fixed.TCP.ReceiveBufferBytes)
 	srv.SetSACKEnabled(s.fixed.TCP.SACKEnabled)
 	srv.SetECNEnabled(s.fixed.TCP.ECNEnabled)

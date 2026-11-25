@@ -20,7 +20,7 @@ func protectionDocument(t *testing.T, protection string) []byte {
 
 // Omitted and nullable blocks retain the default handshake cap with disabled packet rate limits.
 func TestBackendProtectionDefaultsAndNativeNullScopes(t *testing.T) {
-	want := scenario.NormalizedProtectionConfig{HandshakeLimit: 100}
+	want := scenario.NormalizedProtectionConfig{HandshakeLimit: 100, SYNCookies: "off"}
 	resolved, err := scenario.Normalize(exampleScenario())
 	if err != nil || resolved.States[0].Backends[0].Protection != want {
 		t.Fatalf("omitted protection changed handshake or packet rate defaults: %v", err)
@@ -44,7 +44,7 @@ func TestBackendProtectionDefaultsAndNativeNullScopes(t *testing.T) {
 		backend := state["backends"].([]any)[0].(map[string]any)
 		protection := backend["protection"].(map[string]any)
 		scopes := protection["rateLimits"].(map[string]any)
-		if len(protection) != 2 || protection["handshakeLimit"] != json.Number("100") ||
+		if len(protection) != 3 || protection["synCookies"] != "off" || protection["handshakeLimit"] != json.Number("100") ||
 			len(scopes) != 2 || scopes["ip"] != nil || scopes["global"] != nil {
 			t.Fatalf("normalized disabled scopes were not native nulls: %+v", protection)
 		}
@@ -81,7 +81,8 @@ func TestBackendProtectionEnabledScopesRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"rateLimits":{"ip":{"packetsPerSecond":4294967295,"burstPackets":1},"global":null},"handshakeLimit":100}`
+	want := `{"rateLimits":{"ip":{"packetsPerSecond":4294967295,"burstPackets":1},"global":null},` +
+		`"handshakeLimit":100,"synCookies":"off"}`
 	if string(encoded) != want {
 		t.Fatalf("comparable config exposed an enabled flag or changed native null/number shapes: %s", encoded)
 	}

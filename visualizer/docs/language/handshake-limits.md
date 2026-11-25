@@ -151,5 +151,5 @@ backend api-0 {
 ```
 
 A backend handshake cap does not bound the LB's routing mappings, stop a packet
-flood or reserve slots for legitimate clients. SYN cookies are a separate later
-mechanism; this step adds no cookie behavior.
+flood or reserve slots for legitimate clients. [SYN cookies](/docs/language/syn-cookies)
+provide a separate overflow mechanism without reserving another half-open slot.

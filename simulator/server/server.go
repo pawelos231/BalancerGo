@@ -80,6 +80,7 @@ func NewServer(
 		Send:             s.emit,
 		CanOpen:          s.canOpenHandshake,
 		OnNewSYNRejected: s.recordRejectedSYN,
+		CanOpenOverflow:  s.canOpenOverflowHandshake,
 		CanEstablish: func() bool {
 			return s.MaxConnections == 0 || s.ActiveConnections < s.MaxConnections
 		},

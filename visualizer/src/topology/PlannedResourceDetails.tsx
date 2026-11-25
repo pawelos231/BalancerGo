@@ -51,6 +51,8 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
           <Stack component="dl" spacing={1} sx={{ m: 0 }}>
             <Fact label="Maximum half-open handshakes" value={BigInt(backend.protection.handshakeLimit) === 0n
               ? 'Unlimited' : integer(backend.protection.handshakeLimit)} />
+            <Fact label="SYN cookies" value={backend.protection.synCookies === 'on-overflow'
+              ? 'Challenge when finite backlog is full' : 'Off'} />
             {(['global', 'ip'] as const).map(scope => {
               const limit = backend.protection.rateLimits[scope];
               const value = limit ? `${integer(limit.packetsPerSecond)} packets/s · burst ${integer(limit.burstPackets)} packets`

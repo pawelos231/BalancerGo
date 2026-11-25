@@ -1,20 +1,28 @@
-import type { ExactInteger, ScenarioBackendProtection, ScenarioRateLimit } from './types.ts';
+import type { ExactInteger, ScenarioBackendProtection, ScenarioRateLimit, SynCookieMode } from './types.ts';
 
 export interface ResolvedBackendProtection {
   handshakeLimit: ExactInteger;
+  synCookies: SynCookieMode;
   rateLimits: { ip: ScenarioRateLimit | null; global: ScenarioRateLimit | null };
 }
 
 // Full native states disable missing scopes; source timeline lowering preserves unmentioned settings.
 export function resolveBackendProtection(config?: ScenarioBackendProtection | null): ResolvedBackendProtection {
   const limits = config?.rateLimits;
-  return { handshakeLimit: config?.handshakeLimit ?? 100, rateLimits: {
-    ip: limits?.ip ? { ...limits.ip } : null,
-    global: limits?.global ? { ...limits.global } : null,
-  } };
+  return {
+    handshakeLimit: config?.handshakeLimit ?? 100,
+    synCookies: config?.synCookies ?? 'off',
+    rateLimits: {
+      ip: limits?.ip ? { ...limits.ip } : null,
+      global: limits?.global ? { ...limits.global } : null,
+    },
+  };
 }
 
 export function validateBackendProtection(config: ScenarioBackendProtection | null | undefined, path: string): void {
+  if (config?.synCookies != null && config.synCookies !== 'off' && config.synCookies !== 'on-overflow') {
+    throw new Error(`${path}.synCookies: must be off or on-overflow`);
+  }
   if (config?.handshakeLimit != null) {
     const limit = BigInt(config.handshakeLimit);
     if (limit < 0n || limit > 4_294_967_295n) {
@@ -35,6 +43,7 @@ export function validateBackendProtection(config: ScenarioBackendProtection | nu
 
 export function isResolvedBackendProtection(value: unknown): value is ResolvedBackendProtection {
   if (!record(value) || !record(value.rateLimits)) return false;
+  if (value.synCookies !== 'off' && value.synCookies !== 'on-overflow') return false;
   const handshake = value.handshakeLimit;
   if (!(typeof handshake === 'number' && Number.isSafeInteger(handshake)
     || typeof handshake === 'string' && /^(0|[1-9]\d*)$/.test(handshake))

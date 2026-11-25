@@ -52,6 +52,14 @@ test('handshake-limit is a keyword with a numeric value and allows a zero settin
   ]);
 });
 
+test('syn-cookies is a keyword while on-overflow remains an enum value', () => {
+  assert.deepEqual(highlighted('backend api-0 { protection { syn-cookies on-overflow } }'), [
+    { text: 'backend', style: 'keyword' }, { text: 'api-0', style: 'name' },
+    { text: 'protection', style: 'keyword' }, { text: 'syn-cookies', style: 'keyword' },
+    { text: 'on-overflow', style: 'name' },
+  ]);
+});
+
 test('controller settings use keywords while policy and clock remain values', () => {
   assert.deepEqual(highlighted('control_plane { policy static decision-clock virtual report-interval 1s }'), [
     { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },

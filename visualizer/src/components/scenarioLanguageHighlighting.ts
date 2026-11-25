@@ -36,6 +36,7 @@ const keywords = new Set([
   'load-feedback', 'target-pressure',
   'protection', 'rate-limit', 'packets-per-second', 'burst-packets',
   'handshake-limit',
+  'syn-cookies',
 ]);
 
 type Role = 'statement' | 'field' | 'value' | 'name' | 'target';

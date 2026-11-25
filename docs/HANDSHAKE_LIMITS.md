@@ -29,8 +29,9 @@ not reserve a second slot or count as a new-SYN limit rejection.
 Changing the limit affects future reservations. Shrinking below current
 occupancy keeps all current reservations and their original timers. Their third
 ACKs, including data that completes the handshake, can still establish them.
-New SYNs are rejected until occupancy falls below the limit or the budget
-increases. Existing streams and LB mappings stay in place. Handshake-only edits
+With cookies off, new SYNs are rejected until occupancy falls below the limit
+or the budget increases. [Cookie overflow](SYN_COOKIES.md) can instead challenge
+a new SYN without reserving a slot. Existing streams and LB mappings stay in place. Handshake-only edits
 preserve every rate bucket and cumulative rejection counter.
 
 ## Cost and observations
@@ -41,12 +42,13 @@ state; it does not protect shared bandwidth, packet-processing capacity or the
 LB mapping table. Native probes and resource reports do not reserve TCP slots
 and keep their existing shared CPU and network costs.
 
-`HandshakeLimitDroppedPackets` increments only for a valid new SYN refused by
+`HandshakeLimitDroppedPackets` increments only for a valid new SYN actually dropped by
 the full backlog when physical availability and active-connection admission
 otherwise allow it. The same rejection increments total classified admission
 `DroppedPackets` once. Malformed packets, duplicate SYNs, physical failure and
 the separate active-connection cap do not receive this cause. Rate rejection
-happens earlier and receives only its own rate cause.
+happens earlier and receives only its own rate cause. A cookie challenge is an
+admission event, not a handshake-limit drop.
 
 The receiver's existing count callback updates cumulative
 `PeakHalfOpenConnections`. Releasing connections, physical failure and limit

@@ -179,7 +179,9 @@ test('validation retains manual weights and their resolved declaration flags', a
         { id: 'backend-1', weight: 1, weightDeclared: false, baseWeight: 1 },
         { id: 'backend-2', weight: 0, weightDeclared: true, baseWeight: 0 },
         { id: 'backend-3', weight: 1, weightDeclared: true, baseWeight: 1 },
-      ].map(backend => ({ ...backend, protection: { handshakeLimit: 100, rateLimits: { ip: null, global: null } } })),
+      ].map(backend => ({ ...backend, protection: {
+        handshakeLimit: 100, synCookies: 'off', rateLimits: { ip: null, global: null },
+      } })),
       clientGroups: [], totalClients: 0,
     }],
     totalClients: 0,

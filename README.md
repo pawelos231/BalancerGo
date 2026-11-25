@@ -80,6 +80,10 @@ The [pending-handshake limit](docs/HANDSHAKE_LIMITS.md) exposes the existing
 backend reservation budget, including explicit unlimited capacity and retained
 peak measurements; a [bounded/unlimited example](examples/syn-flood/README.md#handshake-limit-example)
 shows its effect on connection state.
+[SYN cookies on overflow](docs/SYN_COOKIES.md) can recover ordinary connections
+without reserving more pending state; the
+[equal-limit cookie example](examples/syn-flood/README.md#syn-cookie-example)
+records challenges separately from drops.
 
 ## Run with Docker Compose
 

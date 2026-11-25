@@ -94,6 +94,23 @@ test('XLSX keeps handshake drop causes and a shrunken cap below its recorded pea
   assert.deepEqual(restoredSource(records), result);
 });
 
+test('XLSX preserves cookie challenges, accepted connections and validation drops as separate exact counters', async () => {
+  const result = mutableFixture();
+  result.collection.samples[0].snapshot.servers[0].admission = {
+    droppedPackets: '5', globalRateLimitDroppedPackets: '0', ipRateLimitDroppedPackets: '0',
+    ipStateLimitDroppedPackets: '0', handshakeLimitDroppedPackets: '0', trackedIPCount: 0,
+    synCookieChallengesSent: '9007199254740993', synCookieAcceptedConnections: '7',
+    synCookieValidationDroppedPackets: '5',
+  };
+  const { records } = await exported(result);
+  const prefix = '/collection/samples/0/snapshot/servers/0/admission';
+  assert.equal(field(records, `${prefix}/synCookieChallengesSent`).value, '9007199254740993');
+  assert.equal(field(records, `${prefix}/synCookieAcceptedConnections`).value, '7');
+  assert.equal(field(records, `${prefix}/synCookieAcceptedConnections`).unit, 'connections');
+  assert.equal(field(records, `${prefix}/synCookieValidationDroppedPackets`).unit, 'packets');
+  assert.deepEqual(restoredSource(records), result);
+});
+
 // One terminal history becomes its own sheet, with exact decision identity on every source row.
 test('XLSX retains controller reasons, lifetimes, source values and weight stages without rounding', async () => {
   const result = mutableFixture();

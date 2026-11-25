@@ -9,14 +9,16 @@ import (
 
 // receiveConnection owns one peer's handshake, receive buffer and closing timers.
 type receiveConnection struct {
-	startedAt      time.Duration
-	established    bool
-	state          model.TCPState
-	peerInitialSeq uint64
-	sendNextSeq    uint64
-	receiver       receiveBuffer
-	lastActivity   time.Duration
-	idleEvent      engine.EventID
+	startedAt        time.Duration
+	established      bool
+	state            model.TCPState
+	peerInitialSeq   uint64
+	serverInitialSeq uint64
+	synTimeUnknown   bool // Stateless recovery cannot recover the original SYN arrival time.
+	sendNextSeq      uint64
+	receiver         receiveBuffer
+	lastActivity     time.Duration
+	idleEvent        engine.EventID
 
 	// The first waiting segment starts one deadline; a second can cancel it.
 	pendingACKSegmentCount int
@@ -64,6 +66,9 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 	if pkt.Flag&model.FlagSYN != 0 {
 		r.handleSYN(pkt, conn, sequenceEnd)
 		return
+	}
+	if conn == nil {
+		conn = r.recoverSYNCookie(pkt)
 	}
 	if conn == nil || conn.state == model.TCPClosed || pkt.Flag&model.FlagACK == 0 ||
 		!conn.validACK(pkt.Ack) {
@@ -136,7 +141,7 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 
 // validACK permits an old ACK while our FIN is still in flight.
 func (conn *receiveConnection) validACK(ack uint64) bool {
-	return ack >= 1 && ack <= conn.sendNextSeq
+	return ack >= conn.serverInitialSeq+1 && ack <= conn.sendNextSeq
 }
 
 // handleSYN reserves one flow; repeated SYNs keep its original byte positions.
@@ -145,13 +150,20 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 		return
 	}
 	if conn == nil {
+		epoch := r.synCookieEpoch
 		if r.callbacks.CanOpen != nil && !r.callbacks.CanOpen() {
+			if r.stopped || r.connections[pkt.Key] != nil || r.synCookieEpoch != epoch {
+				return
+			}
+			if r.challengeSYNCookie(pkt) {
+				return
+			}
 			if !r.stopped && r.connections[pkt.Key] == nil && r.callbacks.OnNewSYNRejected != nil {
 				r.callbacks.OnNewSYNRejected(pkt)
 			}
 			return
 		}
-		if r.stopped || r.connections[pkt.Key] != nil {
+		if r.stopped || r.connections[pkt.Key] != nil || r.synCookieEpoch != epoch {
 			return
 		}
 		conn = &receiveConnection{
@@ -184,7 +196,7 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 	r.emit(model.Packet{
 		Key:                pkt.Key,
 		Flag:               synAckFlags(conn),
-		Seq:                0,
+		Seq:                conn.serverInitialSeq,
 		Ack:                conn.peerInitialSeq + 1,
 		ReceiveWindowBytes: conn.receiver.windowBytes(),
 		SACKPermitted:      conn.sackPermitted,

@@ -13,7 +13,7 @@ export function lowerBackendProtection(properties: Property[]): Property[] {
     const scopes: Property[] = [];
     for (const setting of property.value) {
       if (setting.key.text === 'rate-limit') scopes.push(lowerRateLimit(setting));
-      else if (setting.key.text === 'handshake-limit') fields.push(setting);
+      else if (setting.key.text === 'handshake-limit' || setting.key.text === 'syn-cookies') fields.push(setting);
       else throw new LanguageError(`Unknown protection setting ${JSON.stringify(setting.key.text)}.`, setting.key.range);
     }
     if (scopes.length) fields.push({ key: { ...property.key, text: 'rateLimits' }, value: scopes });

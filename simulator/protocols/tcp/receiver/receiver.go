@@ -14,6 +14,7 @@ import (
 type ReceiverCallbacks struct {
 	Send               func(model.Packet)
 	CanOpen            func() bool
+	CanOpenOverflow    func() bool // Positive host confirmation that only the SYN backlog blocks admission.
 	OnNewSYNRejected   func(model.Packet)
 	CanEstablish       func() bool
 	OnConnectionCounts func(active, halfOpen uint32)
@@ -38,6 +39,11 @@ type Receiver struct {
 	ecnState             model.ECNState
 	delayedACKConfig     model.DelayedACKConfig
 	ackState             model.ACKState
+	synCookieMode        model.SYNCookieMode
+	synCookieKey         [32]byte
+	hasSYNCookieKey      bool
+	synCookieEpoch       uint64
+	synCookieStats       model.SYNCookieStats
 
 	halfOpenIdleTimeout    time.Duration
 	establishedIdleTimeout time.Duration
@@ -57,6 +63,7 @@ func NewReceiver(e *engine.Engine, callbacks ReceiverCallbacks) *Receiver {
 		closeConfig:            model.DefaultCloseConfig(),
 		rtoConfig:              model.DefaultRTOConfig(),
 		delayedACKConfig:       model.DefaultDelayedACKConfig(),
+		synCookieMode:          model.SYNCookiesOff,
 		halfOpenIdleTimeout:    model.DefaultBackendHalfOpenIdleTimeout,
 		establishedIdleTimeout: model.DefaultBackendEstablishedIdleTimeout,
 	}
@@ -84,6 +91,7 @@ func (r *Receiver) Shutdown() {
 
 // ResetConnections discards local flows and timers while preserving configuration and counters.
 func (r *Receiver) ResetConnections() {
+	r.invalidateSYNCookies()
 	for key := range r.connections {
 		r.ForgetConnection(key)
 	}

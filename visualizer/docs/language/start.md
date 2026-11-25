@@ -66,11 +66,12 @@
 7. [Clients and traffic](/docs/language/clients)
 8. [Backend TCP rate limits](/docs/language/rate-limits)
 9. [Backend handshake limits](/docs/language/handshake-limits)
-10. [Defaults, profiles and overrides](/docs/language/defaults)
-11. [TCP settings](/docs/language/tcp)
-12. [Timeline changes](/docs/language/timeline)
-13. [Small experiments](/docs/language/examples)
-14. [Fixing errors](/docs/language/errors)
+10. [Backend SYN cookies](/docs/language/syn-cookies)
+11. [Defaults, profiles and overrides](/docs/language/defaults)
+12. [TCP settings](/docs/language/tcp)
+13. [Timeline changes](/docs/language/timeline)
+14. [Small experiments](/docs/language/examples)
+15. [Fixing errors](/docs/language/errors)
 
 ## On this page
 

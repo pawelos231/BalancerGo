@@ -19,12 +19,15 @@ type RateLimitsConfig struct {
 	Global RateLimitConfig
 }
 
-// AdmissionStats counts each rejected packet once, with exactly one classified cause.
+// AdmissionStats reports admission events and exclusive packet-drop causes.
 type AdmissionStats struct {
-	HandshakeLimitDroppedPackets  uint64
-	DroppedPackets                uint64
-	GlobalRateLimitDroppedPackets uint64
-	IPRateLimitDroppedPackets     uint64
-	IPStateLimitDroppedPackets    uint64
-	TrackedIPCount                int
+	SYNCookieChallengesSent           uint64
+	SYNCookieAcceptedConnections      uint64
+	SYNCookieValidationDroppedPackets uint64
+	HandshakeLimitDroppedPackets      uint64
+	DroppedPackets                    uint64
+	GlobalRateLimitDroppedPackets     uint64
+	IPRateLimitDroppedPackets         uint64
+	IPStateLimitDroppedPackets        uint64
+	TrackedIPCount                    int
 }

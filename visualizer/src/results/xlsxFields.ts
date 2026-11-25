@@ -263,7 +263,7 @@ for (const [unit, names] of [
     + 'ingressDeliveredPackets forwardingQueuedPackets forwardingQueueDroppedPackets receivedPackets '
     + 'hostQueuedPackets hostMaxQueuedPackets hostQueueDroppedPackets hostProcessedPackets queueCapacity '
     + 'hostQueueCapacity droppedPackets globalRateLimitDroppedPackets ipRateLimitDroppedPackets ipStateLimitDroppedPackets '
-    + 'admissionDroppedPackets handshakeLimitDroppedPackets'],
+    + 'admissionDroppedPackets handshakeLimitDroppedPackets synCookieChallengesSent synCookieValidationDroppedPackets'],
   ['1024 B payload units', 'packets'],
   ['MSS units', 'initialWindowSegments maximumWindowSegments'],
   ['segments / ACK', 'segmentsPerACK'],
@@ -287,7 +287,8 @@ for (const [unit, names] of [
   ['packets / real s', 'forwardedPacketsPerWallSecond'],
   ['events', 'eventsExecuted maxEvents'],
   ['cores', 'cores hostCores hostBusyCores'],
-  ['connections', 'activeConnections halfOpenConnections routedConnections maxHalfOpen peakHalfOpenConnections handshakeLimit'],
+  ['connections', 'activeConnections halfOpenConnections routedConnections maxHalfOpen peakHalfOpenConnections '
+    + 'handshakeLimit synCookieAcceptedConnections'],
   ['clients', 'scheduledClients createdClients activeClients count'],
   ['source IPs', 'trackedIPCount'],
   ['retries', 'retrySyn retryData synRetries dataRetries synRetransmissions dataRetransmissions finRetransmissions maxFINRetries'],

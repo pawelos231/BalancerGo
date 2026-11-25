@@ -148,7 +148,9 @@ func (r *Receiver) consumeFIN(key model.ClientKey, conn *receiveConnection, sequ
 		conn.closeStarted = true
 		conn.closeStartedAt = r.engine.Now()
 	}
-	r.recordPeerFIN(r.engine.Now() - conn.startedAt)
+	if !conn.synTimeUnknown {
+		r.recordPeerFIN(r.engine.Now() - conn.startedAt)
+	}
 	if r.stopped || r.connections[key] != conn {
 		return
 	}

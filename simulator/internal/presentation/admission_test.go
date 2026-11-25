@@ -60,8 +60,11 @@ func TestAdmissionProjectionParityAndDetachedValues(t *testing.T) {
 		}
 		count := strconv.Itoa(phase.dropped)
 		want := contract.AdmissionStats{
-			HandshakeLimitDroppedPackets: "0",
-			DroppedPackets:               count, GlobalRateLimitDroppedPackets: count,
+			SYNCookieChallengesSent:           "0",
+			SYNCookieAcceptedConnections:      "0",
+			SYNCookieValidationDroppedPackets: "0",
+			HandshakeLimitDroppedPackets:      "0",
+			DroppedPackets:                    count, GlobalRateLimitDroppedPackets: count,
 			IPRateLimitDroppedPackets: "0", IPStateLimitDroppedPackets: "0", TrackedIPCount: 0,
 		}
 		for _, stats := range []*contract.AdmissionStats{
@@ -108,13 +111,19 @@ func TestAdmissionProjectionParityAndDetachedValues(t *testing.T) {
 // All rejection classes preserve uint64 digits beyond JavaScript's safe integer range.
 func TestAdmissionStatsPreserveExactCountersAndDynamicMetricValues(t *testing.T) {
 	native := model.AdmissionStats{
-		HandshakeLimitDroppedPackets: 1<<53 + 5,
-		DroppedPackets:               math.MaxUint64, GlobalRateLimitDroppedPackets: math.MaxUint64 - 1,
+		SYNCookieChallengesSent:           1<<53 + 7,
+		SYNCookieAcceptedConnections:      1<<53 + 9,
+		SYNCookieValidationDroppedPackets: 1<<53 + 11,
+		HandshakeLimitDroppedPackets:      1<<53 + 5,
+		DroppedPackets:                    math.MaxUint64, GlobalRateLimitDroppedPackets: math.MaxUint64 - 1,
 		IPRateLimitDroppedPackets: 1<<53 + 1, IPStateLimitDroppedPackets: 1<<53 + 3, TrackedIPCount: 42,
 	}
 	want := contract.AdmissionStats{
-		HandshakeLimitDroppedPackets: "9007199254740997",
-		DroppedPackets:               "18446744073709551615", GlobalRateLimitDroppedPackets: "18446744073709551614",
+		SYNCookieChallengesSent:           "9007199254740999",
+		SYNCookieAcceptedConnections:      "9007199254741001",
+		SYNCookieValidationDroppedPackets: "9007199254741003",
+		HandshakeLimitDroppedPackets:      "9007199254740997",
+		DroppedPackets:                    "18446744073709551615", GlobalRateLimitDroppedPackets: "18446744073709551614",
 		IPRateLimitDroppedPackets: "9007199254740993", IPStateLimitDroppedPackets: "9007199254740995", TrackedIPCount: 42,
 	}
 	first, second := admissionStats(native), admissionStats(native)
@@ -126,8 +135,11 @@ func TestAdmissionStatsPreserveExactCountersAndDynamicMetricValues(t *testing.T)
 		t.Fatal("admission mappings reused mutable public storage")
 	}
 	expected := map[string]string{
-		"handshakeLimitDroppedPackets": want.HandshakeLimitDroppedPackets,
-		"admissionDroppedPackets":      want.DroppedPackets, "globalRateLimitDroppedPackets": want.GlobalRateLimitDroppedPackets,
+		"synCookieChallengesSent":           want.SYNCookieChallengesSent,
+		"synCookieAcceptedConnections":      want.SYNCookieAcceptedConnections,
+		"synCookieValidationDroppedPackets": want.SYNCookieValidationDroppedPackets,
+		"handshakeLimitDroppedPackets":      want.HandshakeLimitDroppedPackets,
+		"admissionDroppedPackets":           want.DroppedPackets, "globalRateLimitDroppedPackets": want.GlobalRateLimitDroppedPackets,
 		"ipRateLimitDroppedPackets": want.IPRateLimitDroppedPackets, "ipStateLimitDroppedPackets": want.IPStateLimitDroppedPackets,
 		"trackedIPCount": "42",
 	}

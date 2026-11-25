@@ -156,6 +156,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/handshake-limits.md?raw').then(module => module.default),
   },
   {
+    id: 'syn-cookies', title: 'Backend SYN cookies', path: '/docs/language/syn-cookies',
+    loadMarkdown: () => import('../../docs/language/syn-cookies.md?raw').then(module => module.default),
+  },
+  {
     id: 'defaults', title: 'Defaults, profiles and overrides', path: '/docs/language/defaults',
     loadMarkdown: () => import('../../docs/language/defaults.md?raw').then(module => module.default),
   },
@@ -292,6 +296,7 @@ export const languageNavigation = [
   navigationPage('clients'),
   navigationPage('rate-limits'),
   navigationPage('handshake-limits'),
+  navigationPage('syn-cookies'),
   navigationPage('defaults'),
   navigationPage('tcp'),
   navigationPage('timeline'),

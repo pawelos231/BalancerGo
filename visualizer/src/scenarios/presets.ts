@@ -27,6 +27,7 @@ import controlLoadFeedbackSource from './presets/control-plane/control-load-feed
 import synOnlyMixedSource from './presets/syn-flood/syn-only-mixed.lb?raw';
 import rateLimitMixedSource from './presets/syn-flood/rate-limit-mixed.lb?raw';
 import handshakeLimitMixedSource from './presets/syn-flood/handshake-limit-mixed.lb?raw';
+import synCookiesMixedSource from './presets/syn-flood/syn-cookies-mixed.lb?raw';
 import type { ScenarioPreset } from './scenarioPresetTypes.ts';
 
 export { presetCategories } from './scenarioPresetTypes.ts';
@@ -313,5 +314,13 @@ export const scenarioPresets: readonly ScenarioPreset[] = [
       'Shrink the bounded backlog to 10 at 4 s, keeping existing reservations; restore 20 at 8 s.',
     source: handshakeLimitMixedSource,
     documentationPath: '/docs/language/handshake-limits#bounded-and-unlimited-example',
+  },
+  {
+    id: 'syn-cookies-mixed', category: 'attacks', title: 'SYN cookies: equal backlog limits',
+    description:
+      'Both backends retain at most 20 half-open connections during the same SYN burst. ' +
+      'One rejects new handshakes on overflow; the other sends stateless cookie challenges.',
+    source: synCookiesMixedSource,
+    documentationPath: '/docs/language/syn-cookies#equal-limit-example',
   },
 ];

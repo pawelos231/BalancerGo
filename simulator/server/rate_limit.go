@@ -60,6 +60,11 @@ func (s *Server) SetRateLimits(config model.RateLimitsConfig) {
 // AdmissionStats returns a detached counter value, without token state or live map references.
 func (s *Server) AdmissionStats() model.AdmissionStats {
 	stats := s.admission.stats
+	cookies := s.transport.GetSYNCookieStats()
+	stats.SYNCookieChallengesSent = cookies.ChallengesSent
+	stats.SYNCookieAcceptedConnections = cookies.AcceptedConnections
+	stats.SYNCookieValidationDroppedPackets = cookies.ValidationDroppedPackets
+	stats.DroppedPackets += cookies.ValidationDroppedPackets
 	stats.TrackedIPCount = len(s.admission.ips)
 	return stats
 }

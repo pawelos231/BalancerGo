@@ -69,7 +69,9 @@ Each rate rejection increments `DroppedPackets` and exactly one rate cause:
 `IPStateLimitDroppedPackets`. The global cause wins when its quota is exhausted.
 The total also includes the separate
 [`HandshakeLimitDroppedPackets`](HANDSHAKE_LIMITS.md) cause for a full TCP
-backlog; those rejections happen after CPU work. `TrackedIPCount` is current
+backlog and [invalid cookie replies](SYN_COOKIES.md); those rejections happen
+after CPU work. Cookie challenges and accepted-cookie connection events are
+not drops. `TrackedIPCount` is current
 occupancy, rather than a cumulative counter. Detached
 observations expose these values without token state or mutable IP maps.
 

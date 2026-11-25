@@ -113,6 +113,7 @@ const INTEGER_METRICS = new Set([
   'admissionDroppedPackets', 'globalRateLimitDroppedPackets', 'ipRateLimitDroppedPackets',
   'ipStateLimitDroppedPackets', 'trackedIPCount',
   'handshakeLimitDroppedPackets', 'maxHalfOpen', 'peakHalfOpenConnections',
+  'synCookieChallengesSent', 'synCookieAcceptedConnections', 'synCookieValidationDroppedPackets',
   'synRetries', 'dataRetries', 'finRetransmissions', 'closeElapsedNanoseconds', 'bytesInFlight',
   'duplicateACKs', 'fastRetransmissions', 'congestionWindowBytes', 'slowStartThresholdBytes',
   'ecnReceivedCEPacketCount', 'ecnSentECECount', 'ecnReceivedECECount', 'ecnSentCWRCount',
@@ -333,6 +334,7 @@ function scenario(value: unknown, path: string): void {
 function backendProtection(value: unknown, path: string): void {
   const protection = object(value, path);
   if (protection.handshakeLimit != null) counter(protection.handshakeLimit, `${path}.handshakeLimit`);
+  if (protection.synCookies != null) oneOf(protection.synCookies, `${path}.synCookies`, ['off', 'on-overflow']);
   if (protection.rateLimits == null) return;
   const limits = object(protection.rateLimits, `${path}.rateLimits`);
   for (const scope of ['ip', 'global']) {

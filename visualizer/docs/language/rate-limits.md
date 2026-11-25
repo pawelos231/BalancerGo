@@ -142,7 +142,8 @@ also shares permits with legitimate traffic and can delay its transfers.
 The [canonical source](https://github.com/pawelos231/BalancerGo/blob/main/examples/syn-flood/rate-limit-mixed.lb)
 and [native JSON](https://github.com/pawelos231/BalancerGo/blob/main/examples/syn-flood/rate-limit-mixed.json)
 match the library source. These are configurable model controls, not a calibrated
-production firewall profile. SYN cookies are a separate later mechanism.
+production firewall profile. [SYN cookies](/docs/language/syn-cookies) are a
+separate mechanism for retaining less handshake state during overflow.
 
 ## Validation and limits
 

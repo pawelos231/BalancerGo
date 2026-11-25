@@ -334,11 +334,14 @@ export interface ScenarioBackendState {
 // Omitted handshake limits use 100; absent/null rate scopes stay disabled.
 export interface ScenarioBackendProtection {
   handshakeLimit?: ExactInteger | null;
+  synCookies?: SynCookieMode | null;
   rateLimits?: {
     ip?: ScenarioRateLimit | null;
     global?: ScenarioRateLimit | null;
   } | null;
 }
+
+export type SynCookieMode = 'off' | 'on-overflow';
 
 export interface ScenarioRateLimit {
   packetsPerSecond: ExactInteger;

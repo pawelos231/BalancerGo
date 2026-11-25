@@ -56,11 +56,16 @@ test('threshold queue JSON preserves explicit zeroes and validates both directio
   }
 });
 
-test('the ECN source isolates its data bottleneck and other sources retain ECN and AQM off', () => {
+test('ECN experiments retain their explicit negotiation and queue policies', () => {
   for (const preset of scenarioSourceFixtures) {
     const scenario = compileScenario(preset.source);
     assert.notEqual(scenario.fixed.network.defaults.queuePolicy, 'threshold', preset.id);
     assert.notEqual(scenario.states['0'].resources.loadBalancer.ingress.queuePolicy, 'threshold', preset.id);
+    if (preset.id === 'syn-cookies-mixed') {
+      // Cookie admission preserves ECN negotiation without introducing a threshold queue.
+      assert.equal(scenario.fixed.tcp.ECNenabled, true);
+      continue;
+    }
     if (preset.id !== 'ecn-congestion') {
       assert.equal(scenario.fixed.tcp.ECNenabled, false, preset.id);
       continue;

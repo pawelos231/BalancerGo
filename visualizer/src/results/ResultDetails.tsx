@@ -334,6 +334,7 @@ function PacketDropDetails({ totals }: { totals: OverviewTotals }) {
         { label: 'Per-IP rate-limit drops', value: exactValue(totals.ipRateLimitDrops) },
         { label: 'IP tracking-capacity drops', value: exactValue(totals.ipStateLimitDrops) },
         { label: 'Handshake-limit drops', value: exactValue(totals.handshakeLimitDrops) },
+        { label: 'SYN cookie validation drops', value: exactValue(totals.synCookieValidationDrops) },
         { label: 'Packet attempts', value: exactValue(totals.packetAttempts) },
       ]} />
       <Typography variant="body2" color="text.secondary">
@@ -352,6 +353,15 @@ function PacketDropDetails({ totals }: { totals: OverviewTotals }) {
           totals keep their original scope; unavailable handshake detail does not mean zero.
         </Typography>
       )}
+      <Typography variant="subtitle2">SYN cookie events</Typography>
+      <Metrics values={[
+        { label: 'Cookie challenges sent', value: exactValue(totals.synCookieChallenges) },
+        { label: 'Connections accepted with a cookie', value: exactValue(totals.synCookieConnections) },
+      ]} />
+      <Typography variant="body2" color="text.secondary">
+        Challenges are SYN-ACK replies, and accepted-cookie connections are successful allocations.
+        Only cookie validation rejections enter packet-drop totals. Missing archived cookie counters remain unavailable.
+      </Typography>
       {totals.dropHistoryIncomplete && (
         <Typography variant="body2" color="text.secondary">
           Removed resources no longer report their link and CPU counters. The remaining counters

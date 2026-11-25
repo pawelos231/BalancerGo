@@ -322,8 +322,9 @@ Load **SYN-only: mixed traffic burst** in the **Attacks and protection** categor
 for a runnable version with two backends and shared CPU/link costs. The
 [canonical source](https://github.com/pawelos231/BalancerGo/blob/main/examples/syn-flood/syn-only-mixed.lb)
 and [native JSON](https://github.com/pawelos231/BalancerGo/blob/main/examples/syn-flood/syn-only-mixed.json)
-match the library source. This scenario introduces traffic only: backend rate
-limiting, SYN cookies and additional protection controls belong to later steps.
+match the library source. Compare it with [rate limits](/docs/language/rate-limits),
+[handshake caps](/docs/language/handshake-limits) and [SYN cookies](/docs/language/syn-cookies)
+to study different backend protections under the same traffic model.
 
 The verified 15-second run creates exactly **1,020 sources**: 20 TCP clients and
 1,000 SYN-only births before Stop cancels the remaining attack quota. At 2.5 s,

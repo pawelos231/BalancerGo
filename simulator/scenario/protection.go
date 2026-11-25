@@ -8,8 +8,9 @@ import (
 
 // ProtectionConfig contains optional backend admission settings.
 type ProtectionConfig struct {
-	RateLimits     *RateLimitsConfig `json:"rateLimits,omitempty"`
-	HandshakeLimit *uint32           `json:"handshakeLimit,omitempty"` // Nil uses 100; zero removes the limit.
+	RateLimits     *RateLimitsConfig    `json:"rateLimits,omitempty"`
+	HandshakeLimit *uint32              `json:"handshakeLimit,omitempty"` // Nil uses 100; zero removes the limit.
+	SYNCookies     *model.SYNCookieMode `json:"synCookies,omitempty"`
 }
 
 // RateLimitsConfig independently enables per-IP and shared backend packet limits.
@@ -26,12 +27,21 @@ type RateLimitConfig struct {
 
 // normalizeProtection copies optional raw scopes into detached comparable values.
 func normalizeProtection(input *ProtectionConfig, path string) (NormalizedProtectionConfig, error) {
-	resolved := NormalizedProtectionConfig{HandshakeLimit: model.DefaultHandshakeLimit}
+	resolved := NormalizedProtectionConfig{
+		HandshakeLimit: model.DefaultHandshakeLimit,
+		SYNCookies:     model.SYNCookiesOff,
+	}
 	if input == nil {
 		return resolved, nil
 	}
 	if input.HandshakeLimit != nil {
 		resolved.HandshakeLimit = *input.HandshakeLimit
+	}
+	if input.SYNCookies != nil {
+		if !input.SYNCookies.Valid() {
+			return NormalizedProtectionConfig{}, fmt.Errorf("%s.synCookies: must be off or on-overflow", path)
+		}
+		resolved.SYNCookies = *input.SYNCookies
 	}
 	if input.RateLimits == nil {
 		return resolved, nil
