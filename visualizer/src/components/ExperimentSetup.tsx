@@ -19,6 +19,7 @@ import ScenarioFiles from './ScenarioFiles';
 import type { ScenarioEditorMode, ScenarioFileNotice } from './ScenarioFiles';
 import ScenarioRunDetails from './ScenarioRunDetails';
 import CapacityWeightDialog from './CapacityWeightDialog';
+import MetricsConfiguration from './MetricsConfiguration';
 
 const ScenarioLanguageEditor = lazy(() => import('./ScenarioLanguageEditor'));
 
@@ -458,6 +459,7 @@ function ExperimentSetup({
         onStart={startSimulation}
       />
 
+      <MetricsConfiguration scenario={scenario} disabled={loading || pending || validating} />
 
       {!scenario && (
         <Alert severity="info">Load the server defaults or import a scenario JSON file to begin.</Alert>

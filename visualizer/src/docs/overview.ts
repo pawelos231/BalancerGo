@@ -11,7 +11,7 @@ export const overviewPages = [
   { id: 'scenarios', title: 'Scenarios and configuration', path: '/docs/scenarios' },
   { id: 'simulation', title: 'Simulation model', path: '/docs/simulation' },
   { id: 'tcp', title: 'TCP and connections', path: '/docs/tcp' },
-  { id: 'metrics', title: 'Metrics and interface', path: '/docs/metrics' },
+  { id: 'metrics', title: 'Metrics sampler and results', path: '/docs/metrics' },
   { id: 'verification', title: 'Verification', path: '/docs/verification' },
 ] as const;
 

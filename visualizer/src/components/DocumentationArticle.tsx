@@ -13,6 +13,8 @@ import DocumentationExample from './DocumentationExample';
 
 const repositoryFiles = 'https://github.com/pawelos231/BalancerGo/blob/main/';
 const documentationSources = new Map<string, string>([
+  ['docs/METRICS.md', '/docs/metrics'],
+  ['POSTGRESQL.md', `${repositoryFiles}docs/POSTGRESQL.md`],
   ['visualizer/docs/scenario-language.md', '/docs/language'],
   ...languagePages.map(page => [`visualizer/docs/language/${page.id}.md`, page.path] as const),
   ...realScenarioPages.map(page => [`visualizer/docs/real-scenarios/${page.id}.md`, page.path] as const),

@@ -22,6 +22,7 @@ func NewServer(hub *Hub, address string, api ...ScenarioService) *http.Server {
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
+	mountMetricsRoutes(mux)
 	if len(api) == 1 && api[0] != nil {
 		mountScenarioRoutes(mux, api[0])
 		if topology, ok := api[0].(TopologyService); ok {

@@ -21,6 +21,7 @@ import type { RealScenarioDocument, RealScenarioPageId } from '../docs/realScena
 const UniformDensityPreview = lazy(() => import('../components/UniformDensityPreview'));
 const DistributionPreview = lazy(() => import('../components/DistributionPreview'));
 const DocumentationAlgorithmExample = lazy(() => import('../components/DocumentationAlgorithmExample'));
+const MetricsSamplerGuide = lazy(() => import('../components/MetricsSamplerGuide'));
 const overviewContent = splitOverview(readme);
 const distributionPaths = new Set<string>([
   '/docs/language/uniform',
@@ -154,6 +155,15 @@ function DocsPage({ section = 'introduction', languagePage, realScenarioPage }: 
   } else if (languagePage) {
     const document = languagePages.find(page => page.id === languagePage)!;
     article = <LanguageGuide key={languagePage} document={document} />;
+  } else if (section === 'metrics') {
+    article = (
+      <Stack spacing={2} sx={{ minWidth: 0 }}>
+        <Suspense fallback={<Typography role="status">Loading sampler documentation…</Typography>}>
+          <MetricsSamplerGuide />
+        </Suspense>
+        <DocsOverview document={overviewContent.pages.find(page => page.id === section)!} />
+      </Stack>
+    );
   } else {
     article = <DocsOverview document={overviewContent.pages.find(page => page.id === section)!} />;
   }
