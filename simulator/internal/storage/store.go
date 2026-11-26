@@ -32,6 +32,8 @@ type Store struct {
 	done           chan struct{}
 	closeOnce      sync.Once
 	startupCleaned bool // Cleanup runs once before the first ready state, never during an active run.
+	recoverStartup bool
+	lease          *writerLease // Owned by the monitor, then Close after the monitor joins.
 
 	mu      sync.RWMutex
 	status  Status
@@ -42,7 +44,17 @@ type Store struct {
 // Open configures a bounded pool without waiting for a database connection.
 // An empty URL disables storage; invalid configuration returns a sanitized error.
 func Open(ctx context.Context, databaseURL string) (*Store, error) {
-	store := &Store{done: make(chan struct{})}
+	return open(ctx, databaseURL, true)
+}
+
+// OpenAttached joins existing writers without performing process-restart cleanup.
+// Explicit CLI result recording uses this mode alongside the interactive backend.
+func OpenAttached(ctx context.Context, databaseURL string) (*Store, error) {
+	return open(ctx, databaseURL, false)
+}
+
+func open(ctx context.Context, databaseURL string, recoverStartup bool) (*Store, error) {
+	store := &Store{done: make(chan struct{}), recoverStartup: recoverStartup}
 	store.ctx, store.cancel = context.WithCancel(ctx)
 	if strings.TrimSpace(databaseURL) == "" {
 		store.status = Status{State: "disabled", Message: "Database storage is not configured."}
@@ -106,21 +118,45 @@ func (s *Store) Run() {
 func (s *Store) check(ctx context.Context) {
 	checkCtx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
-	if err := s.pool.Ping(checkCtx); err != nil {
+	if s.lease == nil {
+		exclusive := s.recoverStartup && !s.startupCleaned
+		lease, err := acquireWriterLease(checkCtx, s.pool, exclusive)
+		if err != nil {
+			s.setStatus(Status{State: "unavailable", Message: "Database connection is unavailable."})
+			return
+		}
+		if lease == nil {
+			s.setStatus(Status{State: "unavailable", Message: "Database recovery is waiting for active result writers."})
+			return
+		}
+		s.lease = lease
+	}
+	if err := s.lease.connection.Ping(checkCtx); err != nil {
 		s.setStatus(Status{State: "unavailable", Message: "Database connection is unavailable."})
+		s.releaseWriterLease()
 		return
 	}
 	version, err := migrate(checkCtx, s.pool, s.migrations)
 	if err != nil {
+		if !s.startupCleaned {
+			s.releaseWriterLease()
+		}
 		s.setStatus(Status{State: "unavailable", Message: "Database schema initialization is unavailable."})
 		return
 	}
-	if !s.startupCleaned {
+	if s.recoverStartup && !s.startupCleaned {
 		if _, err := s.CleanupIncomplete(checkCtx); err != nil {
+			s.releaseWriterLease()
 			s.setStatus(Status{State: "unavailable", Message: "Incomplete result cleanup is unavailable."})
 			return
 		}
-		s.startupCleaned = true
+	}
+	// A later lease reconnect must never repeat recovery over this process's runs.
+	s.startupCleaned = true
+	if err := s.lease.share(checkCtx); err != nil {
+		s.releaseWriterLease()
+		s.setStatus(Status{State: "unavailable", Message: "Database writer lease is unavailable."})
+		return
 	}
 	if ctx.Err() == nil {
 		s.setStatus(Status{State: "ready", SchemaVersion: version, Message: "Database storage is ready."})
@@ -152,8 +188,9 @@ func (s *Store) Close() {
 			<-s.done
 		}
 		if s.pool != nil {
-			s.pool.Close()
 			s.setStatus(Status{State: "unavailable", Message: "Database storage is closed."})
+			s.releaseWriterLease()
+			s.pool.Close()
 		}
 	})
 }

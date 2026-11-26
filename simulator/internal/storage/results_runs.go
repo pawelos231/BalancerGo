@@ -126,23 +126,45 @@ func (s *Store) FinalizeRun(ctx context.Context, runID int64, final Finalization
 	return tx.Commit(ctx)
 }
 
-// DeleteRun cascades to both history tables and preserves experiment manifests.
+// DeleteRun cascades to history and marks its retained series attempt discarded.
 func (s *Store) DeleteRun(ctx context.Context, runID int64) (bool, error) {
 	if s.pool == nil {
 		return false, ErrUnavailable
 	}
-	result, err := s.pool.Exec(ctx, "DELETE FROM runs WHERE id = $1", runID)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return false, err
 	}
-	return result.RowsAffected() != 0, nil
+	defer tx.Rollback(ctx)
+	var publicID, seriesID string
+	err = tx.QueryRow(ctx, `DELETE FROM runs WHERE id = $1
+		RETURNING run_id, COALESCE(series_id, '')`, runID).Scan(&publicID, &seriesID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if seriesID != "" {
+		if err := discardSeriesRun(ctx, tx, seriesID, publicID); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // CleanupIncomplete is called after migrations and before admitting new runs.
+// Reconcile planned attempts while their durable execution outcomes still exist.
 // IS DISTINCT FROM includes NULL and every status except confirmed success.
 func (s *Store) CleanupIncomplete(ctx context.Context) (int64, error) {
 	if s.pool == nil {
 		return 0, ErrUnavailable
+	}
+	if err := s.reconcileInterruptedSeries(ctx); err != nil {
+		return 0, err
 	}
 	result, err := s.pool.Exec(ctx, `
 		DELETE FROM runs WHERE persistence_status IS DISTINCT FROM 'success'`)

@@ -25,6 +25,9 @@ func Run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if defaults.seriesPlanPath != "" {
+		return runScenarioMatrix(ctx, defaults, os.Stdout)
+	}
 
 	// Full JSON scenarios use a standalone run and never start the HTTP service.
 	if defaults.scenarioPath != "" {

@@ -13,6 +13,7 @@ import (
 	"load-balancer/internal/contract"
 	"load-balancer/internal/execution"
 	"load-balancer/internal/presentation"
+	"load-balancer/internal/recording"
 	"load-balancer/internal/simulation"
 	"load-balancer/scenario"
 )
@@ -35,6 +36,16 @@ func runScenarioFile(
 	loaded, err := loadScenarioFile(options.scenarioPath)
 	if err != nil {
 		return err
+	}
+	writer, err := openCLIRecording(ctx, options)
+	if err != nil {
+		return err
+	}
+	defer writer.close()
+	if writer != nil {
+		if err := recording.ValidateScenarioSelection(writer.config, loaded.plan); err != nil {
+			return err
+		}
 	}
 
 	// Reserve a new output before running. Existing inputs and reports stay safe,
@@ -69,13 +80,29 @@ func runScenarioFile(
 		}()
 	}
 
+	var attempt cliAttempt
+	if writer != nil {
+		attempt.recorder, err = writer.begin(loaded.document, loaded.definition.Fixed.Execution.Seed, "", "", 0)
+		if err != nil {
+			return err
+		}
+	}
 	started = true
 	report, runErr := executeScenario(
 		ctx,
 		loaded.document,
 		loaded.plan,
 		options.tracePath != "",
+		attempt,
 	)
+	if attempt.recorder != nil {
+		recordingStatus := attempt.recorder.Status().Status
+		if report.Status == "" || recordingStatus == "clearing" || recordingStatus == "cleared" {
+			runErr = errors.Join(runErr, writer.discard(attempt.recorder))
+		} else {
+			runErr = errors.Join(runErr, writer.flush(attempt.recorder))
+		}
+	}
 
 	// Runtime failures still produce a partial report, then a nonzero exit status.
 	if err := writeCLIJSON(output, report); err != nil {
@@ -91,15 +118,27 @@ func executeScenario(
 	document []byte,
 	plan *scenario.Compiled,
 	traced bool,
+	attempts ...cliAttempt,
 ) (contract.ExperimentReport, error) {
 	world, err := simulation.NewTimeline(plan)
 	if err != nil {
 		return contract.ExperimentReport{}, err
 	}
+	defer world.Stop()
+	var attempt cliAttempt
+	if len(attempts) != 0 {
+		attempt = attempts[0]
+	}
+	var sampler *recording.Sampler
+	var observers []execution.Observer
+	if attempt.recorder != nil {
+		sampler = recording.NewSampler(world, attempt.recorder)
+		observers = append(observers, sampler)
+	}
 
 	// Match the existing headless clock: setup and report encoding are outside it.
 	wallStart := time.Now()
-	runErr := execution.RunUnpacedWorld(ctx, world)
+	runErr := execution.RunUnpacedWorld(ctx, world, observers...)
 	elapsed := time.Since(wallStart)
 
 	report := contract.ExperimentReport{
@@ -114,6 +153,23 @@ func executeScenario(
 		report.Error = runErr.Error()
 		if isCancellation(runErr) {
 			report.Status = "cancelled"
+		}
+	}
+	if sampler != nil {
+		sampler.Complete()
+		final := recording.FinalDocuments(world, attempt.recorder.Status().RunID, report.Status, report.Error, elapsed)
+		final.HistoryManifest = sampler.Manifest()
+		if attempt.seriesFinal != nil {
+			series, err := attempt.seriesFinal(report.Status, report.Error)
+			if err != nil {
+				attempt.recorder.Discard()
+				return report, errors.Join(runErr, err)
+			}
+			final.Series = series
+		}
+		if err := attempt.recorder.Finish(final); err != nil {
+			attempt.recorder.Discard()
+			return report, errors.Join(runErr, err)
 		}
 	}
 

@@ -355,6 +355,8 @@ type ExperimentBuild struct {
 // ExperimentSeriesReport indexes independent runs of one base scenario.
 // Manifest keeps the base input; each run report stores its actual seed.
 type ExperimentSeriesReport struct {
+	SeriesPlan    json.RawMessage       `json:"seriesPlan,omitempty"`
+	SeriesID      string                `json:"seriesId,omitempty"`
 	ReportVersion int                   `json:"reportVersion"`
 	Status        string                `json:"status"`
 	Error         string                `json:"error,omitempty"`
@@ -365,9 +367,18 @@ type ExperimentSeriesReport struct {
 // ExperimentSeriesRun records progress without retaining a simulation's state.
 // Seed is an exact decimal string; Report appears only after a successful save.
 type ExperimentSeriesRun struct {
-	ID     string `json:"id"`
-	Seed   string `json:"seed"`
-	Status string `json:"status"`
-	Report string `json:"report,omitempty"`
-	Error  string `json:"error,omitempty"`
+	VariantID         string `json:"variantId,omitempty"`
+	Scenario          string `json:"scenario,omitempty"`
+	Algorithm         string `json:"algorithm,omitempty"`
+	WeightPolicy      string `json:"weightPolicy,omitempty"`
+	Repetition        int    `json:"repetition,omitempty"`
+	RunID             string `json:"runId,omitempty"`
+	ExecutionStatus   string `json:"executionStatus,omitempty"`
+	PersistenceStatus string `json:"persistenceStatus,omitempty"`
+	PersistenceError  string `json:"persistenceError,omitempty"`
+	ID                string `json:"id"`
+	Seed              string `json:"seed"`
+	Status            string `json:"status"`
+	Report            string `json:"report,omitempty"`
+	Error             string `json:"error,omitempty"`
 }

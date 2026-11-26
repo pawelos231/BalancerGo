@@ -207,7 +207,7 @@ func (m *Manager) finalizeRun(ctx context.Context, run *Recorder) {
 	m.mu.Unlock()
 	manifest := make(map[string]json.RawMessage)
 	if err := json.Unmarshal(final.HistoryManifest, &manifest); err != nil || manifest == nil {
-		m.finalizationDone(run, ErrInvalid)
+		m.finalizationDone(run, ErrInvalid, false)
 		return
 	}
 	progress.Status = "success"
@@ -215,11 +215,11 @@ func (m *Manager) finalizeRun(ctx context.Context, run *Recorder) {
 	manifest["recording"] = stats
 	final.HistoryManifest, _ = json.Marshal(manifest)
 	final.PersistenceStatus = "success"
-	err, _ := m.retry(ctx, func(ctx context.Context) error { return m.repo.FinalizeRun(ctx, run.dbID, final) })
-	m.finalizationDone(run, err)
+	err, uncertain := m.retry(ctx, func(ctx context.Context) error { return m.repo.FinalizeRun(ctx, run.dbID, final) })
+	m.finalizationDone(run, err, uncertain)
 }
 
-func (m *Manager) finalizationDone(run *Recorder, err error) {
+func (m *Manager) finalizationDone(run *Recorder, err error, uncertain bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if run.discarded {
@@ -229,6 +229,10 @@ func (m *Manager) finalizationDone(run *Recorder, err error) {
 	run.final = nil
 	if err != nil {
 		run.progress.Status, run.progress.Message = "error", "Could not save the final result documents."
+		if uncertain {
+			run.progress.FinalizationUncertain = true
+			run.progress.Message = "The final result commit could not be confirmed; its outcome is unknown."
+		}
 		m.completeLocked(run)
 		return
 	}

@@ -25,10 +25,25 @@ func validateSeries(series SeriesMetadata) error {
 	return nil
 }
 
+// A later CLI checkpoint may still contain an already deleted run. Preserve
+// that attempt's discarded marker while accepting the other checkpoint updates.
 const upsertSeriesSQL = `
 	INSERT INTO experiment_series (series_id, manifest) VALUES ($1, $2)
 	ON CONFLICT (series_id) DO UPDATE SET
-		manifest = EXCLUDED.manifest,
+		manifest = CASE
+			WHEN jsonb_typeof(experiment_series.manifest->'runs') = 'array'
+				AND jsonb_typeof(EXCLUDED.manifest->'runs') = 'array'
+			THEN jsonb_set(EXCLUDED.manifest, '{runs}', COALESCE((
+				SELECT jsonb_agg(CASE WHEN discarded.value IS NOT NULL
+					THEN incoming.value || jsonb_build_object('persistenceStatus', 'discarded')
+					ELSE incoming.value END ORDER BY incoming.position)
+				FROM jsonb_array_elements(EXCLUDED.manifest->'runs') WITH ORDINALITY incoming(value, position)
+				LEFT JOIN jsonb_array_elements(experiment_series.manifest->'runs') discarded(value)
+					ON discarded.value->>'id' = incoming.value->>'id'
+					AND discarded.value->>'persistenceStatus' = 'discarded'
+			), '[]'::jsonb))
+			ELSE EXCLUDED.manifest
+		END,
 		updated_at = now(),
 		revision = experiment_series.revision + 1`
 

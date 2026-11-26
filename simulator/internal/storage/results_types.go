@@ -8,6 +8,8 @@ import (
 	"load-balancer/internal/metrics"
 )
 
+const MaxSeriesAttempts = 256
+
 var (
 	ErrUnavailable = errors.New("storage: database storage is unavailable")
 	ErrNotFound    = errors.New("storage: result was not found")

@@ -9,10 +9,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"load-balancer/internal/contract"
 	"load-balancer/internal/execution"
-	"load-balancer/scenario"
+	"load-balancer/internal/recording"
+	"load-balancer/internal/storage"
 )
 
 // runScenarioSeries runs seeds in the requested order, with a fresh world each time.
@@ -30,48 +32,166 @@ func runScenarioSeries(
 	if err != nil {
 		return err
 	}
+	attempts, err := seedSeriesAttempts(loaded, seeds, options.scenarioPath)
+	if err != nil {
+		return err
+	}
+	writer, err := openCLIRecording(ctx, options)
+	if err != nil {
+		return err
+	}
+	defer writer.close()
+	return executeSeriesAttempts(ctx, options, stdout, attempts, newSeriesIndex(loaded.document, seeds), writer)
+}
+
+// Setup and worker ownership remain outside this function. A series can then
+// finish its checkpoints independently of the database connection's lifecycle.
+func executeScenarioSeries(
+	ctx context.Context,
+	options configuration,
+	stdout io.Writer,
+	loaded loadedScenario,
+	seeds []int64,
+	writer *cliRecording,
+) error {
+	attempts, err := seedSeriesAttempts(loaded, seeds, options.scenarioPath)
+	if err != nil {
+		return err
+	}
+	return executeSeriesAttempts(ctx, options, stdout, attempts, newSeriesIndex(loaded.document, seeds), writer)
+}
+
+func seedSeriesAttempts(loaded loadedScenario, seeds []int64, path string) ([]seriesAttempt, error) {
+	if len(seeds) == 0 || len(seeds) > storage.MaxSeriesAttempts {
+		return nil, fmt.Errorf("series must contain from 1 through %d attempts", storage.MaxSeriesAttempts)
+	}
+	label := filepath.Base(path)
+	if path == "" {
+		label = "base scenario"
+	}
+	attempts := make([]seriesAttempt, 0, len(seeds))
+	repetitions := make(map[int64]int)
+	for _, seed := range seeds {
+		seeded, err := scenarioForSeed(loaded, seed)
+		if err != nil {
+			return nil, err
+		}
+		repetitions[seed]++
+		initial, _ := seeded.plan.StateAt(0)
+		attempts = append(attempts, seriesAttempt{loaded: seeded, seed: seed, variantID: "baseline", scenarioLabel: label,
+			algorithm: initial.LoadBalancer.Algorithm, weightPolicy: seeded.plan.Fixed().BaseWeights.Policy, repetition: repetitions[seed]})
+	}
+	return attempts, nil
+}
+
+// Both legacy seed series and Cartesian matrices execute this one attempt loop.
+func executeSeriesAttempts(
+	ctx context.Context, options configuration, stdout io.Writer,
+	attempts []seriesAttempt, index *contract.ExperimentSeriesReport, writer *cliRecording,
+) error {
+	if len(attempts) == 0 || len(attempts) > storage.MaxSeriesAttempts || len(index.Runs) != len(attempts) {
+		return fmt.Errorf("series must contain from 1 through %d attempts", storage.MaxSeriesAttempts)
+	}
+	if writer != nil {
+		for i, attempt := range attempts {
+			if err := recording.ValidateScenarioSelection(writer.config, attempt.loaded.plan); err != nil {
+				return err
+			}
+			setAttemptMetadata(&index.Runs[i], attempt)
+		}
+		index.SeriesID = uniqueExperimentID("series")
+		for i := range index.Runs {
+			index.Runs[i].ExecutionStatus = "notStarted"
+			index.Runs[i].PersistenceStatus = "notStarted"
+		}
+		series, err := seriesDocument(index)
+		if err != nil {
+			return err
+		}
+		if len(series.Manifest) > storage.MaxSeriesManifestBytes {
+			return errors.New("series manifest exceeds the 1 MiB storage limit")
+		}
+	}
 
 	// A new directory prevents overwriting another experiment's results.
 	directory := options.outputDirectory
 	if err := os.Mkdir(directory, 0755); err != nil {
 		return fmt.Errorf("create series directory: %w", err)
 	}
-	index := newSeriesIndex(loaded.document, seeds)
+	if writer != nil {
+		series, err := seriesDocument(index)
+		if err != nil {
+			return finishScenarioSeries(directory, index, stdout, err, writer)
+		}
+		if err := writer.store.UpsertSeries(ctx, series); err != nil {
+			return finishScenarioSeries(directory, index, stdout, err, writer)
+		}
+	}
 	if err := writeSeriesIndex(directory, index); err != nil {
-		return errors.Join(err, os.Remove(directory))
+		return finishScenarioSeries(directory, index, stdout, err, writer)
 	}
 
 	var firstFailure error
-	for position, seed := range seeds {
+	for position, prepared := range attempts {
 		if err := ctx.Err(); err != nil {
-			return finishScenarioSeries(directory, index, stdout, err)
+			return finishScenarioSeries(directory, index, stdout, err, writer)
 		}
 		entry := &index.Runs[position]
-		entry.Status = "running"
-		if err := writeSeriesIndex(directory, index); err != nil {
-			entry.Status, entry.Error = "failed", err.Error()
-			return finishScenarioSeries(directory, index, stdout, err)
-		}
 
-		// Only the seed changes. The base input and its requested pacing stay intact.
-		definition := loaded.definition
-		definition.Fixed.Execution.Seed = seed
-		document, err := scenario.EncodeDocument(definition)
-		if err != nil {
-			entry.Status, entry.Error = "failed", err.Error()
-			return finishScenarioSeries(directory, index, stdout, err)
+		// Every attempted configuration was checked before claiming the directory.
+		document, plan := prepared.loaded.document, prepared.loaded.plan
+		entry.Status = "running"
+		var attempt cliAttempt
+		var err error
+		if writer != nil {
+			attempt.recorder, err = writer.begin(document, prepared.seed, index.SeriesID, prepared.variantID, prepared.repetition, prepared.scenarioLabel)
+			if err != nil {
+				entry.Status, entry.Error = "failed", err.Error()
+				return finishScenarioSeries(directory, index, stdout, err, writer)
+			}
+			entry.RunID = attempt.recorder.Status().RunID
+			entry.ExecutionStatus, entry.PersistenceStatus = "running", "writing"
+			series, err := seriesDocument(index)
+			if err != nil {
+				return failUnstartedSeries(directory, index, stdout, entry, err, writer, attempt.recorder)
+			}
+			if err := writer.store.UpsertSeries(ctx, series); err != nil {
+				return failUnstartedSeries(directory, index, stdout, entry, err, writer, attempt.recorder)
+			}
+			attempt.seriesFinal = func(status, failure string) (*storage.SeriesMetadata, error) {
+				entry.ExecutionStatus, entry.PersistenceStatus = status, "success"
+				entry.Status, entry.Error = status, failure
+				series, err := seriesDocument(index)
+				return &series, err
+			}
 		}
-		plan, err := scenario.Compile(definition)
-		if err != nil {
-			entry.Status, entry.Error = "failed", err.Error()
-			return finishScenarioSeries(directory, index, stdout, err)
+		if err := writeSeriesIndex(directory, index); err != nil {
+			return failUnstartedSeries(directory, index, stdout, entry, err, writer, attempt.recorder)
 		}
-		report, runErr := executeScenario(ctx, document, plan, false)
+		report, runErr := executeScenario(ctx, document, plan, false, attempt)
+		if report.Status == "" {
+			return failUnstartedSeries(directory, index, stdout, entry, runErr, writer, attempt.recorder)
+		}
+		var persistErr error
+		if attempt.recorder != nil {
+			recordingStatus := attempt.recorder.Status().Status
+			if recordingStatus == "clearing" || recordingStatus == "cleared" {
+				persistErr = errors.Join(errors.New("Final result documents were not admitted for persistence."), writer.discard(attempt.recorder))
+			} else {
+				persistErr = writer.flush(attempt.recorder)
+			}
+			if persistErr != nil {
+				entry.PersistenceStatus, entry.PersistenceError = "failed", persistErr.Error()
+				if writer.unsettled {
+					entry.PersistenceStatus = "unknown"
+				}
+			}
+		}
 
 		filename := entry.ID + ".json"
 		if err := writeSeriesRun(filepath.Join(directory, filename), report); err != nil {
 			entry.Status, entry.Error = "failed", err.Error()
-			return finishScenarioSeries(directory, index, stdout, err)
+			return finishScenarioSeries(directory, index, stdout, errors.Join(runErr, persistErr, err), writer)
 		}
 		entry.Report = filename
 		entry.Status = report.Status
@@ -80,16 +200,50 @@ func runScenarioSeries(
 		// Cancellation stops future runs. A model failure, such as the event limit,
 		// is retained in its report and does not prevent trying the next seed.
 		if isCancellation(runErr) {
-			return finishScenarioSeries(directory, index, stdout, runErr)
+			return finishScenarioSeries(directory, index, stdout, errors.Join(runErr, persistErr), writer)
 		}
-		if runErr != nil && firstFailure == nil {
-			firstFailure = runErr
+		if persistErr != nil && writer.unsettled {
+			// The joined worker will not admit another attempt. Its last commit
+			// may be uncertain, so finalization keeps the durable checkpoint intact.
+			return finishScenarioSeries(directory, index, stdout, errors.Join(runErr, persistErr), writer)
+		}
+		if attemptErr := errors.Join(runErr, persistErr); attemptErr != nil && firstFailure == nil {
+			firstFailure = attemptErr
 		}
 		if err := writeSeriesIndex(directory, index); err != nil {
-			return finishScenarioSeries(directory, index, stdout, err)
+			return finishScenarioSeries(directory, index, stdout, err, writer)
 		}
 	}
-	return finishScenarioSeries(directory, index, stdout, firstFailure)
+	return finishScenarioSeries(directory, index, stdout, firstFailure, writer)
+}
+
+func failUnstartedSeries(
+	directory string,
+	index *contract.ExperimentSeriesReport,
+	stdout io.Writer,
+	entry *contract.ExperimentSeriesRun,
+	err error,
+	writer *cliRecording,
+	recorder *recording.Recorder,
+) error {
+	if err == nil {
+		err = errors.New("scenario initialization did not produce a run")
+	}
+	entry.Status, entry.Error = "failed", err.Error()
+	if writer != nil {
+		entry.ExecutionStatus = "notStarted"
+		if recorder != nil {
+			entry.PersistenceStatus, entry.PersistenceError = "failed", err.Error()
+			clearErr := writer.discard(recorder)
+			err = errors.Join(err, clearErr)
+			entry.PersistenceError = err.Error()
+			if writer.unsettled {
+				entry.PersistenceStatus = "unknown"
+				entry.PersistenceError = clearErr.Error()
+			}
+		}
+	}
+	return finishScenarioSeries(directory, index, stdout, err, writer)
 }
 
 // parseSeriesSeeds preserves order and duplicates, including the full int64 range.
@@ -99,6 +253,9 @@ func parseSeriesSeeds(input string) ([]int64, error) {
 		return nil, errors.New("-seeds requires a nonempty seed list")
 	}
 	parts := strings.Split(input, ",")
+	if len(parts) > storage.MaxSeriesAttempts {
+		return nil, fmt.Errorf("-seeds exceeds the %d-attempt limit", storage.MaxSeriesAttempts)
+	}
 	seeds := make([]int64, 0, len(parts))
 	for index, part := range parts {
 		seed, err := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
@@ -171,6 +328,7 @@ func finishScenarioSeries(
 	index *contract.ExperimentSeriesReport,
 	stdout io.Writer,
 	runErr error,
+	writers ...*cliRecording,
 ) error {
 	index.Status = "finished"
 	if runErr != nil {
@@ -180,11 +338,22 @@ func finishScenarioSeries(
 			index.Status = "cancelled"
 		}
 	}
-	if err := writeSeriesIndex(directory, index); err != nil {
-		return errors.Join(runErr, err)
+	fileErr := writeSeriesIndex(directory, index)
+	var persistenceErr error
+	if len(writers) != 0 && writers[0] != nil && !writers[0].unsettled {
+		// A canceled experiment still records why planned attempts were not run.
+		series, err := seriesDocument(index)
+		if err != nil {
+			persistenceErr = err
+		} else {
+			persistCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			persistenceErr = writers[0].store.UpsertSeries(persistCtx, series)
+			cancel()
+		}
 	}
+	var stdoutErr error
 	if err := writeCLIJSON(stdout, index); err != nil {
-		return errors.Join(runErr, fmt.Errorf("write series index to stdout: %w", err))
+		stdoutErr = fmt.Errorf("write series index to stdout: %w", err)
 	}
-	return runErr
+	return errors.Join(runErr, fileErr, persistenceErr, stdoutErr)
 }

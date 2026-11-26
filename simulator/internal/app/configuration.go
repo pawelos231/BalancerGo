@@ -61,6 +61,9 @@ type configuration struct {
 	outputPath      string
 	seeds           string
 	outputDirectory string
+	recordResults   bool
+	metricsPath     string
+	seriesPlanPath  string
 }
 
 func readConfiguration() (configuration, *loadedScenario, error) {
@@ -147,6 +150,9 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 		"maximum callbacks executed in the experiment",
 	)
 	flag.BoolVar(&c.headless, "headless", false, "run without HTTP or pacing, print JSON result and exit")
+	flag.BoolVar(&c.recordResults, "record-results", false, "save scenario reports and sampled history to PostgreSQL")
+	flag.StringVar(&c.metricsPath, "metrics-config", "", "optional metrics JSON for -record-results")
+	flag.StringVar(&c.seriesPlanPath, "series-plan", "", "run a bounded experiment matrix JSON without HTTP or pacing")
 	flag.StringVar(&c.tracePath, "trace", "", "optional Go runtime trace output path")
 	flag.StringVar(
 		&c.scenarioPath,
@@ -183,7 +189,7 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 		return c, nil, err
 	}
 
-	if c.scenarioPath != "" {
+	if c.scenarioPath != "" || c.seriesPlanPath != "" {
 		c.headless = true
 		return c, nil, nil
 	}
@@ -225,22 +231,35 @@ func (c configuration) prepareScenario() (loadedScenario, error) {
 // checkFileOptions checks explicit paths and keeps JSON as the source of settings.
 // An empty scenario argument must fail rather than start the interactive server.
 func (c configuration) checkFileOptions() error {
-	series := c.seeds != "" || c.outputDirectory != ""
+	if c.recordResults && c.scenarioPath == "" && c.seriesPlanPath == "" {
+		return errors.New("-record-results requires -scenario or -series-plan")
+	}
+	if c.metricsPath != "" && !c.recordResults {
+		return errors.New("-metrics-config requires -record-results")
+	}
+	matrix := c.seriesPlanPath != ""
+	series := c.seeds != "" || c.outputDirectory != "" || matrix
 	var invalidOption error
 	flag.Visit(func(option *flag.Flag) {
 		if invalidOption != nil {
 			return
 		}
 		switch option.Name {
-		case "scenario", "output", "output-dir":
+		case "scenario", "series-plan", "output", "output-dir":
 			if option.Value.String() == "" {
 				invalidOption = fmt.Errorf("-%s requires a nonempty path", option.Name)
 			}
 			if series && option.Name == "output" {
-				invalidOption = errors.New("-output cannot be combined with -seeds or -output-dir")
+				invalidOption = errors.New("-output cannot be combined with a series")
+			}
+			if matrix && option.Name == "scenario" {
+				invalidOption = errors.New("-series-plan cannot be combined with -scenario")
 			}
 			return
 		case "seeds":
+			if matrix {
+				invalidOption = errors.New("-series-plan cannot be combined with -seeds")
+			}
 			if option.Value.String() == "" {
 				invalidOption = errors.New("-seeds requires a nonempty seed list")
 			}
@@ -250,15 +269,21 @@ func (c configuration) checkFileOptions() error {
 				invalidOption = errors.New("-trace cannot be combined with -seeds or -output-dir")
 			}
 			return
-		case "headless":
+		case "headless", "record-results", "metrics-config":
 			return
 		}
-		if c.scenarioPath != "" {
-			invalidOption = fmt.Errorf("-%s cannot be combined with -scenario", option.Name)
+		if c.scenarioPath != "" || matrix {
+			invalidOption = fmt.Errorf("-%s cannot be combined with a scenario or series plan", option.Name)
 		}
 	})
 	if invalidOption != nil {
 		return invalidOption
+	}
+	if matrix {
+		if c.outputDirectory == "" {
+			return errors.New("-series-plan requires -output-dir")
+		}
+		return nil
 	}
 	if series {
 		if c.scenarioPath == "" {

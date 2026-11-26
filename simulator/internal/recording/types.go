@@ -61,4 +61,5 @@ type Progress struct {
 	CutoffReason          string `json:"cutoffReason,omitempty"`
 	CutoffAtNanoseconds   *int64 `json:"cutoffAtNanoseconds,string,omitempty"`
 	Message               string `json:"message,omitempty"`
+	FinalizationUncertain bool   `json:"finalizationUncertain,omitempty"`
 }

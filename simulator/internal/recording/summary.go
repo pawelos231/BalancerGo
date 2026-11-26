@@ -45,6 +45,10 @@ func FinalDocuments(world *simulation.World, runID, status, failure string, elap
 		} `json:"sources"`
 		Network packetTotals `json:"network"`
 		CPU     packetTotals `json:"cpu"`
+		Payload struct {
+			AcknowledgedBytes uint64 `json:"acknowledgedBytes,string"`
+			ReceivedBytes     uint64 `json:"receivedBytes,string"`
+		} `json:"payload"`
 	}{}
 	summary.Simulation.RunID, summary.Simulation.Status = runID, status
 	summary.Simulation.Algorithm = info.Algorithm
@@ -57,6 +61,8 @@ func FinalDocuments(world *simulation.World, runID, status, failure string, elap
 	summary.Sources.Created, summary.Sources.Active = info.CreatedClients, info.ActiveSources
 	summary.Network = packetTotals{OfferedPackets: totals.NetworkOffered, DroppedPackets: totals.NetworkDropped}
 	summary.CPU = packetTotals{OfferedPackets: totals.CPUOffered, DroppedPackets: totals.CPUDropped}
+	summary.Payload.AcknowledgedBytes = info.Payload.AcknowledgedBytes
+	summary.Payload.ReceivedBytes = info.Payload.ReceivedBytes
 	document, _ := json.Marshal(summary)
 	manifest, _ := json.Marshal(map[string]any{
 		"version": 1, "observedUntilNanoseconds": strconv.FormatInt(int64(info.Now), 10),

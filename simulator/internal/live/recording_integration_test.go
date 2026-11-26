@@ -168,8 +168,13 @@ func TestLiveRecordingSavesNaturalAndControlledFailureWithoutBrowser(t *testing.
 					t.Fatalf("final state = %+v", final)
 				}
 				var summary map[string]json.RawMessage
-				if err := json.Unmarshal(final.Summary, &summary); err != nil || len(summary) != 4 {
+				if err := json.Unmarshal(final.Summary, &summary); err != nil {
 					t.Fatalf("bounded summary = %s, %v", final.Summary, err)
+				}
+				for _, field := range []string{"simulation", "sources", "network", "cpu", "payload"} {
+					if len(summary[field]) == 0 {
+						t.Fatalf("missing final summary field %s", field)
+					}
 				}
 				if strings.Contains(string(final.Summary), `"clients":[`) || strings.Contains(string(final.Summary), `"servers":[`) {
 					t.Fatal("final summary expanded per-client arrays")
