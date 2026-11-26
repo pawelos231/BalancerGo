@@ -44,6 +44,7 @@ type LoadBalancer struct {
 	healthStarted          bool
 	probeObserver          func(string, telemetry.ProbeObservation)
 	resourceReportObserver func(string, telemetry.Observation)
+	routeObserver          func(model.ClientKey, string)
 	nextBackendLifetime    uint64
 }
 
@@ -110,6 +111,11 @@ func (lb *LoadBalancer) BackendForClient(key model.ClientKey) string {
 		return backend.ID
 	}
 	return ""
+}
+
+// SetRouteObserver reports a newly pinned route without changing packet handling.
+func (lb *LoadBalancer) SetRouteObserver(observe func(model.ClientKey, string)) {
+	lb.routeObserver = observe
 }
 
 func (lb *LoadBalancer) AddServer(srv *server.Server, send Sender) error {
@@ -311,6 +317,9 @@ func (lb *LoadBalancer) Route(cl *client.Client) (*server.Server, error) {
 	lb.connections[key] = &connectionState{
 		lastActivity: lb.engine.Now(),
 		phase:        stateHalfOpen,
+	}
+	if lb.routeObserver != nil {
+		lb.routeObserver(key, srv.ID)
 	}
 	return srv, nil
 }

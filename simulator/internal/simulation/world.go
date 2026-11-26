@@ -30,16 +30,19 @@ type World struct {
 	randomGenerators *randomness.RandomGenerators
 	algorithmRNG     *rand.Rand
 
-	egress           *network.Egress
-	ingress          *network.Ingress
-	clientIngress    *network.Input
-	backendIngress   *network.Input
-	links            []namedLink
-	backends         map[string]*runtimeBackend
-	clientGroups     map[string]*runtimeClientGroup
-	clientGroupOrder []*runtimeClientGroup
-	clients          []runtimeClient
-	traffic          trafficSampler
+	egress            *network.Egress
+	ingress           *network.Ingress
+	clientIngress     *network.Input
+	backendIngress    *network.Input
+	links             []namedLink
+	backends          map[string]*runtimeBackend
+	clientGroups      map[string]*runtimeClientGroup
+	clientGroupOrder  []*runtimeClientGroup
+	clients           []runtimeClient
+	traffic           trafficSampler
+	observations      ObservationCallbacks
+	retiredCPUOffered uint64
+	retiredCPUDropped uint64
 
 	algorithm string
 
@@ -386,6 +389,8 @@ func (s *World) Stop() {
 		return
 	}
 	s.stopped = true
+	s.observations = ObservationCallbacks{}
+	s.lb.SetRouteObserver(nil)
 	s.stopControlPlane()
 
 	for _, runtime := range s.clients {

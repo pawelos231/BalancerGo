@@ -8,19 +8,27 @@ import (
 	"load-balancer/internal/simulation"
 )
 
+// Observer owns a calendar outside DES. Observations run after all model events
+// at that timestamp, and must only hand detached values to background workers.
+type Observer interface {
+	NextObservation() (time.Duration, bool)
+	Observe(time.Duration)
+}
+
 // RunWorld owns real-time pacing and cancellation. World owns all
 // virtual events; publishing observes it synchronously on this same goroutine.
 func RunWorld(
 	ctx context.Context,
 	world *simulation.World,
 	publish func() error,
+	observers ...Observer,
 ) error {
-	return runWorldWithPacing(ctx, world, publish, false)
+	return runWorldWithPacing(ctx, world, publish, false, observers...)
 }
 
 // Headless execution changes pacing without editing the admitted configuration.
-func RunUnpacedWorld(ctx context.Context, world *simulation.World) error {
-	return runWorldWithPacing(ctx, world, nil, true)
+func RunUnpacedWorld(ctx context.Context, world *simulation.World, observers ...Observer) error {
+	return runWorldWithPacing(ctx, world, nil, true, observers...)
 }
 
 func runWorldWithPacing(
@@ -28,6 +36,7 @@ func runWorldWithPacing(
 	world *simulation.World,
 	publish func() error,
 	unpaced bool,
+	observers ...Observer,
 ) error {
 	wallStart := time.Now()
 	execution := world.Info()
@@ -52,10 +61,26 @@ func runWorldWithPacing(
 			}
 		}
 
+		modelUntil := until
+		// Do not let an observation move the model's event-limit failure into an
+		// idle gap. The ordinary engine call remains responsible for that error.
+		budgetExhausted := world.ModelEventBudgetExhausted()
+		if !budgetExhausted {
+			for _, observer := range observers {
+				if at, pending := observer.NextObservation(); pending && at <= until {
+					until = max(world.Now(), at)
+				}
+			}
+		}
 		reached, err := world.AdvanceBatch(ctx, until)
 		if err != nil {
 			world.SampleTraffic()
 			return err
+		}
+		if reached && world.ObservationBoundaryComplete() {
+			for _, observer := range observers {
+				observer.Observe(world.Now())
+			}
 		}
 		finished := reached && until == world.EndTime()
 		decisionRequested := false
@@ -76,7 +101,7 @@ func runWorldWithPacing(
 		if finished {
 			return nil
 		}
-		if decisionRequested || !reached || execution.Speed == 0 {
+		if decisionRequested || !reached || execution.Speed == 0 || until < modelUntil {
 			continue
 		}
 

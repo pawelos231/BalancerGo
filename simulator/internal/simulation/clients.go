@@ -46,6 +46,8 @@ type runtimeClient struct {
 	Client                 *client.Client
 	ToInput                *network.Link
 	Output                 *network.Output
+	CreatedAt              time.Duration
+	EndedAt                time.Duration
 }
 
 // initializeClients reserves address ranges and schedules one arrival per group.
@@ -189,6 +191,7 @@ func (s *World) startClient(
 		80,
 		model.TCP,
 	)
+	runtimeIndex := len(s.clients)
 	cl.SetReceiveBufferBytes(s.fixed.TCP.ReceiveBufferBytes)
 	congestion := s.fixed.TCP.CongestionControl
 	cl.SetCongestionConfigWithMSS(model.CongestionConfig{
@@ -244,6 +247,11 @@ func (s *World) startClient(
 		if config.SourceMode != scenario.SourceSYNOnly {
 			s.closedClients++
 		}
+		s.clients[runtimeIndex].EndedAt = s.Now()
+		if observe := s.observations.ClientEnded; observe != nil {
+			observation, _ := s.ClientAt(runtimeIndex)
+			observe(observation)
+		}
 	}
 
 	err := s.lb.AddClient(cl, func(pkt model.Packet) {
@@ -266,8 +274,13 @@ func (s *World) startClient(
 		Client:                 cl,
 		ToInput:                toInput,
 		Output:                 toClient,
+		CreatedAt:              s.Now(),
 	})
 	s.createdClients++
+	if observe := s.observations.ClientCreated; observe != nil {
+		observation, _ := s.ClientAt(runtimeIndex)
+		observe(observation)
+	}
 	if config.SourceMode == scenario.SourceSYNOnly {
 		cl.SendSYNProbe()
 		return

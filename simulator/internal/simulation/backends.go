@@ -79,6 +79,12 @@ func (s *World) addBackend(prepared preparedBackend) {
 	}
 
 	endpointID := BackendNodeID(config.ID)
+	// A re-added ID starts a new host; retain the old host's final counters.
+	if previous := s.backends[config.ID]; previous != nil {
+		stats := previous.server.HostStats()
+		s.retiredCPUOffered += stats.OfferedPackets
+		s.retiredCPUDropped += stats.QueueDroppedPackets
+	}
 	backend := &runtimeBackend{
 		network:                config.Network,
 		selectedNetworkProfile: selectedNetworkProfile,
