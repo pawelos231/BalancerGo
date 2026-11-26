@@ -27,6 +27,9 @@ func NewServer(hub *Hub, address string, api ...ScenarioService) *http.Server {
 		if topology, ok := api[0].(TopologyService); ok {
 			mountTopologyRoute(mux, topology)
 		}
+		if storage, ok := api[0].(StorageService); ok {
+			mountStorageRoute(mux, storage)
+		}
 	}
 	return &http.Server{
 		Addr:              address,

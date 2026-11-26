@@ -12,6 +12,7 @@ import (
 
 	httpserver "load-balancer/http"
 	"load-balancer/internal/contract"
+	"load-balancer/internal/storage"
 	"load-balancer/scenario"
 )
 
@@ -22,6 +23,14 @@ func Serve(
 	defaults func() scenario.Scenario,
 	initial contract.SimulationConfig,
 ) error {
+	// PostgreSQL has its own lifecycle; neither HTTP nor DES waits for a connection.
+	store, err := storage.Open(ctx, os.Getenv("LB_DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	go store.Run()
+
 	// The I/O queue carries requests; only runInteractive owns the model state.
 	control := newRunController(ctx)
 	publication := &httpserver.Publication{}
@@ -29,7 +38,12 @@ func Serve(
 		return submitFrontendCommand(control, ctx, command, reply)
 	})
 	go hub.Run(ctx)
-	api := &scenarioAPI{defaults: defaults, control: control, publication: publication}
+	api := &scenarioAPI{
+		defaults:    defaults,
+		control:     control,
+		publication: publication,
+		storage:     store,
+	}
 	srv := httpserver.NewServer(hub, os.Getenv("LB_HTTP_ADDR"), api)
 	listener, err := net.Listen("tcp", srv.Addr)
 	if err != nil {

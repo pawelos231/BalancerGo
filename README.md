@@ -93,19 +93,19 @@ records challenges separately from drops.
 ## Run with Docker Compose
 
 Install Docker Desktop with Linux containers and start it. From the repository
-root, build and start both applications:
+root, build both applications and start them with PostgreSQL:
 
 ```sh
 docker compose up --build
 ```
 
 In PowerShell, you can also run `./start.ps1` from the repository root. The script
-builds both images and starts the services in the background.
+builds both application images and starts all three services in the background.
 
 Open `http://localhost:5173`. The backend is available at `http://localhost:8081`
 and its WebSocket at `ws://localhost:8081/ws`. Set the initial configuration in
 the frontend and click **Start simulation**. Starting the containers or opening
-the page does not start an experiment. Press `Ctrl+C` to stop both applications.
+the page does not start an experiment. Press `Ctrl+C` to stop the services.
 Subsequent starts can reuse the built images:
 
 ```sh
@@ -117,6 +117,16 @@ files or dependencies, run `docker compose up --build` again. To rebuild only
 the backend, use `docker compose up --build -d backend`. To run everything in
 the background, use `docker compose up -d`; stop and remove containers with
 `docker compose down`. Read logs with `docker compose logs -f`.
+
+PostgreSQL uses the named `postgres_data` volume, which survives container
+recreation and `docker compose down`. Its local port defaults to `5433`; set
+`POSTGRES_PORT` to change it. The backend connects through `LB_DATABASE_URL` and
+keeps serving simulations if the database is unavailable. Check
+`http://localhost:8081/storage/status` for storage readiness; `/healthz` remains
+the HTTP liveness check. This first storage stage initializes migrations only;
+it does not yet store experiment results or replace the browser Results library.
+See [PostgreSQL setup and readiness](docs/POSTGRESQL.md) for development
+credentials, overrides, persistence and native backend configuration.
 
 The frontend is built into static files and served by `local-web-server` inside
 a Node.js container. Frontend and backend publish separate local ports; the
@@ -139,6 +149,10 @@ port 8081 to port 8080 inside the backend container by default.
 ## Run locally without Docker
 
 Requirements: Go 1.23.2 or newer, Node.js 24, and npm.
+
+Native backend and CLI runs do not require PostgreSQL when `LB_DATABASE_URL` is
+unset. To enable storage for a native HTTP backend, follow the
+[PostgreSQL guide](docs/POSTGRESQL.md#run-the-backend-natively).
 
 ## Run the simulator
 

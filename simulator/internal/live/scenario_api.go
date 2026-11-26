@@ -7,6 +7,7 @@ import (
 	httpserver "load-balancer/http"
 	"load-balancer/internal/contract"
 	"load-balancer/internal/simulation"
+	"load-balancer/internal/storage"
 	"load-balancer/scenario"
 	"time"
 )
@@ -17,6 +18,21 @@ type scenarioAPI struct {
 	defaults    func() scenario.Scenario
 	control     *runController
 	publication *httpserver.Publication
+	storage     *storage.Store
+}
+
+// StorageStatus reads the I/O worker's last check, without touching the model.
+func (api *scenarioAPI) StorageStatus() contract.StorageStatus {
+	if api.storage == nil {
+		return contract.StorageStatus{Status: "disabled"}
+	}
+
+	status := api.storage.Status()
+	return contract.StorageStatus{
+		Status:        status.State,
+		SchemaVersion: status.SchemaVersion,
+		Message:       status.Message,
+	}
 }
 
 // preparedStart keeps the checked plan with its read-only run summary.
