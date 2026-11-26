@@ -126,6 +126,7 @@ func (c *Sender) armDataTimer() {
 // retransmitData retries the oldest fragment and lengthens the next wait.
 // For an initial 1 s RTO, losses cause retransmissions at 1 s, 3 s and 7 s.
 func (c *Sender) retransmitData() {
+	defer c.updateWaits()
 	c.dataTimer = 0
 	retryingRetransmission := c.oldestSegmentRetransmissions != 0 || c.wasECNRetransmitted(c.oldestUnackedSeq)
 	packet, retry := c.prepareDataRetry()

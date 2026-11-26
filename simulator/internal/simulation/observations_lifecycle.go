@@ -64,12 +64,12 @@ func (s *World) RecordingTotals() ObservationTotals {
 		totals.NetworkDropped += link.Stats.QueueDroppedPackets + link.Stats.LostPackets
 	})
 	processing := s.lb.HostStats()
-	totals.CPUOffered += processing.OfferedPackets
-	totals.CPUDropped += processing.QueueDroppedPackets
+	totals.CPUOffered += processing.PacketJobsOffered
+	totals.CPUDropped += processing.PacketJobsDropped
 	for _, backend := range s.backends {
 		processing := backend.server.HostStats()
-		totals.CPUOffered += processing.OfferedPackets
-		totals.CPUDropped += processing.QueueDroppedPackets
+		totals.CPUOffered += processing.PacketJobsOffered
+		totals.CPUDropped += processing.PacketJobsDropped
 	}
 	return totals
 }

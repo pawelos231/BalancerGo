@@ -26,6 +26,9 @@ func (s *Server) HandlePacketIf(packet model.Packet, valid func() bool) {
 			return
 		}
 		s.NumberOfHandledPackets++
+		if packet.Size > 0 {
+			s.receivedDataPackets++
+		}
 		s.transport.HandlePacket(packet)
 	})
 }

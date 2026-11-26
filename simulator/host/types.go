@@ -80,6 +80,12 @@ type Stats struct {
 	QueueDroppedPackets uint64
 	DiscardedPackets    uint64 // Accepted work abandoned by failure or stop, rather than queue overflow.
 
+	// Packet-only recording counters exclude SubmitTask reporting/control jobs.
+	PacketJobsOffered          uint64
+	PacketJobsDropped          uint64
+	PacketQueueWaitNanoseconds uint64
+	PacketQueueWaitOverflow    bool
+
 	ObservedTime      time.Duration
 	BusyTime          time.Duration // Sum across busy cores, including unfinished packets.
 	AvailableCoreTime time.Duration // Integral of max(available cores, retiring active jobs).

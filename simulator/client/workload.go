@@ -5,11 +5,12 @@ import "time"
 // finiteStream supplies one client's payload and pause between actual sends.
 // TCP pulls this information when its receive and congestion windows allow sending.
 type finiteStream struct {
-	remaining  int
-	gap        time.Duration
-	endTime    time.Duration
-	nextSendAt time.Duration
-	withinRun  bool
+	remaining     int
+	gap           time.Duration
+	endTime       time.Duration
+	nextSendAt    time.Duration
+	withinRun     bool
+	stateObserver func()
 }
 
 // newFiniteStream keeps the requested byte count without creating packets or events.
@@ -22,6 +23,7 @@ func newFiniteStream(bytes int, gap, endTime time.Duration) *finiteStream {
 
 // Start begins the pause once both the connection and payload are ready.
 func (stream *finiteStream) Start(now time.Duration) {
+	defer stream.changed()
 	stream.withinRun = stream.gap <= stream.endTime-now
 	if stream.withinRun {
 		stream.nextSendAt = now + stream.gap
@@ -42,4 +44,13 @@ func (stream *finiteStream) NextSendAt() (time.Duration, bool) {
 func (stream *finiteStream) Sent(payloadBytes int, now time.Duration) {
 	stream.remaining -= payloadBytes
 	stream.Start(now)
+}
+
+// SetStateObserver installs a passive transport diagnostic callback. It neither
+// samples new workload values nor schedules events.
+func (stream *finiteStream) SetStateObserver(observer func()) { stream.stateObserver = observer }
+func (stream *finiteStream) changed() {
+	if stream.stateObserver != nil {
+		stream.stateObserver()
+	}
 }

@@ -41,6 +41,7 @@ type Server struct {
 	LastUpdated   time.Duration
 
 	NumberOfHandledPackets uint32
+	receivedDataPackets    uint64
 
 	// Called only for new payload accepted by a connection, before its ACK is sent.
 	OnPayloadReceived func(int)
@@ -227,6 +228,7 @@ func (s *Server) GetState() model.ServerState {
 		Host:                   processing,
 		NumberOfHandledPackets: s.NumberOfHandledPackets,
 		ReceivedPayloadBytes:   s.transport.ReceivedPayloadBytes(),
+		ReceivedDataPackets:    s.receivedDataPackets,
 		ECN:                    s.transport.GetECNState(),
 		ACK:                    s.transport.GetACKState(),
 	}

@@ -42,7 +42,9 @@ func TestSimulationQueueSnapshots(t *testing.T) {
 
 			// Every path gets one active packet, then waiting packets or tail drops.
 			arrivals := 0
-			for _, link := range s.links {
+			admittedAt := make([]time.Duration, len(s.links))
+			for index, link := range s.links {
+				admittedAt[index] = s.engine.Now()
 				transmit := link.Link.Transmit
 				if link.Source == LoadBalancerNodeID {
 					if link.Output == nil {
@@ -72,7 +74,12 @@ func TestSimulationQueueSnapshots(t *testing.T) {
 				QueuedPackets:       test.capacity,
 				Transmitting:        true,
 			}
-			assertSimulationLinkSnapshots(t, s, waiting)
+			// Paths are admitted 1 ns apart, so their live FIFO waits differ.
+			partialWaits := make([]uint64, len(s.links))
+			for index, at := range admittedAt {
+				partialWaits[index] = uint64(s.engine.Now()-at) * uint64(test.capacity)
+			}
+			assertSimulationLinkSnapshots(t, s, waiting, partialWaits...)
 			for _, link := range s.links {
 				if link.Output != nil && link.Link.Stats().QueuedPackets != 0 {
 					t.Fatalf("LB output has a second hidden queue: %s", link.ID)
@@ -89,6 +96,9 @@ func TestSimulationQueueSnapshots(t *testing.T) {
 			finished.DeliveredPackets = acceptedPackets
 			finished.DeliveredBytes = test.acceptedBytes
 			finished.TransmittedBytes = test.acceptedBytes
+			// A queued packet waits for the first packet's 1 ms serialization;
+			// its own transmission and later travel add no FIFO waiting time.
+			finished.QueueWaitNanoseconds = uint64(test.capacity) * uint64(time.Millisecond)
 			assertSimulationLinkSnapshots(t, s, finished)
 			if arrivals != len(s.links)*int(acceptedPackets) {
 				t.Fatalf("arrivals = %d, want %d", arrivals, len(s.links)*int(acceptedPackets))
@@ -192,7 +202,7 @@ func assertForwardingSnapshots(t *testing.T, s *World, want network.ForwardingSt
 
 // assertSimulationLinkSnapshots checks every physical and managed queue through
 // the same detached observations used by the presentation boundary.
-func assertSimulationLinkSnapshots(t *testing.T, s *World, want network.Stats) {
+func assertSimulationLinkSnapshots(t *testing.T, s *World, want network.Stats, partialWaits ...uint64) {
 	t.Helper()
 	index := 0
 	s.VisitLinks(func(link LinkObservation) {
@@ -200,8 +210,12 @@ func assertSimulationLinkSnapshots(t *testing.T, s *World, want network.Stats) {
 			t.Fatal("observation introduced an unwired link")
 		}
 		wired := s.links[index]
-		if link.ID != wired.ID || link.Stats != want {
-			t.Errorf("observation for %s: got %+v, want %+v", wired.ID, link, want)
+		expected := want
+		if len(partialWaits) != 0 {
+			expected.QueueWaitNanoseconds = partialWaits[index]
+		}
+		if link.ID != wired.ID || link.Stats != expected {
+			t.Errorf("observation for %s: got %+v, want %+v", wired.ID, link, expected)
 		}
 		index++
 	})

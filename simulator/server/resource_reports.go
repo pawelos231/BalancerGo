@@ -11,7 +11,7 @@ func (s *Server) CollectResourceReport(valid func() bool, collect func(host.Stat
 	if s.Killed || !s.Active {
 		return false
 	}
-	return s.processor.Submit(func() {
+	return s.processor.SubmitTask(func() {
 		if s.Killed || !s.Active || (valid != nil && !valid()) {
 			return
 		}

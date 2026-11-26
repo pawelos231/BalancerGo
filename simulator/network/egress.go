@@ -62,6 +62,7 @@ type Output struct {
 	readyIndex int
 	stats      Stats
 	retired    bool
+	queueWait  queueWaitCounter
 }
 
 // NewEgress creates a dispatcher with a positive shared limit and no idle events.
@@ -205,6 +206,7 @@ func (output *Output) transmitECN(sizeBytes int, state ECNState, onArrival func(
 	output.stats.AcceptedBytes += uint64(sizeBytes)
 	output.egress.nextSequence++
 	output.egress.stats.QueuedPackets++
+	output.queueWait.account(output.egress.engine.Now(), output.queued())
 	output.queue = append(output.queue, egressPacket{
 		sizeBytes: sizeBytes,
 		onArrival: func() { onArrival(marked) },
@@ -256,11 +258,13 @@ func (output *Output) Stats() Stats {
 	stats.CongestionDroppedPackets = output.stats.CongestionDroppedPackets
 	stats.CongestionDroppedBytes = output.stats.CongestionDroppedBytes
 	stats.QueuedPackets = output.queued()
+	stats.QueueWaitNanoseconds, stats.QueueWaitOverflow = output.queueWait.snapshot(output.egress.engine.Now(), output.queued())
 	return stats
 }
 
 // DiscardPending releases this output's queue after the whole engine queue is cleared.
 func (output *Output) DiscardPending() {
+	output.queueWait.account(output.egress.engine.Now(), output.queued())
 	output.queue = nil
 	output.queueHead = 0
 	output.readyIndex = -1
@@ -409,6 +413,7 @@ func (e *Egress) scheduleBudgetWake() {
 // removeHead releases a packet's callback and occasionally compacts the FIFO.
 func (output *Output) removeHead() {
 	const minConsumedSlots = 1024
+	output.queueWait.account(output.egress.engine.Now(), output.queued())
 
 	// Advance the head instead of copying all remaining packets on every removal.
 	output.queue[output.queueHead] = egressPacket{}

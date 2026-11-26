@@ -54,6 +54,7 @@ type Sender struct {
 
 	acknowledgedPayloadBytes uint64
 	transfer                 transferMetrics
+	waits                    senderWaitDiagnostics
 
 	synSendEvent engine.EventID
 	synTimer     engine.EventID
@@ -196,6 +197,7 @@ func (c *Sender) synPacket() model.Packet {
 }
 
 func (c *Sender) Close() {
+	defer c.updateWaits()
 	if c.terminated {
 		return
 	}
@@ -216,6 +218,7 @@ func (c *Sender) Shutdown() {
 
 // ShutdownWithReason annotates the existing shutdown without changing its timers or cleanup.
 func (c *Sender) ShutdownWithReason(reason model.TransferFailureReason) {
+	defer c.updateWaits()
 	if c.terminated {
 		return
 	}
@@ -275,5 +278,6 @@ func (c *Sender) GetState() model.ClientState {
 		RTO:                      c.GetRTOState(),
 		Congestion:               c.GetCongestionState(),
 		ECN:                      c.GetECNState(),
+		SenderWaits:              c.GetWaitState(),
 	}
 }

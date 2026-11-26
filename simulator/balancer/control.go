@@ -10,7 +10,7 @@ func (lb *LoadBalancer) SubmitControlDecision(decide func()) bool {
 	if lb.closed {
 		return false
 	}
-	return lb.processor.Submit(func() {
+	return lb.processor.SubmitTask(func() {
 		if !lb.closed {
 			decide()
 		}

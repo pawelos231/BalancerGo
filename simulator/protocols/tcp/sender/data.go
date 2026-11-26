@@ -4,12 +4,14 @@ import "load-balancer/model"
 
 // SourceReady wakes a sender when an idle workload becomes active again.
 func (c *Sender) SourceReady() {
+	defer c.updateWaits()
 	c.queueSegment()
 }
 
 // SetSource accepts one finite source, before or after handshake.
 // It reads workload timing without creating a separate generation event for each byte range.
 func (c *Sender) SetSource(source PayloadSource) bool {
+	defer c.updateWaits()
 	if source == nil || source.RemainingBytes() < 0 {
 		panic("tcp: payload source must contain a nonnegative byte count")
 	}
@@ -17,6 +19,9 @@ func (c *Sender) SetSource(source PayloadSource) bool {
 		return false
 	}
 	c.source = source
+	if observable, ok := source.(interface{ SetStateObserver(func()) }); ok {
+		observable.SetStateObserver(c.updateWaits)
+	}
 	c.remainingPayloadBytesToConfirm = source.RemainingBytes()
 	if c.handshakeCompleted {
 		c.source.Start(c.engine.Now())
@@ -28,6 +33,7 @@ func (c *Sender) SetSource(source PayloadSource) bool {
 // queueSegment schedules one new segment, then lets the engine run other events.
 // A 4096-byte window can release four 1024-byte segments without waiting for ACKs.
 func (c *Sender) queueSegment() {
+	defer c.updateWaits()
 	if c.sack.active {
 		c.sendSACKRepairs()
 	}
@@ -64,6 +70,7 @@ func (c *Sender) queueSegment() {
 	}
 	c.sendEventAt = nextSendAt
 	c.sendEvent = c.engine.ScheduleAt(nextSendAt, func() {
+		defer c.updateWaits()
 		c.sendEvent = 0
 		if c.terminated || c.connection.finSent {
 			return

@@ -22,6 +22,7 @@ type Input struct {
 	queue     []ingressPacket
 	queueHead int
 	stats     Stats
+	queueWait queueWaitCounter
 }
 
 // ingressPacket preserves a packet's callback and its global admission order.
@@ -131,6 +132,7 @@ func (input *Input) transmitECN(sizeBytes int, state ECNState, onArrival func(ma
 	ingress.stats.AcceptedBytes += uint64(sizeBytes)
 	ingress.stats.QueuedPackets++
 	ingress.nextSequence++
+	input.queueWait.account(ingress.link.engine.Now(), input.queued())
 	input.queue = append(input.queue, ingressPacket{
 		sizeBytes: sizeBytes,
 		onArrival: func() { onArrival(marked) },
@@ -163,6 +165,11 @@ func (ingress *Ingress) Stats() Stats {
 	stats.CongestionDroppedPackets = ingress.stats.CongestionDroppedPackets
 	stats.CongestionDroppedBytes = ingress.stats.CongestionDroppedBytes
 	stats.QueuedPackets = ingress.stats.QueuedPackets
+	stats.QueueWaitNanoseconds, stats.QueueWaitOverflow = 0, false
+	for _, input := range ingress.inputs {
+		total, overflow := input.queueWait.snapshot(ingress.link.engine.Now(), input.queued())
+		addQueueWait(&stats, total, overflow)
+	}
 	return stats
 }
 
@@ -172,6 +179,7 @@ func (ingress *Ingress) DiscardPending() {
 	ingress.transmittingInput = nil
 	ingress.stats.QueuedPackets = 0
 	for _, input := range ingress.inputs {
+		input.queueWait.account(ingress.link.engine.Now(), input.queued())
 		input.queue = nil
 		input.queueHead = 0
 		input.stats.Transmitting = false
@@ -183,6 +191,7 @@ func (ingress *Ingress) DiscardPending() {
 func (input *Input) Stats() Stats {
 	stats := input.stats
 	stats.QueuedPackets = input.queued()
+	stats.QueueWaitNanoseconds, stats.QueueWaitOverflow = input.queueWait.snapshot(input.ingress.link.engine.Now(), input.queued())
 	return stats
 }
 
@@ -258,6 +267,7 @@ func (ingress *Ingress) finishTransmission() {
 // removeHead releases captured packet state and occasionally compacts the FIFO.
 func (input *Input) removeHead() {
 	const minConsumedSlots = 1024
+	input.queueWait.account(input.ingress.link.engine.Now(), input.queued())
 
 	input.queue[input.queueHead] = ingressPacket{}
 	input.queueHead++

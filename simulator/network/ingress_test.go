@@ -55,13 +55,14 @@ func TestIngressOldestHead(t *testing.T) {
 		t.Fatalf("arrivals = %v, want %v", arrivals, expected)
 	}
 	if stats := ingress.Stats(); stats != (Stats{
-		OfferedPackets:   5,
-		OfferedBytes:     5,
-		AcceptedPackets:  5,
-		AcceptedBytes:    5,
-		TransmittedBytes: 5,
-		DeliveredPackets: 5,
-		DeliveredBytes:   5,
+		OfferedPackets:       5,
+		OfferedBytes:         5,
+		AcceptedPackets:      5,
+		AcceptedBytes:        5,
+		TransmittedBytes:     5,
+		DeliveredPackets:     5,
+		DeliveredBytes:       5,
+		QueueWaitNanoseconds: uint64(10 * time.Millisecond),
 	}) {
 		t.Fatalf("unexpected shared counters: %+v", stats)
 	}

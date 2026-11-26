@@ -38,7 +38,10 @@ func TestIngressReconfigureRetainsIndependentQueues(t *testing.T) {
 	}
 	e.ScheduleConfigurationAt(500*time.Microsecond, update.Apply)
 	runLinkUntil(t, e, 500*time.Microsecond)
-	if ingress.Config() != config || ingress.Stats() != before {
+	// Four retained waiters each accrue 500 us before the edit applies.
+	afterEdit := before
+	afterEdit.QueueWaitNanoseconds = uint64(4 * 500 * time.Microsecond)
+	if ingress.Config() != config || ingress.Stats() != afterEdit {
 		t.Fatal("the edit discarded queued packets or reset counters")
 	}
 	if clients.Transmit(1, record("dropped client")) || backends.Transmit(1, record("dropped backend")) {
@@ -72,7 +75,8 @@ func TestIngressReconfigureRetainsIndependentQueues(t *testing.T) {
 	}
 	stats := ingress.Stats()
 	if stats.AcceptedPackets != 6 || stats.DeliveredPackets != 6 ||
-		stats.QueueDroppedPackets != 3 || stats.LostPackets != 0 || stats.QueuedPackets != 0 {
+		stats.QueueDroppedPackets != 3 || stats.LostPackets != 0 || stats.QueuedPackets != 0 ||
+		stats.QueueWaitNanoseconds != uint64(8*time.Millisecond) {
 		t.Fatalf("reconfiguration changed historical counters or admitted work: %+v", stats)
 	}
 	if clients.Stats().DeliveredPackets != 3 || backends.Stats().DeliveredPackets != 3 {

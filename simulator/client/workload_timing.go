@@ -77,6 +77,7 @@ type variableStream struct {
 }
 
 func (stream *variableStream) Start(now time.Duration) {
+	defer stream.changed()
 	stream.planGap(now)
 	if stream.timing.ActiveTime > 0 || stream.timing.SampleActiveTime != nil {
 		stream.startActive()
@@ -98,6 +99,7 @@ func (stream *variableStream) NextSendAt() (time.Duration, bool) {
 }
 
 func (stream *variableStream) Sent(bytes int, now time.Duration) {
+	defer stream.changed()
 	stream.remaining -= bytes
 	if stream.remaining > 0 {
 		stream.planGap(now)
@@ -120,6 +122,7 @@ func (stream *variableStream) planGap(now time.Duration) {
 
 // Record the active interval's end independently of the phase event's queue position.
 func (stream *variableStream) startActive() {
+	defer stream.changed()
 	if stream.stopped {
 		return
 	}
@@ -139,6 +142,7 @@ func (stream *variableStream) startActive() {
 }
 
 func (stream *variableStream) startIdle() {
+	defer stream.changed()
 	if stream.stopped {
 		return
 	}

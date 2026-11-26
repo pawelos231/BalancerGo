@@ -16,12 +16,13 @@ type Host struct {
 	availableCores      int
 	availabilityEnabled bool
 
-	queue     []packetWork
-	queueHead int
-	active    map[*packetWork]struct{}
-	stopped   bool
-	pumping   bool
-	pumpEvent engine.EventID
+	queue            []packetWork
+	queueHead        int
+	queuedPacketJobs int
+	active           map[*packetWork]struct{}
+	stopped          bool
+	pumping          bool
+	pumpEvent        engine.EventID
 
 	createdAt   time.Duration
 	accountedAt time.Duration
@@ -32,6 +33,7 @@ type packetWork struct {
 	queuedAt    time.Duration
 	onProcessed func()
 	completion  engine.EventID
+	packet      bool
 }
 
 // New creates an idle host. Scalar cost zero keeps the immediate callback path.
@@ -56,6 +58,16 @@ func New(e *engine.Engine, config Config) *Host {
 // Submit accepts work on a free core or in the waiting FIFO.
 // For example, two cores and two waiting slots can admit four simultaneous packets.
 func (h *Host) Submit(onProcessed func()) bool {
+	return h.submit(onProcessed, true)
+}
+
+// SubmitTask shares modeled CPU capacity and FIFO ordering without counting a
+// reporting or controller job as a packet admission or packet queue wait.
+func (h *Host) SubmitTask(onProcessed func()) bool {
+	return h.submit(onProcessed, false)
+}
+
+func (h *Host) submit(onProcessed func(), packet bool) bool {
 	if onProcessed == nil {
 		panic("host: processed callback must not be nil")
 	}
@@ -69,15 +81,18 @@ func (h *Host) Submit(onProcessed func()) bool {
 		return false
 	}
 	h.stats.OfferedPackets++
+	if packet {
+		h.stats.PacketJobsOffered++
+	}
 
 	// Bypass avoids adding zero-time events or changing existing packet ordering.
 	if !h.config.cpuEnabled() && h.availableCores > 0 && !h.pumping {
 		h.stats.AcceptedPackets++
-		h.bypass(packetWork{queuedAt: h.engine.Now(), onProcessed: onProcessed})
+		h.bypass(packetWork{queuedAt: h.engine.Now(), onProcessed: onProcessed, packet: packet})
 		return true
 	}
 
-	work := packetWork{queuedAt: h.engine.Now(), onProcessed: onProcessed}
+	work := packetWork{queuedAt: h.engine.Now(), onProcessed: onProcessed, packet: packet}
 	if h.queued() == 0 && len(h.active) < h.availableCores && !h.pumping {
 		h.stats.AcceptedPackets++
 		h.start(work)
@@ -85,12 +100,18 @@ func (h *Host) Submit(onProcessed func()) bool {
 	}
 	if (h.config.cpuEnabled() || h.availableCores == 0) && h.queued() >= h.config.QueueCapacity {
 		h.stats.QueueDroppedPackets++
+		if packet {
+			h.stats.PacketJobsDropped++
+		}
 		return false
 	}
 
 	h.stats.AcceptedPackets++
 	h.accountTime()
 	h.queue = append(h.queue, work)
+	if packet {
+		h.queuedPacketJobs++
+	}
 	h.stats.MaxQueuedPackets = max(h.stats.MaxQueuedPackets, h.queued())
 	return true
 }
@@ -171,6 +192,9 @@ func (h *Host) pop() packetWork {
 
 	h.accountTime()
 	work := h.queue[h.queueHead]
+	if work.packet {
+		h.queuedPacketJobs--
+	}
 	h.queue[h.queueHead] = packetWork{}
 	h.queueHead++
 	remaining := h.queued()
@@ -196,6 +220,7 @@ func (h *Host) pop() packetWork {
 func (h *Host) accountTime() {
 	now := h.engine.Now()
 	elapsed := now - h.accountedAt
+	addPacketQueueWait(&h.stats, elapsed, h.queuedPacketJobs)
 	h.stats.BusyTime += elapsed * time.Duration(len(h.active))
 	h.stats.AvailableCoreTime += elapsed * time.Duration(max(h.availableCores, len(h.active)))
 	h.stats.QueuePacketTime += float64(elapsed) * float64(h.queued())
@@ -225,6 +250,7 @@ func (h *Host) Stats() Stats {
 	stats.QueuedPackets = h.queued()
 	stats.ObservedTime = now - h.createdAt
 	elapsed := now - h.accountedAt
+	addPacketQueueWait(&stats, elapsed, h.queuedPacketJobs)
 	stats.BusyTime += elapsed * time.Duration(stats.BusyCores)
 	stats.AvailableCoreTime += elapsed * time.Duration(max(h.availableCores, stats.BusyCores))
 	stats.QueuePacketTime += float64(elapsed) * float64(stats.QueuedPackets)
@@ -257,6 +283,7 @@ func (h *Host) DiscardPending() {
 	clear(h.queue)
 	h.queue = nil
 	h.queueHead = 0
+	h.queuedPacketJobs = 0
 }
 
 // Stop cancels pending CPU work and permanently rejects further submissions.

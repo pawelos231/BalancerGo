@@ -54,6 +54,8 @@ type Stats struct {
 	AvailableBandwidthBitsPerSecond int64
 	EffectiveLossRate               float64
 	BadLossPeriod                   bool
+	QueueWaitNanoseconds            uint64
+	QueueWaitOverflow               bool
 }
 
 // Link models a one-way network path, e.g. client -> balancer or balancer -> server.
@@ -73,6 +75,7 @@ type Link struct {
 	transmitEvent engine.EventID
 	arrivalEvents map[engine.EventID]struct{}
 	random        randomLinkState
+	queueWait     queueWaitCounter
 }
 
 // NewLink creates an idle link and panics on invalid configuration.
@@ -205,6 +208,7 @@ func (l *Link) transmitECN(sizeBytes int, state ECNState, onArrival func(marked 
 	l.stats.AcceptedPackets++
 	l.stats.AcceptedBytes += uint64(sizeBytes)
 	if l.transmitting {
+		l.queueWait.account(l.engine.Now(), l.queued())
 		l.queue = append(l.queue, packet)
 	} else {
 		l.start(packet)
@@ -285,6 +289,7 @@ func (l *Link) Config() Config {
 // Stats returns copied counters and the current physical link state.
 func (l *Link) Stats() Stats {
 	stats := l.stats
+	stats.QueueWaitNanoseconds, stats.QueueWaitOverflow = l.queueWait.snapshot(l.engine.Now(), l.queued())
 	stats.QueuedPackets = l.queued()
 	stats.Transmitting = l.transmitting
 	stats.TravellingPackets = l.travelling
@@ -300,6 +305,7 @@ func (l *Link) Stats() Stats {
 
 // DiscardPending drops unfinished work after the whole engine queue is cleared.
 func (l *Link) DiscardPending() {
+	l.queueWait.account(l.engine.Now(), l.queued())
 	l.queue = nil
 	l.queueHead = 0
 	l.transmitting = false
@@ -412,6 +418,7 @@ func (l *Link) start(packet transmission) {
 // pop releases one waiting packet and occasionally compacts the queue.
 func (l *Link) pop() transmission {
 	const minConsumedSlots = 1024
+	l.queueWait.account(l.engine.Now(), l.queued())
 
 	// Take the first waiting packet and release its slot.
 	packet := l.queue[l.queueHead]

@@ -6,6 +6,7 @@ import (
 )
 
 func (c *Sender) HandlePacket(pkt model.Packet) {
+	defer c.updateWaits()
 	if c.terminated || pkt.Key != c.key || !pkt.ValidSACKOptions() {
 		return
 	}

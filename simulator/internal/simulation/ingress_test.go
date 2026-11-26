@@ -187,6 +187,8 @@ func TestIngressClientBurstUsesOneFiniteFIFO(t *testing.T) {
 				QueueDroppedBytes:   dropped * 40,
 				QueuedPackets:       capacity,
 				Transmitting:        true,
+				// The admitted waiter spends 1–10 ms in the FIFO.
+				QueueWaitNanoseconds: uint64(capacity) * uint64(9*time.Millisecond),
 			}
 			if got := readWorld(s).Ingress.Stats; got != want {
 				t.Fatalf("shared ingress = %+v, want %+v", got, want)
@@ -258,6 +260,8 @@ func TestIngressQueuesShareOneReceiver(t *testing.T) {
 		TransmittedBytes:    40,
 		QueuedPackets:       2,
 		Transmitting:        true,
+		// Initial client wait is 40 ms; the backend reply has waited 1 ms.
+		QueueWaitNanoseconds: uint64(41 * time.Millisecond),
 	}
 	if got := s.ingress.Stats(); got != want {
 		t.Fatalf("shared receiver = %+v, want %+v", got, want)
@@ -266,6 +270,8 @@ func TestIngressQueuesShareOneReceiver(t *testing.T) {
 	if clients.QueuedPackets != 1 || clients.QueueDroppedPackets != 1 {
 		t.Fatalf("client input did not enforce its own capacity: %+v", clients)
 	}
+	// The same reply remains queued while its unfinished wait grows by 1 ms.
+	backend.QueueWaitNanoseconds += uint64(time.Millisecond)
 	if s.backendIngress.Stats() != backend {
 		t.Fatal("client overload changed the waiting backend reply")
 	}
@@ -504,6 +510,8 @@ func TestIngressFrozenWorkAndFreshRun(t *testing.T) {
 		QueuedPackets:     1,
 		Transmitting:      true,
 		TravellingPackets: 1,
+		// Both waiters spend 40 ms queued; the remaining one waits another 4 ms.
+		QueueWaitNanoseconds: uint64(84 * time.Millisecond),
 	}
 	if first.Ingress.Stats != want {
 		t.Fatalf("frozen ingress = %+v, want %+v", first.Ingress.Stats, want)
