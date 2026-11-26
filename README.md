@@ -580,6 +580,12 @@ JSON/XLSX reports retain the run, configuration, coverage and loaded query resul
 with their explicit bounds. They are not full raw-history archives. See
 [metrics recording and Results](docs/METRICS.md) for selection and coverage rules.
 
+Recorded CLI series and JSON experiment matrices are described in
+[experiment series](docs/EXPERIMENT_SERIES.md). Results also compares complete
+series across independent seeds; see [reading comparisons](docs/SERIES_RESULTS.md).
+The [recording verification guide](docs/RECORDING_VERIFICATION.md) includes the
+full-stack check and buffer-sizing measurements.
+
 For example, with Docker Compose running:
 
 ```powershell

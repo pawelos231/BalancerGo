@@ -4,6 +4,7 @@ COPY visualizer/package.json visualizer/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY visualizer/ .
 COPY README.md /app/README.md
+COPY docs /app/docs
 ARG VITE_WS_URL=ws://localhost:8081/ws
 RUN VITE_WS_URL="$VITE_WS_URL" npm run build
 

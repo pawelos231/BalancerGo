@@ -67,6 +67,10 @@ func NewSampler(world *simulation.World, recorder HistorySink) *Sampler {
 		ClientCreated: s.clientCreated,
 		ClientEnded:   s.clientEnded,
 		ClientRouted: func(key model.ClientKey, backend string) {
+			if s.recorder.HistoryClosed() {
+				s.routes = nil
+				return
+			}
 			s.routes[key] = backend
 		},
 	})
@@ -91,6 +95,10 @@ func (s *Sampler) NextObservation() (time.Duration, bool) {
 // pressure changes future virtual intervals, never the model's virtual clock.
 func (s *Sampler) Observe(now time.Duration) {
 	if s.finished {
+		return
+	}
+	if s.recorder.HistoryClosed() {
+		s.routes = nil
 		return
 	}
 	s.adjustInterval()
@@ -205,9 +213,13 @@ func (s *Sampler) Complete() {
 	if s.world.ObservationBoundaryComplete() {
 		s.Observe(s.world.Now())
 	}
-	for index := 0; index < s.world.Info().CreatedClients; index++ {
-		if !s.recorder.CanCollect() {
+	createdClients := s.world.Info().CreatedClients
+	for index := 0; index < createdClients; index++ {
+		if s.recorder.HistoryClosed() {
 			break
+		}
+		if !s.recorder.CanCollect() {
+			continue
 		}
 		client, ok := s.world.ClientAt(index)
 		if ok && client.Active {

@@ -1,6 +1,8 @@
 # The frontend build needs its source and the shared documentation only.
 **
 !README.md
+!docs/
+!docs/**
 !visualizer/
 !visualizer/**
 

@@ -16,14 +16,21 @@ import (
 )
 
 type memoryHistory struct {
-	config  metrics.Config
-	records []metrics.Record
-	full    bool
+	config        metrics.Config
+	records       []metrics.Record
+	full          bool
+	blockedChecks int
 }
 
 func (sink *memoryHistory) Config() metrics.Config { return sink.config }
-func (sink *memoryHistory) CanCollect() bool       { return !sink.full }
-func (*memoryHistory) HistoryClosed() bool         { return false }
+func (sink *memoryHistory) CanCollect() bool {
+	if sink.blockedChecks > 0 {
+		sink.blockedChecks--
+		return false
+	}
+	return !sink.full
+}
+func (*memoryHistory) HistoryClosed() bool { return false }
 func (sink *memoryHistory) Pressure() float64 {
 	if sink.full {
 		return 1
@@ -153,13 +160,29 @@ func TestPeriodicObservationFollowsWholeTimestamp(t *testing.T) {
 	t.Fatal("missing t=0 aggregate")
 }
 
+// One busy buffer check during final capture may skip that client, but must
+// still give the next client a chance to record its completed transfer.
+func TestFinalCaptureContinuesAfterTransientBufferPressure(t *testing.T) {
+	config := metrics.DefaultConfig()
+	config.History = metrics.History{}
+	sink := &memoryHistory{config: config, blockedChecks: 1}
+	if _, err := sampledWorld(t, testsupport.Scenario(), sink); err != nil {
+		t.Fatal(err)
+	}
+	if len(sink.records) != 1 || sink.records[0].Transfer == nil {
+		t.Fatalf("transient pressure skipped the entire remaining tail: %+v", sink.records)
+	}
+}
+
 // Stopping between two births at t=0 must not label that partial state as a
 // regular periodic observation. The first client's lifecycle record is valid.
 func TestEventLimitDoesNotPublishPartialPeriodicTimestamp(t *testing.T) {
 	input := testsupport.Scenario()
 	input.Fixed.Execution.MaxEvents = 1
 	sink := &memoryHistory{config: metrics.DefaultConfig()}
-	if _, err := sampledWorld(t, input, sink); err == nil { t.Fatal("expected model event limit") }
+	if _, err := sampledWorld(t, input, sink); err == nil {
+		t.Fatal("expected model event limit")
+	}
 	for _, record := range sink.records {
 		if sample := record.Sample; sample != nil && sample.SampleKind == metrics.SamplePeriodic {
 			t.Fatalf("partial timestamp was sampled: %+v", sample)
