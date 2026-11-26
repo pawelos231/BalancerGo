@@ -10,6 +10,7 @@ import (
 
 	"load-balancer/internal/contract"
 	"load-balancer/internal/execution"
+	"load-balancer/internal/metrics"
 	"load-balancer/internal/simulation"
 	"load-balancer/scenario"
 )
@@ -26,18 +27,28 @@ const (
 
 // runtimeCommand carries Start input or an addressed Stop to the run owner.
 type runtimeCommand struct {
-	kind      commandKind
-	Payload   []byte
-	runID     string
-	commandID string
-	reply     func(contract.CommandResultFrame)
+	kind        commandKind
+	Payload     []byte
+	runID       string
+	commandID   string
+	reply       func(contract.CommandResultFrame)
+	saveResults bool
 }
 
 type runReceipt struct{ RunID, Status string }
 type runRecord struct {
-	RunID, Status string
-	Scenario      []byte
-	Experiment    contract.ExperimentContext
+	RunID, Status  string
+	RecordingError string
+	Scenario       []byte
+	Experiment     contract.ExperimentContext
+}
+
+func (c *runController) recordingFailed(runID, message string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.current != nil && c.current.RunID == runID {
+		c.current.RecordingError = message
+	}
 }
 
 var (
@@ -49,10 +60,12 @@ var (
 // startRequest carries a checked scenario or settings awaiting validation.
 // Only the simulation owner creates the world from this request.
 type startRequest struct {
-	runID      string
-	command    *runtimeCommand
-	plan       *scenario.Compiled
-	experiment contract.ExperimentContext
+	runID         string
+	command       *runtimeCommand
+	plan          *scenario.Compiled
+	experiment    contract.ExperimentContext
+	document      []byte
+	metricsConfig metrics.Config
 }
 
 // runController coordinates I/O requests without accessing live models.
@@ -110,6 +123,7 @@ func (c *runController) startTimeline(
 	ctx context.Context,
 	document []byte,
 	plan *scenario.Compiled,
+	configs ...metrics.Config,
 ) (runReceipt, error) {
 	if plan == nil {
 		return runReceipt{}, errors.New("compiled scenario is required")
@@ -120,10 +134,18 @@ func (c *runController) startTimeline(
 		return runReceipt{}, err
 	}
 	request := startRequest{
-		plan: plan,
+		plan:          plan,
+		document:      append([]byte(nil), document...),
+		metricsConfig: metrics.DefaultConfig(),
 		experiment: execution.Context(document, contract.ExperimentExecution{
 			Speed: plan.Fixed().Execution.Speed,
 		}),
+	}
+	if len(configs) != 0 {
+		if err := metrics.Validate(configs[0]); err != nil {
+			return runReceipt{}, err
+		}
+		request.metricsConfig = configs[0]
 	}
 	return c.enqueueStart(request, document)
 }

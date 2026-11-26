@@ -6,6 +6,8 @@ import (
 	"errors"
 	httpserver "load-balancer/http"
 	"load-balancer/internal/contract"
+	"load-balancer/internal/metrics"
+	"load-balancer/internal/recording"
 	"load-balancer/internal/simulation"
 	"load-balancer/internal/storage"
 	"load-balancer/scenario"
@@ -19,6 +21,7 @@ type scenarioAPI struct {
 	control     *runController
 	publication *httpserver.Publication
 	storage     *storage.Store
+	recording   *recording.Manager
 }
 
 // StorageStatus reads the I/O worker's last check, without touching the model.
@@ -37,9 +40,10 @@ func (api *scenarioAPI) StorageStatus() contract.StorageStatus {
 
 // preparedStart keeps the checked plan with its read-only run summary.
 type preparedStart struct {
-	plan     *scenario.Compiled
-	config   contract.SimulationConfig
-	document []byte
+	plan          *scenario.Compiled
+	config        contract.SimulationConfig
+	document      []byte
+	metricsConfig metrics.Config
 }
 
 func (api *scenarioAPI) Defaults() scenario.Scenario {
@@ -52,11 +56,23 @@ func (api *scenarioAPI) StartScenario(
 	input scenario.Scenario,
 	plan *scenario.Compiled,
 ) (contract.RunReceipt, error) {
+	return api.StartScenarioWithMetrics(ctx, input, plan, metrics.DefaultConfig())
+}
+
+func (api *scenarioAPI) StartScenarioWithMetrics(
+	ctx context.Context,
+	input scenario.Scenario,
+	plan *scenario.Compiled,
+	config metrics.Config,
+) (contract.RunReceipt, error) {
+	if err := recording.ValidateScenarioSelection(config, plan); err != nil {
+		return contract.RunReceipt{}, err
+	}
 	document, err := scenario.EncodeDocument(input)
 	if err != nil {
 		return contract.RunReceipt{}, err
 	}
-	receipt, err := api.control.startTimeline(ctx, document, plan)
+	receipt, err := api.control.startTimeline(ctx, document, plan, config)
 	return contract.RunReceipt{RunID: receipt.RunID, Status: receipt.Status}, admissionError(err)
 }
 
@@ -82,12 +98,16 @@ func (api *scenarioAPI) CurrentTopology() json.RawMessage {
 // prepareStart validates a WebSocket scenario document or uses an admitted HTTP plan.
 func prepareStart(request startRequest) (preparedStart, error) {
 	if request.plan != nil {
-		return preparedStart{plan: request.plan, config: scenarioSummary(request.plan)}, nil
+		config := request.metricsConfig
+		if config.MetricsConfigVersion == 0 {
+			config = metrics.DefaultConfig()
+		}
+		return preparedStart{plan: request.plan, config: scenarioSummary(request.plan), document: request.document, metricsConfig: config}, nil
 	}
 	if request.command == nil {
 		return preparedStart{}, errors.New("compiled scenario or scenario document is required")
 	}
-	input, err := scenario.DecodeDocument(request.command.Payload)
+	input, config, err := httpserver.DecodeSimulationStartDocument(request.command.Payload)
 	if err != nil {
 		return preparedStart{}, err
 	}
@@ -95,8 +115,11 @@ func prepareStart(request startRequest) (preparedStart, error) {
 	if err != nil {
 		return preparedStart{}, err
 	}
+	if err := recording.ValidateScenarioSelection(config, plan); err != nil {
+		return preparedStart{}, err
+	}
 	document, err := scenario.EncodeDocument(input)
-	return preparedStart{plan: plan, config: scenarioSummary(plan), document: document}, err
+	return preparedStart{plan: plan, config: scenarioSummary(plan), document: document, metricsConfig: config}, err
 }
 
 // Telemetry includes an initial summary; the run record retains every state.

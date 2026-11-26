@@ -12,6 +12,7 @@ import (
 
 	httpserver "load-balancer/http"
 	"load-balancer/internal/contract"
+	"load-balancer/internal/recording"
 	"load-balancer/internal/storage"
 	"load-balancer/scenario"
 )
@@ -30,6 +31,17 @@ func Serve(
 	}
 	defer store.Close()
 	go store.Run()
+	manager := recording.NewManager(store)
+	writerCtx, cancelWriter := context.WithCancel(ctx)
+	writerDone := make(chan struct{})
+	go func() {
+		defer close(writerDone)
+		manager.Run(writerCtx)
+	}()
+	defer func() {
+		cancelWriter()
+		<-writerDone
+	}()
 
 	// The I/O queue carries requests; only runInteractive owns the model state.
 	control := newRunController(ctx)
@@ -43,6 +55,7 @@ func Serve(
 		control:     control,
 		publication: publication,
 		storage:     store,
+		recording:   manager,
 	}
 	srv := httpserver.NewServer(hub, os.Getenv("LB_HTTP_ADDR"), api)
 	listener, err := net.Listen("tcp", srv.Addr)
@@ -61,5 +74,5 @@ func Serve(
 		srv.Shutdown(shutdown)
 	}()
 	log.Printf("WebSocket server listening on %s/ws; waiting for simulation start", srv.Addr)
-	return runInteractive(ctx, initial, hub, control, publication)
+	return runInteractive(ctx, initial, hub, control, publication, manager)
 }

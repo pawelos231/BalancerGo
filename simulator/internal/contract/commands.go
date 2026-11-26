@@ -17,10 +17,11 @@ const (
 
 // Envelope carries a command; the simulation owner decodes its payload.
 type Envelope struct {
-	Type      CommandType     `json:"type"`
-	Payload   json.RawMessage `json:"payload"`
-	RunID     string          `json:"runId,omitempty"`
-	CommandID string          `json:"commandId,omitempty"`
+	Type        CommandType     `json:"type"`
+	Payload     json.RawMessage `json:"payload"`
+	RunID       string          `json:"runId,omitempty"`
+	CommandID   string          `json:"commandId,omitempty"`
+	SaveResults bool            `json:"saveResults,omitempty"`
 }
 
 // CommandErrorFrame reports admission failure on the submitting WebSocket.

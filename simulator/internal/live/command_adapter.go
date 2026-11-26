@@ -34,11 +34,12 @@ func submitFrontendCommand(
 		return fmt.Errorf("unsupported command: %s", input.Type)
 	}
 	return control.submit(ctx, runtimeCommand{
-		kind:      kind,
-		Payload:   input.Payload,
-		runID:     input.RunID,
-		commandID: input.CommandID,
-		reply:     reply,
+		kind:        kind,
+		Payload:     input.Payload,
+		runID:       input.RunID,
+		commandID:   input.CommandID,
+		reply:       reply,
+		saveResults: input.SaveResults,
 	})
 }
 

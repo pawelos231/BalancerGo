@@ -17,9 +17,10 @@ type stopObservation struct {
 // stopRequest keeps the target and reply together while the owner finishes work.
 // A Stop for run A must never clear a newly accepted run B.
 type stopRequest struct {
-	runID     string
-	commandID string
-	reply     func(contract.CommandResultFrame)
+	runID       string
+	commandID   string
+	reply       func(contract.CommandResultFrame)
+	saveResults bool
 }
 
 // stopTargetLocked includes pending starts and retained finished/failed runs.
@@ -46,9 +47,10 @@ func (c *runController) enqueueStop(command runtimeCommand) error {
 	}
 
 	request := &stopRequest{
-		runID:     command.runID,
-		commandID: command.commandID,
-		reply:     command.reply,
+		runID:       command.runID,
+		commandID:   command.commandID,
+		reply:       command.reply,
+		saveResults: command.saveResults,
 	}
 	select {
 	case c.stops <- request:

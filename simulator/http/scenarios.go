@@ -9,6 +9,8 @@ import (
 	"net/http"
 
 	"load-balancer/internal/contract"
+	"load-balancer/internal/metrics"
+	"load-balancer/internal/recording"
 	"load-balancer/scenario"
 )
 
@@ -32,6 +34,7 @@ type ScenarioService interface {
 type checkedScenario struct {
 	definition scenario.Scenario
 	plan       *scenario.Compiled
+	metrics    metrics.Config
 }
 
 // scenarioAPI translates bounded HTTP documents into calls on the owner service.
@@ -116,11 +119,19 @@ func (api scenarioAPI) defaults(w http.ResponseWriter, r *http.Request) {
 
 // start validates first, then asks the owner to admit a new run.
 func (api scenarioAPI) start(w http.ResponseWriter, r *http.Request) {
-	checked, ok := readScenario(w, r)
+	checked, ok := readScenarioStart(w, r)
 	if !ok {
 		return
 	}
-	receipt, err := api.service.StartScenario(r.Context(), checked.definition, checked.plan)
+	var receipt contract.RunReceipt
+	var err error
+	if service, supportsMetrics := api.service.(interface {
+		StartScenarioWithMetrics(context.Context, scenario.Scenario, *scenario.Compiled, metrics.Config) (contract.RunReceipt, error)
+	}); supportsMetrics {
+		receipt, err = service.StartScenarioWithMetrics(r.Context(), checked.definition, checked.plan, checked.metrics)
+	} else {
+		receipt, err = api.service.StartScenario(r.Context(), checked.definition, checked.plan)
+	}
 	if err != nil {
 		status := http.StatusInternalServerError
 		switch {
@@ -149,6 +160,14 @@ func (api scenarioAPI) current(w http.ResponseWriter, r *http.Request) {
 
 // readScenario separates malformed documents from valid JSON with invalid settings.
 func readScenario(w http.ResponseWriter, r *http.Request) (checkedScenario, bool) {
+	return readScenarioDocument(w, r, false)
+}
+
+func readScenarioStart(w http.ResponseWriter, r *http.Request) (checkedScenario, bool) {
+	return readScenarioDocument(w, r, true)
+}
+
+func readScenarioDocument(w http.ResponseWriter, r *http.Request, start bool) (checkedScenario, bool) {
 	var empty checkedScenario
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/json" {
@@ -168,7 +187,13 @@ func readScenario(w http.ResponseWriter, r *http.Request) (checkedScenario, bool
 		}
 		return empty, false
 	}
-	definition, err := scenario.DecodeDocument(document)
+	var definition scenario.Scenario
+	config := metrics.DefaultConfig()
+	if start {
+		definition, config, err = DecodeSimulationStartDocument(document)
+	} else {
+		definition, err = scenario.DecodeDocument(document)
+	}
 	if err != nil {
 		writeScenarioError(w, http.StatusBadRequest, err.Error())
 		return empty, false
@@ -178,7 +203,13 @@ func readScenario(w http.ResponseWriter, r *http.Request) (checkedScenario, bool
 		writeScenarioError(w, http.StatusUnprocessableEntity, err.Error())
 		return empty, false
 	}
-	return checkedScenario{definition: definition, plan: plan}, true
+	if start {
+		if err := recording.ValidateScenarioSelection(config, plan); err != nil {
+			writeScenarioError(w, http.StatusUnprocessableEntity, err.Error())
+			return empty, false
+		}
+	}
+	return checkedScenario{definition: definition, plan: plan, metrics: config}, true
 }
 
 // writeScenarioError keeps HTTP failures separate from WebSocket command errors.

@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -11,7 +12,9 @@ import (
 	"load-balancer/internal/contract"
 	"load-balancer/internal/execution"
 	"load-balancer/internal/presentation"
+	"load-balancer/internal/recording"
 	"load-balancer/internal/simulation"
+	"load-balancer/internal/storage"
 )
 
 // runInteractive owns lifecycle; projection and publication stay outside World.
@@ -22,9 +25,20 @@ func runInteractive(
 	hub *httpserver.Hub,
 	control *runController,
 	publication *httpserver.Publication,
+	managers ...*recording.Manager,
 ) error {
 	var current *simulation.World
+	var recorder *recording.Recorder
+	var sampler *recording.Sampler
+	var recordingFinished bool
+	var manager *recording.Manager
+	if len(managers) != 0 {
+		manager = managers[0]
+	}
 	defer func() {
+		if sampler != nil {
+			sampler.Detach()
+		}
 		if current != nil {
 			current.Stop()
 		}
@@ -52,6 +66,29 @@ func runInteractive(
 	if err := publish(); err != nil {
 		return err
 	}
+	finishRecording := func(finalStatus, failure string) {
+		if recorder == nil || current == nil || recordingFinished {
+			return
+		}
+		if sampler != nil {
+			sampler.Complete()
+		}
+		final := recording.FinalDocuments(current, runID, finalStatus, failure, elapsed)
+		if sampler != nil {
+			var manifest map[string]json.RawMessage
+			_ = json.Unmarshal(final.HistoryManifest, &manifest)
+			var sampling map[string]json.RawMessage
+			_ = json.Unmarshal(sampler.Manifest(), &sampling)
+			for name, value := range sampling {
+				manifest[name] = value
+			}
+			final.HistoryManifest, _ = json.Marshal(manifest)
+		}
+		if err := recorder.Finish(final); err != nil {
+			log.Printf("Result recording finalization for %s: %v", runID, err)
+		}
+		recordingFinished = true
+	}
 
 	clear := func(request *stopRequest) (stopObservation, error) {
 		var observation stopObservation
@@ -60,6 +97,16 @@ func runInteractive(
 			if publicationState.ended == nil {
 				current.SampleTraffic()
 				elapsed = time.Since(started)
+			}
+			if request.saveResults {
+				finishRecording("stopped", lastError)
+			} else {
+				if sampler != nil {
+					sampler.Detach()
+				}
+				if recorder != nil {
+					recorder.Discard()
+				}
 			}
 			observation, endError = publicationState.end(
 				current, runState(), contract.SimulationStopped, request.commandID,
@@ -76,6 +123,7 @@ func runInteractive(
 			current.Stop()
 		}
 		current = nil
+		recorder, sampler, recordingFinished = nil, nil, false
 		publicationState = &runPublication{hub: hub, topology: publication}
 		started, elapsed = time.Time{}, 0
 		status, lastError, runID = "idle", "", ""
@@ -162,6 +210,21 @@ func runInteractive(
 			control.finishRun()
 			return err
 		}
+		recorder, sampler, recordingFinished = nil, nil, false
+		if manager != nil {
+			executionContext, _ := json.Marshal(request.experiment)
+			recorder, err = manager.Begin(storage.RunMetadata{
+				RunID: runID, Seed: config.Seed, ModelVersion: request.experiment.Model,
+				ScenarioConfig: prepared.document, MetricsConfig: prepared.metricsConfig,
+				ExecutionContext: executionContext, StartedAt: started,
+			})
+			if err != nil {
+				control.recordingFailed(runID, "Result recording was not admitted: "+err.Error())
+				log.Printf("Result recording for %s: %v", runID, err)
+			} else {
+				sampler = recording.NewSampler(current, recorder)
+			}
+		}
 		publicationState = &runPublication{
 			hub: hub, topology: publication, projector: presentation.NewAggregateProjector(runID),
 			runID: runID, experiment: &request.experiment, started: started,
@@ -170,7 +233,11 @@ func runInteractive(
 			return err
 		}
 		log.Printf("Starting simulation: %+v", config)
-		err = execution.RunWorld(runCtx, current, publish)
+		if sampler != nil {
+			err = execution.RunWorld(runCtx, current, publish, sampler)
+		} else {
+			err = execution.RunWorld(runCtx, current, publish)
+		}
 		elapsed = time.Since(started)
 		if ctx.Err() != nil {
 			return nil
@@ -189,6 +256,7 @@ func runInteractive(
 		}
 		finished, err := control.finishNaturally(runID, nextStatus, func() error {
 			status, lastError = nextStatus, nextError
+			finishRecording(nextStatus, nextError)
 			_, err := publicationState.end(current, runState(), reason, "")
 			return err
 		})
