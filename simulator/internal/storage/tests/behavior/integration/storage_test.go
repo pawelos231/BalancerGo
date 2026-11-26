@@ -170,11 +170,11 @@ func storageTestConnection(t *testing.T, databaseURL string) *pgx.Conn {
 }
 
 func TestStorageMigrationReplayPreservesLedger(t *testing.T) {
-	// Each test owns its database, and the initial monitor creates only its ledger.
+	// Each test owns its database, including the result tables and migration ledger.
 	databaseURL := isolatedStorageDatabase(t)
 	store, stop := startStorageForTest(t, databaseURL)
-	if status := awaitStorageStatus(t, store, storageReady); status.SchemaVersion != 1 {
-		t.Fatalf("schema version = %d, want 1", status.SchemaVersion)
+	if status := awaitStorageStatus(t, store, storageReady); status.SchemaVersion != 2 {
+		t.Fatalf("schema version = %d, want 2", status.SchemaVersion)
 	}
 	connection := storageTestConnection(t, databaseURL)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -197,8 +197,8 @@ func TestStorageMigrationReplayPreservesLedger(t *testing.T) {
 	if err := row.Scan(&tableCount); err != nil {
 		t.Fatal(err)
 	}
-	if tableCount != 1 {
-		t.Fatalf("created %d application tables; E8.1 should create only the migration ledger", tableCount)
+	if tableCount != 5 {
+		t.Fatalf("created %d application tables; want four result tables and the migration ledger", tableCount)
 	}
 
 	// Restarting storage must verify existing migrations without rewriting them.

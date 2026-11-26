@@ -25,12 +25,13 @@ type Status struct {
 
 // Store owns one pool and one readiness monitor. Run may be called once.
 type Store struct {
-	pool       *pgxpool.Pool
-	migrations []migration
-	ctx        context.Context
-	cancel     context.CancelFunc
-	done       chan struct{}
-	closeOnce  sync.Once
+	pool           *pgxpool.Pool
+	migrations     []migration
+	ctx            context.Context
+	cancel         context.CancelFunc
+	done           chan struct{}
+	closeOnce      sync.Once
+	startupCleaned bool // Cleanup runs once before the first ready state, never during an active run.
 
 	mu      sync.RWMutex
 	status  Status
@@ -113,6 +114,13 @@ func (s *Store) check(ctx context.Context) {
 	if err != nil {
 		s.setStatus(Status{State: "unavailable", Message: "Database schema initialization is unavailable."})
 		return
+	}
+	if !s.startupCleaned {
+		if _, err := s.CleanupIncomplete(checkCtx); err != nil {
+			s.setStatus(Status{State: "unavailable", Message: "Incomplete result cleanup is unavailable."})
+			return
+		}
+		s.startupCleaned = true
 	}
 	if ctx.Err() == nil {
 		s.setStatus(Status{State: "ready", SchemaVersion: version, Message: "Database storage is ready."})
