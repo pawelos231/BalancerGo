@@ -33,6 +33,7 @@ func NewServer(hub *Hub, address string, api ...ScenarioService) *http.Server {
 		}
 		if results, ok := api[0].(ResultsService); ok {
 			mountResultsRoutes(mux, results)
+			mountSeriesRoutes(mux, results)
 		}
 	}
 	return &http.Server{

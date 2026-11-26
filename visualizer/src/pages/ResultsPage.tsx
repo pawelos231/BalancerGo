@@ -1,18 +1,22 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Skeleton, Stack, Table, TableBody,
-  TableCell, TableContainer, TableHead, TablePagination, TableRow, Typography,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Card, CardContent,
+  Chip, Skeleton, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
+  TablePagination, TableRow, Typography,
 } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { databaseResultsApi } from '../database-results/runtime';
 import { count, date, virtualSeconds } from '../database-results/format';
 import type { DatabaseRun } from '../database-results/types';
 import type useDatabaseResults from '../database-results/useDatabaseResults';
 
 const RunDetails = lazy(() => import('../database-results/RunDetails'));
+const SeriesResults = lazy(() => import('../series-results/SeriesResults'));
 type ResultsPageProps = ReturnType<typeof useDatabaseResults>;
 
 export default function ResultsPage({ runs, loading, error, refresh }: ResultsPageProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [seriesOpen, setSeriesOpen] = useState(false);
   const [selection, setSelection] = useState<{
     id: string;
     loading: boolean;
@@ -158,6 +162,17 @@ export default function ResultsPage({ runs, loading, error, refresh }: ResultsPa
             rowsPerPageOptions={[]} onPageChange={(_, next) => setPage(next)} />
         </Card>
       )}
+
+      <Accordion expanded={seriesOpen} onChange={(_, open) => setSeriesOpen(open)} disableGutters>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <Typography>Compare experiment series</Typography>
+        </AccordionSummary>
+        <AccordionDetails>
+          {seriesOpen && <Suspense fallback={
+            <Skeleton variant="rectangular" height={90} role="status" aria-label="Loading series comparison tools" />
+          }><SeriesResults /></Suspense>}
+        </AccordionDetails>
+      </Accordion>
 
       {selectedId && (
         <Box ref={details} sx={{ scrollMarginTop: 16 }}>
