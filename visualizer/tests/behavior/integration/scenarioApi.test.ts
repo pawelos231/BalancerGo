@@ -5,6 +5,7 @@ import { ScenarioApi, ScenarioApiError, resolveApiBase } from '../../../src/scen
 import { experimentFixture, fixtureBackends, scenarioFixture } from '../../scenarioFixture.ts';
 import { topologyDefinition } from '../../telemetryFixture.ts';
 import { telemetrySource } from '../../../src/telemetry/exact.ts';
+import { getMetricsConfig } from '../../../src/metrics/config.ts';
 
 test('HTTP topology keeps exact large limits separately from numeric live settings', async () => {
   const definition = topologyDefinition();
@@ -33,7 +34,7 @@ test('fetch is called without the API instance as its receiver', async () => {
   assert.deepEqual(await api.defaults(), scenario);
 });
 
-test('validation and Start send the direct document without rounding integer strings', async () => {
+test('validation sends native JSON and Start attaches sampler settings without rounding integers', async () => {
   const calls: { url: string; options?: RequestInit }[] = [];
   const scenario = scenarioFixture();
   const summary = { totalClients: 0, backendCount: 0, clientGroupCount: 0 };
@@ -55,10 +56,13 @@ test('validation and Start send the direct document without rounding integer str
     assert.equal(call.options?.method, 'POST');
     assert.deepEqual(call.options?.headers, { 'Content-Type': 'application/json' });
     const body = JSON.parse(call.options?.body as string);
-    assert.deepEqual(body, scenario);
-    assert.equal(body.fixed.execution.seed, '-9007199254740993');
-    assert.equal(body.fixed.execution.maxEvents, '18446744073709551615');
-    assert.equal('scenario' in body, false);
+    const start = call.url.endsWith('/api/simulations');
+    const submitted = start ? body.scenario : body;
+    assert.deepEqual(submitted, scenario);
+    assert.equal(submitted.fixed.execution.seed, '-9007199254740993');
+    assert.equal(submitted.fixed.execution.maxEvents, '18446744073709551615');
+    if (start) assert.deepEqual(body.metricsConfig, getMetricsConfig());
+    else assert.equal('scenario' in body, false);
   }
 });
 
@@ -205,7 +209,7 @@ test('validation and Start retain authoritative zero queue scalars for omitted a
   let startedScenario;
   const api = new ScenarioApi('http://backend.test', async (url, options) => {
     if (String(url).endsWith('/validate')) return Response.json({ scenario: canonical, summary });
-    startedScenario = JSON.parse(options?.body as string);
+    startedScenario = JSON.parse(options?.body as string).scenario;
     return Response.json({ runId: 'run-zero', status: 'accepted' }, { status: 202 });
   });
   const validated = await api.validateDocument(JSON.stringify(requested));

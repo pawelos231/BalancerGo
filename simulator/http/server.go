@@ -31,6 +31,9 @@ func NewServer(hub *Hub, address string, api ...ScenarioService) *http.Server {
 		if storage, ok := api[0].(StorageService); ok {
 			mountStorageRoute(mux, storage)
 		}
+		if results, ok := api[0].(ResultsService); ok {
+			mountResultsRoutes(mux, results)
+		}
 	}
 	return &http.Server{
 		Addr:              address,

@@ -1,294 +1,179 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Stack, Table, TableBody,
+  Alert, Box, Button, Card, CardContent, Chip, Skeleton, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TablePagination, TableRow, Typography,
 } from '@mui/material';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import type { ResultsHistory, ResultsHistoryState } from '../results/history';
-import type { ResultIndexEntry } from '../results/repository';
-import type { RunResult } from '../results/types';
-import { resultAlgorithm, resultDate, resultDuration, resultListEntry } from '../results/presentation';
-import ResultDetails from '../results/ResultDetails';
+import { databaseResultsApi } from '../database-results/runtime';
+import { count, date, virtualSeconds } from '../database-results/format';
+import type { DatabaseRun } from '../database-results/types';
+import type useDatabaseResults from '../database-results/useDatabaseResults';
 
-interface ResultsPageProps {
-  state: ResultsHistoryState;
-  history: ResultsHistory;
-}
+const RunDetails = lazy(() => import('../database-results/RunDetails'));
+type ResultsPageProps = ReturnType<typeof useDatabaseResults>;
 
-interface HistoryListProps {
-  entries: readonly ResultIndexEntry[];
-  selectedId: string | null;
-  unsaved?: boolean;
-  saveErrors?: Readonly<Record<string, string>>;
-  onOpen: (id: string) => void;
-  onRemove: (id: string) => void;
-  onRetry?: (id: string) => void;
-  onRecover?: (id: string) => void;
-}
-
-function HistoryList({
-  entries, selectedId, unsaved = false, saveErrors = {},
-  onOpen, onRemove, onRetry, onRecover,
-}: HistoryListProps) {
+export default function ResultsPage({ runs, loading, error, refresh }: ResultsPageProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{
+    id: string;
+    loading: boolean;
+    run: DatabaseRun | null;
+    error: string | null;
+  } | null>(null);
   const [page, setPage] = useState(0);
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(entries.length / 10) - 1));
-
-  return (
-    <>
-      <TableContainer>
-        <Table
-          size="small"
-          sx={{ minWidth: 640 }}
-          aria-label={unsaved ? 'Unsaved results' : 'Saved results'}
-        >
-          <TableHead>
-            <TableRow>
-              <TableCell>Simulation</TableCell>
-              <TableCell>Virtual time</TableCell>
-              <TableCell>Saved on</TableCell>
-              <TableCell align="right">Actions</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {entries.slice(currentPage * 10, currentPage * 10 + 10).map(entry => (
-              <TableRow key={entry.id} selected={entry.id === selectedId}>
-                {entry.status === 'ready' ? (
-                  <>
-                    <TableCell>
-                      <Typography variant="subtitle2">{resultAlgorithm(entry.algorithm)}</Typography>
-                      <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
-                        <Chip
-                          size="small"
-                          label={entry.completionReason === 'finished' ? 'Finished' : 'Stopped'}
-                        />
-                        {!entry.complete && <Chip size="small" color="warning" label="Partial data" />}
-                      </Stack>
-                      {saveErrors[entry.id] && (
-                        <Typography variant="body2" color="error.main" sx={{ mt: 0.5 }}>
-                          {saveErrors[entry.id]}
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell>{resultDuration(entry.virtualTimeEndSeconds)}</TableCell>
-                    <TableCell>{resultDate(entry.receivedAt)}</TableCell>
-                  </>
-                ) : (
-                  <TableCell colSpan={3} sx={{ overflowWrap: 'anywhere' }}>
-                    <Typography variant="subtitle2">Local result {entry.id}</Typography>
-                    <Typography variant="body2" color="warning.main">{entry.warning}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      This result needs recovery. Open previews the stored data.
-                      Recover restores a valid result to history.
-                    </Typography>
-                  </TableCell>
-                )}
-                <TableCell align="right">
-                  <Stack
-                    direction="row" spacing={0.5} justifyContent="flex-end"
-                    flexWrap="wrap" useFlexGap
-                  >
-                    <Button
-                      size="small" onClick={() => onOpen(entry.id)}
-                      aria-label={`Open result ${entry.id}`}
-                    >
-                      Open
-                    </Button>
-                    {unsaved && onRetry && (
-                      <Button size="small" onClick={() => onRetry(entry.id)}>Retry save</Button>
-                    )}
-                    {entry.status === 'recoverable' && onRecover && (
-                      <Button size="small" onClick={() => onRecover(entry.id)}>Recover</Button>
-                    )}
-                    <Button
-                      size="small" color="error" onClick={() => onRemove(entry.id)}
-                      aria-label={`${unsaved ? 'Discard' : 'Delete'} result ${entry.id}`}
-                    >
-                      {unsaved ? 'Discard' : 'Delete'}
-                    </Button>
-                  </Stack>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      <TablePagination
-        component="div" count={entries.length} page={currentPage} rowsPerPage={10}
-        rowsPerPageOptions={[]} onPageChange={(_, next) => setPage(next)}
-      />
-    </>
-  );
-}
-
-function EmptyHistory() {
-  return (
-    <Card variant="outlined">
-      <CardContent sx={{ textAlign: 'center', py: 6 }}>
-        <Inventory2OutlinedIcon sx={{ fontSize: 56, color: 'text.secondary', mb: 1 }} aria-hidden />
-        <Typography variant="h6" component="h2">No results yet</Typography>
-        <Typography color="text.secondary" sx={{ mt: 1 }}>
-          Results are saved automatically when a simulation finishes successfully.
-        </Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-          To save an interrupted run, choose “Stop and save to Results” in Simulation.
-        </Typography>
-      </CardContent>
-    </Card>
-  );
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'The result action could not be completed.';
-}
-
-export default function ResultsPage({ state, history }: ResultsPageProps) {
-  const [selection, setSelection] = useState<RunResult | null>(null);
+  const [detailRevision, setDetailRevision] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
-  const detailsRef = useRef<HTMLDivElement>(null);
-  const candidates = useMemo(() => state.candidates.map(resultListEntry), [state.candidates]);
-  const savedEntries = useMemo(() => {
-    const unsavedIds = new Set(state.candidates.map(candidate => candidate.id));
-    return state.entries.filter(entry => !unsavedIds.has(entry.id));
-  }, [state.entries, state.candidates]);
-  const selectedCandidate = state.candidates.find(candidate => candidate.id === selection?.id);
-  const selectionExists = selection !== null && (selectedCandidate !== undefined
-    || state.entries.some(entry => entry.id === selection.id));
-  const selected = selectionExists ? selectedCandidate ?? selection : null;
-  const selectedId = selected?.id ?? null;
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const deletion = useRef<AbortController | null>(null);
+  const details = useRef<HTMLDivElement>(null);
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(runs.length / 10) - 1));
+  const current = selection?.id === selectedId ? selection : null;
 
-  // Gate the rendered detail immediately, then forget records removed by another tab.
+  useEffect(() => () => deletion.current?.abort(), []);
   useEffect(() => {
-    if (selection && !selectionExists) setSelection(null);
-  }, [selection, selectionExists]);
+    if (!selectedId) return;
+    const controller = new AbortController();
+    const id = selectedId;
+    setSelection({ id, loading: true, run: null, error: null });
+    databaseResultsApi.get(id, controller.signal).then(run => {
+      if (!controller.signal.aborted) setSelection({ id, loading: false, run, error: null });
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) setSelection({
+        id, loading: false, run: null,
+        error: failure instanceof Error ? failure.message : 'Cannot load this result.',
+      });
+    });
+    return () => controller.abort();
+  }, [selectedId, detailRevision]);
 
   useEffect(() => {
-    if (selectedId) detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (selectedId) details.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [selectedId]);
 
-  function perform(action: () => void) {
+  async function remove(runId: string) {
+    if (deletion.current) return;
+    const controller = new AbortController();
+    deletion.current = controller;
+    setDeleting(runId);
     setActionError(null);
     try {
-      action();
-    } catch (error) {
-      setActionError(errorMessage(error));
+      await databaseResultsApi.remove(runId, controller.signal);
+      if (controller.signal.aborted) return;
+      setSelectedId(currentId => currentId === runId ? null : currentId);
+      refresh();
+    } catch (failure) {
+      if (!controller.signal.aborted) setActionError(failure instanceof Error ? failure.message : 'Deletion failed.');
+    } finally {
+      if (!controller.signal.aborted) setDeleting(null);
+      if (deletion.current === controller) deletion.current = null;
     }
-  }
-
-  function open(id: string) {
-    perform(() => {
-      const result = state.candidates.find(candidate => candidate.id === id) ?? history.read(id);
-      if (!result) {
-        setSelection(null);
-        setActionError('This result is no longer available. Refresh the history to update its list.');
-        history.refresh();
-        return;
-      }
-      setSelection(result);
-    });
-  }
-
-  function remove(id: string) {
-    perform(() => {
-      if (!history.remove(id)) {
-        setActionError('The result could not be deleted. See the storage error and retry.');
-        return;
-      }
-      if (selection?.id === id) setSelection(null);
-    });
-  }
-
-  function recover(id: string) {
-    perform(() => {
-      const result = history.recover(id);
-      if (result) setSelection(result);
-      else setActionError('The result could not be recovered. See the storage error for details.');
-    });
-  }
-
-  function discard(id: string) {
-    perform(() => {
-      history.discardCandidate(id);
-      if (selection?.id === id) setSelection(null);
-    });
   }
 
   return (
     <Stack spacing={2} sx={{ mt: 3, pb: 2 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
+      <Stack direction="row" justifyContent="space-between" spacing={2}>
         <Box>
           <Typography variant="h4" component="h1">Results</Typography>
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            History is stored in this browser and remains available without a backend connection.
+            Saved runs are read from the database. Open a run to load its charts and details.
           </Typography>
         </Box>
-        <Button variant="outlined" onClick={() => perform(history.refresh)}>Refresh history</Button>
+        <Button variant="outlined" onClick={refresh} disabled={loading}>Refresh results</Button>
       </Stack>
-
+      {error && (
+        <Alert severity="error" action={<Button color="inherit" onClick={refresh}>Retry</Button>}>
+          {error}
+        </Alert>
+      )}
       {actionError && <Alert severity="error" onClose={() => setActionError(null)}>{actionError}</Alert>}
-      {state.storageWarnings.length > 0 && (
-        <Alert severity="warning">
-          {state.storageWarnings.map((warning, index) => <Box key={index}>{warning}</Box>)}
-        </Alert>
-      )}
-      {state.preparing.length > 0 && (
-        <Alert severity="info">
-          Preparing {state.preparing.length} {state.preparing.length === 1 ? 'result' : 'results'}
-          {' '}while their run metadata is resolved.
-        </Alert>
-      )}
-
-      {candidates.length > 0 && (
+      {loading && !runs.length ? (
+        <Box role="status" aria-label="Loading database results">
+          {[0, 1, 2].map(key => <Skeleton key={key} variant="rectangular" height={62} sx={{ mb: 1 }} />)}
+        </Box>
+      ) : !runs.length && !error ? (
         <Card variant="outlined">
-          <CardContent sx={{ pb: 1 }}>
-            <Typography variant="h6" component="h2">Unsaved results ({candidates.length})</Typography>
-            <Typography variant="body2" color="warning.main" sx={{ mt: 0.5 }}>
-              These results remain in memory. Keep this tab open until saving succeeds.
-              Discard permanently releases the in-memory candidate.
+          <CardContent sx={{ py: 5, textAlign: 'center' }}>
+            <Typography variant="h6" component="h2">No saved results yet</Typography>
+            <Typography color="text.secondary" sx={{ mt: 1 }}>
+              Finished runs are saved automatically. For an interrupted run, choose Stop and save to Results.
             </Typography>
           </CardContent>
-          <HistoryList
-            entries={candidates} selectedId={selectedId} unsaved saveErrors={state.saveErrors}
-            onOpen={open} onRetry={id => perform(() => history.retry(id))}
-            onRemove={discard}
-          />
+        </Card>
+      ) : runs.length > 0 && (
+        <Card variant="outlined">
+          <TableContainer>
+            <Table size="small" aria-label="Database results" sx={{ minWidth: 720 }}>
+              <TableHead>
+                <TableRow>
+                  {['Run', 'Status', 'Observed time', 'Saved records', 'Saved on', 'Actions'].map(label => (
+                    <TableCell key={label}>{label}</TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {runs.slice(currentPage * 10, currentPage * 10 + 10).map(run => (
+                  <TableRow key={run.runId} selected={selectedId === run.runId}>
+                    <TableCell sx={{ maxWidth: 300, overflowWrap: 'anywhere' }}>
+                      <Typography variant="subtitle2">{run.scenarioName || run.runId}</Typography>
+                      <Typography variant="caption" color="text.secondary">seed {run.seed}</Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Stack direction="row" gap={0.5} flexWrap="wrap">
+                        <Chip size="small" label={run.executionStatus} />
+                        <Chip
+                          size="small"
+                          label={run.persistenceStatus}
+                          color={run.persistenceStatus === 'success' ? 'success' : 'default'}
+                        />
+                      </Stack>
+                    </TableCell>
+                    <TableCell>{virtualSeconds(run.observedUntilNanoseconds)}</TableCell>
+                    <TableCell>{count(run.savedSamples)}</TableCell>
+                    <TableCell>{date(run.savedAt)}</TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={0.5}>
+                        <Button
+                          size="small"
+                          onClick={() => setSelectedId(run.runId)}
+                          aria-label={`Open result ${run.runId}`}
+                        >
+                          Open
+                        </Button>
+                        <Button
+                          size="small"
+                          color="error"
+                          disabled={deleting !== null}
+                          onClick={() => { void remove(run.runId); }}
+                          aria-label={`Delete result ${run.runId}`}
+                        >
+                          {deleting === run.runId ? 'Deleting…' : 'Delete'}
+                        </Button>
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <TablePagination component="div" count={runs.length} page={currentPage} rowsPerPage={10}
+            rowsPerPageOptions={[]} onPageChange={(_, next) => setPage(next)} />
         </Card>
       )}
 
-      {savedEntries.length > 0 ? (
-        <Card variant="outlined">
-          <CardContent sx={{ pb: 1 }}>
-            <Typography variant="h6" component="h2">Saved history ({savedEntries.length})</Typography>
-          </CardContent>
-          <HistoryList
-            entries={savedEntries} selectedId={selectedId}
-            onOpen={open} onRemove={remove} onRecover={recover}
-          />
-        </Card>
-      ) : candidates.length === 0 && state.preparing.length === 0 && <EmptyHistory />}
-
-      {selected && (
-        <Box ref={detailsRef} sx={{ scrollMarginTop: 16 }}>
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between"
-            alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={1} sx={{ mb: 1 }}
-          >
-            <Typography variant="overline" color="text.secondary">
-              {selectedCandidate ? 'In-memory result' : 'Saved result'}
-            </Typography>
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-              {selectedCandidate && (
-                <Button size="small" onClick={() => perform(() => history.retry(selected.id))}>Retry save</Button>
-              )}
-              <Button
-                size="small" color="error"
-                onClick={() => selectedCandidate ? discard(selected.id) : remove(selected.id)}
-              >
-                {selectedCandidate ? 'Discard' : 'Delete'}
-              </Button>
-              <Button size="small" onClick={() => setSelection(null)}>Close details</Button>
-            </Stack>
+      {selectedId && (
+        <Box ref={details} sx={{ scrollMarginTop: 16 }}>
+          <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ mb: 1 }}>
+            <Button onClick={() => setDetailRevision(value => value + 1)}>Refresh details</Button>
+            <Button onClick={() => setSelectedId(null)}>Close details</Button>
           </Stack>
-          <ResultDetails key={selected.id} result={selected} />
+          {!current || current.loading ? (
+            <Skeleton variant="rectangular" height={240} aria-label="Loading result details" />
+          ) : current.error ? (
+            <Alert severity="error">{current.error}</Alert>
+          ) : current.run && (
+            <Suspense fallback={<Skeleton variant="rectangular" height={240} aria-label="Loading result charts" />}>
+              <RunDetails key={current.run.runId} run={current.run} />
+            </Suspense>
+          )}
         </Box>
       )}
     </Stack>

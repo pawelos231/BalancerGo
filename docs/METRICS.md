@@ -6,9 +6,10 @@ configuration is versioned and retained with the run. The contract is defined in
 `simulator/internal/metrics`; PostgreSQL setup is described in
 [POSTGRESQL.md](POSTGRESQL.md).
 
-The contract prepares recording and Results. Selecting fields does not itself
-install a runtime sampler, create live percentiles or make the browser Results
-library use PostgreSQL. Those integrations follow the contract and schema stages.
+The backend samples selected history and writes detached records asynchronously
+to PostgreSQL. The Results page reads saved runs from that database. Recording
+continues independently of browser tabs and WebSocket delivery. New phase
+percentiles are final results and are not computed in the live interface.
 
 ## Configuration
 
@@ -340,3 +341,47 @@ Stable `NO DATA` reason codes are `metricNotSelected`,
 `requiredFieldsNotSelected`, `endpointNotSelected`, `noSamplesInRange`,
 `insufficientSamples` and `noOfferedPackets`, respectively, for the situations
 listed above. Missing dependencies accompany `requiredFieldsNotSelected`.
+
+## Database Results interface
+
+The Results list loads saved run summaries without endpoint histories. Opening a
+run loads its summary, recording coverage and four bounded charts: load-balancer
+TX rate, network drop percentage, CPU drop percentage and active clients. Each
+chart query returns at most 500 points. Additional endpoint metrics and transfer
+phase percentiles load only when their sections are expanded. Configuration and
+the full coverage manifest are available in a separate details section.
+
+Metric queries can select the endpoint kind, endpoint ID, client group, source
+field, value or counter-rate mode, and a half-open virtual nanosecond window.
+Value mode reports the mean recorded value, rather than a sum across endpoints.
+Counter rates use actual observation intervals. Drop percentages use the ratio
+of summed corresponding dropped and offered counter increments. CPU and network
+drop percentages remain separate.
+
+Recorded points are plotted at their real timestamps. The interface does not
+draw invented points across gaps or extend a truncated history to the end of the
+run. Plot coordinates are approximate, while point values, counters, nanosecond
+timestamps and exports retain their exact decimal strings. `NO DATA` and its
+server-provided reason are separate from loading and request failure states.
+
+Percentiles are queried after successful persistence finalization. A phase can
+be filtered by backend, client group, client ID and completion-time window.
+The table shows contributing count, minimum, mean, maximum, p95 and p99. Missing
+or unfinished phases remain unavailable; a measured zero is retained. Partial
+recording exposes its omissions and coverage, and the table describes only the
+measurements that were actually stored.
+
+The simulation's disabled **Saving** control means the backend is still writing
+or finalizing the result. **Saved** confirms successful database finalization.
+Recording errors are shown separately from execution errors. Results no longer
+depends on a browser-local result archive or on keeping a tab open for a local
+save retry. The sampler editor and theme can still retain browser preferences.
+
+**Export selected report JSON** and **Export selected report XLSX** include the
+run metadata, scenario and sampler configuration, final summary, history
+manifest, and the metric/percentile query results loaded in that run's open
+details. Every query retains its filters and time bounds. Empty results retain
+their reasons; gaps are not filled. These exports are selected reports, not a
+full raw endpoint-history archive. To add a different metric or cohort, load it
+before exporting. XLSX keeps exact counters and nanosecond values as text and
+splits long JSON documents into numbered text parts.

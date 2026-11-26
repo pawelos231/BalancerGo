@@ -28,8 +28,8 @@ import useSimulation from './hooks/useSimulation';
 import SimulationPage from './pages/SimulationPage';
 import type { LoadBalancerState } from './types';
 import type { ScenarioPreview } from './scenarios/types';
-import useResults from './results/useResults';
-import { finishedResultSaveState } from './results/presentation';
+import useDatabaseResults from './database-results/useDatabaseResults';
+import type { RecordingSaveState } from './components/ControlPanel';
 import { languagePages } from './docs/language';
 import { realScenarioPages } from './docs/realScenarios';
 
@@ -63,13 +63,13 @@ function App() {
   const { pathname } = useLocation();
   const [setupInitialized, setSetupInitialized] = useState(!pathname.startsWith('/docs'));
   const {
-    resultsSession,
     data,
     connected,
     startPending,
     stopPending,
     commandError,
     terminationUncertainty,
+    recordingRunId,
     currentRun,
     currentRunError,
     refreshCurrent,
@@ -83,9 +83,6 @@ function App() {
     inspect,
     retryInspection,
   } = useSimulation();
-  const results = useResults(resultsSession);
-  const unsavedCount = results.state.candidates.length;
-  const firstSaveError = Object.values(results.state.saveErrors)[0];
   const [darkMode, setDarkMode] = useState(readDarkMode);
   const [plannedPreview, setPlannedPreview] = useState<ScenarioPreview | null>(null);
   const [plannedError, setPlannedError] = useState<string | null>(null);
@@ -96,7 +93,14 @@ function App() {
   }, []);
 
   const simulation = data?.simulation ?? null;
-  const resultSaveState = finishedResultSaveState(simulation?.runId, results.state);
+  const results = useDatabaseResults(
+    simulation?.runId ?? currentRun?.runId ?? recordingRunId,
+    simulation?.status ?? currentRun?.status,
+    pathname.startsWith('/results'),
+  );
+  const resultSaveState: RecordingSaveState = results.progress?.status === 'success' ? 'saved'
+    : results.progressError || ['error', 'cleared'].includes(results.progress?.status ?? '')
+      ? 'unavailable' : simulation?.runId ? 'preparing' : 'unavailable';
   const topology = getTopology(data);
   const showSimulation = pathname === '/';
   const activeTab = pathname.startsWith('/docs') ? false
@@ -108,18 +112,6 @@ function App() {
   useEffect(() => {
     if (!pathname.startsWith('/docs')) setSetupInitialized(true);
   }, [pathname]);
-
-  function retryUnsavedResults() {
-    for (const candidate of results.state.candidates) results.history.retry(candidate.id);
-  }
-
-  function saveFinishedResult() {
-    // Retry the retained result locally; a completed run needs no Stop command.
-    const candidate = results.history.getSnapshot().candidates.find(result => (
-      result.runId === simulation?.runId
-    ));
-    if (candidate) results.history.retry(candidate.id);
-  }
 
   const theme = useMemo(
     () => createTheme({
@@ -207,25 +199,14 @@ function App() {
             </Box>
           </Box>
 
-          {results.state.warning && (
-            <Alert severity="warning" sx={{ mt: 2 }}>{results.state.warning}</Alert>
+          {results.progressError && (
+            <Alert severity="warning" sx={{ mt: 2 }} action={
+              <Button color="inherit" onClick={results.refresh}>Refresh save status</Button>
+            }>{results.progressError}</Alert>
           )}
-          {results.state.preparing.length > 0 && (
-            <Alert severity="info" sx={{ mt: 2 }}>Preparing result metadata…</Alert>
-          )}
-          {results.state.storageError && (
-            <Alert severity="warning" sx={{ mt: 2 }}>{results.state.storageError}</Alert>
-          )}
-          {unsavedCount > 0 && (
-            <Alert
-              severity="warning"
-              sx={{ mt: 2 }}
-              action={<Button color="inherit" onClick={retryUnsavedResults}>Retry all saves</Button>}
-            >
-              {unsavedCount} {unsavedCount === 1 ? 'result remains' : 'results remain'} in memory.
-              {' '}Keep this tab open
-              to retry saving or export them.
-              {firstSaveError && <Box component="span" sx={{ display: 'block' }}>{firstSaveError}</Box>}
+          {results.progress?.status === 'error' && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              {results.progress.message || 'The result could not be finalized in the database.'}
             </Alert>
           )}
 
@@ -264,7 +245,6 @@ function App() {
               sendMessage={sendMessage}
               onStopAndSave={stopAndSaveResults}
               resultSaveState={resultSaveState}
-              onSaveResult={saveFinishedResult}
             >
               <ExperimentSetup
                 connected={connected}
@@ -308,7 +288,7 @@ function App() {
               />
               <Route
                 path="/results"
-                element={<ResultsPage state={results.state} history={results.history} />}
+                element={<ResultsPage {...results} />}
               />
               <Route path="/docs" element={<DocsPage />} />
               <Route path="/docs/setup" element={<DocsPage section="setup" />} />

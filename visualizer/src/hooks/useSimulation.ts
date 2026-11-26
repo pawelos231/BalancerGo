@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CommandType } from '../commands';
-import { ResultsCollection } from '../results/collection';
-import { ResultsSession } from '../results/session';
-import type { StopResultMode } from '../results/session';
 import { scenarioApi, websocketUrl } from '../scenarios/runtimeApi';
 import { httpStartAcknowledged } from '../scenarios/startAcknowledgement';
 import type { CurrentSimulation, Scenario } from '../scenarios/types';
@@ -28,6 +25,7 @@ import type { ParsedStopCommandResult } from './stopCommands';
 import { readCommandError } from './commandErrors';
 
 const reconnectDelayMs = 1000;
+type StopResultMode = 'clear' | 'save';
 const uncertainStopError = 'Connection lost before Stop was acknowledged. '
   + 'Its outcome is unknown; check the current run before trying again.';
 
@@ -36,8 +34,6 @@ interface HttpStart {
   scenario: Scenario;
   runId?: string;
   observedRunIds: Set<string>;
-  settled: Promise<void>;
-  markSettled: () => void;
 }
 
 interface SimulationLifecycleOptions {
@@ -50,13 +46,10 @@ function newCommandId(): string {
   return Array.from(randomBytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-// Result finalization waits until this request has attached its admitted input.
 function newHttpStart(scenario: Scenario): HttpStart {
-  let markSettled!: () => void;
-  const settled = new Promise<void>((resolve) => { markSettled = resolve; });
   return {
     controller: new AbortController(), scenario: structuredClone(scenario),
-    observedRunIds: new Set(), settled, markSettled,
+    observedRunIds: new Set(),
   };
 }
 
@@ -74,6 +67,7 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
   const [topologyError, setTopologyError] = useState<string | null>(null);
   const [publicationObservation, setPublicationObservation] = useState<PublicationObservation | null>(null);
   const [terminationUncertainty, setTerminationUncertainty] = useState<string | null>(null);
+  const [recordingRunId, setRecordingRunId] = useState<string | undefined>();
   const [inspection, setInspection] = useState<InspectionState>({
     runId: null, requestId: null, target: null,
     status: 'idle', snapshot: null, error: null,
@@ -99,24 +93,6 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
       }
     }, setInspection);
   }
-  const resultsRef = useRef<ResultsCollection | null>(null);
-  if (!resultsRef.current) resultsRef.current = new ResultsCollection();
-  const resultSessionRef = useRef<ResultsSession | null>(null);
-  if (!resultSessionRef.current) {
-    const collection = resultsRef.current;
-    resultSessionRef.current = new ResultsSession(collection, {
-      prepareMetadata: async (runId, signal) => {
-        const startSettled = httpStartRef.current?.settled;
-        const context = scenarioApi.current(signal).then((current) => {
-          if (current?.runId === runId && resultSessionRef.current!.acceptsRun(runId)) {
-            collection.metadata(current);
-          }
-        });
-        // A fast run may finish before its Start receipt or current document arrives.
-        await Promise.allSettled([context, startSettled]);
-      },
-    });
-  }
   const lifecycleOptionsRef = useRef(options);
   lifecycleOptionsRef.current = options;
   const lifecycleRef = useRef<RunLifecycleReceiver | null>(null);
@@ -138,16 +114,10 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
     mountedRef.current = true;
     const stopCommands = stopCommandsRef.current;
     const lifecycle = lifecycleRef.current!;
-    const results = resultsRef.current!;
-    const resultSession = resultSessionRef.current!;
     let disposed = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     const receiver = new TelemetryReceiver(
-      async (signal) => {
-        const definition = await scenarioApi.topology(signal);
-        if (resultSession.acceptsRun(definition.runId)) results.definition(definition);
-        return definition;
-      },
+      signal => scenarioApi.topology(signal),
       (view) => {
         if (disposed) return;
         setData(view.data);
@@ -157,14 +127,6 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
     );
     telemetryRef.current = receiver;
 
-    // End messages bring their own definition, even if this publication was already seen.
-    function collectFinal(sample: FinalSample | null) {
-      if (!sample || !resultSession.acceptsRun(sample.definition.runId)) return;
-      const receivedAt = Date.now();
-      results.definition(sample.definition, receivedAt, true);
-      results.snapshot(sample.snapshot, receivedAt, true);
-    }
-
     function handleCommandError(message: Pick<CommandError, 'commandType' | 'error'>) {
       // A legacy Stop error has no identity and cannot settle this request.
       if (message.commandType === CommandType.StopSimulation) return;
@@ -172,9 +134,6 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
     }
 
     function handleStopResult({ result: message, sample }: ParsedStopCommandResult) {
-      collectFinal(sample);
-      // Results retains its own addressed intent across a disconnect or a newer run.
-      resultSession.receiveStopResult(message);
       const pending = stopCommands.pending;
       if (pending?.runId !== message.runId || pending.commandId !== message.commandId) return;
       // Deliver the validated sample before finish retires this run and clears its intent.
@@ -203,6 +162,7 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
 
     function applySnapshot(snapshot: SimulationSnapshot, sample?: FinalSample) {
       simulationRef.current = snapshot.simulation;
+      if (snapshot.simulation.status !== 'idle') setRecordingRunId(snapshot.simulation.runId);
       inspectionRef.current!.observeRun(snapshot.simulation.runId || null);
       setConnected(true);
 
@@ -229,13 +189,6 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
       // Reject retired runs before tracking so cleared runs cannot become current again.
       if (!stopCommands.acceptsSnapshot(snapshot.simulation)) return;
       const observation = lifecycle.observeSnapshot(snapshot.simulation);
-      if (observation?.acceptSnapshot && snapshot.simulation.status !== 'idle') {
-        resultSession.observeRun(snapshot.simulation.runId);
-      }
-      // Keep unique receipts before rendering, including old publications rejected by the view.
-      if (snapshot.simulation.runId && resultSession.acceptsRun(snapshot.simulation.runId)) {
-        results.snapshot(snapshot);
-      }
       if (!observation) return;
       setPublicationObservation(observation);
       if (!observation.acceptSnapshot) return;
@@ -243,16 +196,13 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
     }
 
     function handleRunEnded(parsed: ParsedSimulationEnded) {
-      collectFinal(parsed.sample);
       // This callback runs synchronously even if React renders only the following run B.
       const receipt = lifecycle.receiveEnd(parsed);
       const { event } = parsed;
-      if (receipt.display) {
-        resultSession.observeRun(event.runId);
-        // Adopting B may have freed an older failed collection; retry its final source.
-        collectFinal(parsed.sample);
+      const active = simulationRef.current;
+      if (!active?.runId || active.runId === event.runId || active.status !== 'running') {
+        setRecordingRunId(event.runId);
       }
-      resultSession.receiveEnd(event);
       if (!lifecycle.terminationUncertainty) setTerminationUncertainty(null);
       const httpStart = httpStartRef.current;
       httpStart?.observedRunIds.add(event.runId);
@@ -276,7 +226,6 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
 
         // Wait for a fresh snapshot before enabling controls after reconnect.
         simulationRef.current = null;
-        results.reconnected();
         lifecycle.reconnect();
         receiver.reset();
         setCurrentRun(null);
@@ -322,8 +271,6 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
         inspectionRef.current!.disconnect();
 
         simulationRef.current = null;
-        results.disconnected();
-        resultSession.disconnected();
         lifecycle.disconnect();
         const uncertainRunId = lifecycle.terminationUncertainty;
         if (uncertainRunId) {
@@ -355,10 +302,6 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
       clearTimeout(reconnectTimer);
       socketRef.current?.close();
       socketRef.current = null;
-      // Strict Mode repeats setup immediately; dispose only after a real unmount.
-      queueMicrotask(() => {
-        if (!mountedRef.current) resultSession.dispose();
-      });
     };
   }, [setStartPending]);
 
@@ -398,10 +341,6 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
 
     scenarioApi.current(controller.signal).then((current) => {
       if (controller.signal.aborted) return;
-      // Metadata belongs to its returned run, even if the live view already shows another one.
-      if (current && resultSessionRef.current!.acceptsRun(current.runId)) {
-        resultsRef.current!.metadata(current);
-      }
       if (current && stopCommandsRef.current.hasClearedRun(current.runId)) return;
       const latestSnapshot = simulationRef.current;
       const snapshotChanged = latestSnapshot?.runId !== requestRunId;
@@ -446,22 +385,14 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
     const intent = { runId: simulation.runId, commandId: newCommandId() };
     try {
       if (command.Type === CommandType.StopSimulation) {
-        const session = resultSessionRef.current!;
-        if (!session.requestStop(intent, mode)) {
-          setCommandError(session.state.warning || 'Wait for the previous Stop to be confirmed.');
-          return false;
-        }
-        const sent = stopCommandsRef.current.send(intent.runId, intent.commandId, (address) => {
+        return stopCommandsRef.current.send(intent.runId, intent.commandId, (address) => {
           setStopPending(true);
           setCommandError(null);
-          socket.send(JSON.stringify({ ...command, ...address }));
+          socket.send(JSON.stringify({ ...command, ...address, saveResults: mode === 'save' }));
         });
-        if (!sent) session.cancelStop(intent);
-        return sent;
       }
       return false;
     } catch (error) {
-      resultSessionRef.current!.cancelStop(intent);
       setStopPending(false);
       setCommandError('Failed to send the command. Check the server connection.');
       console.error('Cannot send WebSocket command:', error);
@@ -490,10 +421,6 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
       const receipt = await scenarioApi.start(request.scenario, request.controller.signal);
       if (!mountedRef.current || httpStartRef.current !== request) return false;
       request.runId = receipt.runId;
-      // Keep the admitted input separately from any edits made while the request was in flight.
-      if (resultSessionRef.current!.acceptsRun(receipt.runId)) {
-        resultsRef.current!.submitted(receipt.runId, request.scenario);
-      }
       setRunRefresh((revision) => revision + 1);
 
       // A speed-0 run may have already finished while its HTTP receipt was in flight.
@@ -508,13 +435,10 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
       setStartPending(false);
       setCommandError(error instanceof Error ? error.message : 'Failed to start the scenario.');
       return false;
-    } finally {
-      request.markSettled();
     }
   }
 
   return {
-    resultsSession: resultSessionRef.current,
     data,
     connected,
     connectionEpoch,
@@ -527,6 +451,7 @@ function useSimulation(options: SimulationLifecycleOptions = {}) {
     topologyError,
     publicationObservation,
     terminationUncertainty,
+    recordingRunId,
     refreshTopology,
     refreshCurrent,
     sendMessage,

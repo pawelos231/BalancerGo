@@ -8,12 +8,13 @@ import {
 } from '@mui/material';
 import type { ReactNode } from 'react';
 import { CommandType } from '../commands';
-import type { FinishedResultSaveState } from '../results/presentation';
 import type {
   SimulationCommand,
   SimulationMetadata,
 } from '../types';
 import HelpTooltip from './HelpTooltip';
+
+export type RecordingSaveState = 'unavailable' | 'preparing' | 'saved';
 
 interface ControlPanelProps {
   connected: boolean;
@@ -23,8 +24,7 @@ interface ControlPanelProps {
   commandError: string | null;
   sendMessage: (command: SimulationCommand) => boolean;
   onStopAndSave: () => boolean;
-  resultSaveState: FinishedResultSaveState;
-  onSaveResult: () => void;
+  resultSaveState: RecordingSaveState;
   children: ReactNode;
 }
 
@@ -35,11 +35,10 @@ const statusLabels: Record<SimulationMetadata['status'], string> = {
   failed: 'Simulation failed',
 };
 
-const finishedSaveLabels: Record<FinishedResultSaveState, string> = {
-  unavailable: 'Save to Results',
-  preparing: 'Saving to Results…',
-  ready: 'Save to Results',
-  saved: 'Saved to Results',
+const finishedSaveLabels: Record<RecordingSaveState, string> = {
+  unavailable: 'Not saved',
+  preparing: 'Saving',
+  saved: 'Saved',
 };
 
 function statusColor(status: SimulationMetadata['status']) {
@@ -63,12 +62,10 @@ function ControlPanel({
   sendMessage,
   onStopAndSave,
   resultSaveState,
-  onSaveResult,
   children,
 }: ControlPanelProps) {
   const lifecyclePending = startPending || stopPending;
-  const canStop = connected && simulation !== null
-    && simulation.status !== 'idle' && simulation.status !== 'finished'
+  const canStop = connected && simulation?.status === 'running'
     && !lifecyclePending;
 
   const virtualTime = simulation?.virtualTimeSeconds.toLocaleString('en-US', {
@@ -118,20 +115,19 @@ function ControlPanel({
               </HelpTooltip>
             </Stack>
 
-            {simulation.status === 'finished' ? (
+            {simulation.status === 'finished' || simulation.status === 'failed' ? (
               <Stack direction="row" spacing={0.5} alignItems="center">
                 <Button
                   variant="contained"
-                  disabled={resultSaveState !== 'ready'}
-                  onClick={onSaveResult}
+                  disabled
                 >
                   {finishedSaveLabels[resultSaveState]}
                 </Button>
 
                 <HelpTooltip label="About saving a finished run">
-                  Successful runs are saved automatically in this browser.
-                  If saving fails, Save to Results retries the local write
-                  without stopping or clearing the run.
+                  The backend saves completed runs automatically. Saving remains disabled
+                  until database finalization finishes; Saved confirms the durable result.
+                  Recording failures are shown separately from the simulation outcome.
                 </HelpTooltip>
               </Stack>
             ) : (

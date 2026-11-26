@@ -123,8 +123,8 @@ recreation and `docker compose down`. Its local port defaults to `5433`; set
 `POSTGRES_PORT` to change it. The backend connects through `LB_DATABASE_URL` and
 keeps serving simulations if the database is unavailable. Check
 `http://localhost:8081/storage/status` for storage readiness; `/healthz` remains
-the HTTP liveness check. This first storage stage initializes migrations only;
-it does not yet store experiment results or replace the browser Results library.
+the HTTP liveness check. Finished results, selected metric history and transfer
+measurements are stored in PostgreSQL and read by the Results page.
 See [PostgreSQL setup and readiness](docs/POSTGRESQL.md) for development
 credentials, overrides, persistence and native backend configuration.
 
@@ -177,9 +177,10 @@ The UI shows idle, running, finished or failed status and the virtual clock.
 After completion, the final snapshot remains available and another Start creates
 a fresh experiment. **Stop and clear** interrupts a run and discards its event
 queue, links, connections and counters; the applied scenario draft is preserved
-for the next Start. After successful completion, Stop actions are replaced by
-**Saved to Results**. If the automatic local save failed, **Save to Results**
-retries that write without stopping or clearing the experiment.
+for the next Start. **Stop and save to Results** keeps the observed partial run.
+After completion, Stop actions are replaced by disabled **Saving** while the
+backend finalizes database writes, then **Saved** after successful persistence.
+Recording failures are shown separately from the execution outcome.
 Reconnecting or refreshing the page restores the current
 state without starting or restarting the simulation.
 
@@ -569,10 +570,15 @@ Only the latest selection is retained per connection; an outdated reply cannot
 replace a newer panel. Client lists are limited to one page of at most 50 entries.
 Stop and a new run invalidate earlier selections. After natural completion,
 details remain readable until the retained world is cleared or replaced.
-Inspections are not added to Results automatically; Results retains the same
-aggregate measurements regardless of the selected resource.
-Large histories can still exceed the browser's localStorage quota. A failed save
-keeps the candidate in memory for inspection, retry or JSON/XLSX export.
+Inspections are not added to Results automatically. The backend records the
+history selected in the separate sampler configuration, independently of the
+resource currently inspected and whether a browser remains connected.
+Recording uses bounded buffers and per-run budgets; omissions and cutoffs remain
+visible in the result coverage. Results loads summaries from PostgreSQL, then
+bounded chart queries and optional phase percentiles when requested. Selected
+JSON/XLSX reports retain the run, configuration, coverage and loaded query results
+with their explicit bounds. They are not full raw-history archives. See
+[metrics recording and Results](docs/METRICS.md) for selection and coverage rules.
 
 For example, with Docker Compose running:
 

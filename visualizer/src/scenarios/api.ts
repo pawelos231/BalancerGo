@@ -13,6 +13,8 @@ import { parseTopologyDefinition } from '../telemetry/lifecycleParse.ts';
 import { resolveHealthChecks } from './health.ts';
 import { resolveControlPlane } from './controlPlane.ts';
 import { isResolvedBackendProtection } from './protection.ts';
+import { getMetricsConfig, validateMetricsConfig } from '../metrics/config.ts';
+import type { MetricsConfig } from '../metrics/config.ts';
 
 // Keep API failures readable while retaining the status for expected cases such as 404.
 export class ScenarioApiError extends Error {
@@ -74,7 +76,8 @@ export class ScenarioApi {
   }
 
   async start(scenario: Scenario, signal?: AbortSignal): Promise<SimulationReceipt> {
-    const result = await this.request<unknown>('/api/simulations', 'POST', scenario, signal);
+    const metricsConfig = validateMetricsConfig(getMetricsConfig(), scenario);
+    const result = await this.request<unknown>('/api/simulations', 'POST', { scenario, metricsConfig }, signal);
     if (!isRecord(result) || !isRunId(result.runId) || result.status !== 'accepted') {
       throw invalidResponse();
     }
@@ -110,7 +113,7 @@ export class ScenarioApi {
   private async request<T>(
     path: string,
     method: 'GET' | 'POST',
-    scenario?: Scenario | string,
+    scenario?: Scenario | { scenario: Scenario; metricsConfig: MetricsConfig } | string,
     signal?: AbortSignal,
   ): Promise<T> {
     const controller = new AbortController();

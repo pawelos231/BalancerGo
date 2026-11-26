@@ -68,7 +68,8 @@ test('file import, JSON apply, preview, export and Start retain one exact native
     requests.push({ url: String(url), document: body });
     assert.equal(options?.method, 'POST');
     assert.deepEqual(options?.headers, { 'Content-Type': 'application/json' });
-    const scenario = JSON.parse(body);
+    const parsed = JSON.parse(body);
+    const scenario = String(url).endsWith('/api/simulations') ? parsed.scenario : parsed;
     validateScenario(scenario);
     return String(url).endsWith('/validate')
       ? Response.json({ scenario, summary })
@@ -107,8 +108,10 @@ test('file import, JSON apply, preview, export and Start retain one exact native
   ]);
   assert.equal(requests[1].document, editedDocument);
   assert.equal(requests[2].document, exported);
-  const started = JSON.parse(requests[3].document) as Scenario;
-  assert.equal(Object.hasOwn(started, 'scenario'), false);
+  const admitted = JSON.parse(requests[3].document);
+  const started = admitted.scenario as Scenario;
+  assert.deepEqual(Object.keys(admitted), ['scenario', 'metricsConfig']);
+  assert.equal(admitted.metricsConfig.metricsConfigVersion, 1);
   assert.deepEqual(started, applied.scenario);
   assert.deepEqual(reimported.scenario, applied.scenario);
   assert.deepEqual(Object.keys(started.states), [
@@ -137,7 +140,8 @@ test('a sparse server document can be previewed without adding fields to export 
   Reflect.deleteProperty(source.fixed.network, 'profiles');
   const started: Scenario[] = [];
   const api = new ScenarioApi('http://backend.test', async (url, options) => {
-    const scenario = JSON.parse(options?.body as string) as Scenario;
+    const parsed = JSON.parse(options?.body as string);
+    const scenario = (String(url).endsWith('/api/simulations') ? parsed.scenario : parsed) as Scenario;
     validateScenario(scenario);
 
     if (String(url).endsWith('/validate')) {
