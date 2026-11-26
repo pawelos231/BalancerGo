@@ -32,14 +32,14 @@ const sampleInsert = `
 		received_data_packets, data_ack_packets_sent, confirmed_payload_bytes, cwnd_bytes,
 		cpu_queue_wait_ns, network_queue_wait_ns, egress_bandwidth_blocked_ns,
 		cwnd_blocked_ns, rwnd_blocked_ns, workload_gap_wait_ns, data_ack_pending_ns,
-		base_weight, proposed_weight, applied_weight, active_clients
+		base_weight, proposed_weight, applied_weight, active_clients, endpoint_lifetime
 	) VALUES (
 		$1, $2::text::numeric, $3, $4, $5, $6, $7, $8,
 		$9::text::numeric, $10::text::numeric, $11::text::numeric, $12::text::numeric,
 		$13::text::numeric, $14::text::numeric, $15, $16::text::numeric,
 		$17::text::numeric, $18::text::numeric, $19::text::numeric, $20::text::numeric,
 		$21::text::numeric, $22::text::numeric, $23, $24, $25, $26, $27, $28, $29, $30,
-		$31::text::numeric
+		$31::text::numeric, $32::text::numeric
 	)
 	ON CONFLICT (run_db_id, sample_seq) DO NOTHING
 	RETURNING record_payload_bytes::text`
@@ -104,6 +104,7 @@ func prepareRecord(runID int64, record metrics.Record) (preparedRecord, error) {
 			}
 			args = append(args, value)
 		}
+		args = append(args, strconv.FormatUint(sample.EndpointLifetime, 10))
 		return preparedRecord{sql: sampleInsert, args: args, isSample: true}, nil
 	}
 	transfer := record.Transfer

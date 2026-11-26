@@ -62,6 +62,8 @@ sequence. There are no per-metric indexes, batch ledger or automatic CLUSTER.
    in `Finalization.Series`; that manifest and the final run documents commit
    in the same transaction.
 4. `ListRuns` lists only persistence successes, ordered by save time and ID.
+   Lists omit scenario, metrics and execution configuration blobs; detail reads
+   fetch those documents when requested.
    `GetRun` and `FindRun` also serve worker/admin operations on unfinished rows.
    Lists default to 100 entries and never exceed 100. Finalized-result HTTP
    handlers must check persistence status when resolving a public run ID.
@@ -136,6 +138,53 @@ SQL returns count, sample mean, minimum, maximum and discrete p95/p99 using
 and statistics are decimal strings; an empty cohort has a zero count, nullable
 statistics and `noSamplesInRange`. These queries add no live percentile behavior
 or packet trace.
+
+## Interactive recording and HTTP Results
+
+Interactive Start accepts either the existing native scenario document or
+`{"scenario": <native document>, "metricsConfig": <recording configuration>}`.
+Native requests use the default recording configuration. The browser sends its
+applied Metrics configuration in this envelope. The native scenario codec still
+checks exact integers, unknown keys and duplicate fields. The envelope also
+rejects unknown and duplicate keys. Before admission, recording ID/group
+selections are checked against compact declarations across every timeline state;
+client groups are not expanded into objects for this validation.
+
+The interactive owner calls `Manager.Begin`, observes through the sampler and
+hands detached records to the background worker. It completes and finalizes
+recording after natural completion, Stop and save, or a controlled engine error.
+The final summary contains simulation/performance/transfer aggregates, source
+counts and physical network/CPU totals; it does not expand client arrays.
+`recording.FinalDocuments` is shared with other application entry points.
+
+WebSocket Stop accepts `saveResults: true` for Stop and save. The default is
+false, retaining Stop and clear behavior. Stop and clear detaches observation
+and records a reliable discard intent; SQL deletion and cascading cleanup happen
+asynchronously. A retained finished run can still be cleared after its recording
+has succeeded. Browser connectivity and receipt of final WebSocket frames do
+not control whether backend recording occurs.
+
+The Results HTTP API uses public run IDs:
+
+| Method and path | Response |
+| --- | --- |
+| `GET /api/results?limit=100` | `{ "runs": [...] }`, at most 100 finalized summaries. |
+| `GET /api/results/{runId}` | One finalized result, including configuration documents. |
+| `DELETE /api/results/{runId}` | 204 after the run and history have been deleted. |
+| `GET /api/results/{runId}/progress` | Cached worker progress, with a saved-row fallback after restart. |
+| `GET /api/results/{runId}/metrics` | Bounded SQL metric query. |
+| `GET /api/results/{runId}/percentiles` | Finalized phase percentile query. |
+
+Metric query parameters are `endpointKind`, optional `endpointId` and
+`clientGroupId`, `field`, optional `mode`, `fromNanoseconds`, `toNanoseconds` and
+`maxPoints`. Percentile parameters are `phase`, optional `backendId`,
+`clientGroupId`, `clientId`, `fromNanoseconds` and `toNanoseconds`. Times use exact
+decimal integer text. Unknown and repeated query parameters are rejected.
+
+Progress remains available from the manager during a database outage. Result
+reads return 503 while storage is unavailable, 404 for a missing result and 409
+while its persistence is unfinished. Database diagnostics are not exposed in
+HTTP error messages. Detail reads never include raw history by default.
 
 ## Integration verification
 

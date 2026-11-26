@@ -132,7 +132,7 @@ func (s *Sampler) observeSection(section samplingSection, now time.Duration) {
 	case metrics.KindBackend:
 		s.world.VisitBackends(func(backend simulation.BackendObservation) {
 			if selected(section.config.Select, backend.State.ID, "") && s.recorder.CanCollect() {
-				s.offerSample(section, backend.State.ID, "", metrics.SamplePeriodic, now, backendValues(backend))
+				s.offerSample(section, backend.State.ID, "", metrics.SamplePeriodic, now, backendValues(backend), backend.NodeLifetime)
 			}
 		})
 	case metrics.KindClient:
@@ -174,6 +174,7 @@ func selected(selection *metrics.Selection, id, group string) bool {
 
 func (s *Sampler) offerSample(
 	section samplingSection, id, group, kind string, now time.Duration, source map[string]string,
+	lifetimes ...uint64,
 ) {
 	values := make(map[string]string, len(section.config.Fields))
 	for _, name := range section.config.Fields {
@@ -185,10 +186,14 @@ func (s *Sampler) offerSample(
 		return
 	}
 	s.sequence++
-	s.recorder.Offer(metrics.Record{Sample: &metrics.Sample{
+	sample := &metrics.Sample{
 		Sequence: s.sequence, EndpointKind: section.kind, EndpointID: id,
 		ClientGroupID: group, SampleKind: kind, VirtualTimeNanoseconds: int64(now), Values: values,
-	}})
+	}
+	if len(lifetimes) != 0 {
+		sample.EndpointLifetime = lifetimes[0]
+	}
+	s.recorder.Offer(metrics.Record{Sample: sample})
 }
 
 // Complete captures unfinished clients before whole-world cleanup. Ended clients

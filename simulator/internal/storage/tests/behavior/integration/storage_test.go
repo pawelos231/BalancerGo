@@ -173,8 +173,8 @@ func TestStorageMigrationReplayPreservesLedger(t *testing.T) {
 	// Each test owns its database, including the result tables and migration ledger.
 	databaseURL := isolatedStorageDatabase(t)
 	store, stop := startStorageForTest(t, databaseURL)
-	if status := awaitStorageStatus(t, store, storageReady); status.SchemaVersion != 2 {
-		t.Fatalf("schema version = %d, want 2", status.SchemaVersion)
+	if status := awaitStorageStatus(t, store, storageReady); status.SchemaVersion != 3 {
+		t.Fatalf("schema version = %d, want 3", status.SchemaVersion)
 	}
 	connection := storageTestConnection(t, databaseURL)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

@@ -56,6 +56,7 @@ type Sample struct {
 	Sequence               uint64            `json:"sequence,string"`
 	EndpointKind           string            `json:"endpointKind"`
 	EndpointID             string            `json:"endpointId"`
+	EndpointLifetime       uint64            `json:"endpointLifetime,string,omitempty"` // Separates a replacement backend's restarted counters.
 	ClientGroupID          string            `json:"clientGroupId,omitempty"`
 	SampleKind             string            `json:"sampleKind"`
 	VirtualTimeNanoseconds int64             `json:"virtualTimeNanoseconds,string"`

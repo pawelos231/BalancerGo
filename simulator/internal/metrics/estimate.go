@@ -172,6 +172,9 @@ func estimatedSampleBytes(kind string, fields []string) uint64 {
 		sample.ClientGroupID = strings.Repeat("x", 32)
 		sample.SampleKind = SampleClientStart
 	}
+	if kind == KindBackend {
+		sample.EndpointLifetime = math.MaxUint64
+	}
 	for _, name := range fields {
 		field, _ := FieldInfo(name)
 		switch field.ValueType {

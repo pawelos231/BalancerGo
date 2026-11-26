@@ -161,6 +161,17 @@ const runColumns = `
 	saved_samples::text, saved_payload_bytes::text, summary, history_manifest,
 	COALESCE(series_id, ''), COALESCE(variant_id, ''), repetition`
 
+// Lists carry small result metadata and summaries. Full configuration documents
+// are loaded only for an explicitly requested result detail.
+const runListColumns = `
+	id, run_id, seed, model_version, result_contract_version,
+	metrics_catalogue_version, COALESCE(scenario_name, ''), NULL::jsonb,
+	NULL::jsonb, NULL::jsonb, execution_status,
+	COALESCE(persistence_status, ''), started_at, finished_at, saved_at,
+	observed_until_ns, max_history_samples::text, max_history_payload_bytes::text,
+	saved_samples::text, saved_payload_bytes::text, summary, history_manifest,
+	COALESCE(series_id, ''), COALESCE(variant_id, ''), repetition`
+
 func scanRun(row pgx.Row) (RunRow, error) {
 	var result RunRow
 	var maxSamples, maxBytes, savedSamples, savedBytes string
@@ -210,13 +221,49 @@ func (s *Store) FindRun(ctx context.Context, runID string) (RunRow, error) {
 	return scanRun(s.pool.QueryRow(ctx, "SELECT "+runColumns+" FROM runs WHERE run_id = $1", runID))
 }
 
+// FindRunHeader resolves routing/status without copying scenario documents for
+// every chart, delete or progress request. Detail still uses FindRun.
+func (s *Store) FindRunHeader(ctx context.Context, runID string) (RunRow, error) {
+	if s.pool == nil {
+		return RunRow{}, ErrUnavailable
+	}
+	var row RunRow
+	var samples, bytes string
+	err := s.pool.QueryRow(ctx, `SELECT id, run_id, COALESCE(persistence_status, ''),
+		saved_samples::text, saved_payload_bytes::text FROM runs WHERE run_id = $1`, runID,
+	).Scan(&row.ID, &row.RunID, &row.PersistenceStatus, &samples, &bytes)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return RunRow{}, ErrNotFound
+	}
+	if err != nil {
+		return RunRow{}, err
+	}
+	row.SavedSamples, err = strconv.ParseUint(samples, 10, 64)
+	if err != nil {
+		return RunRow{}, err
+	}
+	row.SavedPayloadBytes, err = strconv.ParseUint(bytes, 10, 64)
+	return row, err
+}
+
+func (s *Store) queryMetadata(ctx context.Context, runID int64) (RunRow, error) {
+	var row RunRow
+	err := s.pool.QueryRow(ctx, `SELECT metrics_config, history_manifest,
+		COALESCE(persistence_status, '') FROM runs WHERE id = $1`, runID,
+	).Scan(&row.MetricsConfig, &row.HistoryManifest, &row.PersistenceStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return RunRow{}, ErrNotFound
+	}
+	return row, err
+}
+
 // ListRuns lists finalized Results. Read limits are bounded even for callers
 // that omit a limit; history and percentile queries are separate operations.
 func (s *Store) ListRuns(ctx context.Context, limit int) ([]RunRow, error) {
 	if s.pool == nil {
 		return nil, ErrUnavailable
 	}
-	rows, err := s.pool.Query(ctx, "SELECT "+runColumns+`
+	rows, err := s.pool.Query(ctx, "SELECT "+runListColumns+`
 		FROM runs WHERE persistence_status = 'success'
 		ORDER BY saved_at DESC, id DESC LIMIT $1`, readLimit(limit))
 	if err != nil {
