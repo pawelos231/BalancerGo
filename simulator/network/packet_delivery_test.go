@@ -1,0 +1,200 @@
+package network
+
+import (
+	"math/rand"
+	"reflect"
+	"testing"
+	"time"
+
+	"load-balancer/engine"
+	"load-balancer/model"
+)
+
+type deliveryQueue interface {
+	TransmitECN(int, ECNState, func(bool)) bool
+	TransmitDelivery(int, ECNState, PacketDelivery) bool
+	Stats() Stats
+}
+
+type deliveryTestOwner struct{ key model.ClientKey }
+
+func (owner *deliveryTestOwner) Key() model.ClientKey { return owner.key }
+
+type deliveryReceipt struct {
+	Packet model.Packet
+	Owner  PacketOwner
+	Marked bool
+	At     time.Duration
+	Stats  Stats
+}
+
+type deliveryTestReceiver struct {
+	engine   *engine.Engine
+	queue    deliveryQueue
+	receipts []deliveryReceipt
+}
+
+func (receiver *deliveryTestReceiver) DeliverPacket(packet model.Packet, owner PacketOwner, marked bool) {
+	receiver.receipts = append(receiver.receipts, deliveryReceipt{
+		Packet: packet, Owner: owner, Marked: marked,
+		At: receiver.engine.Now(), Stats: receiver.queue.Stats(),
+	})
+}
+
+type deliveryCountingSource struct {
+	rand.Source
+	draws int
+}
+
+func (source *deliveryCountingSource) Int63() int64 {
+	source.draws++
+	return source.Source.Int63()
+}
+
+type deliverySnapshot struct {
+	Owner      Stats
+	Physical   Stats
+	Ingress    Stats
+	Forwarding ForwardingStats
+	Executed   uint64
+	Pending    int
+	Draws      [5]int
+}
+
+type deliveryScenarioResult struct {
+	Admissions []bool
+	Receipts   []deliveryReceipt
+	Snapshots  []deliverySnapshot
+}
+
+// Callback and value deliveries must consume the same random streams and events.
+func TestPacketDeliveryMatchesCallbacks(t *testing.T) {
+	owner := &deliveryTestOwner{key: model.ClientKey{SrcIP: "client", SrcPort: 17}}
+	for _, kind := range []string{"link", "input", "output"} {
+		t.Run(kind, func(t *testing.T) {
+			callbacks := runDeliveryScenario(t, kind, false, owner)
+			values := runDeliveryScenario(t, kind, true, owner)
+			if !reflect.DeepEqual(values, callbacks) {
+				t.Fatalf("value delivery changed packet outcomes:\nvalues=%+v\ncallbacks=%+v", values, callbacks)
+			}
+			if len(values.Receipts) == 0 {
+				t.Fatal("scenario did not exercise arrivals")
+			}
+		})
+	}
+}
+
+func runDeliveryScenario(t *testing.T, kind string, values bool, owner PacketOwner) deliveryScenarioResult {
+	t.Helper()
+	e := engine.New(30 * time.Millisecond)
+	loss := &deliveryCountingSource{Source: rand.NewSource(31)}
+	congestion := &deliveryCountingSource{Source: rand.NewSource(47)}
+	duplication := &deliveryCountingSource{Source: rand.NewSource(53)}
+	config := Config{
+		BandwidthBitsPerSecond: 8_000, QueueCapacity: 3,
+		PacketTravelTimeProfile: "travel", LossRate: 0.2,
+		QueuePolicy: "threshold", CongestionThresholdPercent: 25, CongestionSignalProbability: 0.45,
+		Duplication: DuplicationConfig{Probability: 0.65, DelayProfile: "copy"},
+	}
+	link := NewLink(e, config, rand.New(loss))
+	link.SetCongestionRNG(rand.New(congestion))
+	travelDraws, delayDraws := 0, 0
+	link.ConfigureRandomness(RandomBindings{
+		SampleTravelTime: func() time.Duration {
+			travelDraws++
+			return time.Duration(travelDraws%3) * time.Millisecond
+		},
+		DuplicationRNG: rand.New(duplication),
+		SampleDuplicationDelay: func() time.Duration {
+			delayDraws++
+			return time.Duration(delayDraws%3) * 700 * time.Microsecond
+		},
+	})
+	queue, ingress, egress := makeDeliveryQueue(e, link, kind)
+	receiver := &deliveryTestReceiver{engine: e, queue: queue}
+	var result deliveryScenarioResult
+	transmit := func(sequence uint64, state ECNState) {
+		packet := model.Packet{Key: owner.Key(), Seq: sequence, Size: 1, ECN: model.ECN{Codepoint: model.ECT0}}
+		var accepted bool
+		if values {
+			accepted = queue.TransmitDelivery(1, state, PacketDelivery{Packet: packet, Receiver: receiver, Owner: owner})
+		} else {
+			accepted = queue.TransmitECN(1, state, func(marked bool) { receiver.DeliverPacket(packet, owner, marked) })
+		}
+		result.Admissions = append(result.Admissions, accepted)
+	}
+	for index, state := range []ECNState{Capable, Capable, AlreadyMarked, NotCapable, Capable, NotCapable} {
+		transmit(uint64(index), state)
+	}
+	config.QueueCapacity = 1
+	config.BandwidthBitsPerSecond = 16_000
+	update := link.PrepareConfig(config, nil)
+	e.ScheduleConfigurationAt(1500*time.Microsecond, update.Apply)
+	e.ScheduleAt(4*time.Millisecond, func() { transmit(9, AlreadyMarked) })
+	for _, until := range []time.Duration{0, 2 * time.Millisecond, e.EndTime()} {
+		runLinkUntil(t, e, until)
+		snapshot := deliverySnapshot{
+			Owner: queue.Stats(), Physical: link.Stats(), Executed: e.EventsExecuted(), Pending: e.Pending(),
+			Draws: [5]int{loss.draws, congestion.draws, duplication.draws, travelDraws, delayDraws},
+		}
+		if ingress != nil {
+			snapshot.Ingress = ingress.Stats()
+		}
+		if egress != nil {
+			snapshot.Forwarding = egress.Stats()
+		}
+		result.Snapshots = append(result.Snapshots, snapshot)
+	}
+	result.Receipts = receiver.receipts
+	return result
+}
+
+func makeDeliveryQueue(e *engine.Engine, link *Link, kind string) (deliveryQueue, *Ingress, *Egress) {
+	switch kind {
+	case "input":
+		ingress := NewIngress(link)
+		return ingress.AddInput(), ingress, nil
+	case "output":
+		egress := NewEgress(e, 6_000)
+		return egress.AddOutput(link), nil, egress
+	default:
+		return link, nil, nil
+	}
+}
+
+// A CE decision for the original must not alter the delayed copy's codepoint.
+func TestPacketDeliveryDuplicateUsesOriginalECNState(t *testing.T) {
+	for _, kind := range []string{"link", "input", "output"} {
+		t.Run(kind, func(t *testing.T) {
+			e := engine.New(15 * time.Millisecond)
+			config := Config{
+				BandwidthBitsPerSecond: 8_000, QueueCapacity: 1,
+				QueuePolicy: "threshold", CongestionSignalProbability: 1,
+			}
+			link := NewLink(e, config, nil)
+			queue, _, _ := makeDeliveryQueue(e, link, kind)
+			queue.TransmitECN(3, NotCapable, func(bool) {})
+			config.Duplication = DuplicationConfig{Probability: 1, Delay: 8 * time.Millisecond}
+			link.PrepareConfig(config, nil).Apply()
+			link.ConfigureRandomness(RandomBindings{})
+			owner := &deliveryTestOwner{key: model.ClientKey{SrcIP: "original-instance"}}
+			packet := model.Packet{Key: owner.Key(), Seq: 11, ECN: model.ECN{Codepoint: model.ECT0}}
+			receiver := &deliveryTestReceiver{engine: e, queue: queue}
+			if !queue.TransmitDelivery(1, Capable, PacketDelivery{Packet: packet, Receiver: receiver, Owner: owner}) {
+				t.Fatal("original should enter the waiting FIFO")
+			}
+			runLinkUntil(t, e, e.EndTime())
+			if len(receiver.receipts) != 2 || !receiver.receipts[0].Marked || receiver.receipts[1].Marked {
+				t.Fatalf("original and copy marks = %+v", receiver.receipts)
+			}
+			for _, receipt := range receiver.receipts {
+				if receipt.Owner != owner || !reflect.DeepEqual(receipt.Packet, packet) {
+					t.Fatalf("delivery changed the original packet or owner: %+v", receipt)
+				}
+			}
+			if stats := queue.Stats(); stats.DuplicatedPackets != 1 || stats.DeliveredPackets != 3 || stats.ECNMarkedPackets != 1 {
+				t.Fatalf("copy bypassed ordinary accounting: %+v", stats)
+			}
+		})
+	}
+}

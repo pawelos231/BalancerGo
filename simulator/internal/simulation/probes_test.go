@@ -73,7 +73,7 @@ func TestProbeRequestsShareTheTCPForwardingBudget(t *testing.T) {
 	backend := world.backends["srv-00"]
 	advanceTimelinePolicy(t, world, 29*time.Millisecond)
 	// A retained 512-byte TCP frame occupies the link until 37 ms and TX budget until 45 ms.
-	transmitPacket(backend.output, model.Packet{Size: 472}, func(model.Packet) {})
+	transmitTestPacket(backend.output, model.Packet{Size: 472}, func(model.Packet) {})
 	advanceTimelinePolicy(t, world, 44*time.Millisecond)
 	if world.egress.Stats().ForwardedPackets != 1 || backend.output.Stats().QueuedPackets != 1 ||
 		backend.output.Stats().Transmitting {
@@ -92,7 +92,7 @@ func TestProbeRequestsShareTheTCPForwardingBudget(t *testing.T) {
 	other := newTimelineWorld(t, definition)
 	advanceTimelinePolicy(t, other, 30*time.Millisecond)
 	arrivedAt := time.Duration(0)
-	transmitPacket(other.backends["srv-00"].output, model.Packet{}, func(model.Packet) { arrivedAt = other.Now() })
+	transmitTestPacket(other.backends["srv-00"].output, model.Packet{}, func(model.Packet) { arrivedAt = other.Now() })
 	advanceTimelinePolicy(t, other, 33*time.Millisecond)
 	if arrivedAt != 32*time.Millisecond+625*time.Microsecond {
 		t.Fatalf("TCP frame arrived at %s, want a probe-delayed arrival at 32.625 ms", arrivedAt)
@@ -104,7 +104,7 @@ func TestProbeRepliesWaitForSharedIngressAndLateRepliesStillUseCPU(t *testing.T)
 	world := newTimelineWorld(t, probeNetworkDefinition())
 	advanceTimelinePolicy(t, world, 31*time.Millisecond)
 	// This frame holds the common receiver from 31 ms through 39 ms.
-	transmitPacket(world.clientIngress, model.Packet{Size: 472}, func(model.Packet) {})
+	transmitTestPacket(world.clientIngress, model.Packet{Size: 472}, func(model.Packet) {})
 	advanceTimelinePolicy(t, world, 38*time.Millisecond)
 	if observedProbeHealth(world) || world.backendIngress.Stats().QueuedPackets != 1 ||
 		world.lb.HostStats().ProcessedPackets != 1 {
@@ -216,7 +216,7 @@ func TestProbeLossAndFullOutputQueuesLeadToTimeout(t *testing.T) {
 	world := newTimelineWorld(t, definition)
 	backend := world.backends["srv-00"]
 	advanceTimelinePolicy(t, world, 29*time.Millisecond)
-	transmitPacket(backend.output, model.Packet{Size: 472}, func(model.Packet) {})
+	transmitTestPacket(backend.output, model.Packet{Size: 472}, func(model.Packet) {})
 	advanceTimelinePolicy(t, world, 38*time.Millisecond)
 	if observedProbeHealth(world) || backend.output.Stats().QueueDroppedPackets != 1 ||
 		backend.server.HostStats().OfferedPackets != 0 {

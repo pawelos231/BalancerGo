@@ -52,28 +52,35 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 	if r.stopped || pkt.Key.Protocol != model.TCP {
 		return
 	}
+
 	r.trafficStarted = true
 	sequenceEnd, valid := pkt.SequenceEnd()
+
 	if !valid || !pkt.ValidSACKOptions() ||
 		pkt.Flag&model.FlagSYN != 0 && pkt.Flag&model.FlagFIN != 0 {
 		return
 	}
+
 	conn := r.connections[pkt.Key]
 	if pkt.Flag&model.FlagRST != 0 {
 		r.handleRST(pkt, conn)
 		return
 	}
+
 	if pkt.Flag&model.FlagSYN != 0 {
 		r.handleSYN(pkt, conn, sequenceEnd)
 		return
 	}
+
 	if conn == nil {
 		conn = r.recoverSYNCookie(pkt)
 	}
+
 	if conn == nil || conn.state == model.TCPClosed || pkt.Flag&model.FlagACK == 0 ||
 		!conn.validACK(pkt.Ack) {
 		return
 	}
+
 	if pkt.Flag&model.FlagFIN != 0 {
 		r.handleFIN(pkt, conn)
 		return
@@ -89,6 +96,7 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 			return
 		}
 	}
+
 	if pkt.Size == 0 {
 		if pkt.Seq == conn.receiver.nextExpectedSeq {
 			if r.acknowledgeFIN(pkt.Key, conn, pkt.Ack) {
@@ -98,6 +106,7 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		}
 		return
 	}
+
 	if conn.peerFIN {
 		return // The peer has already ended its byte stream.
 	}
@@ -107,6 +116,7 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 	mayDelayACK := pkt.Seq == conn.receiver.nextExpectedSeq && len(conn.receiver.ranges) == 0
 	newECNFeedback := conn.ecnNegotiated && pkt.ECN.Codepoint == model.CE &&
 		(!conn.ecnEcho || pkt.Flag&model.FlagCWR != 0)
+
 	if conn.receiver.overlapsWindow(pkt.Seq, sequenceEnd) {
 		if !r.acknowledgeFIN(pkt.Key, conn, pkt.Ack) {
 			return
@@ -114,9 +124,11 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		r.observeECN(conn, pkt)
 		r.recordConnectionActivity(pkt.Key, conn)
 	}
+
 	if conn.pendingFIN {
 		sequenceEnd = min(sequenceEnd, conn.pendingFINSeq)
 	}
+
 	newBytes := conn.receiver.accept(pkt.Seq, sequenceEnd)
 	conn.recordSACKArrival(pkt.Seq, sequenceEnd)
 	if newBytes > 0 {
@@ -125,6 +137,7 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 			r.callbacks.OnPayloadReceived(newBytes)
 		}
 	}
+
 	if r.connections[pkt.Key] != conn {
 		return
 	}

@@ -101,6 +101,22 @@ func (s *World) addBackend(prepared preparedBackend) {
 		capacity: config.Capacity,
 	}
 	s.backends[config.ID] = backend
+	backendIngressDelivery := &deliveryTarget{
+		world:   s,
+		backend: backend,
+		kind:    deliveryBackendIngress,
+	}
+	backendReturnDelivery := &deliveryTarget{
+		world:   s,
+		backend: backend,
+		next:    backendIngressDelivery,
+		kind:    deliveryBackendReturn,
+	}
+	backendOutputDelivery := &deliveryTarget{
+		world:   s,
+		backend: backend,
+		kind:    deliveryBackendOutput,
+	}
 
 	// Shared ingress may still hold replies after this backend has been removed.
 	srv.SetSender(func(pkt model.Packet) {
@@ -108,16 +124,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 			return
 		}
 		originalClient := s.lb.GetClient(pkt.Key)
-		transmitPacket(backend.returnLink, pkt, func(pkt model.Packet) {
-			if !backend.present {
-				return
-			}
-			transmitPacket(s.backendIngress, pkt, func(pkt model.Packet) {
-				if backend.present && s.lb.HasClient(originalClient) {
-					s.lb.HandleServerPacket(srv, pkt)
-				}
-			})
-		})
+		transmitPacket(backend.returnLink, pkt, backendReturnDelivery, originalClient)
 	})
 
 	// Old mappings keep this sender. Removal makes it drop rather than select again.
@@ -126,13 +133,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 			return
 		}
 		originalClient := s.lb.GetClient(pkt.Key)
-		transmitPacket(backend.output, pkt, func(pkt model.Packet) {
-			if backend.present && s.lb.HasClient(originalClient) {
-				srv.HandlePacketIf(pkt, func() bool {
-					return backend.present && s.lb.HasClient(originalClient)
-				})
-			}
-		})
+		transmitPacket(backend.output, pkt, backendOutputDelivery, originalClient)
 	})
 	if err != nil {
 		panic(err) // Timeline identities were checked before any world was created.

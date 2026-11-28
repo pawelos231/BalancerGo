@@ -223,15 +223,25 @@ func (s *World) startClient(
 		config.Network.FromLoadBalancer,
 	)
 
+	clientIngressDelivery := &deliveryTarget{
+		world:  s,
+		client: cl,
+		kind:   deliveryClientIngress,
+	}
+	clientAccessDelivery := &deliveryTarget{
+		world: s,
+		next:  clientIngressDelivery,
+		kind:  deliveryClientAccess,
+	}
+	clientOutputDelivery := &deliveryTarget{
+		world:  s,
+		client: cl,
+		kind:   deliveryClientOutput,
+	}
+
 	// Every SYN, data packet and retry crosses both access and shared ingress.
 	cl.SetSender(func(pkt model.Packet) {
-		transmitPacket(toInput, pkt, func(pkt model.Packet) {
-			transmitPacket(s.clientIngress, pkt, func(pkt model.Packet) {
-				if s.lb.HasClient(cl) {
-					s.lb.HandleClientPacket(pkt)
-				}
-			})
-		})
+		transmitPacket(toInput, pkt, clientAccessDelivery, nil)
 	})
 	if config.SourceMode != scenario.SourceSYNOnly {
 		cl.OnPayloadAcknowledged = func(bytes int) {
@@ -255,11 +265,7 @@ func (s *World) startClient(
 	}
 
 	err := s.lb.AddClient(cl, func(pkt model.Packet) {
-		transmitPacket(toClient, pkt, func(pkt model.Packet) {
-			if s.lb.HasClient(cl) {
-				cl.HandlePacket(pkt)
-			}
-		})
+		transmitPacket(toClient, pkt, clientOutputDelivery, nil)
 	})
 	if err != nil {
 		panic(err)

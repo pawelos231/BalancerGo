@@ -47,7 +47,7 @@ type ForwardingStats struct {
 // egressPacket keeps one waiting packet and its stable admission order.
 type egressPacket struct {
 	sizeBytes int
-	onArrival func()
+	arrival   packetArrival
 	queuedAt  time.Duration
 	sequence  uint64
 }
@@ -143,22 +143,31 @@ func (output *Output) Transmit(sizeBytes int, onArrival func()) bool {
 	if onArrival == nil {
 		panic("network: arrival callback must not be nil")
 	}
-	return output.TransmitECN(sizeBytes, NotCapable, func(bool) { onArrival() })
+	arrival := packetArrival{
+		target: packetArrivalTarget{onArrival: onArrival},
+	}
+	return output.transmit(sizeBytes, NotCapable, arrival, true)
 }
 
 // TransmitECN signals congestion when this output must wait for its link or budget.
 func (output *Output) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
-	return output.transmitECN(sizeBytes, state, onArrival, true)
+	arrival := packetArrival{
+		target: packetArrivalTarget{onArrivalECN: onArrival},
+	}
+	return output.transmit(sizeBytes, state, arrival, true)
 }
 
-func (output *Output) transmitECN(sizeBytes int, state ECNState, onArrival func(marked bool), duplicate bool) bool {
+// TransmitDelivery admits a packet value through this output and its shared budget.
+func (output *Output) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDelivery) bool {
+	return output.transmit(sizeBytes, state, arrivalForDelivery(delivery), true)
+}
+
+func (output *Output) transmit(sizeBytes int, state ECNState, arrival packetArrival, duplicate bool) bool {
 	// Validate before changing counters, including the serialization range.
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
 	}
-	if onArrival == nil {
-		panic("network: arrival callback must not be nil")
-	}
+	arrival.validate()
 	validateECNState(state)
 	if output.retired || output.link.retired {
 		return false
@@ -179,6 +188,7 @@ func (output *Output) transmitECN(sizeBytes int, state ECNState, onArrival func(
 	selected := accepted && !canStartNow && output.link.shouldSignalCongestion(output.queued()+1)
 	earlyDrop := selected && state == NotCapable
 	marked := state == AlreadyMarked || (selected && state == Capable)
+	arrival.target.marked = marked
 
 	output.stats.OfferedPackets++
 	output.stats.OfferedBytes += uint64(sizeBytes)
@@ -209,7 +219,7 @@ func (output *Output) transmitECN(sizeBytes int, state ECNState, onArrival func(
 	output.queueWait.account(output.egress.engine.Now(), output.queued())
 	output.queue = append(output.queue, egressPacket{
 		sizeBytes: sizeBytes,
-		onArrival: func() { onArrival(marked) },
+		arrival:   arrival,
 		queuedAt:  output.egress.engine.Now(),
 		sequence:  output.egress.nextSequence,
 	})
@@ -217,10 +227,8 @@ func (output *Output) transmitECN(sizeBytes int, state ECNState, onArrival func(
 	// Starting synchronously preserves the existing link event order.
 	output.egress.markReady(output)
 	output.egress.dispatch()
-	if duplicate {
-		output.link.scheduleDuplicate(sizeBytes, func() {
-			output.transmitECN(sizeBytes, state, onArrival, false)
-		})
+	if duplicate && output.link.config.Duplication.Probability != 0 {
+		output.link.scheduleDuplicate(sizeBytes, state, arrival, duplicateOwner{output: output})
 	}
 	return true
 }
@@ -326,7 +334,7 @@ func (e *Egress) dispatch() {
 		packet := output.queue[output.queueHead]
 
 		// Start transmitting that packet on the output's link.
-		if !output.link.tryStartAdmitted(packet.sizeBytes, packet.onArrival) {
+		if !output.link.tryStartAdmitted(packet.sizeBytes, packet.arrival) {
 			panic("network: ready output could not start its transmission")
 		}
 

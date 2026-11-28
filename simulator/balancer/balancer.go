@@ -191,8 +191,10 @@ func (lb *LoadBalancer) HandleClientPacket(pkt model.Packet) {
 	if lb.closed {
 		return
 	}
+
 	cl := lb.clients[pkt.Key]
 	connection := lb.connections[pkt.Key]
+
 	lb.processor.Submit(func() {
 		if !lb.HasClient(cl) || (connection != nil && lb.connections[pkt.Key] != connection) {
 			return
@@ -207,8 +209,10 @@ func (lb *LoadBalancer) processClientPacket(pkt model.Packet) {
 	if cl == nil || !lb.HasClient(cl) {
 		return
 	}
+
 	srv := lb.byKey[pkt.Key]
 	baseFlags := pkt.Flag &^ (model.FlagECE | model.FlagCWR)
+
 	if srv == nil && baseFlags == model.FlagSYN && supportedMappingPacket(pkt, false) {
 		var err error
 		srv, err = lb.Route(cl)
@@ -216,9 +220,11 @@ func (lb *LoadBalancer) processClientPacket(pkt model.Packet) {
 			return
 		} // The client's virtual timeout handles this.
 	}
+
 	if srv == nil {
 		return
 	}
+
 	connection := lb.connections[pkt.Key]
 	connection.observe(pkt, false, lb.engine.Now())
 

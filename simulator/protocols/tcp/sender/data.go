@@ -34,25 +34,31 @@ func (c *Sender) SetSource(source PayloadSource) bool {
 // A 4096-byte window can release four 1024-byte segments without waiting for ACKs.
 func (c *Sender) queueSegment() {
 	defer c.updateWaits()
+
 	if c.sack.active {
 		c.sendSACKRepairs()
 	}
+
 	canSend := c.handshakeCompleted && c.source != nil
 	if c.terminated || c.connection.finSent || !canSend {
 		return
 	}
+
 	c.observeSender()
 	if c.remainingPayloadBytesToConfirm == 0 {
 		c.finishStream()
 		return
 	}
+
 	if c.ecn.holdBeyondRun {
 		return
 	}
+
 	nextPayloadAt, withinRun := c.source.NextSendAt()
 	if !withinRun {
 		return
 	}
+
 	if c.nextPayloadSize() == 0 {
 		// All bytes have been sent, or the window has no room for another segment.
 		return
@@ -61,6 +67,7 @@ func (c *Sender) queueSegment() {
 	// Pacing constrains new data only; zero preserves Reno/Tahoe's existing event order.
 	policyDeadline := c.congestion.policy.State().NextSendAt
 	nextSendAt := max(c.engine.Now(), nextPayloadAt, policyDeadline, c.ecn.holdUntil)
+
 	if c.sendEvent != 0 {
 		// Keep an existing slot unless an ACK now permits an earlier paced send.
 		if nextSendAt >= c.sendEventAt {
@@ -68,6 +75,7 @@ func (c *Sender) queueSegment() {
 		}
 		c.cancelEvent(&c.sendEvent)
 	}
+
 	c.sendEventAt = nextSendAt
 	c.sendEvent = c.engine.ScheduleAt(nextSendAt, func() {
 		defer c.updateWaits()
@@ -105,11 +113,13 @@ func (c *Sender) queueSegment() {
 			c.nextSendSeq,
 			c.nextReceiveSeq,
 		)
+
 		c.nextSendSeq += uint64(payloadBytes)
 		c.pendingSegments.append(packet)
 		if c.sack.active {
 			c.sack.pipeBytes += uint64(payloadBytes)
 		}
+
 		c.recordPayloadStart()
 		c.source.Sent(payloadBytes, c.engine.Now())
 		c.observeSender()

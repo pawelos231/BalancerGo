@@ -1,6 +1,7 @@
 // Package network models directed links driven by a shared simulation engine.
 // Links and their random sources belong to the same goroutine as the engine.
-// They know nothing about endpoint types, transport protocols or packet payloads.
+// Links store packet delivery state; endpoint and transport decisions remain
+// outside this package.
 package network
 
 import (
@@ -76,6 +77,11 @@ type Link struct {
 	arrivalEvents map[engine.EventID]struct{}
 	random        randomLinkState
 	queueWait     queueWaitCounter
+
+	activeTransmission transmission
+	activeTravel       time.Duration
+	activeLossRate     float64
+	onTransmitComplete func()
 }
 
 // NewLink creates an idle link and panics on invalid configuration.
@@ -84,7 +90,9 @@ func NewLink(e *engine.Engine, config Config, rng *rand.Rand) *Link {
 		panic("network: engine must not be nil")
 	}
 	validateLinkConfig(config, rng)
-	return &Link{engine: e, config: config, rng: rng}
+	link := &Link{engine: e, config: config, rng: rng}
+	link.onTransmitComplete = link.finishTransmission
+	return link
 }
 
 // validateLinkConfig checks limits before a link is created or reconfigured.
@@ -155,22 +163,31 @@ func (l *Link) Transmit(sizeBytes int, onArrival func()) bool {
 	if onArrival == nil {
 		panic("network: arrival callback must not be nil")
 	}
-	return l.TransmitECN(sizeBytes, NotCapable, func(bool) { onArrival() })
+	arrival := packetArrival{
+		target: packetArrivalTarget{onArrival: onArrival},
+	}
+	return l.transmit(sizeBytes, NotCapable, arrival, true)
 }
 
 // TransmitECN applies congestion signaling once, when a packet must wait.
 // The callback reports its final CE state, including a mark received earlier.
 func (l *Link) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
-	return l.transmitECN(sizeBytes, state, onArrival, true)
+	arrival := packetArrival{
+		target: packetArrivalTarget{onArrivalECN: onArrival},
+	}
+	return l.transmit(sizeBytes, state, arrival, true)
 }
 
-func (l *Link) transmitECN(sizeBytes int, state ECNState, onArrival func(marked bool), duplicate bool) bool {
+// TransmitDelivery admits a packet value and receiver through the normal link queue.
+func (l *Link) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDelivery) bool {
+	return l.transmit(sizeBytes, state, arrivalForDelivery(delivery), true)
+}
+
+func (l *Link) transmit(sizeBytes int, state ECNState, arrival packetArrival, duplicate bool) bool {
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
 	}
-	if onArrival == nil {
-		panic("network: arrival callback must not be nil")
-	}
+	arrival.validate()
 	validateECNState(state)
 	if l.retired {
 		return false
@@ -187,7 +204,8 @@ func (l *Link) transmitECN(sizeBytes int, state ECNState, onArrival func(marked 
 	queueFull := l.transmitting && l.queued() >= l.config.QueueCapacity
 	selected := !queueFull && l.transmitting && l.shouldSignalCongestion(l.queued()+1)
 	marked := state == AlreadyMarked || (selected && state == Capable)
-	packet.onArrival = func() { onArrival(marked) }
+	arrival.target.marked = marked
+	packet.arrival = arrival
 	l.stats.OfferedPackets++
 	l.stats.OfferedBytes += uint64(sizeBytes)
 
@@ -213,8 +231,8 @@ func (l *Link) transmitECN(sizeBytes int, state ECNState, onArrival func(marked 
 	} else {
 		l.start(packet)
 	}
-	if duplicate {
-		l.scheduleDuplicate(sizeBytes, func() { l.transmitECN(sizeBytes, state, onArrival, false) })
+	if duplicate && l.config.Duplication.Probability != 0 {
+		l.scheduleDuplicate(sizeBytes, state, arrival, duplicateOwner{})
 	}
 	return true
 }
@@ -237,19 +255,22 @@ func (l *Link) TryStart(sizeBytes int, onArrival func()) bool {
 		return false
 	}
 	serializationDuration(sizeBytes, l.config.BandwidthBitsPerSecond)
-	return l.tryStartAdmitted(sizeBytes, onArrival)
+	arrival := packetArrival{
+		target: packetArrivalTarget{onArrival: onArrival},
+	}
+	return l.tryStartAdmitted(sizeBytes, arrival)
 }
 
 // tryStartAdmitted starts work a manager already validated when it entered its queue.
 // A later bandwidth reduction may make that admitted work outlast the run.
-func (l *Link) tryStartAdmitted(sizeBytes int, onArrival func()) bool {
+func (l *Link) tryStartAdmitted(sizeBytes int, arrival packetArrival) bool {
 	if !l.Ready() {
 		return false
 	}
 
 	packet := transmission{
 		sizeBytes: sizeBytes,
-		onArrival: onArrival,
+		arrival:   arrival,
 	}
 
 	l.stats.OfferedPackets++
@@ -311,6 +332,9 @@ func (l *Link) DiscardPending() {
 	l.transmitting = false
 	l.travelling = 0
 	l.transmitEvent = 0
+	l.activeTransmission = transmission{}
+	l.activeTravel = 0
+	l.activeLossRate = 0
 	l.arrivalEvents = nil
 	l.random.bandwidthEvent = 0
 	l.random.lossEvent = 0
@@ -366,53 +390,69 @@ func (l *Link) start(packet transmission) {
 		// A slower link may leave an admitted packet transmitting beyond the entire run.
 		return
 	}
-	l.transmitEvent = l.engine.ScheduleAfter(duration, func() {
-		l.transmitEvent = 0
-		if l.retired {
-			return
-		}
-		// Transmission has finished, so the sender is available again.
-		l.transmitting = false
-		l.stats.TransmittedBytes += uint64(packet.sizeBytes)
+	// Only one packet serializes at a time; the completion callback is reusable.
+	l.activeTransmission = packet
+	l.activeTravel = travel
+	l.activeLossRate = lossRate
+	l.transmitEvent = l.engine.ScheduleAfter(duration, l.onTransmitComplete)
+}
 
-		packetLost := lossRate == 1
-		if lossRate > 0 && lossRate < 1 {
-			packetLost = l.rng.Float64() < lossRate
-		}
+func (l *Link) finishTransmission() {
+	l.transmitEvent = 0
+	if l.retired {
+		return
+	}
+	packet := l.activeTransmission
+	travel := l.activeTravel
+	lossRate := l.activeLossRate
+	l.activeTransmission = transmission{}
+	l.activeTravel = 0
+	l.activeLossRate = 0
 
-		// A surviving packet still needs time to reach the receiver.
-		if packetLost {
-			l.stats.LostPackets++
-			l.stats.LostBytes += uint64(packet.sizeBytes)
-		} else {
-			l.travelling++
-			var arrivalEvent engine.EventID
-			arrivalEvent = l.engine.ScheduleAfter(travel, func() {
-				delete(l.arrivalEvents, arrivalEvent)
-				if l.retired {
-					return
-				}
-				l.travelling--
-				l.stats.DeliveredPackets++
-				l.stats.DeliveredBytes += uint64(packet.sizeBytes)
-				packet.onArrival()
-			})
-			if arrivalEvent != 0 {
-				if l.arrivalEvents == nil {
-					l.arrivalEvents = make(map[engine.EventID]struct{})
-				}
-				l.arrivalEvents[arrivalEvent] = struct{}{}
+	// Transmission has finished, so the sender is available again.
+	l.transmitting = false
+	l.stats.TransmittedBytes += uint64(packet.sizeBytes)
+	packetLost := lossRate == 1
+	if lossRate > 0 && lossRate < 1 {
+		packetLost = l.rng.Float64() < lossRate
+	}
+
+	// A surviving packet still needs time to reach the receiver.
+	if packetLost {
+		l.stats.LostPackets++
+		l.stats.LostBytes += uint64(packet.sizeBytes)
+	} else {
+		l.travelling++
+		// Separate captures keep the packet and small target stored by value.
+		sizeBytes := packet.sizeBytes
+		packetValue := packet.arrival.packet
+		target := packet.arrival.target
+		var arrivalEvent engine.EventID
+		arrivalEvent = l.engine.ScheduleAfter(travel, func() {
+			delete(l.arrivalEvents, arrivalEvent)
+			if l.retired {
+				return
 			}
+			l.travelling--
+			l.stats.DeliveredPackets++
+			l.stats.DeliveredBytes += uint64(sizeBytes)
+			target.deliver(packetValue, sizeBytes)
+		})
+		if arrivalEvent != 0 {
+			if l.arrivalEvents == nil {
+				l.arrivalEvents = make(map[engine.EventID]struct{})
+			}
+			l.arrivalEvents[arrivalEvent] = struct{}{}
 		}
+	}
 
-		// A manager owns the waiting queue; autonomous links keep their own FIFO.
-		if l.onReady != nil {
-			l.onReady()
-		} else if l.queued() > 0 {
-			nextPacket := l.pop()
-			l.start(nextPacket)
-		}
-	})
+	// A manager owns the waiting queue; autonomous links keep their own FIFO.
+	if l.onReady != nil {
+		l.onReady()
+	} else if l.queued() > 0 {
+		nextPacket := l.pop()
+		l.start(nextPacket)
+	}
 }
 
 // pop releases one waiting packet and occasionally compacts the queue.
@@ -445,10 +485,10 @@ func (l *Link) pop() transmission {
 	return packet
 }
 
-// transmission keeps a waiting packet's size and callback; start computes its cost.
+// transmission keeps a waiting packet's size and arrival; start computes its cost.
 type transmission struct {
 	sizeBytes int
-	onArrival func()
+	arrival   packetArrival
 }
 
 // serializationDuration computes ceil(bytes * 8 * 1e9 / bitsPerSecond) without

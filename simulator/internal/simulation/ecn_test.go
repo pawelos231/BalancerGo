@@ -79,8 +79,8 @@ func TestECNMetadataSurvivesHops(t *testing.T) {
 	second.Transmit(100, func() {})
 	original := model.Packet{Size: 1, ECN: model.ECN{Codepoint: model.ECT1}}
 	var received model.Packet
-	transmitPacket(first, original, func(packet model.Packet) {
-		transmitPacket(second, packet, func(packet model.Packet) { received = packet })
+	transmitTestPacket(first, original, func(packet model.Packet) {
+		transmitTestPacket(second, packet, func(packet model.Packet) { received = packet })
 	})
 	if err := world.Advance(context.Background(), time.Second); err != nil {
 		t.Fatal(err)

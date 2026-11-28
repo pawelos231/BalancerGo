@@ -25,10 +25,10 @@ type Input struct {
 	queueWait queueWaitCounter
 }
 
-// ingressPacket preserves a packet's callback and its global admission order.
+// ingressPacket preserves a packet's arrival and its global admission order.
 type ingressPacket struct {
 	sizeBytes int
-	onArrival func()
+	arrival   packetArrival
 	sequence  uint64
 }
 
@@ -72,21 +72,30 @@ func (input *Input) Transmit(sizeBytes int, onArrival func()) bool {
 	if onArrival == nil {
 		panic("network: arrival callback must not be nil")
 	}
-	return input.TransmitECN(sizeBytes, NotCapable, func(bool) { onArrival() })
+	arrival := packetArrival{
+		target: packetArrivalTarget{onArrival: onArrival},
+	}
+	return input.transmit(sizeBytes, NotCapable, arrival, true)
 }
 
 // TransmitECN signals congestion at this input's own waiting FIFO.
 func (input *Input) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
-	return input.transmitECN(sizeBytes, state, onArrival, true)
+	arrival := packetArrival{
+		target: packetArrivalTarget{onArrivalECN: onArrival},
+	}
+	return input.transmit(sizeBytes, state, arrival, true)
 }
 
-func (input *Input) transmitECN(sizeBytes int, state ECNState, onArrival func(marked bool), duplicate bool) bool {
+// TransmitDelivery admits a packet value through this input's ordinary FIFO.
+func (input *Input) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDelivery) bool {
+	return input.transmit(sizeBytes, state, arrivalForDelivery(delivery), true)
+}
+
+func (input *Input) transmit(sizeBytes int, state ECNState, arrival packetArrival, duplicate bool) bool {
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
 	}
-	if onArrival == nil {
-		panic("network: arrival callback must not be nil")
-	}
+	arrival.validate()
 	validateECNState(state)
 
 	ingress := input.ingress
@@ -101,6 +110,7 @@ func (input *Input) transmitECN(sizeBytes int, state ECNState, onArrival func(ma
 	selected := accepted && !canStartNow && ingress.link.shouldSignalCongestion(input.queued()+1)
 	earlyDrop := selected && state == NotCapable
 	marked := state == AlreadyMarked || (selected && state == Capable)
+	arrival.target.marked = marked
 
 	input.stats.OfferedPackets++
 	input.stats.OfferedBytes += uint64(sizeBytes)
@@ -135,18 +145,14 @@ func (input *Input) transmitECN(sizeBytes int, state ECNState, onArrival func(ma
 	input.queueWait.account(ingress.link.engine.Now(), input.queued())
 	input.queue = append(input.queue, ingressPacket{
 		sizeBytes: sizeBytes,
-		onArrival: func() { onArrival(marked) },
+		arrival:   arrival,
 		sequence:  ingress.nextSequence,
 	})
 
 	// Immediate dispatch keeps zero-capacity admission and link event order intact.
 	ingress.dispatch()
-	if duplicate {
-		ingress.link.scheduleDuplicate(sizeBytes, func() {
-			input.stats.DuplicatedPackets++
-			input.stats.DuplicatedBytes += uint64(sizeBytes)
-			input.transmitECN(sizeBytes, state, onArrival, false)
-		})
+	if duplicate && ingress.link.config.Duplication.Probability != 0 {
+		ingress.link.scheduleDuplicate(sizeBytes, state, arrival, duplicateOwner{input: input})
 	}
 	return true
 }
@@ -232,12 +238,8 @@ func (ingress *Ingress) dispatch() {
 	ingress.lossesBefore = ingress.link.stats.LostPackets
 	oldest.stats.Transmitting = true
 
-	started := ingress.link.tryStartAdmitted(packet.sizeBytes, func() {
-		oldest.stats.TravellingPackets--
-		oldest.stats.DeliveredPackets++
-		oldest.stats.DeliveredBytes += uint64(packet.sizeBytes)
-		packet.onArrival()
-	})
+	packet.arrival.target.input = oldest
+	started := ingress.link.tryStartAdmitted(packet.sizeBytes, packet.arrival)
 	if !started {
 		panic("network: ready ingress could not start its transmission")
 	}

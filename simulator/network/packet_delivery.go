@@ -1,0 +1,69 @@
+package network
+
+import "load-balancer/model"
+
+// PacketOwner identifies the original endpoint instance retained by a delivery.
+type PacketOwner interface {
+	Key() model.ClientKey
+}
+
+// PacketReceiver receives a packet snapshot and its final CE mark separately.
+// The receiver applies the mark to its local packet copy.
+type PacketReceiver interface {
+	DeliverPacket(packet model.Packet, owner PacketOwner, marked bool)
+}
+
+// PacketDelivery carries one hop's packet and its existing endpoint instances.
+// Owner may be nil when the receiver already retains the original client.
+type PacketDelivery struct {
+	Packet   model.Packet
+	Receiver PacketReceiver
+	Owner    PacketOwner
+}
+
+// packetArrival shares queue admission between callbacks and value deliveries.
+type packetArrival struct {
+	packet model.Packet
+	target packetArrivalTarget
+}
+
+// packetArrivalTarget keeps the action and congestion mark for one physical copy.
+type packetArrivalTarget struct {
+	receiver     PacketReceiver
+	owner        PacketOwner
+	onArrival    func()
+	onArrivalECN func(bool)
+	input        *Input
+	marked       bool
+}
+
+func arrivalForDelivery(delivery PacketDelivery) packetArrival {
+	if delivery.Receiver == nil {
+		panic("network: packet receiver must not be nil")
+	}
+	return packetArrival{
+		packet: delivery.Packet,
+		target: packetArrivalTarget{receiver: delivery.Receiver, owner: delivery.Owner},
+	}
+}
+
+func (arrival packetArrival) validate() {
+	if arrival.target.receiver == nil && arrival.target.onArrival == nil && arrival.target.onArrivalECN == nil {
+		panic("network: arrival callback must not be nil")
+	}
+}
+
+func (target packetArrivalTarget) deliver(packet model.Packet, sizeBytes int) {
+	if target.input != nil {
+		target.input.stats.TravellingPackets--
+		target.input.stats.DeliveredPackets++
+		target.input.stats.DeliveredBytes += uint64(sizeBytes)
+	}
+	if target.receiver != nil {
+		target.receiver.DeliverPacket(packet, target.owner, target.marked)
+	} else if target.onArrivalECN != nil {
+		target.onArrivalECN(target.marked)
+	} else {
+		target.onArrival()
+	}
+}

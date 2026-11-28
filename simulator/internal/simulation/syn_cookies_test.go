@@ -112,8 +112,8 @@ func TestSYNCookiePhysicalFlowRecoveryAndModeOff(t *testing.T) {
 						dropped = true
 						return
 					}
-					transmitPacket(runtime.ToInput, packet, func(packet model.Packet) {
-						transmitPacket(world.clientIngress, packet, func(packet model.Packet) {
+					transmitTestPacket(runtime.ToInput, packet, func(packet model.Packet) {
+						transmitTestPacket(world.clientIngress, packet, func(packet model.Packet) {
 							if world.lb.HasClient(runtime.Client) {
 								world.lb.HandleClientPacket(packet)
 							}

@@ -424,8 +424,8 @@ func TestEgressReleasesConsumedCallbacks(t *testing.T) {
 		t.Fatal("FIFO did not drain completely")
 	}
 	for _, packet := range output.queue[:cap(output.queue)] {
-		if packet.onArrival != nil {
-			t.Fatal("consumed callback retained in queue storage")
+		if !reflect.DeepEqual(packet.arrival, packetArrival{}) {
+			t.Fatal("consumed arrival retained in queue storage")
 		}
 	}
 }
