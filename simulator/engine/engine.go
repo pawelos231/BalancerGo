@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"container/heap"
 	"errors"
 	"fmt"
 	"time"
@@ -25,8 +24,10 @@ type Engine struct {
 	now            time.Duration
 	endTime        time.Duration // virtual end time; no events are scheduled after it.
 	nextID         EventID
-	queue          eventQueue
-	byID           map[EventID]*event
+	queue          []int
+	eventSlots     []event
+	freeSlots      []int
+	byID           map[EventID]int
 	executed       uint64
 	running        bool
 	lastOrdinaryAt time.Duration // -1 until an ordinary event starts.
@@ -40,7 +41,7 @@ func New(endTime time.Duration) *Engine {
 	return &Engine{
 		endTime:        endTime,
 		MaxEvents:      DefaultMaxEvents,
-		byID:           make(map[EventID]*event),
+		byID:           make(map[EventID]int),
 		lastOrdinaryAt: -1,
 	}
 }
@@ -62,7 +63,7 @@ func (e *Engine) NextEventTime() (time.Duration, bool) {
 	if len(e.queue) == 0 {
 		return 0, false
 	}
-	return e.queue[0].at, true
+	return e.eventSlots[e.queue[0]].at, true
 }
 
 func (e *Engine) EventsExecuted() uint64 {
@@ -72,15 +73,18 @@ func (e *Engine) EventsExecuted() uint64 {
 // Clear discards pending events and asks their owners to release saved state.
 // The clock, executed count and next event ID keep their current values.
 func (e *Engine) Clear() {
-	// Detach the queue before notifying owners, so old indexes are no longer live.
-	pending := e.queue
+	// Detach storage before notifying owners, so old IDs and slots are no longer live.
+	oldQueue := e.queue
+	oldStore := e.eventSlots
 	e.queue = nil
+	e.eventSlots = nil
+	e.freeSlots = nil
 	clear(e.byID)
-	for _, item := range pending {
-		receiver := item.receiver
-		item.receiver = nil
-		item.index = -1
-		receiver.DiscardEvent(item.id, item.kind)
+
+	for _, slotIndex := range oldQueue {
+		item := oldStore[slotIndex]
+		oldStore[slotIndex] = event{}
+		item.receiver.DiscardEvent(item.id, item.kind)
 	}
 }
 
@@ -137,6 +141,7 @@ func (e *Engine) scheduleAt(
 	if at > e.endTime {
 		return 0
 	}
+
 	if priority == configurationEvent && at == e.lastOrdinaryAt {
 		panic("engine: configuration must be scheduled before ordinary work at its timestamp starts")
 	}
@@ -150,17 +155,17 @@ func (e *Engine) scheduleAt(
 
 	e.nextID++
 
-	item := &event{
+	slotIndex := e.allocateEvent(event{
 		id:       e.nextID,
 		at:       at,
 		priority: priority,
 		receiver: receiver,
 		kind:     kind,
-	}
-	heap.Push(&e.queue, item)
+	})
+	e.pushEvent(slotIndex)
 
-	e.byID[item.id] = item
-	return item.id
+	e.byID[e.nextID] = slotIndex
+	return e.nextID
 }
 
 // ScheduleAfter schedules relative to Now, or returns zero beyond the end time.
@@ -186,16 +191,17 @@ func (e *Engine) ScheduleAfter(
 // Cancel removes an event, then asks its owner to discard the pending state.
 // It returns false for zero, unknown IDs and events that have already started.
 func (e *Engine) Cancel(id EventID) bool {
-	item, exists := e.byID[id]
+	slotIndex, exists := e.byID[id]
 	if !exists {
 		return false
 	}
 
-	heap.Remove(&e.queue, item.index)
+	item := e.eventSlots[slotIndex]
+	e.removeEvent(item.heapIndex)
 	delete(e.byID, id)
-	receiver := item.receiver
-	item.receiver = nil
-	receiver.DiscardEvent(item.id, item.kind)
+	e.releaseEvent(slotIndex)
+
+	item.receiver.DiscardEvent(item.id, item.kind)
 
 	return true
 }
@@ -225,7 +231,7 @@ func (e *Engine) RunUntil(until time.Duration) error {
 			break
 		}
 
-		nextEventIsDue := e.queue[0].at <= until
+		nextEventIsDue := e.eventSlots[e.queue[0]].at <= until
 		if !nextEventIsDue {
 			break
 		}
@@ -234,8 +240,11 @@ func (e *Engine) RunUntil(until time.Duration) error {
 			return fmt.Errorf("%w: %d", ErrEventLimit, e.MaxEvents)
 		}
 
-		item := heap.Pop(&e.queue).(*event)
+		slotIndex := e.queue[0]
+		item := e.eventSlots[slotIndex]
+		e.removeEvent(0)
 		delete(e.byID, item.id)
+		e.releaseEvent(slotIndex)
 
 		e.now = item.at
 		e.executed++
@@ -243,67 +252,9 @@ func (e *Engine) RunUntil(until time.Duration) error {
 			e.lastOrdinaryAt = item.at
 		}
 
-		receiver := item.receiver
-		item.receiver = nil
-
-		receiver.HandleEvent(item.id, item.kind)
+		item.receiver.HandleEvent(item.id, item.kind)
 	}
 
 	e.now = until
 	return nil
-}
-
-type eventPriority uint8
-
-const (
-	configurationEvent eventPriority = iota
-	resourceEvent
-	ordinaryEvent
-)
-
-type event struct {
-	id       EventID
-	at       time.Duration
-	receiver EventReceiver
-	index    int
-	kind     EventKind
-	priority eventPriority
-}
-
-type eventQueue []*event
-
-func (q eventQueue) Len() int {
-	return len(q)
-}
-
-// Earlier times run first; equal times use event priority, then scheduling order.
-func (q eventQueue) Less(i, j int) bool {
-	if q[i].at == q[j].at {
-		if q[i].priority != q[j].priority {
-			return q[i].priority < q[j].priority
-		}
-		return q[i].id < q[j].id
-	}
-	return q[i].at < q[j].at
-}
-
-func (q eventQueue) Swap(i, j int) {
-	q[i], q[j] = q[j], q[i]
-	q[i].index, q[j].index = i, j
-}
-
-func (q *eventQueue) Push(value any) {
-	item := value.(*event)
-	item.index = len(*q)
-	*q = append(*q, item)
-}
-
-func (q *eventQueue) Pop() any {
-	old := *q
-	last := len(old) - 1
-	item := old[last]
-	old[last] = nil
-	*q = old[:last]
-	item.index = -1
-	return item
 }
