@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 func TestLinkRetireCancelsQueuedTransmittingAndTravellingPackets(t *testing.T) {
@@ -47,7 +48,7 @@ func TestLinkRetireAtSerializationBoundary(t *testing.T) {
 	e := engine.New(2 * time.Millisecond)
 	link := NewLink(e, Config{BandwidthBitsPerSecond: 8_000}, nil)
 	link.Transmit(1, func() { t.Error("retired packet arrived") })
-	e.ScheduleConfigurationAt(time.Millisecond, link.Retire)
+	eventtest.ConfigurationAt(e, time.Millisecond, link.Retire)
 	runLinkUntil(t, e, e.EndTime())
 	stats := link.Stats()
 	if stats.AcceptedPackets != 1 || stats.TransmittedBytes != 0 || stats.DeliveredPackets != 0 {
@@ -122,7 +123,7 @@ func TestOutputRetireDoesNotDispatchWithinConfiguration(t *testing.T) {
 	first.Transmit(1, func() {})
 	second.Transmit(1, func() { t.Error("second retired output arrived") })
 	third.Transmit(1, func() { t.Error("third retired output arrived") })
-	e.ScheduleConfigurationAt(time.Nanosecond, func() {
+	eventtest.ConfigurationAt(e, time.Nanosecond, func() {
 		second.Retire()
 		third.Retire()
 	})

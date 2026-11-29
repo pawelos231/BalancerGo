@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/scenario"
 )
@@ -48,7 +49,7 @@ func TestTimelineCommitsCPUAndNetworkBeforeResumingWaiters(t *testing.T) {
 	for range 3 {
 		world.lb.HandleClientPacket(testPacketSnapshot(packet))
 	}
-	world.ScheduleAt(5*time.Nanosecond, func() { submit("same-time arrival") })
+	eventtest.At(world, 5*time.Nanosecond, func() { submit("same-time arrival") })
 
 	world.engine.MaxEvents = 1
 	err := world.Advance(context.Background(), 5*time.Nanosecond)

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/telemetry"
 )
@@ -57,7 +58,7 @@ func TestProbeResultObservationsCountResolvedAttemptsOnce(t *testing.T) {
 		if probe.ID == 2 {
 			delay = 8 * time.Millisecond
 		}
-		lb.engine.ScheduleAfter(delay, func() {
+		eventtest.After(lb.engine, delay, func() {
 			lb.HandleProbeReply(backend, probe)
 			lb.HandleProbeReply(backend, probe)
 		})

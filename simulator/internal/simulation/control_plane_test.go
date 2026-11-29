@@ -7,6 +7,7 @@ import (
 
 	"load-balancer/controlplane"
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/scenario"
 	"load-balancer/telemetry"
 )
@@ -242,8 +243,8 @@ func TestRealControlDecisionWaitsForTheRemainingConfigurationPhase(t *testing.T)
 		decided = true
 		return nil
 	}), controlplane.Requirements{})
-	world.engine.ScheduleConfigurationAt(0, func() {})
-	world.engine.ScheduleConfigurationAt(0, func() { configurationComplete = true })
+	eventtest.ConfigurationAt(world.engine, 0, func() {})
+	eventtest.ConfigurationAt(world.engine, 0, func() { configurationComplete = true })
 	world.engine.MaxEvents = 1
 	if err := world.engine.RunUntil(0); !errors.Is(err, engine.ErrEventLimit) {
 		t.Fatal("test did not pause between configuration callbacks")

@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"load-balancer/engine"
-	"load-balancer/model"
 )
 
 // StreamTiming describes when the workload has new bytes for TCP.
@@ -49,10 +48,7 @@ func (c *Client) DisconnectAfter(delay time.Duration) {
 		return
 	}
 	c.engine.Cancel(c.disconnectEvent)
-	c.disconnectEvent = c.engine.ScheduleAfter(delay, func() {
-		c.disconnectEvent = 0
-		c.ShutdownWithReason(model.TransferInterrupted)
-	})
+	c.disconnectEvent = c.engine.ScheduleAfter(delay, c, disconnectEvent)
 }
 
 func (c *Client) stopWorkloadEvents() {
@@ -74,6 +70,32 @@ type variableStream struct {
 	idleUntil           time.Duration
 	idle                bool
 	stopped             bool
+}
+
+const (
+	startIdleEvent engine.EventKind = iota + 1
+	startActiveEvent
+)
+
+func (stream *variableStream) HandleEvent(id engine.EventID, kind engine.EventKind) {
+	if id == 0 || stream.phaseEvent != id {
+		return
+	}
+	switch kind {
+	case startIdleEvent:
+		stream.phaseEvent = 0
+		stream.startIdle()
+	case startActiveEvent:
+		stream.phaseEvent = 0
+		stream.startActive()
+		stream.wake()
+	}
+}
+
+func (stream *variableStream) DiscardEvent(id engine.EventID, kind engine.EventKind) {
+	if (kind == startIdleEvent || kind == startActiveEvent) && stream.phaseEvent == id {
+		stream.phaseEvent = 0
+	}
 }
 
 func (stream *variableStream) Start(now time.Duration) {
@@ -138,7 +160,7 @@ func (stream *variableStream) startActive() {
 	if stream.activeEndsWithinRun {
 		stream.activeUntil = stream.engine.Now() + duration
 	}
-	stream.phaseEvent = stream.schedulePhase(duration, stream.startIdle)
+	stream.phaseEvent = stream.schedulePhase(duration, startIdleEvent)
 }
 
 func (stream *variableStream) startIdle() {
@@ -157,20 +179,14 @@ func (stream *variableStream) startIdle() {
 		return
 	}
 	stream.idleUntil = stream.engine.Now() + duration
-	stream.phaseEvent = stream.schedulePhase(duration, func() {
-		stream.startActive()
-		stream.wake()
-	})
+	stream.phaseEvent = stream.schedulePhase(duration, startActiveEvent)
 }
 
-func (stream *variableStream) schedulePhase(delay time.Duration, callback func()) engine.EventID {
+func (stream *variableStream) schedulePhase(delay time.Duration, kind engine.EventKind) engine.EventID {
 	if delay > stream.endTime-stream.engine.Now() {
 		return 0
 	}
-	return stream.engine.ScheduleResourceAfter(delay, func() {
-		stream.phaseEvent = 0
-		callback()
-	})
+	return stream.engine.ScheduleResourceAfter(delay, stream, kind)
 }
 
 func (stream *variableStream) stop() {

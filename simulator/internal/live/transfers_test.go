@@ -12,6 +12,7 @@ import (
 	"load-balancer/internal/presentation"
 	"load-balancer/internal/simulation"
 	"load-balancer/internal/testsupport"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/scenario"
 )
 
@@ -40,7 +41,7 @@ func TestTransferResultsPartitionAttempts(t *testing.T) {
 	if before.Started != 0 || before.NotStarted != 5 || before.Handshake.Samples != 0 {
 		t.Fatalf("before arrivals = %+v", before)
 	}
-	s.ScheduleAt(19*time.Millisecond, func() {
+	eventtest.At(s, 19*time.Millisecond, func() {
 		s.VisitClients(func(runtime simulation.ClientObservation) {
 			if runtime.GroupID == "interrupted" {
 				if err := s.StopClient(runtime.ID); err != nil {

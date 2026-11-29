@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/randomness"
 	"load-balancer/scenario"
@@ -54,7 +55,7 @@ func TestCapacityMembershipCommitIsAtomicAndKeepsMappings(t *testing.T) {
 	inspection := &weightInspection{}
 	world.lb.SetAlgorithm(inspection)
 	observed := false
-	world.ScheduleAt(100*time.Millisecond, func() {
+	eventtest.At(world, 100*time.Millisecond, func() {
 		observed = true
 		if _, err := world.lb.Route(timelinePolicyClient(t, world, 2)); err != nil {
 			t.Fatal(err)

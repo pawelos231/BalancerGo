@@ -76,3 +76,31 @@ func TestVariableSourceActivityUsesVirtualPeriods(t *testing.T) {
 		t.Fatal("stopping the source retained its next phase")
 	}
 }
+
+// Releasing a phase event never samples or wakes the source, even during silence.
+func TestClearDiscardsSourcePhaseWithoutAdvancing(t *testing.T) {
+	e := engine.New(time.Second)
+	draws, wakes, changes := 0, 0, 0
+	stream := &variableStream{
+		finiteStream: newFiniteStream(1024, 0, e.EndTime()),
+		engine:       e,
+		timing: StreamTiming{
+			SampleActiveTime: func() time.Duration { draws++; return 5 * time.Millisecond },
+			IdleTime:         10 * time.Millisecond,
+		},
+		wake: func() { wakes++ },
+	}
+	stream.SetStateObserver(func() { changes++ })
+	stream.Start(0)
+	if err := e.RunUntil(5 * time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	before := changes
+	e.Clear()
+	if stream.phaseEvent != 0 || e.Pending() != 0 {
+		t.Fatal("clearing left the source phase timer owned")
+	}
+	if !stream.idle || stream.stopped || draws != 1 || wakes != 0 || changes != before {
+		t.Fatal("discarding the phase event advanced or notified the source")
+	}
+}

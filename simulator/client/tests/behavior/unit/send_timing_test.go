@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 )
 
@@ -129,7 +130,7 @@ func TestTCPZeroGapYieldsBetweenNewSegments(t *testing.T) {
 	h.receiveWindow(model.FlagSYN|model.FlagACK, 1, 4096)
 
 	observedDataPackets := -1
-	h.engine.ScheduleAt(0, func() {
+	eventtest.At(h.engine, 0, func() {
 		observedDataPackets = len(sentClientData(h.sent))
 	})
 	h.runUntil(0)

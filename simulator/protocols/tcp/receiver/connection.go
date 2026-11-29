@@ -9,6 +9,8 @@ import (
 
 // receiveConnection owns one peer's handshake, receive buffer and closing timers.
 type receiveConnection struct {
+	owner            *Receiver
+	key              model.ClientKey
 	startedAt        time.Duration
 	established      bool
 	state            model.TCPState
@@ -180,6 +182,8 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 			return
 		}
 		conn = &receiveConnection{
+			owner:          r,
+			key:            pkt.Key,
 			startedAt:      r.engine.Now(),
 			state:          model.TCPSynReceived,
 			peerInitialSeq: pkt.Seq,
@@ -196,7 +200,7 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 
 		// Retransmitted SYNs keep this first handshake deadline.
 		conn.lastActivity = r.engine.Now()
-		r.scheduleIdleTimeout(pkt.Key, conn, r.halfOpenIdleTimeout)
+		r.scheduleIdleTimeout(conn, r.halfOpenIdleTimeout)
 		r.notifyConnectionCounts()
 		// A host callback can stop the receiver or remove this reservation.
 		if r.stopped || r.connections[pkt.Key] != conn {

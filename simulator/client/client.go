@@ -11,15 +11,23 @@ import (
 // Client owns one workload and delegates its connection to the TCP transport.
 // It schedules traffic generation, while TCP owns packets, windows and retries.
 type Client struct {
-	engine          *engine.Engine
-	transport       *sender.Sender
+	engine    *engine.Engine
+	transport *sender.Sender
+	// Reentrant floods keep separate steps; cancellation tracks the latest scheduled one.
 	floodEvent      engine.EventID
+	floodSteps      map[engine.EventID]floodStep
 	disconnectEvent engine.EventID
 	stopWorkload    func()
 
 	OnClose               func()
 	OnStreamComplete      func()
 	OnPayloadAcknowledged func(int)
+}
+
+type floodStep struct {
+	index int
+	count int
+	gap   time.Duration
 }
 
 func NewClient(
@@ -75,18 +83,29 @@ func (c *Client) FloodSyn(count int, gap time.Duration) {
 	if c.IsTerminated() || c.transport.CloseRequested() || count == 0 {
 		return
 	}
-	var sendNext func(int)
-	sendNext = func(index int) {
-		c.floodEvent = 0
-		if c.IsTerminated() || c.transport.CloseRequested() {
-			return
-		}
-		c.transport.SendSYNProbe()
-		if !c.IsTerminated() && !c.transport.CloseRequested() && index+1 < count {
-			c.floodEvent = c.engine.ScheduleAfter(gap, func() { sendNext(index + 1) })
-		}
+	c.scheduleSYNProbe(0, floodStep{count: count, gap: gap})
+}
+
+func (c *Client) scheduleSYNProbe(delay time.Duration, step floodStep) {
+	c.floodEvent = c.engine.ScheduleAfter(delay, c, floodSYNEvent)
+	if c.floodEvent == 0 {
+		return
 	}
-	c.floodEvent = c.engine.ScheduleAfter(0, func() { sendNext(0) })
+	if c.floodSteps == nil {
+		c.floodSteps = make(map[engine.EventID]floodStep)
+	}
+	c.floodSteps[c.floodEvent] = step
+}
+
+func (c *Client) sendNextSYNProbe(step floodStep) {
+	if c.IsTerminated() || c.transport.CloseRequested() {
+		return
+	}
+	c.transport.SendSYNProbe()
+	step.index++
+	if !c.IsTerminated() && !c.transport.CloseRequested() && step.index < step.count {
+		c.scheduleSYNProbe(step.gap, step)
+	}
 }
 
 // Close drains accepted payload before TCP starts its FIN exchange.

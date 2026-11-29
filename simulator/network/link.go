@@ -74,14 +74,26 @@ type Link struct {
 	onReady       func()
 	retired       bool
 	transmitEvent engine.EventID
-	arrivalEvents map[engine.EventID]struct{}
+	arrivalEvents map[engine.EventID]arrivalContext
 	random        randomLinkState
 	queueWait     queueWaitCounter
 
 	activeTransmission transmission
 	activeTravel       time.Duration
 	activeLossRate     float64
-	onTransmitComplete func()
+}
+
+const (
+	linkTransmitEvent engine.EventKind = iota + 1
+	linkArrivalEvent
+	linkDuplicateEvent
+	linkBandwidthEvent
+	linkLossEvent
+)
+
+type arrivalContext struct {
+	sizeBytes int
+	arrival   packetArrival
 }
 
 // NewLink creates an idle link and panics on invalid configuration.
@@ -90,9 +102,7 @@ func NewLink(e *engine.Engine, config Config, rng *rand.Rand) *Link {
 		panic("network: engine must not be nil")
 	}
 	validateLinkConfig(config, rng)
-	link := &Link{engine: e, config: config, rng: rng}
-	link.onTransmitComplete = link.finishTransmission
-	return link
+	return &Link{engine: e, config: config, rng: rng}
 }
 
 // validateLinkConfig checks limits before a link is created or reconfigured.
@@ -390,11 +400,11 @@ func (l *Link) start(packet transmission) {
 		// A slower link may leave an admitted packet transmitting beyond the entire run.
 		return
 	}
-	// Only one packet serializes at a time; the completion callback is reusable.
+	// Only one packet serializes at a time; its state stays on the link.
 	l.activeTransmission = packet
 	l.activeTravel = travel
 	l.activeLossRate = lossRate
-	l.transmitEvent = l.engine.ScheduleAfter(duration, l.onTransmitComplete)
+	l.transmitEvent = l.engine.ScheduleAfter(duration, l, linkTransmitEvent)
 }
 
 // finishTransmission ends this packet's transmission so the next packet can start.
@@ -428,26 +438,16 @@ func (l *Link) finishTransmission() {
 		l.stats.LostBytes += uint64(packet.sizeBytes)
 	} else {
 		l.travelling++
-		// Capture the stable packet pointer and this copy's arrival target.
-		sizeBytes := packet.sizeBytes
-		packetPointer := packet.arrival.packet
-		target := packet.arrival.target
-		var arrivalEvent engine.EventID
-		arrivalEvent = l.engine.ScheduleAfter(travel, func() {
-			delete(l.arrivalEvents, arrivalEvent)
-			if l.retired {
-				return
-			}
-			l.travelling--
-			l.stats.DeliveredPackets++
-			l.stats.DeliveredBytes += uint64(sizeBytes)
-			target.deliver(packetPointer, sizeBytes)
-		})
+		// Each copy retains its original packet, target and byte count until arrival.
+		arrivalEvent := l.engine.ScheduleAfter(travel, l, linkArrivalEvent)
 		if arrivalEvent != 0 {
 			if l.arrivalEvents == nil {
-				l.arrivalEvents = make(map[engine.EventID]struct{})
+				l.arrivalEvents = make(map[engine.EventID]arrivalContext)
 			}
-			l.arrivalEvents[arrivalEvent] = struct{}{}
+			l.arrivalEvents[arrivalEvent] = arrivalContext{
+				sizeBytes: packet.sizeBytes,
+				arrival:   packet.arrival,
+			}
 		}
 	}
 

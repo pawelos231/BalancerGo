@@ -13,10 +13,13 @@ import (
 // healthCheck keeps one backend's probe timers and selection settings.
 // The LB's observed health is separate from the backend's physical availability.
 type healthCheck struct {
+	lb                   *LoadBalancer
+	server               *server.Server
 	nodeLifetime         uint64
 	baseRevision         uint64 // Numeric base changes, including coalesced round trips.
 	tick                 engine.EventID
 	timeout              engine.EventID
+	timeoutSerial        uint64
 	serial               uint64
 	pendingProbeID       uint64
 	probeStartedAt       time.Duration
@@ -36,6 +39,11 @@ type healthCheck struct {
 	responseTimeTotal    time.Duration
 	resourceReport       telemetry.Observation
 }
+
+const (
+	healthTickEvent engine.EventKind = iota + 1
+	healthTimeoutEvent
+)
 
 // SetHealthCheckConfig installs checked run-wide settings before backend registration.
 func (lb *LoadBalancer) SetHealthCheckConfig(config model.HealthCheckConfig) {
@@ -60,31 +68,67 @@ func (lb *LoadBalancer) SetBackendProbeSender(srv *server.Server, send func(mode
 
 // Probe deadlines include time waiting for the shared LB CPU and network paths.
 func (lb *LoadBalancer) scheduleHealthCheck(srv *server.Server, check *healthCheck) {
-	check.tick = lb.engine.ScheduleAfter(lb.healthConfig.Interval, func() {
+	check.tick = lb.engine.ScheduleAfter(lb.healthConfig.Interval, check, healthTickEvent)
+}
+
+func (lb *LoadBalancer) startHealthCheck(srv *server.Server, check *healthCheck) {
+	if lb.closed || lb.health[srv] != check {
+		return
+	}
+	check.serial++
+	serial := check.serial
+	check.pendingProbeID = serial
+	check.probeStartedAt = lb.engine.Now()
+	check.timeoutSerial = serial
+	check.timeout = lb.engine.ScheduleAfter(lb.healthConfig.Timeout, check, healthTimeoutEvent)
+	probe := model.Probe{ID: serial}
+	// Install the next tick before a synchronous result observer can retire or stop us.
+	lb.scheduleHealthCheck(srv, check)
+	lb.processor.Submit(func() {
 		if lb.closed || lb.health[srv] != check {
 			return
 		}
-		check.tick = 0
-		check.serial++
-		serial := check.serial
-		check.pendingProbeID = serial
-		check.probeStartedAt = lb.engine.Now()
-		check.timeout = lb.engine.ScheduleAfter(lb.healthConfig.Timeout, func() {
-			lb.resolveHealthCheck(srv, check, serial, false)
-		})
-		probe := model.Probe{ID: serial}
-		// Install the next tick before a synchronous result observer can retire or stop us.
-		lb.scheduleHealthCheck(srv, check)
-		lb.processor.Submit(func() {
-			valid := func() bool { return !lb.closed && lb.health[srv] == check }
-			if !valid() {
-				return
-			}
-			if send := check.probeSender; send != nil {
-				lb.forwardTraffic(func() { send(probe) }, valid)
-			}
-		})
+		if send := check.probeSender; send != nil {
+			lb.forwardProbe(srv, check, probe, send)
+		}
 	})
+}
+
+func (check *healthCheck) HandleEvent(id engine.EventID, kind engine.EventKind) {
+	if id == 0 {
+		return
+	}
+	switch kind {
+	case healthTickEvent:
+		if check.tick == id {
+			check.tick = 0
+			check.lb.startHealthCheck(check.server, check)
+		}
+	case healthTimeoutEvent:
+		if check.timeout == id {
+			serial := check.timeoutSerial
+			check.timeout = 0
+			check.timeoutSerial = 0
+			check.lb.resolveHealthCheck(check.server, check, serial, false)
+		}
+	}
+}
+
+func (check *healthCheck) DiscardEvent(id engine.EventID, kind engine.EventKind) {
+	if id == 0 {
+		return
+	}
+	switch kind {
+	case healthTickEvent:
+		if check.tick == id {
+			check.tick = 0
+		}
+	case healthTimeoutEvent:
+		if check.timeout == id {
+			check.timeout = 0
+			check.timeoutSerial = 0
+		}
+	}
 }
 
 // HandleProbeReply charges the same CPU as TCP, including duplicate or late replies.

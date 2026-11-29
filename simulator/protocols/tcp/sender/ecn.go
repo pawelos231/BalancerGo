@@ -102,14 +102,9 @@ func (c *Sender) holdNewDataForECN(newCongestion bool) {
 	c.cancelEvent(&c.ecn.holdEvent)
 	if c.pendingSegments.hasPending() {
 		c.cancelEvent(&c.dataTimer)
-		c.dataTimer = c.engine.ScheduleAfter(c.ecn.holdRTO, c.retransmitData)
+		c.dataTimer = c.engine.ScheduleAfter(c.ecn.holdRTO, c, retryDataEvent)
 	}
-	c.ecn.holdEvent = c.engine.ScheduleAfter(c.ecn.holdRTO, func() {
-		c.ecn.holdEvent = 0
-		if !c.terminated {
-			c.queueSegment()
-		}
-	})
+	c.ecn.holdEvent = c.engine.ScheduleAfter(c.ecn.holdRTO, c, ecnHoldEvent)
 }
 
 // Keep buffered originals clean: retries must be Not-ECT and must never replay CWR.

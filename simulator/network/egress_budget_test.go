@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 // TestEgressSharedBudgetPacesAllDirections charges backend and client outputs together.
@@ -160,7 +161,7 @@ func TestEgressZeroQueueCannotPassOlderHead(t *testing.T) {
 	arrivalRan := false
 
 	// Register this arrival first, so it precedes the wake at the same timestamp.
-	e.ScheduleAt(2*time.Nanosecond, func() {
+	eventtest.At(e, 2*time.Nanosecond, func() {
 		arrivalRan = true
 		if newer.Transmit(1, func() {}) {
 			t.Error("a zero-capacity output accepted a packet behind an older ready head")

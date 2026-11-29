@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/randomness"
 	"load-balancer/randomness/samplers"
@@ -163,7 +164,7 @@ func TestCPUProfilePreparesFutureBackendBeforeBirth(t *testing.T) {
 	world := newTimelineWorld(t, definition)
 
 	var finished time.Duration
-	world.ScheduleAt(5, func() {
+	eventtest.At(world, 5, func() {
 		world.lb.GetServers()[0].HandlePacketIf(
 			&model.Packet{Key: model.ClientKey{Protocol: model.TCP}},
 			func() bool {

@@ -93,7 +93,7 @@ func (c *Sender) sendSyn() {
 		c.startRTTProbe(packet)
 	}
 	c.cancelEvent(&c.synTimer)
-	c.synTimer = c.engine.ScheduleAfter(c.rto.state.CurrentRTO, c.retransmitSyn)
+	c.synTimer = c.engine.ScheduleAfter(c.rto.state.CurrentRTO, c, retrySYNEvent)
 	c.emit(packet)
 }
 
@@ -120,7 +120,7 @@ func (c *Sender) retransmitSyn() {
 // New tail segments and duplicate ACKs leave an existing timer untouched.
 func (c *Sender) armDataTimer() {
 	c.cancelEvent(&c.dataTimer)
-	c.dataTimer = c.engine.ScheduleAfter(c.rto.state.CurrentRTO, c.retransmitData)
+	c.dataTimer = c.engine.ScheduleAfter(c.rto.state.CurrentRTO, c, retryDataEvent)
 }
 
 // retransmitData retries the oldest fragment and lengthens the next wait.
@@ -183,10 +183,5 @@ func (c *Sender) armReadTimer() {
 		return
 	}
 
-	c.readTimer = c.engine.ScheduleAfter(c.idleTimeout, func() {
-		c.readTimer = 0
-		if !c.terminated {
-			c.ShutdownWithReason(model.TransferReadTimeout)
-		}
-	})
+	c.readTimer = c.engine.ScheduleAfter(c.idleTimeout, c, readTimeoutEvent)
 }

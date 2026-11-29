@@ -11,6 +11,7 @@ import (
 	"load-balancer/internal/presentation"
 	"load-balancer/internal/simulation"
 	"load-balancer/internal/testsupport"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/scenario"
 )
 
@@ -94,9 +95,9 @@ func TestRunnerPublishesDuringDenseUnpacedRun(t *testing.T) {
 		MaxEvents: 100_000,
 	})
 	for index := 0; index < 5000; index++ {
-		world.ScheduleAt(time.Nanosecond, func() {})
+		eventtest.At(world, time.Nanosecond, func() {})
 	}
-	world.ScheduleAt(0, func() { time.Sleep(20 * time.Millisecond) })
+	eventtest.At(world, 0, func() { time.Sleep(20 * time.Millisecond) })
 	var updates []time.Duration
 
 	err := RunWorld(context.Background(), world, func() error {
@@ -121,7 +122,7 @@ func TestRunnerStopDoesNotWaitForSnapshot(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	world.ScheduleAt(0, cancel)
+	eventtest.At(world, 0, cancel)
 	frames := 0
 	err := RunWorld(ctx, world, func() error { frames++; return nil })
 	if !errors.Is(err, context.Canceled) || frames != 0 || world.Now() >= world.EndTime() {
@@ -139,10 +140,10 @@ func TestRunnerRefreshIntervalDoesNotChangeSimulation(t *testing.T) {
 		world := testsupport.NewWorld(testsupport.Compile(t, input))
 		// Force a batch boundary so the short interval can publish during the run.
 		for index := 0; index < 5000; index++ {
-			world.ScheduleAt(10*time.Millisecond, func() {})
+			eventtest.At(world, 10*time.Millisecond, func() {})
 		}
 		// Cross a real clock tick even on hosts with coarse time.Now resolution.
-		world.ScheduleAt(0, func() { time.Sleep(2 * time.Millisecond) })
+		eventtest.At(world, 0, func() { time.Sleep(2 * time.Millisecond) })
 		projector := presentation.NewProjector("refresh-comparison")
 		frames := 0
 		publish := func() error {

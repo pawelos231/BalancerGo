@@ -27,6 +27,8 @@ type Egress struct {
 	budgetWaitStartedAt time.Duration
 }
 
+const egressWakeEvent engine.EventKind = 1
+
 // ForwardingStats counts packets when transmission starts, including later losses.
 // BudgetWait is virtual time with ready traffic held back by the shared limit.
 type ForwardingStats struct {
@@ -412,10 +414,20 @@ func (e *Egress) scheduleBudgetWake() {
 	}
 
 	e.wakeAt = wakeAt
-	e.wakeEvent = e.engine.ScheduleAt(e.wakeAt, func() {
+	e.wakeEvent = e.engine.ScheduleAt(e.wakeAt, e, egressWakeEvent)
+}
+
+func (e *Egress) HandleEvent(id engine.EventID, kind engine.EventKind) {
+	if id != 0 && kind == egressWakeEvent && e.wakeEvent == id {
 		e.wakeEvent = 0
 		e.dispatch()
-	})
+	}
+}
+
+func (e *Egress) DiscardEvent(id engine.EventID, kind engine.EventKind) {
+	if id != 0 && kind == egressWakeEvent && e.wakeEvent == id {
+		e.wakeEvent = 0
+	}
 }
 
 // removeHead releases a packet's callback and occasionally compacts the FIFO.

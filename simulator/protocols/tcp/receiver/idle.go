@@ -28,39 +28,41 @@ func (r *Receiver) recordConnectionActivity(key model.ClientKey, conn *receiveCo
 
 	conn.lastActivity = r.engine.Now()
 	if conn.idleEvent == 0 {
-		r.scheduleIdleTimeout(key, conn, r.establishedIdleTimeout)
+		r.scheduleIdleTimeout(conn, r.establishedIdleTimeout)
 	}
 }
 
 // scheduleIdleTimeout keeps one pending check; incoming data only updates its timestamp.
-func (r *Receiver) scheduleIdleTimeout(key model.ClientKey, conn *receiveConnection, delay time.Duration) {
+func (r *Receiver) scheduleIdleTimeout(conn *receiveConnection, delay time.Duration) {
 	if delay == 0 {
 		return
 	}
 
-	conn.idleEvent = r.engine.ScheduleAfter(delay, func() {
-		if r.connections[key] != conn {
-			return
-		}
-		conn.idleEvent = 0
+	conn.idleEvent = r.engine.ScheduleAfter(delay, conn, idleTimeoutEvent)
+}
 
-		limit := r.halfOpenIdleTimeout
-		if conn.state == model.TCPEstablished {
-			limit = r.establishedIdleTimeout
-		} else if conn.state != model.TCPSynReceived {
-			return
-		}
+func (r *Receiver) handleIdleTimeout(key model.ClientKey, conn *receiveConnection) {
+	if r.connections[key] != conn {
+		return
+	}
+	conn.idleEvent = 0
 
-		// Recent traffic postpones this check without a new timer for every packet.
-		remaining := limit - (r.engine.Now() - conn.lastActivity)
-		if remaining > 0 {
-			r.scheduleIdleTimeout(key, conn, remaining)
-			return
-		}
+	limit := r.halfOpenIdleTimeout
+	if conn.state == model.TCPEstablished {
+		limit = r.establishedIdleTimeout
+	} else if conn.state != model.TCPSynReceived {
+		return
+	}
 
-		// Only this backend's reservation expires; the peer and LB keep their state.
-		r.finishConnection(key, conn, model.CloseAborted)
-	})
+	// Recent traffic postpones this check without a new timer for every packet.
+	remaining := limit - (r.engine.Now() - conn.lastActivity)
+	if remaining > 0 {
+		r.scheduleIdleTimeout(conn, remaining)
+		return
+	}
+
+	// Only this backend's reservation expires; the peer and LB keep their state.
+	r.finishConnection(key, conn, model.CloseAborted)
 }
 
 func (r *Receiver) cancelIdleTimer(conn *receiveConnection) {

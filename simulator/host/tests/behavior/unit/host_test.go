@@ -8,6 +8,7 @@ import (
 
 	"load-balancer/engine"
 	"load-balancer/host"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 // Two packets work from 0 to 10 us; the next two wait and finish at 20 us.
@@ -77,11 +78,11 @@ func TestZeroCostPreservesImmediateOrdering(t *testing.T) {
 	e := engine.New(time.Millisecond)
 	cpu := host.New(e, host.Config{Cores: 1})
 	var order []string
-	e.ScheduleAt(0, func() {
+	eventtest.At(e, 0, func() {
 		cpu.Submit(func() { order = append(order, "packet") })
 		order = append(order, "submit returned")
 	})
-	e.ScheduleAt(0, func() { order = append(order, "next event") })
+	eventtest.At(e, 0, func() { order = append(order, "next event") })
 	advance(t, e, time.Millisecond)
 
 	want := []string{"packet", "submit returned", "next event"}

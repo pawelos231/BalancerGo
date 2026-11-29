@@ -8,6 +8,7 @@ import (
 	"load-balancer/algorithms"
 	"load-balancer/client"
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/server"
 )
@@ -350,7 +351,7 @@ func TestMappingCleanupAndEqualTimePacketFollowEventOrder(t *testing.T) {
 			fixture.sendClient(model.Packet{Flag: model.FlagSYN})
 			fixture.sendClient(model.Packet{Flag: model.FlagACK})
 			schedulePacket := func() {
-				fixture.engine.ScheduleAt(10*time.Second, func() { fixture.sendClient(model.Packet{Flag: model.FlagACK}) })
+				eventtest.At(fixture.engine, 10*time.Second, func() { fixture.sendClient(model.Packet{Flag: model.FlagACK}) })
 			}
 			// The sweep at 5 s schedules the sweep at 10 s with its next EventID.
 			if packetFirst {

@@ -10,6 +10,8 @@ import (
 // MaxRateLimitIPs bounds source-IP token state independently of the offered packet count.
 const MaxRateLimitIPs = 65536
 
+const rateLimitPruneEvent engine.EventKind = 1
+
 type tokenBucket struct {
 	tokens    float64
 	updatedAt time.Duration
@@ -122,17 +124,29 @@ func (s *Server) planRateLimitPrune() {
 	if state.prune != 0 || len(state.ips) == 0 {
 		return
 	}
-	state.prune = s.engine.ScheduleAfter(time.Second, func() {
-		state.prune = 0
-		now := s.engine.Now()
-		for ip, source := range state.ips {
-			if now-source.lastSeen >= time.Second &&
-				source.bucket.available(state.config.IP, now) == float64(state.config.IP.BurstPackets) {
-				delete(state.ips, ip)
-			}
+	state.prune = s.engine.ScheduleAfter(time.Second, s, rateLimitPruneEvent)
+}
+
+func (s *Server) HandleEvent(id engine.EventID, kind engine.EventKind) {
+	state := &s.admission
+	if id == 0 || kind != rateLimitPruneEvent || state.prune != id {
+		return
+	}
+	state.prune = 0
+	now := s.engine.Now()
+	for ip, source := range state.ips {
+		if now-source.lastSeen >= time.Second &&
+			source.bucket.available(state.config.IP, now) == float64(state.config.IP.BurstPackets) {
+			delete(state.ips, ip)
 		}
-		s.planRateLimitPrune()
-	})
+	}
+	s.planRateLimitPrune()
+}
+
+func (s *Server) DiscardEvent(id engine.EventID, kind engine.EventKind) {
+	if id != 0 && kind == rateLimitPruneEvent && s.admission.prune == id {
+		s.admission.prune = 0
+	}
 }
 
 func (s *Server) stopRateLimits() {

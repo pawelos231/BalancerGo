@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 // A queued packet can become slower than time.Duration allows after a bandwidth edit.
@@ -55,13 +56,13 @@ func TestLinkReconfigureKeepsActiveSettingsAndUpdatesWaitingPackets(t *testing.T
 	config.BandwidthBitsPerSecond = 16_000
 	config.PacketTravelTime = 20 * time.Millisecond
 	update := link.PrepareConfig(config, nil)
-	e.ScheduleConfigurationAt(500*time.Microsecond, update.Apply)
+	eventtest.ConfigurationAt(e, 500*time.Microsecond, update.Apply)
 
 	// Both packets are travelling by 2 ms; another edit must not move either arrival.
 	config.PacketTravelTime = 0
 	config.LossRate = 1
 	later := link.PrepareConfig(config, nil)
-	e.ScheduleConfigurationAt(2*time.Millisecond, later.Apply)
+	eventtest.ConfigurationAt(e, 2*time.Millisecond, later.Apply)
 	runLinkUntil(t, e, e.EndTime())
 
 	want := []time.Duration{11 * time.Millisecond, 21*time.Millisecond + 500*time.Microsecond}
@@ -133,7 +134,7 @@ func TestLinkReconfigureCapturesLossWhenTransmissionStarts(t *testing.T) {
 
 	config.LossRate = 1
 	update := link.PrepareConfig(config, nil)
-	e.ScheduleConfigurationAt(500*time.Microsecond, update.Apply)
+	eventtest.ConfigurationAt(e, 500*time.Microsecond, update.Apply)
 	runLinkUntil(t, e, e.EndTime())
 	if stats := link.Stats(); arrivals != 1 || stats.LostPackets != 1 || stats.TransmittedBytes != 2 {
 		t.Fatalf("loss was not frozen separately for each transmission: arrivals=%d stats=%+v", arrivals, stats)

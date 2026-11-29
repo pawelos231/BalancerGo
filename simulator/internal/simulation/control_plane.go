@@ -14,6 +14,7 @@ import (
 
 // controlPlaneRuntime owns scheduling only; policies receive detached measurements.
 type controlPlaneRuntime struct {
+	world        *World
 	policy       controlplane.Policy
 	requirements controlplane.Requirements
 	pending      bool
@@ -65,7 +66,7 @@ func (s *World) startControlPlane() {
 func (s *World) installControlPlane(policy controlplane.Policy, requirements controlplane.Requirements) {
 	replacing := s.controlPlane != nil
 	s.stopControlPlane()
-	current := &controlPlaneRuntime{policy: policy, requirements: requirements}
+	current := &controlPlaneRuntime{world: s, policy: policy, requirements: requirements}
 	s.controlPlane = current
 	s.configureControlDiagnostics()
 	if replacing {
@@ -108,17 +109,7 @@ func (s *World) requestControlDecision() bool {
 		return false
 	}
 	current.pending = true
-	current.request = s.engine.ScheduleAfter(0, func() {
-		if s.stopped || s.controlPlane != current {
-			return
-		}
-		current.request = 0
-		if !s.lb.SubmitControlDecision(func() { s.completeControlDecision(current) }) && s.controlPlane == current {
-			current.pending = false
-			s.controlSummary.CPUAdmissionDrops++
-			s.recordControlGlobalHold(controlplane.ReasonDecisionCPURejected)
-		}
-	})
+	current.request = s.engine.ScheduleAfter(0, current, controlRequestEvent)
 	return true
 }
 
@@ -207,14 +198,7 @@ func checkedControlWeights(
 }
 
 func (s *World) scheduleControlDecision(current *controlPlaneRuntime) {
-	current.tick = s.engine.ScheduleAfter(s.fixed.ControlPlane.DecisionInterval, func() {
-		if s.stopped || s.controlPlane != current {
-			return
-		}
-		current.tick = 0
-		s.scheduleControlDecision(current)
-		s.requestControlDecision()
-	})
+	current.tick = s.engine.ScheduleAfter(s.fixed.ControlPlane.DecisionInterval, current, controlTickEvent)
 }
 
 // PollControlPlane belongs to the execution owner; missed real ticks never accumulate.

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 // A packet registered first still sees the configuration and resource phase
@@ -13,11 +14,11 @@ import (
 func TestResourceBoundariesFollowConfigurationAndPrecedePackets(t *testing.T) {
 	e := engine.New(3 * time.Millisecond)
 	var order []string
-	e.ScheduleAt(2*time.Millisecond, func() { order = append(order, "packet") })
-	e.ScheduleResourceAfter(time.Millisecond, func() {
-		e.ScheduleResourceAfter(time.Millisecond, func() { order = append(order, "resource") })
+	eventtest.At(e, 2*time.Millisecond, func() { order = append(order, "packet") })
+	eventtest.ResourceAfter(e, time.Millisecond, func() {
+		eventtest.ResourceAfter(e, time.Millisecond, func() { order = append(order, "resource") })
 	})
-	e.ScheduleConfigurationAt(2*time.Millisecond, func() { order = append(order, "configuration") })
+	eventtest.ConfigurationAt(e, 2*time.Millisecond, func() { order = append(order, "configuration") })
 	if err := e.RunUntil(2 * time.Millisecond); err != nil {
 		t.Fatal(err)
 	}

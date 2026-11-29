@@ -8,6 +8,7 @@ import (
 
 	"load-balancer/engine"
 	"load-balancer/host"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 // Three old jobs finish at 10 ns after a shrink to one core at 2 ns.
@@ -48,7 +49,7 @@ func TestGrowDoesNotLetSameTimeArrivalPassWaiters(t *testing.T) {
 	for range 3 {
 		cpu.Submit(func() { completed = append(completed, e.Now()) })
 	}
-	e.ScheduleAt(2, func() {
+	eventtest.At(e, 2, func() {
 		if cpu.Submit(func() { t.Error("new arrival passed an old waiter") }) {
 			t.Error("a full retained FIFO accepted another waiter")
 		}
@@ -75,12 +76,12 @@ func TestZeroCostToggleKeepsOldDeadlineAndQueuedFIFO(t *testing.T) {
 		cpu.Submit(func() { completed = append(completed, "nested arrival") })
 	})
 	cpu.Submit(func() { completed = append(completed, "second waiter") })
-	e.ScheduleAt(2, func() {
+	eventtest.At(e, 2, func() {
 		cpu.Submit(func() { completed = append(completed, "same-time arrival") })
 	})
 	changeCPU(e, cpu, 2, cpuConfig(1, 0, 0))
 	changeCPU(e, cpu, 3, cpuConfig(1, 4, 1))
-	e.ScheduleAt(3, func() {
+	eventtest.At(e, 3, func() {
 		cpu.Submit(func() { completed = append(completed, "finite arrival") })
 	})
 	advance(t, e, 2*time.Nanosecond)
@@ -177,6 +178,6 @@ func cpuConfig(cores int, cost time.Duration, queueCapacity int) host.Config {
 
 func changeCPU(e *engine.Engine, cpu *host.Host, at time.Duration, config host.Config) {
 	update := cpu.PrepareConfig(config)
-	e.ScheduleConfigurationAt(at, update.Apply)
-	e.ScheduleAt(at, update.Resume)
+	eventtest.ConfigurationAt(e, at, update.Apply)
+	eventtest.At(e, at, update.Resume)
 }

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 )
 
@@ -28,7 +29,7 @@ func TestECNOneMSSFeedbackAtExpiredHold(t *testing.T) {
 			}
 
 			// Schedule feedback first so it runs before the same-time hold callback.
-			e.ScheduleAt(feedbackAt, func() { sender.HandlePacket(ack) })
+			eventtest.At(e, feedbackAt, func() { sender.HandlePacket(ack) })
 			sender.HandlePacket(ack)
 			newDeadline := feedbackAt + time.Second
 			if err := e.RunUntil(newDeadline - time.Nanosecond); err != nil {

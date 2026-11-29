@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	tcpreceiver "load-balancer/protocols/tcp/receiver"
 )
@@ -23,14 +24,14 @@ func TestTransportEndpointsRunWithoutHostImplementations(t *testing.T) {
 	confirmed := 0
 	receiver := tcpreceiver.NewReceiver(e, tcpreceiver.ReceiverCallbacks{
 		Send: func(packet model.Packet) {
-			e.ScheduleAfter(time.Millisecond, func() { sender.HandlePacket(packet) })
+			eventtest.After(e, time.Millisecond, func() { sender.HandlePacket(packet) })
 		},
 		OnPayloadReceived: func(bytes int) { received += bytes },
 	})
 	receiver.SetCloseConfig(closeConfig)
 	receiver.SetSACKEnabled(true)
 	sender.SetSender(func(packet model.Packet) {
-		e.ScheduleAfter(time.Millisecond, func() { receiver.HandlePacket(packet) })
+		eventtest.After(e, time.Millisecond, func() { receiver.HandlePacket(packet) })
 	})
 	sender.OnPayloadAcknowledged = func(bytes int) { confirmed += bytes }
 	sender.SetSource(newTestPayloadSource(e, 2500, 10*time.Millisecond))

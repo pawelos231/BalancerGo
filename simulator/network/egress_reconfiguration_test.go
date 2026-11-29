@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 // An edit preserves the active grant; queued heads use the rate at dispatch.
@@ -43,7 +44,7 @@ func TestEgressReconfigurePreservesGrantAndAdmissionOrder(t *testing.T) {
 				t.Fatal("preparing the rate changed live work")
 			}
 			// Configuration also wins when the edit coincides with the grant wake.
-			e.ScheduleConfigurationAt(test.editAt, func() {
+			eventtest.ConfigurationAt(e, test.editAt, func() {
 				grant, wake := dispatcher.nextGrantAt, dispatcher.wakeEvent
 				update.Apply()
 				if dispatcher.nextGrantAt != grant || dispatcher.wakeEvent != wake ||
@@ -88,8 +89,8 @@ func TestEgressReconfigureQueuedGrantBeyondHorizon(t *testing.T) {
 			first.Transmit(1, func() { t.Error("the reserved budget cannot become free") })
 			cut := dispatcher.PrepareForwardingConfig(1)
 			restore := dispatcher.PrepareForwardingConfig(math.MaxInt64)
-			e.ScheduleConfigurationAt(time.Nanosecond, cut.Apply)
-			e.ScheduleConfigurationAt(2*time.Nanosecond, restore.Apply)
+			eventtest.ConfigurationAt(e, time.Nanosecond, cut.Apply)
+			eventtest.ConfigurationAt(e, 2*time.Nanosecond, restore.Apply)
 			runEgress(t, e, e.EndTime())
 
 			stats := dispatcher.Stats()

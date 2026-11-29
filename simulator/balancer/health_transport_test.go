@@ -8,6 +8,7 @@ import (
 	"load-balancer/algorithms"
 	"load-balancer/engine"
 	"load-balancer/host"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/server"
 )
@@ -43,7 +44,7 @@ func TestHealthProbesShareLBCPUWithBothPacketDirections(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			lb.engine.ScheduleAt(example.clientAt, func() {
+			eventtest.At(lb.engine, example.clientAt, func() {
 				lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
 			})
 			runHealthUntil(t, lb, 135*time.Millisecond)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 )
 
@@ -131,8 +132,8 @@ func runDeliveryScenario(t *testing.T, kind string, packetDelivery bool, owner P
 	config.QueueCapacity = 1
 	config.BandwidthBitsPerSecond = 16_000
 	update := link.PrepareConfig(config, nil)
-	e.ScheduleConfigurationAt(1500*time.Microsecond, update.Apply)
-	e.ScheduleAt(4*time.Millisecond, func() { transmit(9, AlreadyMarked) })
+	eventtest.ConfigurationAt(e, 1500*time.Microsecond, update.Apply)
+	eventtest.At(e, 4*time.Millisecond, func() { transmit(9, AlreadyMarked) })
 	for _, until := range []time.Duration{0, 2 * time.Millisecond, e.EndTime()} {
 		runLinkUntil(t, e, until)
 		snapshot := deliverySnapshot{

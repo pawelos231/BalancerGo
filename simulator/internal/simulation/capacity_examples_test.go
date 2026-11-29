@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/scenario"
 )
 
@@ -127,7 +128,7 @@ func TestSampledCapacityExampleUpdatesResourcesAndKeepsTCPRoutes(t *testing.T) {
 	}
 
 	observed := false
-	world.ScheduleAt(100*time.Millisecond, func() {
+	eventtest.At(world, 100*time.Millisecond, func() {
 		observed = true
 		state, _ := world.CurrentConfiguration()
 		if len(state.Backends) != 3 || state.Backends[0].Host.Cores != 3 ||

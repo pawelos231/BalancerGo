@@ -17,6 +17,7 @@ import (
 // runtimeClientGroup reserves identities without constructing all its clients.
 // Objects stay at stable addresses, even when future groups become present.
 type runtimeClientGroup struct {
+	world          *World
 	Config         scenario.NormalizedClientGroup
 	AddressBase    int
 	NextIndex      int // Advances only when this client is born.
@@ -63,6 +64,7 @@ func (s *World) initializeClients(reservations []clientGroupReservation) {
 	nextAddress := 1
 	for _, reservation := range reservations {
 		group := &runtimeClientGroup{
+			world:       s,
 			AddressBase: nextAddress,
 		}
 		s.clientGroups[reservation.ID] = group
@@ -133,14 +135,7 @@ func (s *World) planClientArrival(group *runtimeClientGroup, at time.Duration) {
 		}
 		nextAt = max(at, group.LastBornAt+gap)
 	}
-	group.ArrivalEventID = s.engine.ScheduleAt(nextAt, func() {
-		group.ArrivalEventID = 0
-		group.hasPendingArrivalGap = false
-		index := group.NextIndex
-		group.NextIndex++
-		s.birthClient(group, index, group.AddressBase+index)
-		s.planClientArrival(group, s.Now())
-	})
+	group.ArrivalEventID = s.engine.ScheduleAt(nextAt, group, clientArrivalEvent)
 }
 
 // birthClient freezes source mode and stream; later edits only update its network.

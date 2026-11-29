@@ -7,6 +7,7 @@ import (
 
 	"load-balancer/algorithms"
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/server"
 )
@@ -152,7 +153,7 @@ func TestHealthCheckIgnoresDuplicateExpiredAndOldAttemptReplies(t *testing.T) {
 	// Insert the deadline reply before the timeout itself is scheduled. Its earlier
 	// EventID must not make a reply at the deadline count as a success.
 	sawPending := false
-	lb.engine.ScheduleAt(35*time.Millisecond, func() {
+	eventtest.At(lb.engine, 35*time.Millisecond, func() {
 		sawPending = check.pendingProbeID != 0
 		lb.resolveHealthCheck(backend, check, check.pendingProbeID, true)
 	})

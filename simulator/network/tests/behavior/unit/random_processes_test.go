@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/network"
 )
 
@@ -144,7 +145,7 @@ func TestLossPeriodsProduceCorrelatedLosses(t *testing.T) {
 	var arrived []int
 	for index, at := range []time.Duration{0, 1100 * time.Microsecond, 2100 * time.Microsecond} {
 		packet := index
-		e.ScheduleAt(at, func() {
+		eventtest.At(e, at, func() {
 			link.Transmit(1, func() { arrived = append(arrived, packet) })
 		})
 	}

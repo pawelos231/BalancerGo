@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/scenario"
 )
@@ -111,7 +112,7 @@ func TestRateLimitTimelinePreservesUnchangedScopeAndDisablesBeforePacket(t *test
 	packet := model.Packet{Key: model.ClientKey{SrcIP: "source", Protocol: model.TCP}, Flag: model.FlagACK}
 	backend.HandlePacket(packet)
 	for _, at := range []time.Duration{time.Millisecond, 2 * time.Millisecond, 3 * time.Millisecond} {
-		world.ScheduleAt(at, func() { backend.HandlePacket(packet) })
+		eventtest.At(world, at, func() { backend.HandlePacket(packet) })
 	}
 	advanceTimelinePolicy(t, world, 3*time.Millisecond)
 	stats := backend.AdmissionStats()

@@ -104,6 +104,8 @@ func (r *Receiver) recoverSYNCookie(pkt model.Packet) *receiveConnection {
 		return nil
 	}
 	conn := &receiveConnection{
+		owner:            r,
+		key:              pkt.Key,
 		startedAt:        r.engine.Now(),
 		synTimeUnknown:   true,
 		established:      true,

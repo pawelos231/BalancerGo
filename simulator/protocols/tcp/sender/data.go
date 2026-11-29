@@ -77,63 +77,64 @@ func (c *Sender) queueSegment() {
 	}
 
 	c.sendEventAt = nextSendAt
-	c.sendEvent = c.engine.ScheduleAt(nextSendAt, func() {
-		defer c.updateWaits()
-		c.sendEvent = 0
-		if c.terminated || c.connection.finSent {
-			return
-		}
+	c.sendEvent = c.engine.ScheduleAt(nextSendAt, c, sendDataEvent)
+}
 
-		// An ACK may move the policy deadline after this callback was scheduled.
-		// Requeue instead of sending early, without restarting the workload's gap.
-		policyDeadline := c.congestion.policy.State().NextSendAt
-		nextPayloadAt, withinRun := c.source.NextSendAt()
-		if !withinRun {
-			return
-		}
-		if max(nextPayloadAt, policyDeadline, c.ecn.holdUntil) > c.engine.Now() {
-			c.queueSegment()
-			return
-		}
+func (c *Sender) sendQueuedData() {
+	defer c.updateWaits()
+	if c.terminated || c.connection.finSent {
+		return
+	}
 
-		c.congestion.restartAfterIdle(c.engine.Now(), c.rto.state.CurrentRTO)
-		c.observeSender()
-
-		// Recheck credit: an ACK may have changed the window during the gap.
-		payloadBytes := c.nextPayloadSize()
-		if payloadBytes == 0 {
-			return
-		}
-
-		// Data also acknowledges the handshake if its final standalone ACK was lost.
-		packet := GeneratePacket(
-			c.key,
-			model.FlagPSH|model.FlagACK,
-			payloadBytes,
-			c.nextSendSeq,
-			c.nextReceiveSeq,
-		)
-
-		c.nextSendSeq += uint64(payloadBytes)
-		c.pendingSegments.append(packet)
-		if c.sack.active {
-			c.sack.pipeBytes += uint64(payloadBytes)
-		}
-
-		c.recordPayloadStart()
-		c.source.Sent(payloadBytes, c.engine.Now())
-		c.observeSender()
-		c.startRTTProbe(packet)
-		if c.dataTimer == 0 {
-			c.armDataTimer()
-		}
-		c.congestion.recordDataSent(c.engine.Now(), packet.Size)
-		c.decorateNewPayload(&packet)
-
-		// All sender state is ready before a synchronous reply can arrive.
-		c.emit(packet)
+	// An ACK may move the policy deadline after this event was scheduled.
+	// Requeue instead of sending early, without restarting the workload's gap.
+	policyDeadline := c.congestion.policy.State().NextSendAt
+	nextPayloadAt, withinRun := c.source.NextSendAt()
+	if !withinRun {
+		return
+	}
+	if max(nextPayloadAt, policyDeadline, c.ecn.holdUntil) > c.engine.Now() {
 		c.queueSegment()
-	})
+		return
+	}
+
+	c.congestion.restartAfterIdle(c.engine.Now(), c.rto.state.CurrentRTO)
+	c.observeSender()
+
+	// Recheck credit: an ACK may have changed the window during the gap.
+	payloadBytes := c.nextPayloadSize()
+	if payloadBytes == 0 {
+		return
+	}
+
+	// Data also acknowledges the handshake if its final standalone ACK was lost.
+	packet := GeneratePacket(
+		c.key,
+		model.FlagPSH|model.FlagACK,
+		payloadBytes,
+		c.nextSendSeq,
+		c.nextReceiveSeq,
+	)
+
+	c.nextSendSeq += uint64(payloadBytes)
+	c.pendingSegments.append(packet)
+	if c.sack.active {
+		c.sack.pipeBytes += uint64(payloadBytes)
+	}
+
+	c.recordPayloadStart()
+	c.source.Sent(payloadBytes, c.engine.Now())
+	c.observeSender()
+	c.startRTTProbe(packet)
+	if c.dataTimer == 0 {
+		c.armDataTimer()
+	}
+	c.congestion.recordDataSent(c.engine.Now(), packet.Size)
+	c.decorateNewPayload(&packet)
+
+	// All sender state is ready before a synchronous reply can arrive.
+	c.emit(packet)
+	c.queueSegment()
 }
 
 // unsentBytes reads workload demand; TCP separately retains already-sent pending data.

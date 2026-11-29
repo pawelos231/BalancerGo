@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"load-balancer/engine"
 	"load-balancer/host"
 	"load-balancer/internal/simulation"
 	"load-balancer/model"
@@ -163,6 +164,33 @@ type Checkpoint struct {
 	NewUnmappedSources       int              `json:"newUnmappedSources"`
 }
 
+const recordCheckpointEvent engine.EventKind = 1
+
+// checkpointRecorder owns all scheduled samples for one measurement.
+type checkpointRecorder struct {
+	world       *simulation.World
+	samples     []Checkpoint
+	seenSources map[model.ClientKey]struct{}
+	pending     map[engine.EventID]struct{}
+}
+
+func (recorder *checkpointRecorder) HandleEvent(id engine.EventID, kind engine.EventKind) {
+	if kind != recordCheckpointEvent {
+		return
+	}
+	if _, exists := recorder.pending[id]; !exists {
+		return
+	}
+	delete(recorder.pending, id)
+	recorder.samples = append(recorder.samples, collectCheckpoint(recorder.world, recorder.seenSources))
+}
+
+func (recorder *checkpointRecorder) DiscardEvent(id engine.EventID, kind engine.EventKind) {
+	if kind == recordCheckpointEvent {
+		delete(recorder.pending, id)
+	}
+}
+
 // measureCase times only engine advancement; compilation, endpoint setup and final aggregation stay outside the clock.
 func measureCase(input scenario.Scenario, checkpoints []time.Duration) (Measurement, error) {
 	plan, err := scenario.Compile(input)
@@ -174,22 +202,26 @@ func measureCase(input scenario.Scenario, checkpoints []time.Duration) (Measurem
 		return Measurement{}, err
 	}
 	defer world.Stop()
-	samples := make([]Checkpoint, 0, len(checkpoints))
-	var seenSources map[model.ClientKey]struct{}
+	recorder := &checkpointRecorder{
+		world: world, samples: make([]Checkpoint, 0, len(checkpoints)),
+		pending: make(map[engine.EventID]struct{}, len(checkpoints)),
+	}
 	if len(checkpoints) > 0 {
-		seenSources = make(map[model.ClientKey]struct{}, plan.TotalClients())
+		recorder.seenSources = make(map[model.ClientKey]struct{}, plan.TotalClients())
 	}
 	for index, at := range checkpoints {
 		if at < 0 || at > world.EndTime() || index > 0 && at <= checkpoints[index-1] {
 			return Measurement{}, fmt.Errorf("checkpoints must increase strictly within 0..%s", world.EndTime())
 		}
-		world.ScheduleAt(at, func() { samples = append(samples, collectCheckpoint(world, seenSources)) })
+		if id := world.ScheduleAt(at, recorder, recordCheckpointEvent); id != 0 {
+			recorder.pending[id] = struct{}{}
+		}
 	}
 	runContext := context.Background()
 	started := time.Now()
 	runError := world.Advance(runContext, world.EndTime())
 	wallSeconds := time.Since(started).Seconds()
-	return Measurement{EngineWallSeconds: wallSeconds, Metrics: collectMetrics(world, samples)}, runError
+	return Measurement{EngineWallSeconds: wallSeconds, Metrics: collectMetrics(world, recorder.samples)}, runError
 }
 
 func collectMetrics(world *simulation.World, samples []Checkpoint) VirtualMetrics {

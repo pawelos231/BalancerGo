@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"load-balancer/algorithms"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 // weightInspection records eligible candidates without introducing weighted selection.
@@ -83,7 +84,7 @@ func TestTimelineWeightChangesAreAtomicAndKeepMappings(t *testing.T) {
 
 	// An ordinary event at the exact change time sees both edits together.
 	observed := false
-	world.ScheduleAt(100*time.Millisecond, func() {
+	eventtest.At(world, 100*time.Millisecond, func() {
 		observed = true
 		newClient := timelinePolicyClient(t, world, 1)
 		selected, err := world.lb.Route(newClient)

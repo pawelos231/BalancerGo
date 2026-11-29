@@ -94,11 +94,16 @@ func TestDelayedACKTimerResetsBeforeTheSendCallback(t *testing.T) {
 func TestDelayedACKDoesNotTouchAReplacementConnection(t *testing.T) {
 	test := newACKTestReceiver(t, nil)
 	test.data(1, 10)
+	old := test.receiver.connections[test.key]
+	oldEvent := old.delayedACKEvent
 	test.receiver.ForgetConnection(test.key)
 	test.receiver.HandlePacket(model.Packet{Key: test.key, Flag: model.FlagSYN, Seq: 100})
 	test.receiver.HandlePacket(model.Packet{Key: test.key, Flag: model.FlagACK, Seq: 101, Ack: 1})
 	test.runUntil(t, 10*time.Millisecond)
 	test.data(101, 10)
+	// A late delivery to the old target cannot acknowledge the replacement.
+	old.HandleEvent(oldEvent, delayedACKEvent)
+	old.DiscardEvent(oldEvent, delayedACKEvent)
 	test.runUntil(t, 40*time.Millisecond)
 	if len(test.replies) != 0 {
 		t.Fatal("the removed connection acknowledged its replacement's data")
@@ -106,5 +111,20 @@ func TestDelayedACKDoesNotTouchAReplacementConnection(t *testing.T) {
 	test.runUntil(t, 50*time.Millisecond)
 	if len(test.replies) != 1 || test.replies[0].packet.Ack != 111 {
 		t.Fatal("the replacement connection lost its own delayed ACK")
+	}
+}
+
+// A global queue clear cancels the deadline without confirming bytes or freeing TCP.
+func TestClearDiscardsACKTimerWithoutProtocolChanges(t *testing.T) {
+	test := newACKTestReceiver(t, nil)
+	test.data(1, 10)
+	conn := test.receiver.connections[test.key]
+	test.engine.Clear()
+	if conn.delayedACKEvent != 0 || test.engine.Pending() != 0 {
+		t.Fatal("clearing left the delayed ACK timer owned")
+	}
+	if conn.pendingACKSegmentCount != 1 || conn.state != model.TCPEstablished ||
+		test.receiver.activeConnections != 1 || test.receiver.GetACKState().SentACKCount != 0 || len(test.replies) != 0 {
+		t.Fatal("discarding the ACK timer changed TCP state or sent feedback")
 	}
 }

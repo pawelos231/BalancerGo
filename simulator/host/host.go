@@ -30,11 +30,17 @@ type Host struct {
 }
 
 type packetWork struct {
+	host        *Host
 	queuedAt    time.Duration
 	onProcessed func()
 	completion  engine.EventID
 	isPacketJob bool
 }
+
+const (
+	hostPumpEvent engine.EventKind = iota + 1
+	hostCompletionEvent
+)
 
 // New creates an idle host. Scalar cost zero keeps the immediate callback path.
 func New(e *engine.Engine, config Config) *Host {
@@ -130,6 +136,7 @@ func (h *Host) submit(onProcessed func(), isPacketJob bool) bool {
 func (h *Host) start(work packetWork) {
 	h.accountTime()
 	h.accountStart(work)
+	work.host = h
 	h.active[&work] = struct{}{}
 	cost := h.config.PacketProcessingTime
 	if h.config.SamplePacketProcessingTime != nil {
@@ -137,9 +144,38 @@ func (h *Host) start(work packetWork) {
 	}
 
 	// A zero event ID means this work remains in service beyond the experiment end.
-	work.completion = h.engine.ScheduleAfter(cost, func() {
-		h.complete(&work)
-	})
+	work.completion = h.engine.ScheduleAfter(cost, &work, hostCompletionEvent)
+}
+
+func (work *packetWork) HandleEvent(id engine.EventID, kind engine.EventKind) {
+	if id == 0 || kind != hostCompletionEvent || work.completion != id || work.host == nil {
+		return
+	}
+	h := work.host
+	work.completion = 0
+	work.host = nil
+	h.complete(work)
+}
+
+func (work *packetWork) DiscardEvent(id engine.EventID, kind engine.EventKind) {
+	if id != 0 && kind == hostCompletionEvent && work.completion == id {
+		work.completion = 0
+		work.host = nil
+		work.onProcessed = nil
+	}
+}
+
+func (h *Host) HandleEvent(id engine.EventID, kind engine.EventKind) {
+	if id != 0 && kind == hostPumpEvent && h.pumpEvent == id {
+		h.pumpEvent = 0
+		h.pump()
+	}
+}
+
+func (h *Host) DiscardEvent(id engine.EventID, kind engine.EventKind) {
+	if id != 0 && kind == hostPumpEvent && h.pumpEvent == id {
+		h.pumpEvent = 0
+	}
 }
 
 // complete releases the core and reserves it for the oldest waiter before calling outside code.
@@ -287,6 +323,7 @@ func (h *Host) DiscardPending() {
 	h.pumpEvent = 0
 	for work := range h.active {
 		h.engine.Cancel(work.completion)
+		work.host = nil
 		work.onProcessed = nil
 		delete(h.active, work)
 	}

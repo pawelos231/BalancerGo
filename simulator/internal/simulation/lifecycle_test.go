@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/scenario"
 )
@@ -371,8 +372,8 @@ func TestBalancerClosingTimeoutControlsFINRetryRoute(t *testing.T) {
 			backend := world.lb.GetServers()[0]
 
 			// Lose the first FIN after it crosses the LB and before reaching the backend.
-			world.ScheduleAt(9500*time.Microsecond, func() { backend.Active = false })
-			world.ScheduleAt(20*time.Millisecond, func() { backend.Active = true })
+			eventtest.At(world, 9500*time.Microsecond, func() { backend.Active = false })
+			eventtest.At(world, 20*time.Millisecond, func() { backend.Active = true })
 			runIngressUntil(t, world, 20*time.Millisecond)
 			client := world.clients[0].Client
 			if client.GetConnectionState().State != model.TCPFinWait1 ||

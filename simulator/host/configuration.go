@@ -33,8 +33,5 @@ func (update PreparedConfig) Resume() {
 	if h.stopped || h.pumpEvent != 0 || h.queued() == 0 {
 		return
 	}
-	h.pumpEvent = h.engine.ScheduleAt(h.engine.Now(), func() {
-		h.pumpEvent = 0
-		h.pump()
-	})
+	h.pumpEvent = h.engine.ScheduleAt(h.engine.Now(), h, hostPumpEvent)
 }

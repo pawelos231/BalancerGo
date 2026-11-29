@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	tcpreceiver "load-balancer/protocols/tcp/receiver"
 	tcpsender "load-balancer/protocols/tcp/sender"
@@ -53,7 +54,7 @@ func newMSSExchange(t *testing.T, mssBytes, payloadBytes int) *mssExchange {
 	test.sender.SetCloseConfig(closeConfig)
 	test.receiver = tcpreceiver.NewReceiver(test.engine, tcpreceiver.ReceiverCallbacks{
 		Send: func(packet model.Packet) {
-			test.engine.ScheduleAfter(time.Millisecond, func() {
+			eventtest.After(test.engine, time.Millisecond, func() {
 				test.sender.HandlePacket(packet)
 			})
 		},
@@ -73,7 +74,7 @@ func newMSSExchange(t *testing.T, mssBytes, payloadBytes int) *mssExchange {
 				return
 			}
 		}
-		test.engine.ScheduleAfter(time.Millisecond, func() {
+		eventtest.After(test.engine, time.Millisecond, func() {
 			test.receiver.HandlePacket(packet)
 		})
 	})

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/scenario"
 )
 
@@ -51,7 +52,7 @@ func TestTimelineCommitsConfigurationAsOneEvent(t *testing.T) {
 	}
 
 	observed := false
-	world.ScheduleAt(100*time.Millisecond, func() {
+	eventtest.At(world, 100*time.Millisecond, func() {
 		observed = true
 		current, ok := world.CurrentConfiguration()
 		if !ok || current.At != 100*time.Millisecond || world.Info().ConfigurationRevision != 2 {
@@ -95,7 +96,7 @@ func TestTimelineEventBudgetDoesNotSplitACommit(t *testing.T) {
 	definition.States["100000000"] = next
 	world := newTimelineWorld(t, definition)
 	world.engine.MaxEvents = 1
-	world.ScheduleAt(100*time.Millisecond, func() { t.Fatal("the second event exceeded the budget") })
+	eventtest.At(world, 100*time.Millisecond, func() { t.Fatal("the second event exceeded the budget") })
 
 	err := world.Advance(context.Background(), 100*time.Millisecond)
 	if !errors.Is(err, engine.ErrEventLimit) || world.EventsExecuted() != 1 {

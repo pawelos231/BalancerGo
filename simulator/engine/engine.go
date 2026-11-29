@@ -7,20 +7,20 @@ import (
 	"time"
 )
 
-// EventID identifies one scheduled callback
+// EventID identifies one scheduled action.
 type EventID uint64
 
 const DefaultMaxEvents uint64 = 5_000_000_000
 
 var (
 	ErrEventLimit   = errors.New("engine: event execution limit reached")
-	ErrReentrantRun = errors.New("engine: RunUntil cannot be called from a running callback")
+	ErrReentrantRun = errors.New("engine: RunUntil cannot be called from a running event")
 )
 
 // Engine owns the future-event queue. At one time, configuration runs first,
 // resource phase changes next, and packet work last; ties within a kind use EventID.
 type Engine struct {
-	// MaxEvents bounds the total number of callbacks executed over all RunUntil
+	// MaxEvents bounds the total number of events executed over all RunUntil calls.
 	MaxEvents      uint64
 	now            time.Duration
 	endTime        time.Duration // virtual end time; no events are scheduled after it.
@@ -29,7 +29,7 @@ type Engine struct {
 	byID           map[EventID]*event
 	executed       uint64
 	running        bool
-	lastOrdinaryAt time.Duration // -1 until an ordinary callback starts.
+	lastOrdinaryAt time.Duration // -1 until an ordinary event starts.
 }
 
 // New creates a simulation engine with its clock starting at zero.
@@ -69,42 +69,65 @@ func (e *Engine) EventsExecuted() uint64 {
 	return e.executed
 }
 
-// Clear discards pending callbacks when the whole simulation is stopped.
+// Clear discards pending events and asks their owners to release saved state.
+// The clock, executed count and next event ID keep their current values.
 func (e *Engine) Clear() {
-	for _, item := range e.queue {
-		item.callback = nil
-	}
+	// Detach the queue before notifying owners, so old indexes are no longer live.
+	pending := e.queue
 	e.queue = nil
 	clear(e.byID)
+	for _, item := range pending {
+		receiver := item.receiver
+		item.receiver = nil
+		item.index = -1
+		receiver.DiscardEvent(item.id, item.kind)
+	}
 }
 
-// ScheduleAt schedules a callback, or returns zero when at exceeds EndTime.
-func (e *Engine) ScheduleAt(at time.Duration, callback func()) EventID {
-	return e.scheduleAt(at, ordinaryEvent, callback)
+// ScheduleAt queues an action, or returns zero when at exceeds EndTime.
+func (e *Engine) ScheduleAt(
+	at time.Duration,
+	receiver EventReceiver,
+	kind EventKind,
+) EventID {
+	return e.scheduleAt(at, ordinaryEvent, receiver, kind)
 }
 
 // ScheduleConfigurationAt runs configuration before ordinary events at the same time.
 // It cannot insert configuration after ordinary work at that timestamp has started.
-func (e *Engine) ScheduleConfigurationAt(at time.Duration, callback func()) EventID {
-	return e.scheduleAt(at, configurationEvent, callback)
+func (e *Engine) ScheduleConfigurationAt(
+	at time.Duration,
+	receiver EventReceiver,
+	kind EventKind,
+) EventID {
+	return e.scheduleAt(at, configurationEvent, receiver, kind)
 }
 
 // ScheduleResourceAfter changes a timed resource before packet work at its boundary.
 // For example, bandwidth for [2 ms, 3 ms) is installed before a packet starts at 2 ms.
-func (e *Engine) ScheduleResourceAfter(delay time.Duration, callback func()) EventID {
-	if callback == nil || delay < 0 {
-		panic("engine: resource event requires a callback and nonnegative delay")
+func (e *Engine) ScheduleResourceAfter(
+	delay time.Duration,
+	receiver EventReceiver,
+	kind EventKind,
+) EventID {
+	if receiver == nil || delay < 0 {
+		panic("engine: resource event requires a receiver and nonnegative delay")
 	}
 	if delay > e.endTime-e.now {
 		return 0
 	}
-	return e.scheduleAt(e.now+delay, resourceEvent, callback)
+	return e.scheduleAt(e.now+delay, resourceEvent, receiver, kind)
 }
 
-// scheduleAt shares queue limits and cancellation bookkeeping for both event kinds.
-func (e *Engine) scheduleAt(at time.Duration, priority eventPriority, callback func()) EventID {
-	if callback == nil {
-		panic("engine: callback must not be nil")
+// scheduleAt shares ordering, limits and cancellation for every event priority.
+func (e *Engine) scheduleAt(
+	at time.Duration,
+	priority eventPriority,
+	receiver EventReceiver,
+	kind EventKind,
+) EventID {
+	if receiver == nil {
+		panic("engine: event receiver must not be nil")
 	}
 
 	if at < 0 || at < e.now {
@@ -127,7 +150,13 @@ func (e *Engine) scheduleAt(at time.Duration, priority eventPriority, callback f
 
 	e.nextID++
 
-	item := &event{id: e.nextID, at: at, priority: priority, callback: callback}
+	item := &event{
+		id:       e.nextID,
+		at:       at,
+		priority: priority,
+		receiver: receiver,
+		kind:     kind,
+	}
 	heap.Push(&e.queue, item)
 
 	e.byID[item.id] = item
@@ -135,9 +164,13 @@ func (e *Engine) scheduleAt(at time.Duration, priority eventPriority, callback f
 }
 
 // ScheduleAfter schedules relative to Now, or returns zero beyond the end time.
-func (e *Engine) ScheduleAfter(delay time.Duration, callback func()) EventID {
-	if callback == nil {
-		panic("engine: callback must not be nil")
+func (e *Engine) ScheduleAfter(
+	delay time.Duration,
+	receiver EventReceiver,
+	kind EventKind,
+) EventID {
+	if receiver == nil {
+		panic("engine: event receiver must not be nil")
 	}
 
 	if delay < 0 {
@@ -147,10 +180,10 @@ func (e *Engine) ScheduleAfter(delay time.Duration, callback func()) EventID {
 	if delay > e.endTime-e.now {
 		return 0
 	}
-	return e.ScheduleAt(e.now+delay, callback)
+	return e.ScheduleAt(e.now+delay, receiver, kind)
 }
 
-// Cancel eagerly removes an event and releases its callback's captured state.
+// Cancel removes an event, then asks its owner to discard the pending state.
 // It returns false for zero, unknown IDs and events that have already started.
 func (e *Engine) Cancel(id EventID) bool {
 	item, exists := e.byID[id]
@@ -160,7 +193,9 @@ func (e *Engine) Cancel(id EventID) bool {
 
 	heap.Remove(&e.queue, item.index)
 	delete(e.byID, id)
-	item.callback = nil
+	receiver := item.receiver
+	item.receiver = nil
+	receiver.DiscardEvent(item.id, item.kind)
 
 	return true
 }
@@ -208,10 +243,10 @@ func (e *Engine) RunUntil(until time.Duration) error {
 			e.lastOrdinaryAt = item.at
 		}
 
-		callback := item.callback
-		item.callback = nil
+		receiver := item.receiver
+		item.receiver = nil
 
-		callback()
+		receiver.HandleEvent(item.id, item.kind)
 	}
 
 	e.now = until
@@ -229,9 +264,10 @@ const (
 type event struct {
 	id       EventID
 	at       time.Duration
-	priority eventPriority
-	callback func()
+	receiver EventReceiver
 	index    int
+	kind     EventKind
+	priority eventPriority
 }
 
 type eventQueue []*event

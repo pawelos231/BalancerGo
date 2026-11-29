@@ -1,0 +1,66 @@
+package balancer
+
+import (
+	"testing"
+	"time"
+
+	"load-balancer/model"
+	"load-balancer/telemetry"
+)
+
+func TestProbeChaosRetainsOriginalSenderAndProbe(t *testing.T) {
+	lb, backend := healthFixture(t, nil)
+	lb.SetChaosConfig(&model.ChaosConfig{Latency: time.Millisecond})
+	check := lb.health[backend]
+	var sent []model.Probe
+	original := func(probe model.Probe) {
+		if len(lb.delayedProbes) != 0 {
+			t.Error("probe delivery retained its pending context")
+		}
+		sent = append(sent, probe)
+	}
+	check.probeSender = original
+	probe := model.Probe{ID: 77}
+	lb.forwardProbe(backend, check, probe, check.probeSender)
+	check.probeSender = func(model.Probe) { t.Error("delayed probe used a replacement sender") }
+	runHealthUntil(t, lb, time.Millisecond)
+	if len(sent) != 1 || sent[0] != probe {
+		t.Fatalf("delayed probe identity changed: %+v", sent)
+	}
+}
+
+func TestClearReleasesBalancerEventsWithoutResolvingProbe(t *testing.T) {
+	config := model.HealthCheckConfig{
+		Interval: 10 * time.Millisecond, Timeout: 5 * time.Millisecond,
+		FailureThreshold: 1, SuccessThreshold: 1,
+	}
+	lb, backend := healthFixture(t, &config)
+	lb.SetChaosConfig(&model.ChaosConfig{Latency: 2 * time.Millisecond})
+	check := lb.health[backend]
+	check.probeSender = func(model.Probe) { t.Error("discarded probe was sent") }
+	lb.SetProbeObserver(func(string, telemetry.ProbeObservation) {
+		t.Error("discard resolved a probe")
+	})
+	runHealthUntil(t, lb, 10*time.Millisecond)
+	cl := routingClient(t, lb, 40000)
+	if _, err := lb.Route(cl); err != nil {
+		t.Fatal(err)
+	}
+	packet := &model.Packet{Key: cl.Key(), Flag: model.FlagACK}
+	lb.forward(testClientOutput(func(*model.Packet) {
+		t.Error("discarded packet was sent")
+	}), packet, cl, lb.connections[cl.Key()])
+	if len(lb.delayedPackets) != 1 || len(lb.delayedProbes) != 1 || check.timeout == 0 {
+		t.Fatal("expected pending packet, probe and health timeout")
+	}
+	before, _ := lb.ProbeObservation(backend)
+	timeoutID := check.timeout
+	lb.engine.Clear()
+	check.HandleEvent(timeoutID, healthTimeoutEvent)
+	after, _ := lb.ProbeObservation(backend)
+	if after != before || check.pendingProbeID != 1 || check.tick != 0 || check.timeout != 0 ||
+		lb.cleanup != 0 || len(lb.delayedPackets) != 0 || len(lb.delayedProbes) != 0 ||
+		lb.connections[cl.Key()] == nil || lb.engine.Pending() != 0 {
+		t.Fatal("discard changed domain state or retained scheduler context")
+	}
+}

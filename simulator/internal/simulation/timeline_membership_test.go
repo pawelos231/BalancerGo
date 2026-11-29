@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/network"
 	"load-balancer/scenario"
@@ -96,7 +97,7 @@ func TestTimelineRemovalRetiresBusyCPUAndPhysicalPaths(t *testing.T) {
 		backend.returnLink.Transmit(size, func() { completed++ })
 	}
 	advanceTimelinePolicy(t, world, 4*time.Nanosecond)
-	world.ScheduleAt(5*time.Nanosecond, func() {})
+	eventtest.At(world, 5*time.Nanosecond, func() {})
 	beforeOutput, beforeReturn := output.Stats(), backend.returnLink.Stats()
 	if !beforeOutput.Transmitting || beforeOutput.TravellingPackets != 1 || beforeOutput.QueuedPackets != 1 {
 		t.Fatal("fixture did not leave serialization, travel and waiting work together")

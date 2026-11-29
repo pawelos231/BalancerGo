@@ -8,6 +8,7 @@ import (
 
 	"load-balancer/algorithms"
 	"load-balancer/balancer"
+	"load-balancer/engine"
 	"load-balancer/host"
 	"load-balancer/network"
 	"load-balancer/randomness"
@@ -28,6 +29,9 @@ type timelineRuntime struct {
 // configurationCommit contains checked edits, addressed by stable resource ID.
 // Backend resources are bound only after their lifetime has started.
 type configurationCommit struct {
+	world             *World
+	commitEvent       engine.EventID
+	resumeEvent       engine.EventID
 	at                time.Duration
 	configuration     scenario.NormalizedState
 	added             []preparedBackend
@@ -123,15 +127,10 @@ func NewTimeline(plan *scenario.Compiled) (*World, error) {
 	// Register all configuration events before any packet or arrival is executed.
 	for index := range commits {
 		commit := &commits[index]
-		world.engine.ScheduleConfigurationAt(commit.at, func() {
-			world.commitConfiguration(commit)
-		})
+		commit.world = world
+		commit.commitEvent = world.engine.ScheduleConfigurationAt(commit.at, commit, configurationCommitEvent)
 		if len(commit.hosts) > 0 {
-			world.engine.ScheduleAt(commit.at, func() {
-				for _, change := range commit.hosts {
-					change.prepared.Resume()
-				}
-			})
+			commit.resumeEvent = world.engine.ScheduleAt(commit.at, commit, configurationResumeEvent)
 		}
 	}
 	return world, nil

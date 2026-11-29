@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	congestioncontrol "load-balancer/protocols/tcp/congestion_control"
 )
@@ -94,7 +95,7 @@ func TestNewDataSchedulingHonorsChangingPolicyDeadline(t *testing.T) {
 				sentAt = append(sentAt, e.Now())
 				if len(sentAt) == 1 {
 					// The ACK arrives while the second new-data event is already queued.
-					e.ScheduleAfter(25*time.Millisecond, func() {
+					eventtest.After(e, 25*time.Millisecond, func() {
 						c.HandlePacket(model.Packet{
 							Key: c.Key(), Flag: model.FlagACK, Seq: 1, Ack: 1025,
 							ReceiveWindowBytes: model.DefaultReceiveBufferBytes,

@@ -9,6 +9,7 @@ import (
 
 	"load-balancer/engine"
 	"load-balancer/internal/simulation"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/scenario"
 )
@@ -146,7 +147,7 @@ func TestWorldAdvanceCancellationRetainsSameTimeOrder(t *testing.T) {
 	var calls []int
 	for index := 0; index < 9000; index++ {
 		value := index
-		world.ScheduleAt(0, func() {
+		eventtest.At(world, 0, func() {
 			calls = append(calls, value)
 			if value == 0 {
 				cancel()
@@ -180,7 +181,7 @@ func TestWorldEventLimitPreservesPendingCallbacks(t *testing.T) {
 	resolved.Fixed.Execution.MaxEvents = 2
 	world := observationWorld(t, resolved)
 	for index := 0; index < 3; index++ {
-		world.ScheduleAfter(0, func() {})
+		eventtest.After(world, 0, func() {})
 	}
 	if err := world.Advance(context.Background(), time.Second); !errors.Is(err, engine.ErrEventLimit) {
 		t.Fatalf("advance error = %v", err)

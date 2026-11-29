@@ -179,10 +179,7 @@ func (r *Receiver) acknowledgeFIN(key model.ClientKey, conn *receiveConnection, 
 	switch conn.state {
 	case model.TCPFinWait1:
 		conn.state = model.TCPFinWait2
-		conn.waitEvent = r.engine.ScheduleAfter(r.closeConfig.FinWaitTimeout, func() {
-			conn.waitEvent = 0
-			r.finishConnection(key, conn, model.CloseWaitTimeout)
-		})
+		conn.waitEvent = r.engine.ScheduleAfter(r.closeConfig.FinWaitTimeout, conn, finWaitEvent)
 	case model.TCPClosing:
 		r.enterTimeWait(key, conn)
 	case model.TCPLastAck:
@@ -205,7 +202,7 @@ func (r *Receiver) startFIN(key model.ClientKey, conn *receiveConnection, state 
 	conn.finSeq = conn.sendNextSeq
 	conn.sendNextSeq++
 	conn.finRTO = r.rtoConfig.InitialTimeout
-	r.scheduleFIN(key, conn)
+	r.scheduleFIN(conn)
 	r.emitFIN(key, conn)
 }
 
@@ -223,39 +220,38 @@ func (r *Receiver) emitFIN(key model.ClientKey, conn *receiveConnection) {
 }
 
 // scheduleFIN arms the next retry before emitting, so direct callbacks are safe.
-func (r *Receiver) scheduleFIN(key model.ClientKey, conn *receiveConnection) {
-	conn.finEvent = r.engine.ScheduleAfter(conn.finRTO, func() {
-		conn.finEvent = 0
-		if r.connections[key] != conn || conn.finAcked {
-			return
+func (r *Receiver) scheduleFIN(conn *receiveConnection) {
+	conn.finEvent = r.engine.ScheduleAfter(conn.finRTO, conn, finRetryEvent)
+}
+
+func (r *Receiver) retryFIN(key model.ClientKey, conn *receiveConnection) {
+	conn.finEvent = 0
+	if r.connections[key] != conn || conn.finAcked {
+		return
+	}
+	if conn.finTimeouts >= r.closeConfig.MaxFINRetries {
+		r.finishConnection(key, conn, model.CloseFINRetryLimit)
+		return
+	}
+	conn.finTimeouts++
+	conn.finRetries++
+	if r.rtoConfig.ExponentialBackoff {
+		maximum := r.rtoConfig.MaximumTimeout
+		if conn.finRTO >= maximum-conn.finRTO {
+			conn.finRTO = maximum
+		} else {
+			conn.finRTO *= 2
 		}
-		if conn.finTimeouts >= r.closeConfig.MaxFINRetries {
-			r.finishConnection(key, conn, model.CloseFINRetryLimit)
-			return
-		}
-		conn.finTimeouts++
-		conn.finRetries++
-		if r.rtoConfig.ExponentialBackoff {
-			maximum := r.rtoConfig.MaximumTimeout
-			if conn.finRTO >= maximum-conn.finRTO {
-				conn.finRTO = maximum
-			} else {
-				conn.finRTO *= 2
-			}
-		}
-		r.scheduleFIN(key, conn)
-		r.emitFIN(key, conn)
-	})
+	}
+	r.scheduleFIN(conn)
+	r.emitFIN(key, conn)
 }
 
 func (r *Receiver) enterTimeWait(key model.ClientKey, conn *receiveConnection) {
 	r.cancelCloseTimers(conn)
 	r.cancelDelayedACK(conn)
 	conn.state = model.TCPTimeWait
-	conn.waitEvent = r.engine.ScheduleAfter(2*r.closeConfig.MSL, func() {
-		conn.waitEvent = 0
-		r.finishConnection(key, conn, model.CloseGraceful)
-	})
+	conn.waitEvent = r.engine.ScheduleAfter(2*r.closeConfig.MSL, conn, timeWaitEvent)
 }
 
 func (r *Receiver) cancelCloseTimers(conn *receiveConnection) {

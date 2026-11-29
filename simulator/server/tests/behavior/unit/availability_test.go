@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"load-balancer/host"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 )
 
@@ -143,7 +144,7 @@ func TestPhysicalFailureLeavesAlreadyEmittedRepliesInFlight(t *testing.T) {
 	h := newByteServerHarness(t)
 	t.Cleanup(h.server.Shutdown)
 	h.server.SetSender(func(packet model.Packet) {
-		h.engine.ScheduleAfter(10*time.Millisecond, func() {
+		eventtest.After(h.engine, 10*time.Millisecond, func() {
 			h.replies = append(h.replies, packet)
 		})
 	})

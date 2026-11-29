@@ -6,6 +6,7 @@ import (
 
 	"load-balancer/engine"
 	"load-balancer/host"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 // Outside work takes the core at 5 us. The running packet still finishes at 10 us;
@@ -18,7 +19,7 @@ func TestLimitedCapacityDoesNotRestartRunningPackets(t *testing.T) {
 	completed := 0
 	cpu.Submit(func() { completed++ })
 	cpu.Submit(func() { completed++ })
-	e.ScheduleAt(5*time.Microsecond, func() { cpu.SetAvailableCores(0, true) })
+	eventtest.At(e, 5*time.Microsecond, func() { cpu.SetAvailableCores(0, true) })
 
 	advance(t, e, 20*time.Microsecond)
 	if completed != 1 || cpu.Stats().QueuedPackets != 1 || cpu.Stats().AvailableCores != 0 {

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/scenario"
 )
@@ -82,7 +83,7 @@ func TestHandshakeLimitTimelinePreservesRateTokens(t *testing.T) {
 	backend := world.backends[world.configuration.Backends[0].ID].server
 	packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}, Flag: model.FlagACK}
 	backend.HandlePacket(packet)
-	world.ScheduleAt(time.Millisecond, func() { backend.HandlePacket(packet) })
+	eventtest.At(world, time.Millisecond, func() { backend.HandlePacket(packet) })
 	advanceTimelinePolicy(t, world, time.Millisecond)
 	if backend.MaxHalfOpen != 2 || backend.HostStats().OfferedPackets != 1 ||
 		backend.AdmissionStats().GlobalRateLimitDroppedPackets != 1 {

@@ -9,6 +9,7 @@ import (
 	"load-balancer/engine"
 	simulationworld "load-balancer/internal/simulation"
 	"load-balancer/internal/testsupport"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/scenario"
 )
 
@@ -43,7 +44,7 @@ func runnerTrafficWorld(t *testing.T, bandwidth int64, travel time.Duration, max
 func TestRunnerTrafficFinalSnapshotIncludesAllBatches(t *testing.T) {
 	world := runnerTrafficWorld(t, 3_200, 20*time.Millisecond, 100_000)
 	for index := 0; index < 5000; index++ {
-		world.ScheduleAt(100*time.Millisecond, func() {})
+		eventtest.At(world, 100*time.Millisecond, func() {})
 	}
 	type frame struct{ client, balancer simulationworld.TrafficRate }
 	frames := make(map[time.Duration]frame)
@@ -72,7 +73,7 @@ func TestRunnerTrafficFinalSnapshotIncludesAllBatches(t *testing.T) {
 func TestRunnerTrafficWaitsForCompleteTimestamp(t *testing.T) {
 	world := runnerTrafficWorld(t, 3_200, 20*time.Millisecond, 100_000)
 	for index := 0; index < 5000; index++ {
-		world.ScheduleAt(100*time.Millisecond, func() {})
+		eventtest.At(world, 100*time.Millisecond, func() {})
 	}
 
 	reached, err := world.AdvanceBatch(context.Background(), 100*time.Millisecond)

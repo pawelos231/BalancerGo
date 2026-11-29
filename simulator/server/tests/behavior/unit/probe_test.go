@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"load-balancer/host"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 )
 
@@ -143,7 +144,7 @@ func TestBackendFailureLeavesEmittedProbeReplyInFlight(t *testing.T) {
 	t.Cleanup(h.server.Shutdown)
 	var replies []model.Probe
 	h.server.SetProbeSender(func(probe model.Probe) {
-		h.engine.ScheduleAfter(10*time.Millisecond, func() { replies = append(replies, probe) })
+		eventtest.After(h.engine, 10*time.Millisecond, func() { replies = append(replies, probe) })
 	})
 	probe := model.Probe{ID: 1}
 	h.server.HandleProbe(probe)

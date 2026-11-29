@@ -33,15 +33,17 @@ func (r *Receiver) acknowledgeData(key model.ClientKey, conn *receiveConnection,
 
 	// Keep the first arrival's deadline; later arrivals cannot postpone it.
 	if conn.pendingACKSegmentCount == 1 {
-		conn.delayedACKEvent = r.engine.ScheduleAfter(config.MaxDelay, func() {
-			if r.stopped || r.connections[key] != conn || conn.pendingACKSegmentCount == 0 {
-				return
-			}
-			conn.delayedACKEvent = 0
-			r.ackState.TimerTriggeredACKCount++
-			r.acknowledge(key, conn)
-		})
+		conn.delayedACKEvent = r.engine.ScheduleAfter(config.MaxDelay, conn, delayedACKEvent)
 	}
+}
+
+func (r *Receiver) handleDelayedACK(key model.ClientKey, conn *receiveConnection) {
+	if r.stopped || r.connections[key] != conn || conn.pendingACKSegmentCount == 0 {
+		return
+	}
+	conn.delayedACKEvent = 0
+	r.ackState.TimerTriggeredACKCount++
+	r.acknowledge(key, conn)
 }
 
 // acknowledge reports current ACK/rwnd/SACK/ECE, including any data received while waiting.

@@ -146,12 +146,7 @@ func (c *Sender) EstablishConnection() {
 	c.nextSendSeq = 1
 	c.transfer.startedAt = c.engine.Now()
 	c.armReadTimer()
-	c.synSendEvent = c.engine.ScheduleAfter(0, func() {
-		c.synSendEvent = 0
-		if !c.terminated && !c.connection.finSent && !c.handshakeCompleted {
-			c.sendSyn()
-		}
-	})
+	c.synSendEvent = c.engine.ScheduleAfter(0, c, sendSYNEvent)
 }
 
 func (c *Sender) finishStream() {
@@ -168,10 +163,7 @@ func (c *Sender) finishStream() {
 	}
 	if c.holdOpen > 0 && !c.connection.requested {
 		if c.holdOpen <= c.engine.EndTime()-c.engine.Now() {
-			c.holdEvent = c.engine.ScheduleAfter(c.holdOpen, func() {
-				c.holdEvent = 0
-				c.Close()
-			})
+			c.holdEvent = c.engine.ScheduleAfter(c.holdOpen, c, holdOpenEvent)
 		}
 		return
 	}

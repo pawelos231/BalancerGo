@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 )
 
 // Shrinking one shared configuration preserves both input FIFOs and their order.
@@ -36,7 +37,7 @@ func TestIngressReconfigureRetainsIndependentQueues(t *testing.T) {
 	if ingress.Config() == config || ingress.Stats() != before {
 		t.Fatal("preparing an edit changed the live ingress")
 	}
-	e.ScheduleConfigurationAt(500*time.Microsecond, update.Apply)
+	eventtest.ConfigurationAt(e, 500*time.Microsecond, update.Apply)
 	runLinkUntil(t, e, 500*time.Microsecond)
 	// Four retained waiters each accrue 500 us before the edit applies.
 	afterEdit := before
@@ -96,7 +97,7 @@ func TestIngressReconfigureCapturesLossAtDispatch(t *testing.T) {
 
 	config.LossRate = 1
 	update := ingress.PrepareConfig(config, nil)
-	e.ScheduleConfigurationAt(500*time.Microsecond, update.Apply)
+	eventtest.ConfigurationAt(e, 500*time.Microsecond, update.Apply)
 	runLinkUntil(t, e, e.EndTime())
 	if arrivals != 1 || clients.Stats().DeliveredPackets != 1 || backends.Stats().LostPackets != 1 {
 		t.Fatal("the loss edit changed active work or lost input attribution")

@@ -328,11 +328,19 @@ func (s *World) Now() time.Duration     { return s.engine.Now() }
 func (s *World) EndTime() time.Duration { return s.engine.EndTime() }
 func (s *World) EventsExecuted() uint64 { return s.engine.EventsExecuted() }
 func (s *World) PendingEvents() int     { return s.engine.Pending() }
-func (s *World) ScheduleAt(at time.Duration, callback func()) engine.EventID {
-	return s.engine.ScheduleAt(at, callback)
+func (s *World) ScheduleAt(
+	at time.Duration,
+	target engine.EventReceiver,
+	kind engine.EventKind,
+) engine.EventID {
+	return s.engine.ScheduleAt(at, target, kind)
 }
-func (s *World) ScheduleAfter(delay time.Duration, callback func()) engine.EventID {
-	return s.engine.ScheduleAfter(delay, callback)
+func (s *World) ScheduleAfter(
+	delay time.Duration,
+	target engine.EventReceiver,
+	kind engine.EventKind,
+) engine.EventID {
+	return s.engine.ScheduleAfter(delay, target, kind)
 }
 
 // AddBackend connects a backend using the world's event and network wiring.

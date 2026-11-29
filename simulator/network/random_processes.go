@@ -53,7 +53,7 @@ type randomLinkState struct {
 	badPeriod      bool
 	bandwidthEvent engine.EventID
 	lossEvent      engine.EventID
-	copyEvents     map[engine.EventID]struct{}
+	copyEvents     map[engine.EventID]duplicateContext
 }
 
 // ConfigureRandomness installs prepared callbacks after creation or a timeline edit.
@@ -100,10 +100,7 @@ func (l *Link) changeBandwidthPeriod() {
 		panic("network: prepared bandwidth process returned an invalid period or exceeded physical capacity")
 	}
 	// A queued packet starting at this boundary must see the new rate.
-	l.random.bandwidthEvent = l.engine.ScheduleResourceAfter(interval, func() {
-		l.random.bandwidthEvent = 0
-		l.changeBandwidthPeriod()
-	})
+	l.random.bandwidthEvent = l.engine.ScheduleResourceAfter(interval, l, linkBandwidthEvent)
 }
 
 // Each good or bad duration is sampled once, when that period begins.
@@ -122,14 +119,7 @@ func (l *Link) scheduleLossPeriod() {
 		panic("network: prepared loss period returned a nonpositive duration")
 	}
 	// Switch before a packet starts at the exact end of the previous period.
-	l.random.lossEvent = l.engine.ScheduleResourceAfter(duration, func() {
-		l.random.lossEvent = 0
-		if l.retired {
-			return
-		}
-		l.random.badPeriod = !l.random.badPeriod
-		l.scheduleLossPeriod()
-	})
+	l.random.lossEvent = l.engine.ScheduleResourceAfter(duration, l, linkLossEvent)
 }
 
 func (l *Link) availableBandwidth() int64 {

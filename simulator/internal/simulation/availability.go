@@ -10,6 +10,8 @@ import (
 
 // A CPU cycle only changes available slots; work in service keeps its deadline.
 type cpuAvailabilityRuntime struct {
+	world        *World
+	id           string
 	config       scenario.CPUAvailabilityConfig
 	cores        int
 	limited      bool
@@ -21,6 +23,8 @@ type cpuAvailabilityRuntime struct {
 
 // A shared cycle can fail several backends at exactly the same virtual timestamp.
 type backendAvailabilityRuntime struct {
+	world   *World
+	key     string
 	config  scenario.BackendAvailabilityConfig
 	members []string
 	down    bool
@@ -71,13 +75,14 @@ func (s *World) syncCPUAvailability(id string, host scenario.NormalizedHostConfi
 	}
 	config := host.Availability
 	current = &cpuAvailabilityRuntime{
+		world: s, id: id,
 		config: config, cores: host.Cores, setCores: setCores,
 		availableFor: s.availabilityDuration(id, "cpu-available-period", config.AvailableFor, config.AvailableForProfile),
 		limitedFor:   s.availabilityDuration(id, "cpu-limited-period", config.LimitedFor, config.LimitedForProfile),
 	}
 	s.cpuAvailability[id] = current
 	s.applyCPUCapacity(current)
-	s.planCPUPhase(id, current)
+	s.planCPUPhase(current)
 }
 
 func (s *World) applyCPUCapacity(current *cpuAvailabilityRuntime) {
@@ -88,23 +93,15 @@ func (s *World) applyCPUCapacity(current *cpuAvailabilityRuntime) {
 	current.setCores(cores, true)
 }
 
-// Each phase samples once. The callback checks ownership so a replaced cycle stays dead.
-func (s *World) planCPUPhase(id string, current *cpuAvailabilityRuntime) {
+// Each phase samples once; the receiver checks ownership of its cycle.
+func (s *World) planCPUPhase(current *cpuAvailabilityRuntime) {
 	var delay time.Duration
 	if current.limited {
 		delay = current.limitedFor()
 	} else {
 		delay = current.availableFor()
 	}
-	current.event = s.engine.ScheduleResourceAfter(delay, func() {
-		if s.stopped || s.cpuAvailability[id] != current {
-			return
-		}
-		current.event = 0
-		current.limited = !current.limited
-		s.applyCPUCapacity(current)
-		s.planCPUPhase(id, current)
-	})
+	current.event = s.engine.ScheduleResourceAfter(delay, current, cpuAvailabilityEvent)
 }
 
 func backendCycleKey(config scenario.NormalizedBackendState) string {
@@ -153,6 +150,7 @@ func (s *World) syncBackendAvailability(backends []scenario.NormalizedBackendSta
 			s.engine.Cancel(current.event)
 		}
 		current = &backendAvailabilityRuntime{
+			world: s, key: key,
 			config: config, members: members[key],
 			upFor:   s.availabilityDuration(key, "backend-up-period", config.UpFor, config.UpForProfile),
 			downFor: s.availabilityDuration(key, "backend-down-period", config.DownFor, config.DownForProfile),
@@ -162,7 +160,7 @@ func (s *World) syncBackendAvailability(backends []scenario.NormalizedBackendSta
 		}
 		s.backendAvailability[key] = current
 		s.applyBackendPhase(current)
-		s.planBackendPhase(key, current)
+		s.planBackendPhase(current)
 	}
 }
 
@@ -176,22 +174,14 @@ func (s *World) applyBackendPhase(current *backendAvailabilityRuntime) {
 	}
 }
 
-func (s *World) planBackendPhase(key string, current *backendAvailabilityRuntime) {
+func (s *World) planBackendPhase(current *backendAvailabilityRuntime) {
 	var delay time.Duration
 	if current.down {
 		delay = current.downFor()
 	} else {
 		delay = current.upFor()
 	}
-	current.event = s.engine.ScheduleResourceAfter(delay, func() {
-		if s.stopped || s.backendAvailability[key] != current {
-			return
-		}
-		current.event = 0
-		current.down = !current.down
-		s.applyBackendPhase(current)
-		s.planBackendPhase(key, current)
-	})
+	current.event = s.engine.ScheduleResourceAfter(delay, current, backendAvailabilityEvent)
 }
 
 func (s *World) applyPhysicalAvailability(backend *runtimeBackend) {

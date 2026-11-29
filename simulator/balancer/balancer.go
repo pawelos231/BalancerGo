@@ -35,6 +35,8 @@ type LoadBalancer struct {
 	health         map[*server.Server]*healthCheck
 	chaos          model.ChaosConfig
 	cleanup        engine.EventID
+	delayedPackets map[engine.EventID]packetForwardContext
+	delayedProbes  map[engine.EventID]probeForwardContext
 	closed         bool
 
 	timeouts               TimeoutConfig
@@ -132,6 +134,8 @@ func (lb *LoadBalancer) AddServer(srv *server.Server, output *PacketOutput) erro
 	lb.servers = append(lb.servers, srv)
 	lb.backendOutputs[srv] = output
 	check := &healthCheck{
+		lb:             lb,
+		server:         srv,
 		nodeLifetime:   lb.nextBackendLifetime,
 		healthy:        true,
 		draining:       srv.Draining,
@@ -272,28 +276,40 @@ func (lb *LoadBalancer) forward(
 		return
 	}
 
-	lb.engine.ScheduleAfter(lb.chaos.Latency, func() {
-		// The client or mapping may have been replaced while this packet waited.
-		if lb.HasClient(cl) && lb.connections[pkt.Key] == connection {
-			output.transmit(pkt, cl)
+	id := lb.engine.ScheduleAfter(lb.chaos.Latency, lb, balancerPacketEvent)
+	if id != 0 {
+		if lb.delayedPackets == nil {
+			lb.delayedPackets = make(map[engine.EventID]packetForwardContext)
 		}
-	})
+		lb.delayedPackets[id] = packetForwardContext{
+			output: output, packet: pkt, client: cl, connection: connection,
+		}
+	}
 }
 
 // Control probes use the same configured loss and delay as TCP packets.
-func (lb *LoadBalancer) forwardTraffic(send func(), valid func() bool) {
+func (lb *LoadBalancer) forwardProbe(
+	srv *server.Server,
+	check *healthCheck,
+	probe model.Probe,
+	send func(model.Probe),
+) {
 	if lb.rng.Float64() < lb.chaos.PacketDropRate {
 		return
 	}
 	if lb.chaos.Latency == 0 {
-		send()
+		send(probe)
 		return
 	}
-	lb.engine.ScheduleAfter(lb.chaos.Latency, func() {
-		if valid() {
-			send()
+	id := lb.engine.ScheduleAfter(lb.chaos.Latency, lb, balancerProbeEvent)
+	if id != 0 {
+		if lb.delayedProbes == nil {
+			lb.delayedProbes = make(map[engine.EventID]probeForwardContext)
 		}
-	})
+		lb.delayedProbes[id] = probeForwardContext{
+			server: srv, check: check, probe: probe, send: send,
+		}
+	}
 }
 
 func (lb *LoadBalancer) Route(cl *client.Client) (*server.Server, error) {
@@ -423,19 +439,21 @@ func (lb *LoadBalancer) SetChaosConfig(config *model.ChaosConfig) {
 // scheduleCleanup checks idle mappings every five virtual seconds.
 // Traffic arriving before a sweep can refresh a mapping past its nominal deadline.
 func (lb *LoadBalancer) scheduleCleanup() {
-	lb.cleanup = lb.engine.ScheduleAfter(CleanupInterval, func() {
-		if lb.closed {
-			return
+	lb.cleanup = lb.engine.ScheduleAfter(CleanupInterval, lb, balancerCleanupEvent)
+}
+
+func (lb *LoadBalancer) cleanupConnections() {
+	if lb.closed {
+		return
+	}
+	// Stable ordering keeps timer actions independent of Go map iteration.
+	for _, cl := range lb.clientOrder {
+		key := cl.Key()
+		if connection := lb.connections[key]; connection != nil && lb.expired(connection) {
+			lb.forgetRoute(key)
 		}
-		// Stable ordering keeps timer actions independent of Go map iteration.
-		for _, cl := range lb.clientOrder {
-			key := cl.Key()
-			if connection := lb.connections[key]; connection != nil && lb.expired(connection) {
-				lb.forgetRoute(key)
-			}
-		}
-		lb.scheduleCleanup()
-	})
+	}
+	lb.scheduleCleanup()
 }
 
 // VisitBackends reads detached values in backend registration order.

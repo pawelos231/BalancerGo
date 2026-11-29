@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
+	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/scenario"
 )
 
@@ -55,7 +56,7 @@ func trafficBoundaries(t *testing.T, world *World, boundaries ...time.Duration) 
 func TestTrafficIncludesBoundaryCompletionAndFinalPartialWindow(t *testing.T) {
 	s := newTimelineWorld(t, trafficTestDefinition())
 	for index := 0; index < 5000; index++ {
-		s.engine.ScheduleAt(100*time.Millisecond, func() {})
+		eventtest.At(s.engine, 100*time.Millisecond, func() {})
 	}
 	output := scenarioRuntimeLink(t, s, LoadBalancerNodeID, BackendNodeID("srv-00")).Output
 	arrivals := 0

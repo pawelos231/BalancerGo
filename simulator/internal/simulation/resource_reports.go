@@ -10,6 +10,8 @@ import (
 
 // backendResourceReports retains one local sampling baseline and at most one collection job.
 type backendResourceReports struct {
+	world             *World
+	backend           *runtimeBackend
 	tick              engine.EventID
 	collectionPending bool
 	generation        uint64
@@ -42,10 +44,11 @@ func (s *World) startResourceReports(backend *runtimeBackend) {
 		return
 	}
 	current := &backendResourceReports{
+		world: s, backend: backend,
 		collector: telemetry.NewCollector(s.engine.Now(), resourceReportCounters(backend, backend.server.HostStats())),
 	}
 	backend.resourceReports = current
-	s.scheduleResourceReport(backend, current)
+	s.scheduleResourceReport(current)
 }
 
 func resourceReportCounters(backend *runtimeBackend, cpu host.Stats) telemetry.Counters {
@@ -56,34 +59,31 @@ func resourceReportCounters(backend *runtimeBackend, cpu host.Stats) telemetry.C
 }
 
 // The nominal cadence keeps one future tick; busy collection ticks are coalesced.
-func (s *World) scheduleResourceReport(backend *runtimeBackend, current *backendResourceReports) {
-	current.tick = s.engine.ScheduleAfter(s.resourceReports.Interval, func() {
-		if s.stopped || !backend.present || backend.resourceReports != current {
-			return
+func (s *World) scheduleResourceReport(current *backendResourceReports) {
+	current.tick = s.engine.ScheduleAfter(s.resourceReports.Interval, current, resourceReportEvent)
+}
+
+func (s *World) collectResourceReport(backend *runtimeBackend, current *backendResourceReports) {
+	if current.collectionPending {
+		return
+	}
+	current.collectionPending = true
+	current.generation++
+	generation := current.generation
+	valid := func() bool {
+		return !s.stopped && backend.present && backend.resourceReports == current &&
+			current.collectionPending && current.generation == generation
+	}
+	if !backend.server.CollectResourceReport(valid, func(cpu host.Stats) {
+		current.collectionPending = false
+		current.sequence++
+		report, ok := current.collector.Sample(s.engine.Now(), current.sequence, resourceReportCounters(backend, cpu))
+		if ok {
+			s.sendResourceReport(backend, report)
 		}
-		current.tick = 0
-		s.scheduleResourceReport(backend, current)
-		if current.collectionPending {
-			return
-		}
-		current.collectionPending = true
-		current.generation++
-		generation := current.generation
-		valid := func() bool {
-			return !s.stopped && backend.present && backend.resourceReports == current &&
-				current.collectionPending && current.generation == generation
-		}
-		if !backend.server.CollectResourceReport(valid, func(cpu host.Stats) {
-			current.collectionPending = false
-			current.sequence++
-			report, ok := current.collector.Sample(s.engine.Now(), current.sequence, resourceReportCounters(backend, cpu))
-			if ok {
-				s.sendResourceReport(backend, report)
-			}
-		}) && valid() {
-			current.collectionPending = false
-		}
-	})
+	}) && valid() {
+		current.collectionPending = false
+	}
 }
 
 // Report loss never rolls back the local window; emitted reports survive physical crashes.

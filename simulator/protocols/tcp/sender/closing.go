@@ -104,15 +104,7 @@ func (c *Sender) startFINWhenDrained() {
 	c.congestion.clearLossTracking()
 
 	// Schedule FIN at the current virtual time.
-	close.sendEvent = c.engine.ScheduleAfter(0, func() {
-		close.sendEvent = 0
-
-		if !c.terminated && !close.finAcked {
-			// Schedule before sending so an immediate ACK can cancel the retry.
-			c.scheduleFINRetransmission()
-			c.emitFIN()
-		}
-	})
+	close.sendEvent = c.engine.ScheduleAfter(0, c, sendFINEvent)
 }
 
 func (c *Sender) emitFIN() {
@@ -124,7 +116,7 @@ func (c *Sender) emitFIN() {
 
 func (c *Sender) scheduleFINRetransmission() {
 	c.cancelEvent(&c.connection.finTimer)
-	c.connection.finTimer = c.engine.ScheduleAfter(c.connection.finRetryDelay, c.retryFIN)
+	c.connection.finTimer = c.engine.ScheduleAfter(c.connection.finRetryDelay, c, retryFINEvent)
 }
 
 // retryFIN backs off its own timer without changing payload RTO measurements or counters.
@@ -181,11 +173,7 @@ func (c *Sender) acknowledgeFIN(ack uint64) {
 			close.state = model.TCPFinWait2
 
 			// Close with a timeout if the peer's FIN never arrives.
-			close.waitTimer = c.engine.ScheduleAfter(close.config.FinWaitTimeout, func() {
-				close.waitTimer = 0
-
-				c.finishConnection(model.CloseWaitTimeout, model.TransferCloseTimeout)
-			})
+			close.waitTimer = c.engine.ScheduleAfter(close.config.FinWaitTimeout, c, finWaitEvent)
 		}
 	}
 }
@@ -243,10 +231,7 @@ func (c *Sender) enterTimeWait() {
 	close.state = model.TCPTimeWait
 	c.cancelEvent(&close.finTimer)
 	c.cancelEvent(&close.waitTimer)
-	close.waitTimer = c.engine.ScheduleAfter(2*close.config.MSL, func() {
-		close.waitTimer = 0
-		c.finishConnection(model.CloseGraceful, model.TransferClosedEarly)
-	})
+	close.waitTimer = c.engine.ScheduleAfter(2*close.config.MSL, c, timeWaitEvent)
 }
 
 func (c *Sender) finishConnection(outcome model.CloseOutcome, reason model.TransferFailureReason) {
