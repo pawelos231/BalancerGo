@@ -36,14 +36,17 @@ func TestDeliveryCopiesOnlyForANewCongestionMark(t *testing.T) {
 			t.Cleanup(lb.Shutdown)
 
 			endpoint := client.NewClient(e, "192.0.2.1", 40000, "lb.local", 80, model.TCP)
-			if err := lb.AddClient(endpoint, func(*model.Packet) {}); err != nil {
+			if err := lb.AddClient(endpoint, testClientOutput(func(*model.Packet) {})); err != nil {
 				t.Fatal(err)
 			}
 
 			// Observe the pointer after the shared input and LB processing.
 			var received *model.Packet
 			backend := server.NewServer(e, "backend", "backend", "10.0.0.1", 80, 0, 1, 100)
-			if err := lb.AddServer(backend, func(packet *model.Packet) { received = packet }); err != nil {
+			if err := lb.AddServer(backend, testBackendOutput(func(packet *model.Packet) { received = packet })); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := lb.Route(endpoint); err != nil {
 				t.Fatal(err)
 			}
 
@@ -58,10 +61,12 @@ func TestDeliveryCopiesOnlyForANewCongestionMark(t *testing.T) {
 				next: &deliveryTarget{world: world, client: endpoint, kind: deliveryClientIngress},
 			}
 			original := &model.Packet{
-				Key: endpoint.Key(), Flag: model.FlagSYN,
-				ECN: model.ECN{Codepoint: test.original},
+				Key: endpoint.Key(), Flag: model.FlagACK,
+				ECN:        model.ECN{Codepoint: test.original},
+				SACKBlocks: []model.SACKBlock{{Start: 10, End: 20}},
 			}
 			before := *original
+			before.SACKBlocks = append([]model.SACKBlock(nil), original.SACKBlocks...)
 
 			// Simulate access-link arrival, including that physical copy's CE decision.
 			target.DeliverPacket(original, nil, test.marked)
@@ -69,7 +74,7 @@ func TestDeliveryCopiesOnlyForANewCongestionMark(t *testing.T) {
 				t.Fatal(err)
 			}
 			if received == nil {
-				t.Fatal("packet did not reach the backend sender")
+				t.Fatal("packet did not reach the backend output")
 			}
 			if copied := received != original; copied != test.wantCopy {
 				t.Fatalf("copied=%v, want %v", copied, test.wantCopy)

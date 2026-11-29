@@ -36,7 +36,7 @@ func TestHealthProbesShareLBCPUWithBothPacketDirections(t *testing.T) {
 			})
 			endpoint := routingClient(t, lb, 40000)
 			var requestSentAt, tcpSentAt time.Duration
-			lb.toServer[backend] = func(*model.Packet) { tcpSentAt = lb.engine.Now() }
+			lb.backendOutputs[backend] = testBackendOutput(func(*model.Packet) { tcpSentAt = lb.engine.Now() })
 			if err := lb.SetBackendProbeSender(backend, func(probe model.Probe) {
 				requestSentAt = lb.engine.Now()
 				backend.HandleProbe(probe)
@@ -100,7 +100,7 @@ func TestHealthProbesRequireExplicitTransportAndRespectCPUQueueDrops(t *testing.
 		FailureThreshold: 1, SuccessThreshold: 1,
 	})
 	backend := server.NewServer(e, "backend", "Backend", "10.0.0.1", 80, 0, 1, 100)
-	if err := lb.AddServer(backend, func(*model.Packet) {}); err != nil {
+	if err := lb.AddServer(backend, testBackendOutput(func(*model.Packet) {})); err != nil {
 		t.Fatal(err)
 	}
 	runHealthUntil(t, lb, 130*time.Millisecond)

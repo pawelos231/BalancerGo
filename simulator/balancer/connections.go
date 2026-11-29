@@ -59,7 +59,7 @@ func (lb *LoadBalancer) SetMappingTimeouts(config TimeoutConfig) {
 }
 
 // observe refreshes a matched flow and follows flags, without checking TCP byte positions.
-func (connection *connectionState) observe(pkt model.Packet, fromServer bool, now time.Duration) {
+func (connection *connectionState) observe(pkt *model.Packet, fromServer bool, now time.Duration) {
 	if !supportedMappingPacket(pkt, fromServer) {
 		return
 	}
@@ -90,7 +90,7 @@ func (connection *connectionState) observe(pkt model.Packet, fromServer bool, no
 
 // supportedMappingPacket defines the packet shapes this simplified L4 observer understands.
 // TCP receivers independently decide whether the sequence numbers are acceptable.
-func supportedMappingPacket(pkt model.Packet, fromServer bool) bool {
+func supportedMappingPacket(pkt *model.Packet, fromServer bool) bool {
 	if pkt.Key.Protocol != model.TCP || pkt.Size < 0 {
 		return false
 	}

@@ -9,6 +9,12 @@ const (
 	UDP Protocol = "UDP" // not used yet
 )
 
+// PacketOwner identifies the original endpoint instance behind a pending delivery.
+// Its concrete instance remains available even if the same flow key is reused.
+type PacketOwner interface {
+	Key() ClientKey
+}
+
 // Packet holds TCP segment metadata. A packet shared by network queues is read-only;
 // copy it before changing fields, and copy SACKBlocks too before changing its elements.
 type Packet struct {

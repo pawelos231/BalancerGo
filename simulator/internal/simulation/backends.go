@@ -2,6 +2,7 @@ package simulation
 
 import (
 	"load-balancer/algorithms"
+	"load-balancer/balancer"
 	"load-balancer/model"
 	"load-balancer/network"
 	"load-balancer/scenario"
@@ -117,6 +118,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 		backend: backend,
 		kind:    deliveryBackendOutput,
 	}
+	srv.SetDeliveryValidator(backendOutputDelivery)
 
 	// Shared ingress may still hold replies after this backend has been removed.
 	srv.SetSender(func(pkt model.Packet) {
@@ -125,17 +127,16 @@ func (s *World) addBackend(prepared preparedBackend) {
 		}
 		originalClient := s.lb.GetClient(pkt.Key)
 		// ACKs and retries each own their snapshot for the complete return path.
-		transmitPacket(backend.returnLink, &pkt, backendReturnDelivery, originalClient)
+		network.TransmitPacket(backend.returnLink, &pkt, backendReturnDelivery, originalClient)
 	})
 
-	// Old mappings keep this sender. Removal makes it drop rather than select again.
-	err := s.lb.AddServer(srv, func(pkt *model.Packet) {
-		if !backend.present {
-			return
-		}
-		originalClient := s.lb.GetClient(pkt.Key)
-		transmitPacket(backend.output, pkt, backendOutputDelivery, originalClient)
-	})
+	// Old mappings keep this physical output; retirement rejects later admissions.
+	output := balancer.NewPacketOutput(
+		backend.output,
+		backendOutputDelivery,
+		balancer.OutputToBackend,
+	)
+	err := s.lb.AddServer(srv, output)
 	if err != nil {
 		panic(err) // Timeline identities were checked before any world was created.
 	}

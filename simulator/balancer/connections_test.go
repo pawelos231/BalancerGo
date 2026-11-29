@@ -61,7 +61,7 @@ func TestMappingObservesPacketShapesAndDirection(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			state := connectionState{phase: test.start, lastActivity: time.Second}
 			test.packet.Key.Protocol = model.TCP
-			state.observe(test.packet, test.fromServer, 2*time.Second)
+			state.observe(&test.packet, test.fromServer, 2*time.Second)
 			if state.phase != test.want || state.lastActivity != 2*time.Second {
 				t.Fatalf("observed state = %+v, want phase %v and refreshed activity", state, test.want)
 			}
@@ -98,7 +98,7 @@ func TestMappingIgnoresUnsupportedPacketShapes(t *testing.T) {
 			for _, phase := range []connectionPhase{stateHalfOpen, stateEstablished, stateClosing, stateReset} {
 				state := connectionState{phase: phase, lastActivity: time.Second}
 				before := state
-				state.observe(test.packet, test.fromServer, 2*time.Second)
+				state.observe(&test.packet, test.fromServer, 2*time.Second)
 				if state != before {
 					t.Fatalf("unsupported shape changed state from %+v to %+v", before, state)
 				}
@@ -419,7 +419,7 @@ func TestSameKeySYNKeepsTerminalMappingPinned(t *testing.T) {
 		fixture := newMappingFixture(t, nil)
 		other := server.NewServer(fixture.engine, "other", "Other", "10.0.0.2", 80, 0, 1, 100)
 		otherPackets := 0
-		if err := fixture.lb.AddServer(other, func(*model.Packet) { otherPackets++ }); err != nil {
+		if err := fixture.lb.AddServer(other, testBackendOutput(func(*model.Packet) { otherPackets++ })); err != nil {
 			t.Fatal(err)
 		}
 		fixture.sendClient(model.Packet{Flag: model.FlagSYN})
@@ -455,16 +455,16 @@ func newMappingFixture(t *testing.T, config *TimeoutConfig) *mappingFixture {
 		fixture.lb.SetMappingTimeouts(*config)
 	}
 	fixture.backend = server.NewServer(fixture.engine, "one", "Backend", "10.0.0.1", 80, 0, 1, 100)
-	if err := fixture.lb.AddServer(fixture.backend, func(packet *model.Packet) {
+	if err := fixture.lb.AddServer(fixture.backend, testBackendOutput(func(packet *model.Packet) {
 		fixture.toBackend = append(fixture.toBackend, *packet)
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 	wireDirectProbes(t, fixture.lb, fixture.backend)
 	fixture.endpoint = client.NewClient(fixture.engine, "192.0.0.1", 40000, "lb.local", 80, model.TCP)
-	if err := fixture.lb.AddClient(fixture.endpoint, func(packet *model.Packet) {
+	if err := fixture.lb.AddClient(fixture.endpoint, testClientOutput(func(packet *model.Packet) {
 		fixture.toClient = append(fixture.toClient, *packet)
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 	return fixture

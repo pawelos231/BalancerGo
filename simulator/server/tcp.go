@@ -7,6 +7,23 @@ import (
 	"load-balancer/model"
 )
 
+// DeliveryValidator checks packet ownership when backend CPU work finishes.
+type DeliveryValidator interface {
+	AllowsDelivery(owner model.PacketOwner) bool
+}
+
+// SetDeliveryValidator fixes the ownership check for this backend's lifetime.
+func (s *Server) SetDeliveryValidator(validator DeliveryValidator) {
+	if validator == nil {
+		panic("server: delivery validator must not be nil")
+	}
+	if s.deliveryValidator != nil || s.started || s.Killed ||
+		s.processor.Stats().OfferedPackets != 0 {
+		panic("server: delivery validator must be set once before traffic starts")
+	}
+	s.deliveryValidator = validator
+}
+
 // HandlePacket applies host availability before handing network data to TCP.
 func (s *Server) HandlePacket(packet model.Packet) {
 	s.HandlePacketIf(&packet, nil)
@@ -16,22 +33,46 @@ func (s *Server) HandlePacket(packet model.Packet) {
 // A delayed packet must not reach a replacement client using the same tuple.
 // The packet and its SACK storage remain immutable while delivery is pending.
 func (s *Server) HandlePacketIf(packet *model.Packet, valid func() bool) {
-	if s.Killed || !s.Active || packet.Key.Protocol != model.TCP {
-		return
-	}
-	if !s.admitTCP(packet.Key.SrcIP) {
+	if !s.admitPacket(packet) {
 		return
 	}
 	s.processor.Submit(func() {
 		if s.Killed || !s.Active || (valid != nil && !valid()) {
 			return
 		}
-		s.NumberOfHandledPackets++
-		if packet.Size > 0 {
-			s.receivedDataPackets++
-		}
-		s.transport.HandlePacket(*packet)
+		s.processPacket(packet)
 	})
+}
+
+// HandleOwnedPacket rechecks the fixed validator after waiting for backend CPU.
+// The packet and its SACK storage remain immutable while delivery is pending.
+func (s *Server) HandleOwnedPacket(packet *model.Packet, owner model.PacketOwner) {
+	if s.deliveryValidator == nil {
+		panic("server: owned delivery requires a delivery validator")
+	}
+	if !s.admitPacket(packet) {
+		return
+	}
+	s.processor.Submit(func() {
+		if s.Killed || !s.Active || owner == nil || !s.deliveryValidator.AllowsDelivery(owner) {
+			return
+		}
+		s.processPacket(packet)
+	})
+}
+
+// admitPacket applies availability, protocol and rate limits before CPU admission.
+func (s *Server) admitPacket(packet *model.Packet) bool {
+	return !s.Killed && s.Active && packet.Key.Protocol == model.TCP && s.admitTCP(packet.Key.SrcIP)
+}
+
+// processPacket records accepted traffic and passes it to TCP after CPU work.
+func (s *Server) processPacket(packet *model.Packet) {
+	s.NumberOfHandledPackets++
+	if packet.Size > 0 {
+		s.receivedDataPackets++
+	}
+	s.transport.HandlePacket(*packet)
 }
 
 // SetHostConfig chooses this backend's CPU capacity before it starts receiving packets.

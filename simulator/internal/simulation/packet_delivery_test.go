@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/client"
 	"load-balancer/model"
 	"load-balancer/network"
 	"load-balancer/scenario"
@@ -25,8 +26,8 @@ func (receive testPacketReceiver) DeliverPacket(packet *model.Packet, _ network.
 	receive(value)
 }
 
-func transmitTestPacket(link packetTransmitter, packet model.Packet, arrive func(model.Packet)) bool {
-	return transmitPacket(link, &packet, testPacketReceiver(arrive), nil)
+func transmitTestPacket(link network.PacketTransmitter, packet model.Packet, arrive func(model.Packet)) bool {
+	return network.TransmitPacket(link, &packet, testPacketReceiver(arrive), nil)
 }
 
 func TestBackendOutputPreservesClientIdentityThroughNetworkAndCPU(t *testing.T) {
@@ -131,5 +132,37 @@ func TestDuplicatedWorldPacketsPreservePayload(t *testing.T) {
 	if world.completedStreams != 1 || world.payload.ReceivedBytes != 4096 || world.payload.AcknowledgedBytes != 4096 ||
 		world.clients[0].ToInput.Stats().DuplicatedPackets == 0 || backend.output.Stats().DuplicatedPackets == 0 {
 		t.Fatalf("physical copies changed logical payload: completed=%d payload=%+v", world.completedStreams, world.payload)
+	}
+}
+
+// A validator keeps the original backend and checks the exact client instance.
+// Reusing the same flow key must not make an old packet belong to the replacement.
+func TestBackendValidatorRejectsReplacedClientAndRemovedBackend(t *testing.T) {
+	world := newTimelineWorld(t, timelineDefinition())
+	original := timelinePolicyClient(t, world, 0)
+	backend := world.backends[world.configuration.Backends[0].ID]
+	validator := &deliveryTarget{world: world, backend: backend}
+	if !validator.AllowsDelivery(original) {
+		t.Fatal("current client was rejected")
+	}
+
+	key := original.Key()
+	replacement := client.NewClient(
+		world.engine, key.SrcIP, key.SrcPort, key.DstIP, key.DstPort, key.Protocol,
+	)
+	if err := world.lb.AddClient(replacement, testClientOutput(func(*model.Packet) {})); err != nil {
+		t.Fatal(err)
+	}
+	if validator.AllowsDelivery(original) || !validator.AllowsDelivery(replacement) {
+		t.Fatal("validator did not distinguish clients sharing the same flow key")
+	}
+
+	var missingClient *client.Client
+	if validator.AllowsDelivery(nil) || validator.AllowsDelivery(missingClient) {
+		t.Fatal("missing owner bypassed validation")
+	}
+	backend.present = false
+	if validator.AllowsDelivery(replacement) {
+		t.Fatal("removed backend still accepted delivery")
 	}
 }

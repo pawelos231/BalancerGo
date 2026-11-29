@@ -46,16 +46,17 @@ type Server struct {
 	// Called only for new payload accepted by a connection, before its ACK is sent.
 	OnPayloadReceived func(int)
 
-	transport       *receiver.Receiver
-	processor       *host.Host
-	engine          *engine.Engine
-	sender          func(model.Packet)
-	probeSender     func(model.Probe)
-	admission       admissionControl
-	started         bool
-	latencySamples  [100]int64
-	latencyCount    int
-	latencyPosition int
+	transport         *receiver.Receiver
+	processor         *host.Host
+	engine            *engine.Engine
+	sender            func(model.Packet)
+	probeSender       func(model.Probe)
+	admission         admissionControl
+	deliveryValidator DeliveryValidator
+	started           bool
+	latencySamples    [100]int64
+	latencyCount      int
+	latencyPosition   int
 }
 
 func NewServer(

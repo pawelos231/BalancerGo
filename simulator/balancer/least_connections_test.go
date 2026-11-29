@@ -52,7 +52,7 @@ func TestLeastConnectionsUsesCountsReleasedByMappingCleanup(t *testing.T) {
 	fixture.sendClient(model.Packet{Flag: model.FlagSYN})
 
 	secondBackend := server.NewServer(lb.engine, "second", "second", "10.0.0.2", 80, 0, 1, 100)
-	if err := lb.AddServer(secondBackend, func(*model.Packet) {}); err != nil {
+	if err := lb.AddServer(secondBackend, testBackendOutput(func(*model.Packet) {})); err != nil {
 		t.Fatal(err)
 	}
 	second := routingClient(t, lb, 40001)

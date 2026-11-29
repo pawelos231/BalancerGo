@@ -6,34 +6,6 @@ import (
 	"load-balancer/network"
 )
 
-// packetTransmitter lets each queue carry network metadata without knowing TCP.
-type packetTransmitter interface {
-	TransmitDelivery(int, network.ECNState, network.PacketDelivery) bool
-}
-
-// transmitPacket passes the same read-only packet through each hop.
-// Only a header change, such as a new CE mark, needs a separate packet copy.
-func transmitPacket(
-	link packetTransmitter,
-	packet *model.Packet,
-	receiver network.PacketReceiver,
-	owner network.PacketOwner,
-) bool {
-	state := network.Capable
-	switch packet.ECN.Codepoint {
-	case model.NotECT:
-		state = network.NotCapable
-	case model.CE:
-		state = network.AlreadyMarked
-	}
-
-	return link.TransmitDelivery(packet.WireSize(), state, network.PacketDelivery{
-		Packet:   packet,
-		Receiver: receiver,
-		Owner:    owner,
-	})
-}
-
 type deliveryKind uint8
 
 const (
@@ -56,6 +28,13 @@ type deliveryTarget struct {
 	kind    deliveryKind
 }
 
+// AllowsDelivery rechecks the original backend and client after backend CPU work.
+// The target is shared by that backend; only the packet's owner changes per call.
+func (target *deliveryTarget) AllowsDelivery(owner model.PacketOwner) bool {
+	originalClient, _ := owner.(*client.Client)
+	return target.backend.present && target.world.lb.HasClient(originalClient)
+}
+
 func (target *deliveryTarget) DeliverPacket(
 	packet *model.Packet,
 	owner network.PacketOwner,
@@ -70,7 +49,7 @@ func (target *deliveryTarget) DeliverPacket(
 	s := target.world
 	switch target.kind {
 	case deliveryClientAccess:
-		transmitPacket(s.clientIngress, packet, target.next, nil)
+		network.TransmitPacket(s.clientIngress, packet, target.next, nil)
 	case deliveryClientIngress:
 		if s.lb.HasClient(target.client) {
 			s.lb.HandleClientPacket(packet)
@@ -81,7 +60,7 @@ func (target *deliveryTarget) DeliverPacket(
 		}
 	case deliveryBackendReturn:
 		if target.backend.present {
-			transmitPacket(s.backendIngress, packet, target.next, owner)
+			network.TransmitPacket(s.backendIngress, packet, target.next, owner)
 		}
 	case deliveryBackendIngress:
 		originalClient, _ := owner.(*client.Client)
@@ -91,9 +70,7 @@ func (target *deliveryTarget) DeliverPacket(
 	case deliveryBackendOutput:
 		originalClient, _ := owner.(*client.Client)
 		if target.backend.present && s.lb.HasClient(originalClient) {
-			target.backend.server.HandlePacketIf(packet, func() bool {
-				return target.backend.present && s.lb.HasClient(originalClient)
-			})
+			target.backend.server.HandleOwnedPacket(packet, owner)
 		}
 	default:
 		panic("simulation: unknown packet delivery target")

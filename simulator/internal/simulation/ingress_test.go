@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/balancer"
 	"load-balancer/client"
+	"load-balancer/internal/testsupport/packettransport"
 	"load-balancer/model"
 	"load-balancer/network"
 	"load-balancer/scenario"
@@ -401,11 +403,11 @@ func replaceIngressClient(t *testing.T, s *World, old *client.Client) *client.Cl
 		key.DstPort,
 		key.Protocol,
 	)
-	if err := s.lb.AddClient(replacement, func(pkt *model.Packet) {
-		output.Transmit(pkt.WireSize(), func() {
+	if err := s.lb.AddClient(replacement, balancer.NewPacketOutput(
+		output, packettransport.PacketReceiverFunc(func(pkt *model.Packet) {
 			replacement.HandlePacket(*pkt)
-		})
-	}); err != nil {
+		}), balancer.OutputToClient,
+	)); err != nil {
 		t.Fatal(err)
 	}
 	return replacement

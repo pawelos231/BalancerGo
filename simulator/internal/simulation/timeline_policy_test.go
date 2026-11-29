@@ -18,7 +18,7 @@ func timelinePolicyClient(t *testing.T, world *World, index int) *client.Client 
 	endpoint := client.NewClient(
 		world.engine, "192.0.2.1", uint16(40000+index), "lb.local", 80, model.TCP,
 	)
-	if err := world.lb.AddClient(endpoint, func(*model.Packet) {}); err != nil {
+	if err := world.lb.AddClient(endpoint, testClientOutput(func(*model.Packet) {})); err != nil {
 		t.Fatal(err)
 	}
 	return endpoint

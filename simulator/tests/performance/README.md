@@ -95,3 +95,8 @@ uses the same benchmark driver and scenario. Each TCP emission owns one stable
 packet snapshot, shared by network and LB forwarding. A new CE mark copies the
 header first; the TCP retransmission buffer remains independent. Count both
 allocation objects and bytes: fewer copied bytes can still mean more objects.
+
+The [fixed backend validator comparison](../../../benchmarks/backend-validator-2026-11-29/REPORT.md)
+uses the same workload again. Its server-lifetime validator removes the per-packet
+ownership closure while preserving the CPU callback and the ownership check after
+CPU service. Native scenario comparisons and raw before/after profiles are retained.

@@ -121,7 +121,7 @@ func TestControlProposalRejectsRetiredBackendLifetime(t *testing.T) {
 	}
 	lb.RetireServer(retired)
 	replacement := server.NewServer(lb.engine, retired.ID, "Replacement", "10.0.0.2", 80, 0, 1, 100)
-	if err := lb.AddServer(replacement, func(*model.Packet) {}); err != nil {
+	if err := lb.AddServer(replacement, testBackendOutput(func(*model.Packet) {})); err != nil {
 		t.Fatal(err)
 	}
 	wireDirectProbes(t, lb, replacement)

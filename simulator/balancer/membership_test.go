@@ -36,7 +36,7 @@ func TestRetireServerPreservesMappingsUntilOrdinaryCleanup(t *testing.T) {
 
 	other := server.NewServer(fixture.engine, "two", "Other", "10.0.0.2", 80, 0, 1, 100)
 	otherPackets := 0
-	if err := fixture.lb.AddServer(other, func(*model.Packet) { otherPackets++ }); err != nil {
+	if err := fixture.lb.AddServer(other, testBackendOutput(func(*model.Packet) { otherPackets++ })); err != nil {
 		t.Fatal(err)
 	}
 	if selected, err := fixture.lb.Route(routingClient(t, fixture.lb, 40001)); err != nil || selected != other {
@@ -47,7 +47,7 @@ func TestRetireServerPreservesMappingsUntilOrdinaryCleanup(t *testing.T) {
 	}
 	fixture.sendClient(model.Packet{Flag: model.FlagSYN})
 	if len(fixture.toBackend) != 3 || otherPackets != 0 || fixture.lb.byKey[key] != fixture.backend {
-		t.Fatal("traffic on a retired route lost its original sender or reached another backend")
+		t.Fatal("traffic on a retired route lost its original output or reached another backend")
 	}
 	fixture.runUntil(t, 5*time.Second-time.Nanosecond)
 	if fixture.lb.connections[key] != connection {
@@ -55,7 +55,7 @@ func TestRetireServerPreservesMappingsUntilOrdinaryCleanup(t *testing.T) {
 	}
 	fixture.runUntil(t, 5*time.Second)
 	if fixture.lb.byKey[key] != nil || fixture.lb.connections[key] != nil ||
-		fixture.lb.connTable[fixture.backend] != nil || fixture.lb.toServer[fixture.backend] != nil {
+		fixture.lb.connTable[fixture.backend] != nil || fixture.lb.backendOutputs[fixture.backend] != nil {
 		t.Fatal("normal cleanup retained expired retirement tombstones")
 	}
 	if fixture.endpoint.IsTerminated() || !fixture.lb.HasClient(fixture.endpoint) {
@@ -90,11 +90,11 @@ func TestRetireServerCancelsHealthAndQueuedServerReplies(t *testing.T) {
 	}
 }
 
-func TestRetireServerWithoutMappingsReleasesSender(t *testing.T) {
+func TestRetireServerWithoutMappingsReleasesOutput(t *testing.T) {
 	lb, backends := routingBackends(t, 0)
 	lb.RetireServer(backends[0])
-	if len(lb.toServer) != 0 || len(lb.connTable) != 0 {
-		t.Fatal("retirement retained a sender with no mappings")
+	if len(lb.backendOutputs) != 0 || len(lb.connTable) != 0 {
+		t.Fatal("retirement retained an output with no mappings")
 	}
 	if _, err := lb.Route(routingClient(t, lb, 40000)); err == nil {
 		t.Fatal("a new mapping selected a retired backend")

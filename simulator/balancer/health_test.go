@@ -22,7 +22,7 @@ func healthFixture(t *testing.T, config *model.HealthCheckConfig) (*LoadBalancer
 	}
 	backend := server.NewServer(e, "backend", "Backend", "10.0.0.1", 80, 0, 1, 100)
 	backend.MaxConnections = 7
-	if err := lb.AddServer(backend, func(*model.Packet) { t.Error("health probe used the TCP path") }); err != nil {
+	if err := lb.AddServer(backend, testBackendOutput(func(*model.Packet) { t.Error("health probe used the TCP path") })); err != nil {
 		t.Fatal(err)
 	}
 	wireDirectProbes(t, lb, backend)
@@ -181,7 +181,7 @@ func TestHealthCheckEqualTimeoutIntervalRetirementAndShutdown(t *testing.T) {
 		t.Fatal("retirement retained a probe timer")
 	}
 	replacement := server.NewServer(lb.engine, backend.ID, "Replacement", "10.0.0.2", 80, 0, 1, 100)
-	if err := lb.AddServer(replacement, func(*model.Packet) {}); err != nil {
+	if err := lb.AddServer(replacement, testBackendOutput(func(*model.Packet) {})); err != nil {
 		t.Fatal(err)
 	}
 	wireDirectProbes(t, lb, replacement)
@@ -227,7 +227,7 @@ func TestHealthCheckConfigurationValidatesAndFreezesBeforeRegistration(t *testin
 		}
 	}
 	backend := server.NewServer(e, "backend", "Backend", "10.0.0.1", 80, 0, 1, 100)
-	if err := lb.AddServer(backend, func(*model.Packet) {}); err != nil {
+	if err := lb.AddServer(backend, testBackendOutput(func(*model.Packet) {})); err != nil {
 		t.Fatal(err)
 	}
 	lb.RetireServer(backend)

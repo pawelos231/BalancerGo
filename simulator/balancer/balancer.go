@@ -18,27 +18,24 @@ import (
 
 const CleanupInterval = 5 * time.Second
 
-// Sender enqueues an immutable packet, including its SACK storage.
-type Sender func(*model.Packet)
-
 type LoadBalancer struct {
-	engine      *engine.Engine
-	processor   *host.Host
-	Mode        model.LBMode
-	algo        algorithms.Algorithm
-	rng         *rand.Rand
-	servers     []*server.Server
-	clients     map[model.ClientKey]*client.Client
-	clientOrder []*client.Client
-	connTable   map[*server.Server][]*client.Client
-	byKey       map[model.ClientKey]*server.Server
-	connections map[model.ClientKey]*connectionState
-	clientTx    map[model.ClientKey]Sender
-	toServer    map[*server.Server]Sender
-	health      map[*server.Server]*healthCheck
-	chaos       model.ChaosConfig
-	cleanup     engine.EventID
-	closed      bool
+	engine         *engine.Engine
+	processor      *host.Host
+	Mode           model.LBMode
+	algo           algorithms.Algorithm
+	rng            *rand.Rand
+	servers        []*server.Server
+	clients        map[model.ClientKey]*client.Client
+	clientOrder    []*client.Client
+	connTable      map[*server.Server][]*client.Client
+	byKey          map[model.ClientKey]*server.Server
+	connections    map[model.ClientKey]*connectionState
+	clientOutputs  map[model.ClientKey]*PacketOutput
+	backendOutputs map[*server.Server]*PacketOutput
+	health         map[*server.Server]*healthCheck
+	chaos          model.ChaosConfig
+	cleanup        engine.EventID
+	closed         bool
 
 	timeouts               TimeoutConfig
 	healthConfig           model.HealthCheckConfig
@@ -55,15 +52,15 @@ func NewLoadBalancer(e *engine.Engine, mode model.LBMode, algo algorithms.Algori
 	}
 	lb := &LoadBalancer{
 		engine: e, Mode: mode, algo: algo, rng: rng,
-		processor:    host.New(e, host.DefaultConfig()),
-		clients:      make(map[model.ClientKey]*client.Client),
-		connTable:    make(map[*server.Server][]*client.Client),
-		byKey:        make(map[model.ClientKey]*server.Server),
-		connections:  make(map[model.ClientKey]*connectionState),
-		clientTx:     make(map[model.ClientKey]Sender),
-		toServer:     make(map[*server.Server]Sender),
-		health:       make(map[*server.Server]*healthCheck),
-		healthConfig: model.DefaultHealthCheckConfig(),
+		processor:      host.New(e, host.DefaultConfig()),
+		clients:        make(map[model.ClientKey]*client.Client),
+		connTable:      make(map[*server.Server][]*client.Client),
+		byKey:          make(map[model.ClientKey]*server.Server),
+		connections:    make(map[model.ClientKey]*connectionState),
+		clientOutputs:  make(map[model.ClientKey]*PacketOutput),
+		backendOutputs: make(map[*server.Server]*PacketOutput),
+		health:         make(map[*server.Server]*healthCheck),
+		healthConfig:   model.DefaultHealthCheckConfig(),
 		timeouts: TimeoutConfig{
 			HalfOpen:    model.DefaultLBHalfOpenIdleTimeout,
 			Established: model.DefaultLBEstablishedIdleTimeout,
@@ -75,8 +72,8 @@ func NewLoadBalancer(e *engine.Engine, mode model.LBMode, algo algorithms.Algori
 	return lb
 }
 
-func (lb *LoadBalancer) AddClient(cl *client.Client, send Sender) error {
-	if lb.closed || cl == nil || cl.IsTerminated() || send == nil {
+func (lb *LoadBalancer) AddClient(cl *client.Client, output *PacketOutput) error {
+	if lb.closed || cl == nil || cl.IsTerminated() || !output.validFor(OutputToClient) {
 		return errors.New("balancer: cannot add client")
 	}
 
@@ -86,7 +83,7 @@ func (lb *LoadBalancer) AddClient(cl *client.Client, send Sender) error {
 	}
 
 	previous := lb.clients[key]
-	lb.clients[key], lb.clientTx[key] = cl, send
+	lb.clients[key], lb.clientOutputs[key] = cl, output
 	if previous != nil {
 		for i, existing := range lb.clientOrder {
 			if existing == previous {
@@ -119,8 +116,8 @@ func (lb *LoadBalancer) SetRouteObserver(observe func(model.ClientKey, string)) 
 	lb.routeObserver = observe
 }
 
-func (lb *LoadBalancer) AddServer(srv *server.Server, send Sender) error {
-	if lb.closed || srv == nil || send == nil {
+func (lb *LoadBalancer) AddServer(srv *server.Server, output *PacketOutput) error {
+	if lb.closed || srv == nil || !output.validFor(OutputToBackend) {
 		return errors.New("balancer: cannot add server")
 	}
 	for _, existing := range lb.servers {
@@ -133,7 +130,7 @@ func (lb *LoadBalancer) AddServer(srv *server.Server, send Sender) error {
 	}
 	lb.nextBackendLifetime++
 	lb.servers = append(lb.servers, srv)
-	lb.toServer[srv] = send
+	lb.backendOutputs[srv] = output
 	check := &healthCheck{
 		nodeLifetime:   lb.nextBackendLifetime,
 		healthy:        true,
@@ -162,7 +159,7 @@ func (lb *LoadBalancer) SetBackendDraining(srv *server.Server, draining bool) {
 }
 
 // RetireServer removes a backend from new selection and stops its local work.
-// Existing routes and their senders stay pinned until ordinary mapping cleanup.
+// Existing routes and their outputs stay pinned until ordinary mapping cleanup.
 func (lb *LoadBalancer) RetireServer(srv *server.Server) {
 	check := lb.health[srv]
 	if check == nil {
@@ -184,7 +181,7 @@ func (lb *LoadBalancer) RetireServer(srv *server.Server) {
 	srv.Shutdown()
 	if len(lb.connTable[srv]) == 0 {
 		delete(lb.connTable, srv)
-		delete(lb.toServer, srv)
+		delete(lb.backendOutputs, srv)
 	}
 }
 
@@ -214,7 +211,7 @@ func (lb *LoadBalancer) processClientPacket(pkt *model.Packet) {
 	srv := lb.byKey[pkt.Key]
 	baseFlags := pkt.Flag &^ (model.FlagECE | model.FlagCWR)
 
-	if srv == nil && baseFlags == model.FlagSYN && supportedMappingPacket(*pkt, false) {
+	if srv == nil && baseFlags == model.FlagSYN && supportedMappingPacket(pkt, false) {
 		var err error
 		srv, err = lb.Route(cl)
 		if err != nil {
@@ -227,17 +224,16 @@ func (lb *LoadBalancer) processClientPacket(pkt *model.Packet) {
 	}
 
 	connection := lb.connections[pkt.Key]
-	connection.observe(*pkt, false, lb.engine.Now())
+	connection.observe(pkt, false, lb.engine.Now())
 
-	lb.forward(lb.toServer[srv], pkt, func() bool {
-		return lb.HasClient(cl) && lb.connections[pkt.Key] == connection
-	})
+	lb.forward(lb.backendOutputs[srv], pkt, cl, connection)
 }
 
 func (lb *LoadBalancer) HandleServerPacket(srv *server.Server, pkt *model.Packet) {
 	if lb.closed || lb.health[srv] == nil {
 		return
 	}
+
 	cl := lb.clients[pkt.Key]
 	connection := lb.connections[pkt.Key]
 	lb.processor.Submit(func() {
@@ -254,21 +250,37 @@ func (lb *LoadBalancer) processServerPacket(srv *server.Server, pkt *model.Packe
 		return
 	}
 	connection := lb.connections[pkt.Key]
-	connection.observe(*pkt, true, lb.engine.Now())
-	lb.forward(lb.clientTx[pkt.Key], pkt, func() bool {
-		return lb.HasClient(cl) && lb.connections[pkt.Key] == connection
+	connection.observe(pkt, true, lb.engine.Now())
+	lb.forward(lb.clientOutputs[pkt.Key], pkt, cl, connection)
+}
+
+// Chaos acts before admission to the chosen output's network queue.
+func (lb *LoadBalancer) forward(
+	output *PacketOutput,
+	pkt *model.Packet,
+	cl *client.Client,
+	connection *connectionState,
+) {
+	if output == nil {
+		return
+	}
+	if lb.rng.Float64() < lb.chaos.PacketDropRate {
+		return
+	}
+	if lb.chaos.Latency == 0 {
+		output.transmit(pkt, cl)
+		return
+	}
+
+	lb.engine.ScheduleAfter(lb.chaos.Latency, func() {
+		// The client or mapping may have been replaced while this packet waited.
+		if lb.HasClient(cl) && lb.connections[pkt.Key] == connection {
+			output.transmit(pkt, cl)
+		}
 	})
 }
 
-// Chaos acts before delivery. Senders enqueue on links, never call endpoints.
-func (lb *LoadBalancer) forward(send Sender, pkt *model.Packet, valid func() bool) {
-	if send == nil {
-		return
-	}
-	lb.forwardTraffic(func() { send(pkt) }, valid)
-}
-
-// TCP packets and control probes share the LB's configured loss and delay.
+// Control probes use the same configured loss and delay as TCP packets.
 func (lb *LoadBalancer) forwardTraffic(send func(), valid func() bool) {
 	if lb.rng.Float64() < lb.chaos.PacketDropRate {
 		return
@@ -293,6 +305,7 @@ func (lb *LoadBalancer) Route(cl *client.Client) (*server.Server, error) {
 	// For example, filtering the middle host leaves the first and third in that order.
 	candidates := make([]algorithms.Candidate, 0, len(lb.servers))
 	backends := make([]*server.Server, 0, len(lb.servers))
+
 	for _, srv := range lb.servers {
 		check := lb.health[srv]
 		if check.appliedWeight() == 0 {
@@ -346,7 +359,7 @@ func (lb *LoadBalancer) forgetRoute(key model.ClientKey) {
 		}
 		if lb.health[srv] == nil && len(lb.connTable[srv]) == 0 {
 			delete(lb.connTable, srv)
-			delete(lb.toServer, srv)
+			delete(lb.backendOutputs, srv)
 		}
 	}
 	delete(lb.byKey, key)
@@ -469,8 +482,8 @@ func (lb *LoadBalancer) Shutdown() {
 		check.pendingProbeID = 0
 	}
 	clear(lb.clients)
-	clear(lb.clientTx)
-	clear(lb.toServer)
+	clear(lb.clientOutputs)
+	clear(lb.backendOutputs)
 	clear(lb.health)
 	lb.clientOrder = nil
 	lb.servers = nil

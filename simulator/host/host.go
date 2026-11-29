@@ -33,7 +33,7 @@ type packetWork struct {
 	queuedAt    time.Duration
 	onProcessed func()
 	completion  engine.EventID
-	packet      bool
+	isPacketJob bool
 }
 
 // New creates an idle host. Scalar cost zero keeps the immediate callback path.
@@ -55,19 +55,21 @@ func New(e *engine.Engine, config Config) *Host {
 	}
 }
 
-// Submit accepts work on a free core or in the waiting FIFO.
-// For example, two cores and two waiting slots can admit four simultaneous packets.
+// Submit models the CPU time needed to handle a packet.
+// Work waits in the queue when cores are busy; onProcessed runs after CPU service.
+// It returns false if the host is stopped or its waiting queue is full.
 func (h *Host) Submit(onProcessed func()) bool {
 	return h.submit(onProcessed, true)
 }
 
-// SubmitTask shares modeled CPU capacity and FIFO ordering without counting a
-// reporting or controller job as a packet admission or packet queue wait.
+// SubmitTask models CPU work such as telemetry collection or controller decisions.
+// It uses the same cores and queue as packets, then runs onProcessed.
+// This work is excluded from packet-specific counters.
 func (h *Host) SubmitTask(onProcessed func()) bool {
 	return h.submit(onProcessed, false)
 }
 
-func (h *Host) submit(onProcessed func(), packet bool) bool {
+func (h *Host) submit(onProcessed func(), isPacketJob bool) bool {
 	if onProcessed == nil {
 		panic("host: processed callback must not be nil")
 	}
@@ -81,18 +83,26 @@ func (h *Host) submit(onProcessed func(), packet bool) bool {
 		return false
 	}
 	h.stats.OfferedPackets++
-	if packet {
+	if isPacketJob {
 		h.stats.PacketJobsOffered++
 	}
 
 	// Bypass avoids adding zero-time events or changing existing packet ordering.
 	if !h.config.cpuEnabled() && h.availableCores > 0 && !h.pumping {
 		h.stats.AcceptedPackets++
-		h.bypass(packetWork{queuedAt: h.engine.Now(), onProcessed: onProcessed, packet: packet})
+		h.bypass(packetWork{
+			queuedAt:    h.engine.Now(),
+			onProcessed: onProcessed,
+			isPacketJob: isPacketJob,
+		})
 		return true
 	}
 
-	work := packetWork{queuedAt: h.engine.Now(), onProcessed: onProcessed, packet: packet}
+	work := packetWork{
+		queuedAt:    h.engine.Now(),
+		onProcessed: onProcessed,
+		isPacketJob: isPacketJob,
+	}
 	if h.queued() == 0 && len(h.active) < h.availableCores && !h.pumping {
 		h.stats.AcceptedPackets++
 		h.start(work)
@@ -100,7 +110,7 @@ func (h *Host) submit(onProcessed func(), packet bool) bool {
 	}
 	if (h.config.cpuEnabled() || h.availableCores == 0) && h.queued() >= h.config.QueueCapacity {
 		h.stats.QueueDroppedPackets++
-		if packet {
+		if isPacketJob {
 			h.stats.PacketJobsDropped++
 		}
 		return false
@@ -109,7 +119,7 @@ func (h *Host) submit(onProcessed func(), packet bool) bool {
 	h.stats.AcceptedPackets++
 	h.accountTime()
 	h.queue = append(h.queue, work)
-	if packet {
+	if isPacketJob {
 		h.queuedPacketJobs++
 	}
 	h.stats.MaxQueuedPackets = max(h.stats.MaxQueuedPackets, h.queued())
@@ -192,7 +202,7 @@ func (h *Host) pop() packetWork {
 
 	h.accountTime()
 	work := h.queue[h.queueHead]
-	if work.packet {
+	if work.isPacketJob {
 		h.queuedPacketJobs--
 	}
 	h.queue[h.queueHead] = packetWork{}

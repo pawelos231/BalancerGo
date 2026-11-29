@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"load-balancer/balancer"
 	"load-balancer/client"
 	"load-balancer/engine"
 	"load-balancer/model"
@@ -242,7 +243,7 @@ func (s *World) startClient(
 	// Every SYN, data packet and retry crosses both access and shared ingress.
 	cl.SetSender(func(pkt model.Packet) {
 		// Each emission owns a stable snapshot, separate from TCP's retry buffer.
-		transmitPacket(toInput, &pkt, clientAccessDelivery, nil)
+		network.TransmitPacket(toInput, &pkt, clientAccessDelivery, nil)
 	})
 	if config.SourceMode != scenario.SourceSYNOnly {
 		cl.OnPayloadAcknowledged = func(bytes int) {
@@ -265,9 +266,12 @@ func (s *World) startClient(
 		}
 	}
 
-	err := s.lb.AddClient(cl, func(pkt *model.Packet) {
-		transmitPacket(toClient, pkt, clientOutputDelivery, nil)
-	})
+	output := balancer.NewPacketOutput(
+		toClient,
+		clientOutputDelivery,
+		balancer.OutputToClient,
+	)
+	err := s.lb.AddClient(cl, output)
 	if err != nil {
 		panic(err)
 	}

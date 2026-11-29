@@ -3,9 +3,7 @@ package network
 import "load-balancer/model"
 
 // PacketOwner identifies the original endpoint instance retained by a delivery.
-type PacketOwner interface {
-	Key() model.ClientKey
-}
+type PacketOwner = model.PacketOwner
 
 // PacketReceiver receives an immutable packet and its final CE mark separately.
 // The receiver applies the mark to its local packet copy.
@@ -20,6 +18,35 @@ type PacketDelivery struct {
 	Packet   *model.Packet
 	Receiver PacketReceiver
 	Owner    PacketOwner
+}
+
+// PacketTransmitter is a queue that accepts packets and their delivery targets.
+// Links, shared inputs and LB outputs all provide this admission method.
+type PacketTransmitter interface {
+	TransmitDelivery(int, ECNState, PacketDelivery) bool
+}
+
+// TransmitPacket enqueues the same read-only packet with its current ECN marking.
+// The receiver runs after transmission and travel, rather than during admission.
+func TransmitPacket(
+	link PacketTransmitter,
+	packet *model.Packet,
+	receiver PacketReceiver,
+	owner PacketOwner,
+) bool {
+	state := Capable
+	switch packet.ECN.Codepoint {
+	case model.NotECT:
+		state = NotCapable
+	case model.CE:
+		state = AlreadyMarked
+	}
+
+	return link.TransmitDelivery(packet.WireSize(), state, PacketDelivery{
+		Packet:   packet,
+		Receiver: receiver,
+		Owner:    owner,
+	})
 }
 
 // packetArrival shares queue admission between callbacks and packet deliveries.
