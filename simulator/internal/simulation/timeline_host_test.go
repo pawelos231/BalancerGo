@@ -37,7 +37,7 @@ func TestTimelineCommitsCPUAndNetworkBeforeResumingWaiters(t *testing.T) {
 	var completions []string
 	packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}}
 	submit := func(name string) {
-		backend.HandlePacketIf(packet, func() bool {
+		backend.HandlePacketIf(testPacketSnapshot(packet), func() bool {
 			completions = append(completions, name)
 			return false
 		})
@@ -46,7 +46,7 @@ func TestTimelineCommitsCPUAndNetworkBeforeResumingWaiters(t *testing.T) {
 	submit("first waiter")
 	submit("second waiter")
 	for range 3 {
-		world.lb.HandleClientPacket(packet)
+		world.lb.HandleClientPacket(testPacketSnapshot(packet))
 	}
 	world.ScheduleAt(5*time.Nanosecond, func() { submit("same-time arrival") })
 
@@ -115,7 +115,7 @@ func TestTimelineCPUTracksRetiringCoresAndIdleCapacity(t *testing.T) {
 	var completed []time.Duration
 	packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}}
 	for range 5 {
-		backend.HandlePacketIf(packet, func() bool {
+		backend.HandlePacketIf(testPacketSnapshot(packet), func() bool {
 			completed = append(completed, world.Now())
 			return false
 		})
@@ -127,7 +127,7 @@ func TestTimelineCPUTracksRetiringCoresAndIdleCapacity(t *testing.T) {
 	if state.Cores != 1 || state.BusyCores != 3 || state.QueuedPackets != 2 {
 		t.Fatalf("the shrink discarded admitted work: %+v", state)
 	}
-	backend.HandlePacketIf(packet, func() bool {
+	backend.HandlePacketIf(testPacketSnapshot(packet), func() bool {
 		t.Error("the full shrunken FIFO accepted new work")
 		return false
 	})

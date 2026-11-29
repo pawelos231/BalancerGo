@@ -18,9 +18,9 @@ func TestLeastConnectionsReservesOnSYNAndKeepsRetransmissionsPinned(t *testing.T
 	second := routingClient(t, lb, 40001)
 
 	firstSYN := model.Packet{Key: first.Key(), Flag: model.FlagSYN}
-	lb.HandleClientPacket(firstSYN)
-	lb.HandleClientPacket(firstSYN)
-	lb.HandleClientPacket(model.Packet{Key: second.Key(), Flag: model.FlagSYN})
+	lb.HandleClientPacket(&firstSYN)
+	lb.HandleClientPacket(&firstSYN)
+	lb.HandleClientPacket(&model.Packet{Key: second.Key(), Flag: model.FlagSYN})
 
 	if lb.byKey[first.Key()] != backends[0] || lb.byKey[second.Key()] != backends[1] {
 		t.Fatal("the next SYN did not see the first half-open reservation")
@@ -36,7 +36,7 @@ func TestLeastConnectionsReservesOnSYNAndKeepsRetransmissionsPinned(t *testing.T
 	if err := lb.SetBackendManualWeight(backends[0], zero); err != nil {
 		t.Fatal(err)
 	}
-	lb.HandleClientPacket(firstSYN)
+	lb.HandleClientPacket(&firstSYN)
 	if selected, err := lb.Route(first); err != nil || selected != backends[0] {
 		t.Fatal("changing eligibility moved an existing mapping")
 	}
@@ -52,12 +52,12 @@ func TestLeastConnectionsUsesCountsReleasedByMappingCleanup(t *testing.T) {
 	fixture.sendClient(model.Packet{Flag: model.FlagSYN})
 
 	secondBackend := server.NewServer(lb.engine, "second", "second", "10.0.0.2", 80, 0, 1, 100)
-	if err := lb.AddServer(secondBackend, func(model.Packet) {}); err != nil {
+	if err := lb.AddServer(secondBackend, func(*model.Packet) {}); err != nil {
 		t.Fatal(err)
 	}
 	second := routingClient(t, lb, 40001)
-	lb.HandleClientPacket(model.Packet{Key: second.Key(), Flag: model.FlagSYN})
-	lb.HandleClientPacket(model.Packet{Key: second.Key(), Flag: model.FlagACK})
+	lb.HandleClientPacket(&model.Packet{Key: second.Key(), Flag: model.FlagSYN})
+	lb.HandleClientPacket(&model.Packet{Key: second.Key(), Flag: model.FlagACK})
 	if lb.byKey[second.Key()] != secondBackend {
 		t.Fatal("the second flow did not choose the empty backend")
 	}

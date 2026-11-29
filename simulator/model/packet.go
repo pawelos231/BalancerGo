@@ -9,6 +9,8 @@ const (
 	UDP Protocol = "UDP" // not used yet
 )
 
+// Packet holds TCP segment metadata. A packet shared by network queues is read-only;
+// copy it before changing fields, and copy SACKBlocks too before changing its elements.
 type Packet struct {
 	Key  ClientKey
 	Flag Flag

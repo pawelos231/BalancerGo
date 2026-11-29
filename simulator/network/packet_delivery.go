@@ -7,23 +7,24 @@ type PacketOwner interface {
 	Key() model.ClientKey
 }
 
-// PacketReceiver receives a packet snapshot and its final CE mark separately.
+// PacketReceiver receives an immutable packet and its final CE mark separately.
 // The receiver applies the mark to its local packet copy.
 type PacketReceiver interface {
-	DeliverPacket(packet model.Packet, owner PacketOwner, marked bool)
+	DeliverPacket(packet *model.Packet, owner PacketOwner, marked bool)
 }
 
 // PacketDelivery carries one hop's packet and its existing endpoint instances.
+// Packet must be nonnil and remain immutable after submission.
 // Owner may be nil when the receiver already retains the original client.
 type PacketDelivery struct {
-	Packet   model.Packet
+	Packet   *model.Packet
 	Receiver PacketReceiver
 	Owner    PacketOwner
 }
 
-// packetArrival shares queue admission between callbacks and value deliveries.
+// packetArrival shares queue admission between callbacks and packet deliveries.
 type packetArrival struct {
-	packet model.Packet
+	packet *model.Packet
 	target packetArrivalTarget
 }
 
@@ -38,6 +39,9 @@ type packetArrivalTarget struct {
 }
 
 func arrivalForDelivery(delivery PacketDelivery) packetArrival {
+	if delivery.Packet == nil {
+		panic("network: packet must not be nil")
+	}
 	if delivery.Receiver == nil {
 		panic("network: packet receiver must not be nil")
 	}
@@ -53,7 +57,7 @@ func (arrival packetArrival) validate() {
 	}
 }
 
-func (target packetArrivalTarget) deliver(packet model.Packet, sizeBytes int) {
+func (target packetArrivalTarget) deliver(packet *model.Packet, sizeBytes int) {
 	if target.input != nil {
 		target.input.stats.TravellingPackets--
 		target.input.stats.DeliveredPackets++

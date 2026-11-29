@@ -12,15 +12,21 @@ import (
 // Tests that observe a hop can use a callback without adding one to production.
 type testPacketReceiver func(model.Packet)
 
-func (receive testPacketReceiver) DeliverPacket(packet model.Packet, _ network.PacketOwner, marked bool) {
+// testPacketSnapshot gives an injected packet its own lifetime, like a TCP emission.
+func testPacketSnapshot(packet model.Packet) *model.Packet {
+	return &packet
+}
+
+func (receive testPacketReceiver) DeliverPacket(packet *model.Packet, _ network.PacketOwner, marked bool) {
+	value := *packet
 	if marked {
-		packet.ECN.Codepoint = model.CE
+		value.ECN.Codepoint = model.CE
 	}
-	receive(packet)
+	receive(value)
 }
 
 func transmitTestPacket(link packetTransmitter, packet model.Packet, arrive func(model.Packet)) bool {
-	return transmitPacket(link, packet, testPacketReceiver(arrive), nil)
+	return transmitPacket(link, &packet, testPacketReceiver(arrive), nil)
 }
 
 func TestBackendOutputPreservesClientIdentityThroughNetworkAndCPU(t *testing.T) {
@@ -47,7 +53,7 @@ func TestBackendOutputPreservesClientIdentityThroughNetworkAndCPU(t *testing.T) 
 			world := newTimelineWorld(t, definition)
 			original := timelinePolicyClient(t, world, 0)
 			backend := world.backends[world.configuration.Backends[0].ID]
-			world.lb.HandleClientPacket(model.Packet{Key: original.Key(), Flag: model.FlagSYN})
+			world.lb.HandleClientPacket(&model.Packet{Key: original.Key(), Flag: model.FlagSYN})
 			runIngressUntil(t, world, test.replaceAt)
 			if backend.server.HostStats().OfferedPackets != test.cpuJobs {
 				t.Fatal("fixture did not leave the packet in the expected network or CPU stage")

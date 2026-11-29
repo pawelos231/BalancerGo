@@ -218,7 +218,7 @@ func TestControlHistorySurvivesStopAndFiltersReplacementLifetimes(t *testing.T) 
 	old := world.backends["srv-00"].server
 	world.lb.RetireServer(old)
 	replacement := server.NewServer(world.engine, old.ID, "replacement", "10.0.0.9", 80, 0, 1, 100)
-	if err := world.lb.AddServer(replacement, func(model.Packet) {}); err != nil {
+	if err := world.lb.AddServer(replacement, func(*model.Packet) {}); err != nil {
 		t.Fatal(err)
 	}
 	world.backends[old.ID].server = replacement

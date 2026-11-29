@@ -241,7 +241,8 @@ func (s *World) startClient(
 
 	// Every SYN, data packet and retry crosses both access and shared ingress.
 	cl.SetSender(func(pkt model.Packet) {
-		transmitPacket(toInput, pkt, clientAccessDelivery, nil)
+		// Each emission owns a stable snapshot, separate from TCP's retry buffer.
+		transmitPacket(toInput, &pkt, clientAccessDelivery, nil)
 	})
 	if config.SourceMode != scenario.SourceSYNOnly {
 		cl.OnPayloadAcknowledged = func(bytes int) {
@@ -264,7 +265,7 @@ func (s *World) startClient(
 		}
 	}
 
-	err := s.lb.AddClient(cl, func(pkt model.Packet) {
+	err := s.lb.AddClient(cl, func(pkt *model.Packet) {
 		transmitPacket(toClient, pkt, clientOutputDelivery, nil)
 	})
 	if err != nil {

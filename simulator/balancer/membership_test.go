@@ -36,7 +36,7 @@ func TestRetireServerPreservesMappingsUntilOrdinaryCleanup(t *testing.T) {
 
 	other := server.NewServer(fixture.engine, "two", "Other", "10.0.0.2", 80, 0, 1, 100)
 	otherPackets := 0
-	if err := fixture.lb.AddServer(other, func(model.Packet) { otherPackets++ }); err != nil {
+	if err := fixture.lb.AddServer(other, func(*model.Packet) { otherPackets++ }); err != nil {
 		t.Fatal(err)
 	}
 	if selected, err := fixture.lb.Route(routingClient(t, fixture.lb, 40001)); err != nil || selected != other {
@@ -75,13 +75,13 @@ func TestRetireServerCancelsHealthAndQueuedServerReplies(t *testing.T) {
 	fixture.lb.PrepareHostConfig(host.Config{
 		Cores: 1, PacketProcessingTime: time.Second, QueueCapacity: 2,
 	}).Apply()
-	fixture.lb.HandleServerPacket(fixture.backend, model.Packet{Key: key, Flag: model.FlagRST})
+	fixture.lb.HandleServerPacket(fixture.backend, &model.Packet{Key: key, Flag: model.FlagRST})
 	fixture.lb.RetireServer(fixture.backend)
 	if fixture.engine.Cancel(check.tick) || fixture.engine.Cancel(check.timeout) {
 		t.Fatal("retirement left a health tick or timeout pending")
 	}
 	fixture.runUntil(t, 3*time.Second)
-	fixture.lb.HandleServerPacket(fixture.backend, model.Packet{Key: key, Flag: model.FlagRST})
+	fixture.lb.HandleServerPacket(fixture.backend, &model.Packet{Key: key, Flag: model.FlagRST})
 	if got := *fixture.lb.connections[key]; got != before || len(fixture.toClient) != 0 {
 		t.Fatalf("a late backend reply changed mapping or reached the remote client: %+v", got)
 	}

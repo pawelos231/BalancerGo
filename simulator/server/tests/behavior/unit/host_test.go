@@ -39,6 +39,27 @@ func TestBackendCPUAdmissionPrecedesTCPHandshake(t *testing.T) {
 	}
 }
 
+func TestBackendValuePacketKeepsArrivalSnapshotDuringCPUWait(t *testing.T) {
+	h := newByteServerHarness(t)
+	h.server.SetHostConfig(host.Config{
+		Cores: 1, PacketProcessingTime: 10 * time.Microsecond, QueueCapacity: 2,
+	})
+	t.Cleanup(h.server.Shutdown)
+	packet := model.Packet{Key: h.flow, Flag: model.FlagSYN}
+	firstKey := packet.Key
+	h.server.HandlePacket(packet)
+	packet.Key.SrcPort++
+	secondKey := packet.Key
+	h.server.HandlePacket(packet)
+	packet.Key.SrcPort++
+	packet.Flag = model.FlagRST
+	runBackendCPU(t, h, 20*time.Microsecond)
+	if len(h.replies) != 2 || h.replies[0].Key != firstKey || h.replies[1].Key != secondKey ||
+		h.server.HalfOpenConnections != 2 {
+		t.Fatalf("queued value packets lost their arrival snapshots: replies=%+v", h.replies)
+	}
+}
+
 // The SYN, final handshake ACK and data each cost 10 us of backend CPU.
 // Data reaches TCP at 30 us, so its 40-us delayed-ACK timer expires at 70 us.
 func TestBackendDelayedACKStartsAfterCPUService(t *testing.T) {
@@ -113,7 +134,7 @@ func TestBackendFailureAndShutdownDiscardPendingCPUWork(t *testing.T) {
 			// This queued delivery belongs to an identity that is replaced before service ends.
 			h.flow.SrcPort++
 			valid := true
-			h.server.HandlePacketIf(model.Packet{Key: h.flow, Flag: model.FlagSYN}, func() bool {
+			h.server.HandlePacketIf(&model.Packet{Key: h.flow, Flag: model.FlagSYN}, func() bool {
 				return valid
 			})
 			valid = false

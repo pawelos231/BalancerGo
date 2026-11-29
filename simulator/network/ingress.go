@@ -86,7 +86,7 @@ func (input *Input) TransmitECN(sizeBytes int, state ECNState, onArrival func(ma
 	return input.transmit(sizeBytes, state, arrival, true)
 }
 
-// TransmitDelivery admits a packet value through this input's ordinary FIFO.
+// TransmitDelivery admits an immutable packet through this input's ordinary FIFO.
 func (input *Input) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDelivery) bool {
 	return input.transmit(sizeBytes, state, arrivalForDelivery(delivery), true)
 }

@@ -33,7 +33,7 @@ func interceptCongestionTraffic(t *testing.T, world *World, inspect func(model.P
 		access.Link.Transmit(packet.WireSize(), func() {
 			world.clientIngress.Transmit(packet.WireSize(), func() {
 				if !discard && world.lb.HasClient(runtime.Client) {
-					world.lb.HandleClientPacket(packet)
+					world.lb.HandleClientPacket(testPacketSnapshot(packet))
 				}
 			})
 		})

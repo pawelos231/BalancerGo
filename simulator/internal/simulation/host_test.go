@@ -78,14 +78,14 @@ func TestBackendCPUDoesNotDeliverToReplacementClient(t *testing.T) {
 	original := world.clients[0].Client
 	key := original.Key()
 	backend := world.lb.GetServers()[0]
-	backend.HandlePacketIf(model.Packet{Key: key, Flag: model.FlagSYN}, func() bool {
+	backend.HandlePacketIf(&model.Packet{Key: key, Flag: model.FlagSYN}, func() bool {
 		return world.lb.HasClient(original)
 	})
 
 	replacement := client.NewClient(
 		world.engine, key.SrcIP, key.SrcPort, key.DstIP, key.DstPort, key.Protocol,
 	)
-	if err := world.lb.AddClient(replacement, func(model.Packet) {}); err != nil {
+	if err := world.lb.AddClient(replacement, func(*model.Packet) {}); err != nil {
 		t.Fatal(err)
 	}
 	if err := world.Advance(context.Background(), time.Millisecond); err != nil {

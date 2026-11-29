@@ -44,7 +44,7 @@ func TestTimelineCreatesBackendAtInsertionBeforeLaterResourceEdits(t *testing.T)
 	}
 	var completed []time.Duration
 	for range 3 {
-		backend.server.HandlePacketIf(model.Packet{Key: model.ClientKey{Protocol: model.TCP}}, func() bool {
+		backend.server.HandlePacketIf(&model.Packet{Key: model.ClientKey{Protocol: model.TCP}}, func() bool {
 			completed = append(completed, world.Now())
 			return false
 		})
@@ -86,7 +86,7 @@ func TestTimelineRemovalRetiresBusyCPUAndPhysicalPaths(t *testing.T) {
 	output := scenarioRuntimeLink(t, world, LoadBalancerNodeID, BackendNodeID(backend.server.ID))
 	completed := 0
 	for range 3 {
-		backend.server.HandlePacketIf(model.Packet{Key: model.ClientKey{Protocol: model.TCP}}, func() bool {
+		backend.server.HandlePacketIf(&model.Packet{Key: model.ClientKey{Protocol: model.TCP}}, func() bool {
 			completed++
 			return false
 		})
@@ -165,7 +165,7 @@ func TestTimelineRemovalKeepsClientsAndMappingsUntilTheirOwnTimeouts(t *testing.
 	if selected, err := world.lb.Route(fresh); err != nil || selected != remaining {
 		t.Fatal("new selection included the removed backend")
 	}
-	world.lb.HandleClientPacket(model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+	world.lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
 	advanceTimelinePolicy(t, world, 30*time.Millisecond)
 	if remaining.NumberOfHandledPackets != 0 || endpoint.IsTerminated() {
 		t.Fatal("old traffic was rerouted or removal stopped the remote endpoint")

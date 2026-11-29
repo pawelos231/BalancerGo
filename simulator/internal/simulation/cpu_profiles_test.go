@@ -45,12 +45,14 @@ func TestCPUProfileStreamsSurviveTimelineAndIgnoreObservations(t *testing.T) {
 		var completed []time.Duration
 		packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}}
 		for range 8 {
-			world.lb.GetServers()[0].HandlePacketIf(packet, func() bool {
+			world.lb.GetServers()[0].HandlePacketIf(testPacketSnapshot(packet), func() bool {
 				completed = append(completed, world.Now())
 				return false
 			})
 			if otherResource {
-				world.lb.GetServers()[1].HandlePacketIf(packet, func() bool { return false })
+				world.lb.GetServers()[1].HandlePacketIf(
+					testPacketSnapshot(packet), func() bool { return false },
+				)
 			}
 		}
 
@@ -125,7 +127,7 @@ func TestCPUProfileChangeKeepsActiveDeadlineAndResamplesQueuedWork(t *testing.T)
 	var completed []time.Duration
 	for range 2 {
 		world.lb.GetServers()[0].HandlePacketIf(
-			model.Packet{Key: model.ClientKey{Protocol: model.TCP}},
+			&model.Packet{Key: model.ClientKey{Protocol: model.TCP}},
 			func() bool {
 				completed = append(completed, world.Now())
 				return false
@@ -163,7 +165,7 @@ func TestCPUProfilePreparesFutureBackendBeforeBirth(t *testing.T) {
 	var finished time.Duration
 	world.ScheduleAt(5, func() {
 		world.lb.GetServers()[0].HandlePacketIf(
-			model.Packet{Key: model.ClientKey{Protocol: model.TCP}},
+			&model.Packet{Key: model.ClientKey{Protocol: model.TCP}},
 			func() bool {
 				finished = world.Now()
 				return false
@@ -211,7 +213,7 @@ func TestCompiledCPUProfileCanServeIndependentWorlds(t *testing.T) {
 		}
 		for range 8 {
 			world.lb.GetServers()[0].HandlePacketIf(
-				model.Packet{Key: model.ClientKey{Protocol: model.TCP}},
+				&model.Packet{Key: model.ClientKey{Protocol: model.TCP}},
 				func() bool {
 					results[i] = append(results[i], world.Now())
 					return false

@@ -157,7 +157,7 @@ func (output *Output) TransmitECN(sizeBytes int, state ECNState, onArrival func(
 	return output.transmit(sizeBytes, state, arrival, true)
 }
 
-// TransmitDelivery admits a packet value through this output and its shared budget.
+// TransmitDelivery admits an immutable packet through this output and its shared budget.
 func (output *Output) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDelivery) bool {
 	return output.transmit(sizeBytes, state, arrivalForDelivery(delivery), true)
 }

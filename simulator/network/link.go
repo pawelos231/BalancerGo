@@ -178,7 +178,7 @@ func (l *Link) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked 
 	return l.transmit(sizeBytes, state, arrival, true)
 }
 
-// TransmitDelivery admits a packet value and receiver through the normal link queue.
+// TransmitDelivery admits an immutable packet and receiver through the normal link queue.
 func (l *Link) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDelivery) bool {
 	return l.transmit(sizeBytes, state, arrivalForDelivery(delivery), true)
 }
@@ -397,14 +397,19 @@ func (l *Link) start(packet transmission) {
 	l.transmitEvent = l.engine.ScheduleAfter(duration, l.onTransmitComplete)
 }
 
+// finishTransmission ends this packet's transmission so the next packet can start.
+// If the packet is not lost, it schedules delivery after PacketTravelTime.
+// For example, the client's access link delivers it to the shared LB ingress.
 func (l *Link) finishTransmission() {
 	l.transmitEvent = 0
 	if l.retired {
 		return
 	}
+
 	packet := l.activeTransmission
 	travel := l.activeTravel
 	lossRate := l.activeLossRate
+
 	l.activeTransmission = transmission{}
 	l.activeTravel = 0
 	l.activeLossRate = 0
@@ -423,9 +428,9 @@ func (l *Link) finishTransmission() {
 		l.stats.LostBytes += uint64(packet.sizeBytes)
 	} else {
 		l.travelling++
-		// Separate captures keep the packet and small target stored by value.
+		// Capture the stable packet pointer and this copy's arrival target.
 		sizeBytes := packet.sizeBytes
-		packetValue := packet.arrival.packet
+		packetPointer := packet.arrival.packet
 		target := packet.arrival.target
 		var arrivalEvent engine.EventID
 		arrivalEvent = l.engine.ScheduleAfter(travel, func() {
@@ -436,7 +441,7 @@ func (l *Link) finishTransmission() {
 			l.travelling--
 			l.stats.DeliveredPackets++
 			l.stats.DeliveredBytes += uint64(sizeBytes)
-			target.deliver(packetValue, sizeBytes)
+			target.deliver(packetPointer, sizeBytes)
 		})
 		if arrivalEvent != 0 {
 			if l.arrivalEvents == nil {

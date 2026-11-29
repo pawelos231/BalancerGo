@@ -29,16 +29,18 @@ type deliveryReceipt struct {
 }
 
 type deliveryTestReceiver struct {
-	engine   *engine.Engine
-	queue    deliveryQueue
-	receipts []deliveryReceipt
+	engine         *engine.Engine
+	queue          deliveryQueue
+	receipts       []deliveryReceipt
+	packetPointers []*model.Packet
 }
 
-func (receiver *deliveryTestReceiver) DeliverPacket(packet model.Packet, owner PacketOwner, marked bool) {
+func (receiver *deliveryTestReceiver) DeliverPacket(packet *model.Packet, owner PacketOwner, marked bool) {
 	receiver.receipts = append(receiver.receipts, deliveryReceipt{
-		Packet: packet, Owner: owner, Marked: marked,
+		Packet: *packet, Owner: owner, Marked: marked,
 		At: receiver.engine.Now(), Stats: receiver.queue.Stats(),
 	})
+	receiver.packetPointers = append(receiver.packetPointers, packet)
 }
 
 type deliveryCountingSource struct {
@@ -67,24 +69,24 @@ type deliveryScenarioResult struct {
 	Snapshots  []deliverySnapshot
 }
 
-// Callback and value deliveries must consume the same random streams and events.
+// Callback and packet deliveries must consume the same random streams and events.
 func TestPacketDeliveryMatchesCallbacks(t *testing.T) {
 	owner := &deliveryTestOwner{key: model.ClientKey{SrcIP: "client", SrcPort: 17}}
 	for _, kind := range []string{"link", "input", "output"} {
 		t.Run(kind, func(t *testing.T) {
 			callbacks := runDeliveryScenario(t, kind, false, owner)
-			values := runDeliveryScenario(t, kind, true, owner)
-			if !reflect.DeepEqual(values, callbacks) {
-				t.Fatalf("value delivery changed packet outcomes:\nvalues=%+v\ncallbacks=%+v", values, callbacks)
+			packets := runDeliveryScenario(t, kind, true, owner)
+			if !reflect.DeepEqual(packets, callbacks) {
+				t.Fatalf("packet delivery changed packet outcomes:\npackets=%+v\ncallbacks=%+v", packets, callbacks)
 			}
-			if len(values.Receipts) == 0 {
+			if len(packets.Receipts) == 0 {
 				t.Fatal("scenario did not exercise arrivals")
 			}
 		})
 	}
 }
 
-func runDeliveryScenario(t *testing.T, kind string, values bool, owner PacketOwner) deliveryScenarioResult {
+func runDeliveryScenario(t *testing.T, kind string, packetDelivery bool, owner PacketOwner) deliveryScenarioResult {
 	t.Helper()
 	e := engine.New(30 * time.Millisecond)
 	loss := &deliveryCountingSource{Source: rand.NewSource(31)}
@@ -114,9 +116,9 @@ func runDeliveryScenario(t *testing.T, kind string, values bool, owner PacketOwn
 	receiver := &deliveryTestReceiver{engine: e, queue: queue}
 	var result deliveryScenarioResult
 	transmit := func(sequence uint64, state ECNState) {
-		packet := model.Packet{Key: owner.Key(), Seq: sequence, Size: 1, ECN: model.ECN{Codepoint: model.ECT0}}
+		packet := &model.Packet{Key: owner.Key(), Seq: sequence, Size: 1, ECN: model.ECN{Codepoint: model.ECT0}}
 		var accepted bool
-		if values {
+		if packetDelivery {
 			accepted = queue.TransmitDelivery(1, state, PacketDelivery{Packet: packet, Receiver: receiver, Owner: owner})
 		} else {
 			accepted = queue.TransmitECN(1, state, func(marked bool) { receiver.DeliverPacket(packet, owner, marked) })
@@ -178,7 +180,7 @@ func TestPacketDeliveryDuplicateUsesOriginalECNState(t *testing.T) {
 			link.PrepareConfig(config, nil).Apply()
 			link.ConfigureRandomness(RandomBindings{})
 			owner := &deliveryTestOwner{key: model.ClientKey{SrcIP: "original-instance"}}
-			packet := model.Packet{Key: owner.Key(), Seq: 11, ECN: model.ECN{Codepoint: model.ECT0}}
+			packet := &model.Packet{Key: owner.Key(), Seq: 11, ECN: model.ECN{Codepoint: model.ECT0}}
 			receiver := &deliveryTestReceiver{engine: e, queue: queue}
 			if !queue.TransmitDelivery(1, Capable, PacketDelivery{Packet: packet, Receiver: receiver, Owner: owner}) {
 				t.Fatal("original should enter the waiting FIFO")
@@ -187,14 +189,133 @@ func TestPacketDeliveryDuplicateUsesOriginalECNState(t *testing.T) {
 			if len(receiver.receipts) != 2 || !receiver.receipts[0].Marked || receiver.receipts[1].Marked {
 				t.Fatalf("original and copy marks = %+v", receiver.receipts)
 			}
-			for _, receipt := range receiver.receipts {
-				if receipt.Owner != owner || !reflect.DeepEqual(receipt.Packet, packet) {
+			for index, receipt := range receiver.receipts {
+				if receiver.packetPointers[index] != packet || receipt.Owner != owner || !reflect.DeepEqual(receipt.Packet, *packet) {
 					t.Fatalf("delivery changed the original packet or owner: %+v", receipt)
 				}
 			}
 			if stats := queue.Stats(); stats.DuplicatedPackets != 1 || stats.DeliveredPackets != 3 || stats.ECNMarkedPackets != 1 {
 				t.Fatalf("copy bypassed ordinary accounting: %+v", stats)
 			}
+		})
+	}
+}
+
+func TestPacketDeliverySurvivesQueueCompactionAndReuse(t *testing.T) {
+	const initialPackets = 2050
+	for _, kind := range []string{"link", "input", "output"} {
+		t.Run(kind, func(t *testing.T) {
+			e := engine.New(30 * time.Microsecond)
+			link := NewLink(e, Config{
+				BandwidthBitsPerSecond: 8_000_000_000,
+				PacketTravelTime:       10 * time.Microsecond,
+				QueueCapacity:          initialPackets,
+			}, nil)
+			var queue deliveryQueue = link
+			switch kind {
+			case "input":
+				queue = NewIngress(link).AddInput()
+			case "output":
+				queue = NewEgress(e, 8_000_000_000).AddOutput(link)
+			}
+			receiver := &deliveryTestReceiver{engine: e, queue: queue}
+			packets := make([]*model.Packet, initialPackets+2)
+			transmit := func(index int) {
+				packets[index] = &model.Packet{Seq: uint64(index), Size: 1}
+				if !queue.TransmitDelivery(1, NotCapable, PacketDelivery{Packet: packets[index], Receiver: receiver}) {
+					t.Fatalf("packet %d was rejected", index)
+				}
+			}
+			for index := range initialPackets {
+				transmit(index)
+			}
+
+			// The consumed prefix compacts before any packet can arrive.
+			runLinkUntil(t, e, 1025*time.Nanosecond)
+			assertDeliveryQueueReleased(t, queue, 1024)
+			runLinkUntil(t, e, initialPackets*time.Nanosecond)
+			assertDeliveryQueueReleased(t, queue, 0)
+			for index := initialPackets; index < len(packets); index++ {
+				transmit(index)
+			}
+			runLinkUntil(t, e, time.Duration(len(packets))*time.Nanosecond)
+			assertDeliveryQueueReleased(t, queue, 0)
+			if len(receiver.receipts) != 0 || link.Stats().TravellingPackets != len(packets) {
+				t.Fatalf(
+					"expected every packet in flight before arrivals: receipts=%d stats=%+v",
+					len(receiver.receipts), link.Stats(),
+				)
+			}
+			if !reflect.DeepEqual(link.activeTransmission, transmission{}) {
+				t.Fatal("completed transmission retained packet references")
+			}
+
+			runLinkUntil(t, e, e.EndTime())
+			if len(receiver.receipts) != len(packets) {
+				t.Fatalf("received %d packets, want %d", len(receiver.receipts), len(packets))
+			}
+			for index, packet := range packets {
+				if receiver.packetPointers[index] != packet || receiver.receipts[index].Packet.Seq != packet.Seq {
+					t.Fatalf("packet %d changed across queue compaction or reuse", index)
+				}
+			}
+			if len(link.arrivalEvents) != 0 || e.Pending() != 0 {
+				t.Fatal("completed arrivals retained pending delivery events")
+			}
+		})
+	}
+}
+
+func assertDeliveryQueueReleased(t *testing.T, queue deliveryQueue, livePackets int) {
+	t.Helper()
+	var head int
+	var slots []packetArrival
+	switch queue := queue.(type) {
+	case *Link:
+		head = queue.queueHead
+		for _, packet := range queue.queue[:cap(queue.queue)] {
+			slots = append(slots, packet.arrival)
+		}
+	case *Input:
+		head = queue.queueHead
+		for _, packet := range queue.queue[:cap(queue.queue)] {
+			slots = append(slots, packet.arrival)
+		}
+	case *Output:
+		head = queue.queueHead
+		for _, packet := range queue.queue[:cap(queue.queue)] {
+			slots = append(slots, packet.arrival)
+		}
+	}
+	if head != 0 || queue.Stats().QueuedPackets != livePackets {
+		t.Fatalf(
+			"queue after compaction or reuse: head=%d queued=%d, want head=0 queued=%d",
+			head, queue.Stats().QueuedPackets, livePackets,
+		)
+	}
+	for index := livePackets; index < len(slots); index++ {
+		if !reflect.DeepEqual(slots[index], packetArrival{}) {
+			t.Fatalf("consumed slot %d retained packet or target references", index)
+		}
+	}
+}
+
+func TestPacketDeliveryRejectsNilPacket(t *testing.T) {
+	for _, kind := range []string{"link", "input", "output"} {
+		t.Run(kind, func(t *testing.T) {
+			e := engine.New(time.Second)
+			link := NewLink(e, Config{BandwidthBitsPerSecond: 8_000}, nil)
+			queue, _, _ := makeDeliveryQueue(e, link, kind)
+			receiver := &deliveryTestReceiver{engine: e, queue: queue}
+			defer func() {
+				if recover() == nil {
+					t.Fatal("nil packet delivery did not panic")
+				}
+				if queue.Stats().OfferedPackets != 0 || e.Pending() != 0 {
+					t.Fatal("invalid delivery changed queue accounting or scheduled events")
+				}
+			}()
+			queue.TransmitDelivery(1, NotCapable, PacketDelivery{Receiver: receiver})
 		})
 	}
 }

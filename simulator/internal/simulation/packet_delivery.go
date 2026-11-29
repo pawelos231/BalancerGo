@@ -11,11 +11,11 @@ type packetTransmitter interface {
 	TransmitDelivery(int, network.ECNState, network.PacketDelivery) bool
 }
 
-// transmitPacket freezes one hop's packet and carries its CE mark to the next hop.
-// The original sender's retained packet is never changed by a network queue.
+// transmitPacket passes the same read-only packet through each hop.
+// Only a header change, such as a new CE mark, needs a separate packet copy.
 func transmitPacket(
 	link packetTransmitter,
-	packet model.Packet,
+	packet *model.Packet,
 	receiver network.PacketReceiver,
 	owner network.PacketOwner,
 ) bool {
@@ -57,12 +57,15 @@ type deliveryTarget struct {
 }
 
 func (target *deliveryTarget) DeliverPacket(
-	packet model.Packet,
+	packet *model.Packet,
 	owner network.PacketOwner,
 	marked bool,
 ) {
-	if marked {
-		packet.ECN.Codepoint = model.CE
+	if marked && packet.ECN.Codepoint != model.CE {
+		// This physical copy gets CE; a delayed duplicate keeps its original header.
+		updated := *packet
+		updated.ECN.Codepoint = model.CE
+		packet = &updated
 	}
 	s := target.world
 	switch target.kind {
@@ -74,7 +77,7 @@ func (target *deliveryTarget) DeliverPacket(
 		}
 	case deliveryClientOutput:
 		if s.lb.HasClient(target.client) {
-			target.client.HandlePacket(packet)
+			target.client.HandlePacket(*packet)
 		}
 	case deliveryBackendReturn:
 		if target.backend.present {

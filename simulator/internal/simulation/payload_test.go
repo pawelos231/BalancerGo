@@ -52,7 +52,7 @@ func TestPayloadProgressAfterLostFinalACK(t *testing.T) {
 			}
 			s.backendIngress.Transmit(packet.WireSize(), func() {
 				if s.lb.HasClient(originalClient) {
-					s.lb.HandleServerPacket(backend, packet)
+					s.lb.HandleServerPacket(backend, testPacketSnapshot(packet))
 				}
 			})
 		})
@@ -108,7 +108,7 @@ func TestSmallReceiveWindowCompletesAfterLostACK(t *testing.T) {
 			}
 			world.backendIngress.Transmit(packet.WireSize(), func() {
 				if world.lb.HasClient(originalClient) {
-					world.lb.HandleServerPacket(backend, packet)
+					world.lb.HandleServerPacket(backend, testPacketSnapshot(packet))
 				}
 			})
 		})
@@ -162,7 +162,7 @@ func TestSlidingWindowRecoversMissingFirstSegment(t *testing.T) {
 		accessLink.Link.Transmit(packet.WireSize(), func() {
 			world.clientIngress.Transmit(packet.WireSize(), func() {
 				if !discard && world.lb.HasClient(client) {
-					world.lb.HandleClientPacket(packet)
+					world.lb.HandleClientPacket(testPacketSnapshot(packet))
 				}
 			})
 		})

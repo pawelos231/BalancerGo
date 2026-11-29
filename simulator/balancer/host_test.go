@@ -1,6 +1,7 @@
 package balancer
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -21,17 +22,17 @@ func TestBalancerCPUIsSharedByBothPacketDirections(t *testing.T) {
 	endpoint := routingClient(t, lb, 40000)
 	key := endpoint.Key()
 	var toBackend, toClient []model.Packet
-	lb.clientTx[key] = func(packet model.Packet) { toClient = append(toClient, packet) }
-	lb.toServer[backends[0]] = func(packet model.Packet) {
-		toBackend = append(toBackend, packet)
+	lb.clientTx[key] = func(packet *model.Packet) { toClient = append(toClient, *packet) }
+	lb.toServer[backends[0]] = func(packet *model.Packet) {
+		toBackend = append(toBackend, *packet)
 		if packet.Flag == model.FlagSYN {
-			lb.HandleServerPacket(backends[0], model.Packet{
+			lb.HandleServerPacket(backends[0], &model.Packet{
 				Key: key, Flag: model.FlagSYN | model.FlagACK, Ack: 1,
 			})
 		}
 	}
 
-	lb.HandleClientPacket(model.Packet{Key: key, Flag: model.FlagSYN})
+	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagSYN})
 	if len(lb.byKey) != 0 || len(toBackend) != 0 {
 		t.Fatal("a SYN created a route before finishing CPU service")
 	}
@@ -41,7 +42,7 @@ func TestBalancerCPUIsSharedByBothPacketDirections(t *testing.T) {
 	}
 
 	// The final client ACK waits behind the backend's SYN+ACK on the same core.
-	lb.HandleClientPacket(model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1})
+	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	runBalancerCPU(t, lb, 20*time.Microsecond)
 	if len(toClient) != 1 || lb.connections[key].phase != stateHalfOpen ||
 		lb.connections[key].lastActivity != 20*time.Microsecond {
@@ -67,8 +68,8 @@ func TestBalancerCPURechecksClientAndMappingIdentity(t *testing.T) {
 	original := routingClient(t, lb, 40000)
 	key := original.Key()
 	forwarded := 0
-	lb.toServer[backends[0]] = func(model.Packet) { forwarded++ }
-	lb.HandleClientPacket(model.Packet{Key: key, Flag: model.FlagSYN})
+	lb.toServer[backends[0]] = func(*model.Packet) { forwarded++ }
+	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagSYN})
 	runBalancerCPU(t, lb, 5*time.Microsecond)
 
 	// The first SYN has not created a mapping, so the same tuple can be registered again.
@@ -80,7 +81,7 @@ func TestBalancerCPURechecksClientAndMappingIdentity(t *testing.T) {
 		key.DstPort,
 		model.TCP,
 	)
-	if err := lb.AddClient(replacement, func(model.Packet) {}); err != nil {
+	if err := lb.AddClient(replacement, func(*model.Packet) {}); err != nil {
 		t.Fatal(err)
 	}
 	runBalancerCPU(t, lb, 10*time.Microsecond)
@@ -88,9 +89,9 @@ func TestBalancerCPURechecksClientAndMappingIdentity(t *testing.T) {
 		t.Fatal("the old client's queued SYN reached its replacement")
 	}
 
-	lb.HandleClientPacket(model.Packet{Key: key, Flag: model.FlagSYN})
+	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagSYN})
 	runBalancerCPU(t, lb, 20*time.Microsecond)
-	lb.HandleClientPacket(model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1})
+	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	runBalancerCPU(t, lb, 25*time.Microsecond)
 
 	// Replace the mapping while that ACK is being processed.
@@ -103,6 +104,109 @@ func TestBalancerCPURechecksClientAndMappingIdentity(t *testing.T) {
 	if lb.connections[key] != current || current.phase != stateHalfOpen ||
 		current.lastActivity != 25*time.Microsecond || forwarded != 1 {
 		t.Fatal("an old queued ACK updated the new mapping")
+	}
+}
+
+func TestBalancerRetainsReadOnlyPacketThroughCPUAndChaos(t *testing.T) {
+	for _, direction := range []string{"client", "backend"} {
+		t.Run(direction, func(t *testing.T) {
+			fixture := newMappingFixture(t, nil)
+			lb := fixture.lb
+			lb.SetHostConfig(host.Config{
+				Cores: 1, PacketProcessingTime: 10 * time.Microsecond, QueueCapacity: 1,
+			})
+			lb.SetChaosConfig(&model.ChaosConfig{Latency: 20 * time.Microsecond})
+			if _, err := lb.Route(fixture.endpoint); err != nil {
+				t.Fatal(err)
+			}
+			packet := &model.Packet{
+				Key: fixture.endpoint.Key(), Flag: model.FlagACK | model.FlagPSH | model.FlagECE,
+				Size: 17, Seq: 37, Ack: 91, ECN: model.ECN{Codepoint: model.CE},
+				ReceiveWindowBytes: 4096,
+				SACKBlocks:         []model.SACKBlock{{Start: 101, End: 121}},
+			}
+			want := *packet
+			want.SACKBlocks = append([]model.SACKBlock(nil), packet.SACKBlocks...)
+			var delivered *model.Packet
+			receive := func(packet *model.Packet) { delivered = packet }
+			lb.toServer[fixture.backend], lb.clientTx[packet.Key] = receive, receive
+			if direction == "client" {
+				lb.HandleClientPacket(packet)
+			} else {
+				lb.HandleServerPacket(fixture.backend, packet)
+			}
+
+			runBalancerCPU(t, lb, 9*time.Microsecond)
+			if delivered != nil || lb.HostStats().ProcessedPackets != 0 {
+				t.Fatal("packet skipped CPU service")
+			}
+			runBalancerCPU(t, lb, 29*time.Microsecond)
+			if delivered != nil || lb.HostStats().ProcessedPackets != 1 {
+				t.Fatal("packet skipped chaos delay after CPU service")
+			}
+			runBalancerCPU(t, lb, 30*time.Microsecond)
+			if delivered != packet {
+				t.Fatal("CPU or chaos forwarding copied the packet")
+			}
+			if !reflect.DeepEqual(*packet, want) {
+				t.Fatalf("forwarding changed the shared packet: got %+v, want %+v", packet, want)
+			}
+		})
+	}
+}
+
+func TestBalancerPacketLifetimeIsIndependentOfMapping(t *testing.T) {
+	for _, direction := range []string{"client", "backend"} {
+		for _, removal := range []struct {
+			name string
+			at   time.Duration
+		}{
+			{"CPU wait", 5 * time.Microsecond},
+			{"chaos wait", 15 * time.Microsecond},
+		} {
+			t.Run(direction+"/"+removal.name, func(t *testing.T) {
+				fixture := newMappingFixture(t, nil)
+				lb := fixture.lb
+				lb.SetHostConfig(host.Config{
+					Cores: 1, PacketProcessingTime: 10 * time.Microsecond, QueueCapacity: 2,
+				})
+				lb.SetChaosConfig(&model.ChaosConfig{Latency: 20 * time.Microsecond})
+				if _, err := lb.Route(fixture.endpoint); err != nil {
+					t.Fatal(err)
+				}
+				original := &model.Packet{
+					Key: fixture.endpoint.Key(), Flag: model.FlagACK, Ack: 7,
+					SACKBlocks: []model.SACKBlock{{Start: 21, End: 31}},
+				}
+				want := *original
+				want.SACKBlocks = append([]model.SACKBlock(nil), original.SACKBlocks...)
+				var delivered []*model.Packet
+				receive := func(packet *model.Packet) { delivered = append(delivered, packet) }
+				lb.toServer[fixture.backend], lb.clientTx[original.Key] = receive, receive
+				handle := func(packet *model.Packet) {
+					if direction == "client" {
+						lb.HandleClientPacket(packet)
+					} else {
+						lb.HandleServerPacket(fixture.backend, packet)
+					}
+				}
+				handle(original)
+				runBalancerCPU(t, lb, removal.at)
+				lb.ClearConnectionTable()
+				if _, err := lb.Route(fixture.endpoint); err != nil {
+					t.Fatal(err)
+				}
+				fresh := &model.Packet{Key: original.Key, Flag: model.FlagACK, Ack: 101}
+				handle(fresh)
+				runBalancerCPU(t, lb, 70*time.Microsecond)
+				if len(delivered) != 1 || delivered[0] != fresh {
+					t.Fatalf("mapping replacement forwarded an old packet or lost the fresh one: %v", delivered)
+				}
+				if !reflect.DeepEqual(*original, want) {
+					t.Fatalf("mapping replacement changed an independently retained packet: %+v", original)
+				}
+			})
+		}
 	}
 }
 

@@ -123,7 +123,7 @@ func interceptClosingTraffic(
 		clientLink.Link.Transmit(packet.WireSize(), func() {
 			world.clientIngress.Transmit(packet.WireSize(), func() {
 				if !drop && world.lb.HasClient(client) {
-					world.lb.HandleClientPacket(packet)
+					world.lb.HandleClientPacket(testPacketSnapshot(packet))
 				}
 			})
 		})
@@ -133,7 +133,7 @@ func interceptClosingTraffic(
 		backendLink.Link.Transmit(packet.WireSize(), func() {
 			world.backendIngress.Transmit(packet.WireSize(), func() {
 				if !drop && world.lb.HasClient(client) {
-					world.lb.HandleServerPacket(backend, packet)
+					world.lb.HandleServerPacket(backend, testPacketSnapshot(packet))
 				}
 			})
 		})

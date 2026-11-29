@@ -9,12 +9,13 @@ import (
 
 // HandlePacket applies host availability before handing network data to TCP.
 func (s *Server) HandlePacket(packet model.Packet) {
-	s.HandlePacketIf(packet, nil)
+	s.HandlePacketIf(&packet, nil)
 }
 
 // HandlePacketIf rechecks delivery ownership after the packet waits for CPU.
 // A delayed packet must not reach a replacement client using the same tuple.
-func (s *Server) HandlePacketIf(packet model.Packet, valid func() bool) {
+// The packet and its SACK storage remain immutable while delivery is pending.
+func (s *Server) HandlePacketIf(packet *model.Packet, valid func() bool) {
 	if s.Killed || !s.Active || packet.Key.Protocol != model.TCP {
 		return
 	}
@@ -29,7 +30,7 @@ func (s *Server) HandlePacketIf(packet model.Packet, valid func() bool) {
 		if packet.Size > 0 {
 			s.receivedDataPackets++
 		}
-		s.transport.HandlePacket(packet)
+		s.transport.HandlePacket(*packet)
 	})
 }
 

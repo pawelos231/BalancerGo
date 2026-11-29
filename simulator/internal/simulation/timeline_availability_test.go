@@ -35,7 +35,7 @@ func TestTimelineAvailabilityDoesNotRevealPhysicalHealthToSelection(t *testing.T
 	if selected, err := world.lb.Route(beforeLearning); err != nil || selected != backend {
 		t.Fatal("physical failure leaked into new selection before a probe timeout")
 	}
-	world.lb.HandleClientPacket(model.Packet{Key: beforeLearning.Key(), Flag: model.FlagSYN})
+	world.lb.HandleClientPacket(&model.Packet{Key: beforeLearning.Key(), Flag: model.FlagSYN})
 	advanceTimelinePolicy(t, world, 200*time.Millisecond)
 	if backend.HostStats().OfferedPackets != 0 || backend.NumberOfHandledPackets != 0 {
 		t.Fatal("a physically unavailable backend accepted local CPU or TCP work")
@@ -83,18 +83,18 @@ func TestTimelineDrainPreservesFirstSYNRetryAndEstablishedTraffic(t *testing.T) 
 		t.Fatal(err)
 	}
 	syn := model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN}
-	world.lb.HandleClientPacket(syn)
+	world.lb.HandleClientPacket(testPacketSnapshot(syn))
 	advanceTimelinePolicy(t, world, 2*time.Millisecond)
 	if !backend.Draining || backend.HalfOpenConnections != 1 {
 		t.Fatal("drain blocked the first SYN on an already assigned mapping")
 	}
-	world.lb.HandleClientPacket(syn)
+	world.lb.HandleClientPacket(testPacketSnapshot(syn))
 	advanceTimelinePolicy(t, world, 4*time.Millisecond)
 	if backend.NumberOfHandledPackets != 2 || backend.HalfOpenConnections != 1 {
 		t.Fatal("drain blocked a retransmitted SYN or reserved another TCP slot")
 	}
-	world.lb.HandleClientPacket(model.Packet{Key: endpoint.Key(), Flag: model.FlagACK, Seq: 1, Ack: 1})
-	world.lb.HandleClientPacket(model.Packet{
+	world.lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagACK, Seq: 1, Ack: 1})
+	world.lb.HandleClientPacket(&model.Packet{
 		Key: endpoint.Key(), Flag: model.FlagACK | model.FlagPSH, Seq: 1, Ack: 1, Size: 7,
 	})
 	advanceTimelinePolicy(t, world, 8*time.Millisecond)

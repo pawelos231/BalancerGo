@@ -89,3 +89,9 @@ retains before/after source snapshots, binaries, exact scenario comparisons,
 unprofiled timings and separate CPU/allocation profiles. It also repeats the
 50-client/5-backend, 10-second headless packet-flow measurement. Its counters
 include forwarded DATA and ACK packets; it does not measure browser or SQL work.
+
+The subsequent [packet pointer/COW comparison](../../../benchmarks/packet-cow-2026-11-28/REPORT.md)
+uses the same benchmark driver and scenario. Each TCP emission owns one stable
+packet snapshot, shared by network and LB forwarding. A new CE mark copies the
+header first; the TCP retransmission buffer remains independent. Count both
+allocation objects and bytes: fewer copied bytes can still mean more objects.

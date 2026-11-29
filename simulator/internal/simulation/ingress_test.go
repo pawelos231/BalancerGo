@@ -401,9 +401,9 @@ func replaceIngressClient(t *testing.T, s *World, old *client.Client) *client.Cl
 		key.DstPort,
 		key.Protocol,
 	)
-	if err := s.lb.AddClient(replacement, func(pkt model.Packet) {
+	if err := s.lb.AddClient(replacement, func(pkt *model.Packet) {
 		output.Transmit(pkt.WireSize(), func() {
-			replacement.HandlePacket(pkt)
+			replacement.HandlePacket(*pkt)
 		})
 	}); err != nil {
 		t.Fatal(err)

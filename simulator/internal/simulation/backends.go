@@ -124,11 +124,12 @@ func (s *World) addBackend(prepared preparedBackend) {
 			return
 		}
 		originalClient := s.lb.GetClient(pkt.Key)
-		transmitPacket(backend.returnLink, pkt, backendReturnDelivery, originalClient)
+		// ACKs and retries each own their snapshot for the complete return path.
+		transmitPacket(backend.returnLink, &pkt, backendReturnDelivery, originalClient)
 	})
 
 	// Old mappings keep this sender. Removal makes it drop rather than select again.
-	err := s.lb.AddServer(srv, func(pkt model.Packet) {
+	err := s.lb.AddServer(srv, func(pkt *model.Packet) {
 		if !backend.present {
 			return
 		}

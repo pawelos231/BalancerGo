@@ -18,11 +18,11 @@ func TestNeverQueueReservesIdleBackendsBeforeHandshake(t *testing.T) {
 	}
 	first := routingClient(t, lb, 40000)
 	firstSYN := model.Packet{Key: first.Key(), Flag: model.FlagSYN}
-	lb.HandleClientPacket(firstSYN)
-	lb.HandleClientPacket(firstSYN)
+	lb.HandleClientPacket(&firstSYN)
+	lb.HandleClientPacket(&firstSYN)
 	for index := range 2 {
 		endpoint := routingClient(t, lb, uint16(40001+index))
-		lb.HandleClientPacket(model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+		lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
 	}
 	if len(lb.connTable[backends[0]]) != 1 || len(lb.connTable[backends[1]]) != 2 {
 		t.Fatal("idle reservations or the later SED fallback selected the wrong counts")
@@ -36,7 +36,7 @@ func TestNeverQueueReservesIdleBackendsBeforeHandshake(t *testing.T) {
 	if err := lb.SetBackendManualWeight(backends[0], zero); err != nil {
 		t.Fatal(err)
 	}
-	lb.HandleClientPacket(firstSYN)
+	lb.HandleClientPacket(&firstSYN)
 	if selected, err := lb.Route(first); err != nil || selected != backends[0] {
 		t.Fatal("a weight update or retry moved the existing mapping")
 	}

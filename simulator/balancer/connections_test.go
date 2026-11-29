@@ -315,9 +315,9 @@ func TestMappingRefreshesBothDirectionsBeforeChaosAndCleanup(t *testing.T) {
 					packet := model.Packet{Key: fixture.endpoint.Key(), Flag: model.FlagACK}
 					before := len(fixture.toBackend) + len(fixture.toClient)
 					if direction == "client" {
-						fixture.lb.HandleClientPacket(packet)
+						fixture.lb.HandleClientPacket(&packet)
 					} else {
-						fixture.lb.HandleServerPacket(fixture.backend, packet)
+						fixture.lb.HandleServerPacket(fixture.backend, &packet)
 					}
 					if state := fixture.lb.connections[packet.Key]; state == nil || state.lastActivity != 4*time.Second {
 						t.Fatalf("input did not refresh activity: %+v", state)
@@ -396,10 +396,10 @@ func TestUnmatchedPacketsDoNotRefreshMapping(t *testing.T) {
 	before := *fixture.lb.connections[key]
 	fixture.runUntil(t, 2*time.Second)
 	other := server.NewServer(fixture.engine, "other", "Other", "10.0.0.2", 80, 0, 1, 100)
-	fixture.lb.HandleServerPacket(other, model.Packet{Key: key, Flag: model.FlagRST})
+	fixture.lb.HandleServerPacket(other, &model.Packet{Key: key, Flag: model.FlagRST})
 	unknown := client.NewClient(fixture.engine, "192.0.0.2", 40001, "lb.local", 80, model.TCP).Key()
-	fixture.lb.HandleClientPacket(model.Packet{Key: unknown, Flag: model.FlagSYN})
-	fixture.lb.HandleServerPacket(fixture.backend, model.Packet{Key: unknown, Flag: model.FlagRST})
+	fixture.lb.HandleClientPacket(&model.Packet{Key: unknown, Flag: model.FlagSYN})
+	fixture.lb.HandleServerPacket(fixture.backend, &model.Packet{Key: unknown, Flag: model.FlagRST})
 	if got := *fixture.lb.connections[key]; got != before || len(fixture.lb.connections) != 1 {
 		t.Fatalf("unmatched traffic changed the mapping: %+v", got)
 	}
@@ -419,7 +419,7 @@ func TestSameKeySYNKeepsTerminalMappingPinned(t *testing.T) {
 		fixture := newMappingFixture(t, nil)
 		other := server.NewServer(fixture.engine, "other", "Other", "10.0.0.2", 80, 0, 1, 100)
 		otherPackets := 0
-		if err := fixture.lb.AddServer(other, func(model.Packet) { otherPackets++ }); err != nil {
+		if err := fixture.lb.AddServer(other, func(*model.Packet) { otherPackets++ }); err != nil {
 			t.Fatal(err)
 		}
 		fixture.sendClient(model.Packet{Flag: model.FlagSYN})
@@ -455,15 +455,15 @@ func newMappingFixture(t *testing.T, config *TimeoutConfig) *mappingFixture {
 		fixture.lb.SetMappingTimeouts(*config)
 	}
 	fixture.backend = server.NewServer(fixture.engine, "one", "Backend", "10.0.0.1", 80, 0, 1, 100)
-	if err := fixture.lb.AddServer(fixture.backend, func(packet model.Packet) {
-		fixture.toBackend = append(fixture.toBackend, packet)
+	if err := fixture.lb.AddServer(fixture.backend, func(packet *model.Packet) {
+		fixture.toBackend = append(fixture.toBackend, *packet)
 	}); err != nil {
 		t.Fatal(err)
 	}
 	wireDirectProbes(t, fixture.lb, fixture.backend)
 	fixture.endpoint = client.NewClient(fixture.engine, "192.0.0.1", 40000, "lb.local", 80, model.TCP)
-	if err := fixture.lb.AddClient(fixture.endpoint, func(packet model.Packet) {
-		fixture.toClient = append(fixture.toClient, packet)
+	if err := fixture.lb.AddClient(fixture.endpoint, func(packet *model.Packet) {
+		fixture.toClient = append(fixture.toClient, *packet)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -472,7 +472,7 @@ func newMappingFixture(t *testing.T, config *TimeoutConfig) *mappingFixture {
 
 func (fixture *mappingFixture) sendClient(packet model.Packet) {
 	packet.Key = fixture.endpoint.Key()
-	fixture.lb.HandleClientPacket(packet)
+	fixture.lb.HandleClientPacket(&packet)
 }
 
 func (fixture *mappingFixture) runUntil(t *testing.T, until time.Duration) {

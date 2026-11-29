@@ -18,7 +18,8 @@ import (
 
 const CleanupInterval = 5 * time.Second
 
-type Sender func(model.Packet)
+// Sender enqueues an immutable packet, including its SACK storage.
+type Sender func(*model.Packet)
 
 type LoadBalancer struct {
 	engine      *engine.Engine
@@ -187,7 +188,7 @@ func (lb *LoadBalancer) RetireServer(srv *server.Server) {
 	}
 }
 
-func (lb *LoadBalancer) HandleClientPacket(pkt model.Packet) {
+func (lb *LoadBalancer) HandleClientPacket(pkt *model.Packet) {
 	if lb.closed {
 		return
 	}
@@ -204,7 +205,7 @@ func (lb *LoadBalancer) HandleClientPacket(pkt model.Packet) {
 }
 
 // processClientPacket changes routing state only after the host has finished its work.
-func (lb *LoadBalancer) processClientPacket(pkt model.Packet) {
+func (lb *LoadBalancer) processClientPacket(pkt *model.Packet) {
 	cl := lb.clients[pkt.Key]
 	if cl == nil || !lb.HasClient(cl) {
 		return
@@ -213,7 +214,7 @@ func (lb *LoadBalancer) processClientPacket(pkt model.Packet) {
 	srv := lb.byKey[pkt.Key]
 	baseFlags := pkt.Flag &^ (model.FlagECE | model.FlagCWR)
 
-	if srv == nil && baseFlags == model.FlagSYN && supportedMappingPacket(pkt, false) {
+	if srv == nil && baseFlags == model.FlagSYN && supportedMappingPacket(*pkt, false) {
 		var err error
 		srv, err = lb.Route(cl)
 		if err != nil {
@@ -226,14 +227,14 @@ func (lb *LoadBalancer) processClientPacket(pkt model.Packet) {
 	}
 
 	connection := lb.connections[pkt.Key]
-	connection.observe(pkt, false, lb.engine.Now())
+	connection.observe(*pkt, false, lb.engine.Now())
 
 	lb.forward(lb.toServer[srv], pkt, func() bool {
 		return lb.HasClient(cl) && lb.connections[pkt.Key] == connection
 	})
 }
 
-func (lb *LoadBalancer) HandleServerPacket(srv *server.Server, pkt model.Packet) {
+func (lb *LoadBalancer) HandleServerPacket(srv *server.Server, pkt *model.Packet) {
 	if lb.closed || lb.health[srv] == nil {
 		return
 	}
@@ -247,20 +248,20 @@ func (lb *LoadBalancer) HandleServerPacket(srv *server.Server, pkt model.Packet)
 	})
 }
 
-func (lb *LoadBalancer) processServerPacket(srv *server.Server, pkt model.Packet) {
+func (lb *LoadBalancer) processServerPacket(srv *server.Server, pkt *model.Packet) {
 	cl := lb.clients[pkt.Key]
 	if cl == nil || !lb.HasClient(cl) || lb.byKey[pkt.Key] != srv || lb.health[srv] == nil {
 		return
 	}
 	connection := lb.connections[pkt.Key]
-	connection.observe(pkt, true, lb.engine.Now())
+	connection.observe(*pkt, true, lb.engine.Now())
 	lb.forward(lb.clientTx[pkt.Key], pkt, func() bool {
 		return lb.HasClient(cl) && lb.connections[pkt.Key] == connection
 	})
 }
 
 // Chaos acts before delivery. Senders enqueue on links, never call endpoints.
-func (lb *LoadBalancer) forward(send Sender, pkt model.Packet, valid func() bool) {
+func (lb *LoadBalancer) forward(send Sender, pkt *model.Packet, valid func() bool) {
 	if send == nil {
 		return
 	}

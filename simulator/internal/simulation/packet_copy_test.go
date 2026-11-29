@@ -1,0 +1,90 @@
+package simulation
+
+import (
+	"math/rand"
+	"reflect"
+	"testing"
+	"time"
+
+	"load-balancer/algorithms"
+	"load-balancer/balancer"
+	"load-balancer/client"
+	"load-balancer/engine"
+	"load-balancer/model"
+	"load-balancer/network"
+	"load-balancer/server"
+)
+
+// An unchanged packet keeps its address across ingress and routing.
+// Adding CE creates one copy; another marked hop reuses that already-marked copy.
+func TestDeliveryCopiesOnlyForANewCongestionMark(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		original model.ECNCodepoint
+		marked   bool
+		wantCopy bool
+	}{
+		{name: "unmarked", original: model.ECT0},
+		{name: "new CE mark", original: model.ECT0, marked: true, wantCopy: true},
+		{name: "already CE", original: model.CE, marked: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := engine.New(time.Millisecond)
+			lb := balancer.NewLoadBalancer(
+				e, model.LBModeNAT, &algorithms.RoundRobin{}, rand.New(rand.NewSource(1)),
+			)
+			t.Cleanup(lb.Shutdown)
+
+			endpoint := client.NewClient(e, "192.0.2.1", 40000, "lb.local", 80, model.TCP)
+			if err := lb.AddClient(endpoint, func(*model.Packet) {}); err != nil {
+				t.Fatal(err)
+			}
+
+			// Observe the pointer after the shared input and LB processing.
+			var received *model.Packet
+			backend := server.NewServer(e, "backend", "backend", "10.0.0.1", 80, 0, 1, 100)
+			if err := lb.AddServer(backend, func(packet *model.Packet) { received = packet }); err != nil {
+				t.Fatal(err)
+			}
+
+			ingress := network.NewIngress(network.NewLink(e, network.Config{
+				BandwidthBitsPerSecond: 1_000_000_000,
+				PacketTravelTime:       time.Nanosecond,
+				QueueCapacity:          2,
+			}, nil))
+			world := &World{engine: e, lb: lb, clientIngress: ingress.AddInput()}
+			target := &deliveryTarget{
+				world: world, kind: deliveryClientAccess,
+				next: &deliveryTarget{world: world, client: endpoint, kind: deliveryClientIngress},
+			}
+			original := &model.Packet{
+				Key: endpoint.Key(), Flag: model.FlagSYN,
+				ECN: model.ECN{Codepoint: test.original},
+			}
+			before := *original
+
+			// Simulate access-link arrival, including that physical copy's CE decision.
+			target.DeliverPacket(original, nil, test.marked)
+			if err := e.RunUntil(time.Microsecond); err != nil {
+				t.Fatal(err)
+			}
+			if received == nil {
+				t.Fatal("packet did not reach the backend sender")
+			}
+			if copied := received != original; copied != test.wantCopy {
+				t.Fatalf("copied=%v, want %v", copied, test.wantCopy)
+			}
+			if !reflect.DeepEqual(*original, before) {
+				t.Fatal("delivery changed the original packet")
+			}
+
+			want := before
+			if test.marked {
+				want.ECN.Codepoint = model.CE
+			}
+			if !reflect.DeepEqual(*received, want) {
+				t.Fatalf("received=%+v, want %+v", *received, want)
+			}
+		})
+	}
+}

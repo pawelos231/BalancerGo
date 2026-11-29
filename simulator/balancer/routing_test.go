@@ -26,7 +26,7 @@ func routingBackends(t *testing.T, limits ...uint32) (*LoadBalancer, []*server.S
 		address := fmt.Sprintf("10.0.0.%d", index+1)
 		backend := server.NewServer(e, id, id, address, 80, 0, 1, 100)
 		backend.MaxConnections = limit
-		if err := lb.AddServer(backend, func(model.Packet) {}); err != nil {
+		if err := lb.AddServer(backend, func(*model.Packet) {}); err != nil {
 			t.Fatal(err)
 		}
 		wireDirectProbes(t, lb, backend)
@@ -38,7 +38,7 @@ func routingBackends(t *testing.T, limits ...uint32) (*LoadBalancer, []*server.S
 func routingClient(t *testing.T, lb *LoadBalancer, port uint16) *client.Client {
 	t.Helper()
 	endpoint := client.NewClient(lb.engine, "192.0.0.1", port, "lb.local", 80, model.TCP)
-	if err := lb.AddClient(endpoint, func(model.Packet) {}); err != nil {
+	if err := lb.AddClient(endpoint, func(*model.Packet) {}); err != nil {
 		t.Fatal(err)
 	}
 	return endpoint
@@ -196,7 +196,7 @@ func TestRouteKeepsRegistrationOrderWithStableIDs(t *testing.T) {
 	for index, id := range []string{"backend-z", "backend-a"} {
 		address := fmt.Sprintf("10.0.0.%d", index+1)
 		backend := server.NewServer(lb.engine, id, id, address, 80, 0, 1, 100)
-		if err := lb.AddServer(backend, func(model.Packet) {}); err != nil {
+		if err := lb.AddServer(backend, func(*model.Packet) {}); err != nil {
 			t.Fatal(err)
 		}
 	}
