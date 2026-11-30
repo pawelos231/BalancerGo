@@ -19,18 +19,17 @@ type event struct {
 	priority  eventPriority
 }
 
-// Slots stay stable while heap positions change as events move through the queue.
-func (e *Engine) allocateEvent(item event) int {
+// Reuse cleared slots before growing storage.
+func (e *Engine) allocateEventSlot() int {
 	if len(e.freeSlots) > 0 {
 		last := len(e.freeSlots) - 1
 		slotIndex := e.freeSlots[last]
 		e.freeSlots = e.freeSlots[:last]
-		e.eventSlots[slotIndex] = item
 		return slotIndex
 	}
 
 	slotIndex := len(e.eventSlots)
-	e.eventSlots = append(e.eventSlots, item)
+	e.eventSlots = append(e.eventSlots, event{})
 	return slotIndex
 }
 

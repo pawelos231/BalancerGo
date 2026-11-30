@@ -155,13 +155,14 @@ func (e *Engine) scheduleAt(
 
 	e.nextID++
 
-	slotIndex := e.allocateEvent(event{
-		id:       e.nextID,
-		at:       at,
-		priority: priority,
-		receiver: receiver,
-		kind:     kind,
-	})
+	slotIndex := e.allocateEventSlot()
+	item := &e.eventSlots[slotIndex]
+	item.id = e.nextID
+	item.at = at
+	item.receiver = receiver
+	item.kind = kind
+	item.priority = priority
+
 	e.pushEvent(slotIndex)
 
 	e.byID[e.nextID] = slotIndex
