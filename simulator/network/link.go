@@ -287,6 +287,7 @@ func (l *Link) tryStartAdmitted(sizeBytes int, arrival packetArrival) bool {
 	l.stats.OfferedBytes += uint64(sizeBytes)
 	l.stats.AcceptedPackets++
 	l.stats.AcceptedBytes += uint64(sizeBytes)
+
 	l.start(packet)
 
 	return true
@@ -378,33 +379,49 @@ func (l *Link) queued() int {
 
 // start releases the transmitter after serialization, before travel completes.
 func (l *Link) start(packet transmission) {
-	// Waiting packets use current settings; active transmission and travel freeze them.
-	config := l.config
-	needsBindings := config.PacketTravelTimeProfile != "" ||
-		config.BandwidthProcess != (BandwidthProcessConfig{}) ||
-		config.LossProcess != (LossProcessConfig{}) || config.Duplication != (DuplicationConfig{})
-	if needsBindings && !l.random.configured {
-		panic("network: stochastic settings require prepared bindings before traffic starts")
+	// Random settings require prepared samplers before traffic starts.
+	if !l.random.configured {
+		needsBindings := l.config.PacketTravelTimeProfile != "" ||
+			l.config.BandwidthProcess != (BandwidthProcessConfig{}) ||
+			l.config.LossProcess != (LossProcessConfig{}) ||
+			l.config.Duplication != (DuplicationConfig{})
+		if needsBindings {
+			panic("network: stochastic settings require prepared bindings before traffic starts")
+		}
 	}
+
 	l.transmitting = true
-	travel := config.PacketTravelTime
-	if l.random.bindings.SampleTravelTime != nil && config.PacketTravelTimeProfile != "" {
+
+	// Use a fixed travel time or sample one for this packet.
+	travel := l.config.PacketTravelTime
+	hasTravelSampler := l.random.bindings.SampleTravelTime != nil
+	hasTravelProfile := l.config.PacketTravelTimeProfile != ""
+	if hasTravelSampler && hasTravelProfile {
 		travel = l.random.bindings.SampleTravelTime()
 	}
+
 	if travel < 0 {
 		panic("network: prepared travel profile returned a negative duration")
 	}
+
 	lossRate := l.effectiveLossRate()
-	duration, representable := trySerializationDuration(packet.sizeBytes, l.availableBandwidth())
-	if !representable || duration > l.engine.EndTime()-l.engine.Now() {
-		// A slower link may leave an admitted packet transmitting beyond the entire run.
+
+	// Check whether transmission can finish within the remaining virtual time.
+	transmissionDuration, representable := trySerializationDuration(
+		packet.sizeBytes,
+		l.availableBandwidth(),
+	)
+	remainingRunTime := l.engine.EndTime() - l.engine.Now()
+	if !representable || transmissionDuration > remainingRunTime {
+		// The packet stays on the link when transmission extends past the run.
 		return
 	}
-	// Only one packet serializes at a time; its state stays on the link.
+
+	// Keep this packet on the link until its transmission finishes.
 	l.activeTransmission = packet
 	l.activeTravel = travel
 	l.activeLossRate = lossRate
-	l.transmitEvent = l.engine.ScheduleAfter(duration, l, linkTransmitEvent)
+	l.transmitEvent = l.engine.ScheduleAfter(transmissionDuration, l, linkTransmitEvent)
 }
 
 // finishTransmission ends this packet's transmission so the next packet can start.

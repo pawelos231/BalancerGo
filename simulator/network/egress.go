@@ -322,8 +322,14 @@ func (e *Egress) dispatch() {
 		return
 	}
 
+	// No ready packets, budget wait or wakeup need handling.
+	if e.readyOutputs.Len() == 0 && !e.budgetWaiting && e.wakeEvent == 0 {
+		return
+	}
+
 	e.dispatching = true
 	e.accountBudgetWait()
+
 	defer func() {
 		e.accountBudgetWait()
 		e.scheduleBudgetWake()
@@ -342,9 +348,11 @@ func (e *Egress) dispatch() {
 
 		// Remove it from the FIFO; the link now handles its transmission and arrival.
 		output.removeHead()
+
 		e.stats.QueuedPackets--
 		e.stats.ForwardedPackets++
 		e.stats.ForwardedBytes += uint64(packet.sizeBytes)
+
 		e.reserveBudget(packet.sizeBytes)
 	}
 }

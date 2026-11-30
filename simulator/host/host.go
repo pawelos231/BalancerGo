@@ -144,6 +144,7 @@ func (h *Host) start(token WorkToken) {
 	}
 	h.accountTime()
 	h.accountStart(work)
+
 	work.active = true
 	h.work.replace(token, work)
 	h.busyCores++
@@ -218,6 +219,7 @@ func (h *Host) complete(id engine.EventID) {
 
 	// The owner may submit another packet or stop this host. FIFO waiters get first use.
 	h.pump()
+	// CPU work is finished; let its owner handle the packet or other requested action.
 	work.receiver.HandleWork(work.token, work.kind)
 }
 
@@ -295,10 +297,12 @@ func (h *Host) accountTime() {
 	now := h.engine.Now()
 	elapsed := now - h.accountedAt
 	addPacketQueueWait(&h.stats, elapsed, h.queuedPacketJobs)
+
 	h.stats.BusyTime += elapsed * time.Duration(h.busyCores)
 	h.stats.AvailableCoreTime += elapsed * time.Duration(max(h.availableCores, h.busyCores))
 	h.stats.QueuePacketTime += float64(elapsed) * float64(h.queued())
 	h.stats.QueueCapacityTime += float64(elapsed) * float64(h.config.QueueCapacity)
+
 	if h.queued() >= h.config.QueueCapacity {
 		h.stats.FullQueueTime += elapsed
 	}
