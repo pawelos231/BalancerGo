@@ -91,9 +91,16 @@ func (policy *renoPolicy) StopRecovery() {
 }
 
 func (policy *renoPolicy) State() congestioncontrol.State {
-	state := policy.ClassicWindow.State()
+	phase := "congestionAvoidance"
 	if policy.activeRecovery {
-		state.Phase = "fastRecovery"
+		phase = "fastRecovery"
+	} else if policy.CongestionWindowBytes < policy.SlowStartThresholdBytes {
+		phase = "slowStart"
 	}
-	return state
+	return congestioncontrol.State{
+		WindowBytes:    policy.CongestionWindowBytes,
+		ThresholdBytes: policy.SlowStartThresholdBytes,
+		Phase:          phase,
+		LimitsNewData:  true,
+	}
 }

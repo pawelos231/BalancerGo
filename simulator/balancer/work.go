@@ -49,17 +49,24 @@ func (lb *LoadBalancer) HandleWork(token host.WorkToken, kind host.WorkKind) {
 	switch kind {
 	case balancerClientPacketWork:
 		context, ok := lb.packetWork.Take(token)
-		if !ok || !lb.HasClient(context.client) ||
-			(context.connection != nil && lb.connections[*context.packet.Key] != context.connection) {
+		if !ok || !lb.HasClient(context.client) {
 			return
 		}
-		lb.processClientPacket(context.packet)
+		connection := lb.connections[*context.packet.Key]
+		if context.connection != nil && connection != context.connection {
+			return
+		}
+		lb.processClientPacket(context.packet, context.client, connection)
 	case balancerServerPacketWork:
 		context, ok := lb.packetWork.Take(token)
-		if !ok || !lb.HasClient(context.client) || lb.connections[*context.packet.Key] != context.connection {
+		if !ok || !lb.HasClient(context.client) {
 			return
 		}
-		lb.processServerPacket(context.server, context.packet)
+		connection := lb.connections[*context.packet.Key]
+		if connection != context.connection {
+			return
+		}
+		lb.processServerPacket(context.server, context.packet, context.client, connection)
 	case balancerProbeSendWork:
 		context, ok := lb.probeWork.Take(token)
 		if !ok || lb.closed || lb.health[context.server] != context.check {

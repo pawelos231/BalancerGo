@@ -183,9 +183,11 @@ func (e *Engine) ScheduleAfter(
 		panic("engine: delay must not be negative")
 	}
 
+	// Skip events after the simulation ends.
 	if delay > e.endTime-e.now {
 		return 0
 	}
+
 	return e.ScheduleAt(e.now+delay, receiver, kind)
 }
 

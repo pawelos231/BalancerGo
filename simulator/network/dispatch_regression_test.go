@@ -75,6 +75,55 @@ func TestLinkDisabledDuplicationDelayStillRequiresBindings(t *testing.T) {
 	}
 }
 
+func TestTravelSamplerSwitchesBetweenScalarAndProfileLoss(t *testing.T) {
+	process := LossProcessConfig{
+		GoodDurationProfile: "good", BadDurationProfile: "bad", BadLossRate: 1,
+	}
+	for _, startWithProcess := range []bool{false, true} {
+		name := "enable profile process"
+		if startWithProcess {
+			name = "disable profile process"
+		}
+		t.Run(name, func(t *testing.T) {
+			e := engine.New(2 * time.Millisecond)
+			config := Config{
+				BandwidthBitsPerSecond: 8_000, PacketTravelTimeProfile: "travel", LossRate: 1,
+			}
+			if startWithProcess {
+				config.LossProcess = process
+			}
+			link := NewLink(e, config, nil)
+			travelSamples, periodSamples := 0, 0
+			bindings := RandomBindings{SampleGoodDuration: func() time.Duration {
+				periodSamples++
+				return time.Second
+			}, SampleBadDuration: func() time.Duration { return time.Second }}
+			bindings.SampleTravelTime = func() time.Duration {
+				travelSamples++
+				if startWithProcess {
+					config.LossProcess = LossProcessConfig{}
+				} else {
+					config.LossProcess = process
+				}
+				link.PrepareConfig(config, nil).Apply()
+				link.ConfigureRandomness(bindings)
+				return 0
+			}
+			link.ConfigureRandomness(bindings)
+			arrivals := 0
+			link.Transmit(1, func() { arrivals++ })
+			runLinkUntil(t, e, e.EndTime())
+			wantArrivals, wantLosses := 1, uint64(0)
+			if startWithProcess {
+				wantArrivals, wantLosses = 0, 1
+			}
+			if arrivals != wantArrivals || link.Stats().LostPackets != wantLosses || travelSamples != 1 || periodSamples != 1 {
+				t.Fatalf("arrivals=%d stats=%+v travel samples=%d period samples=%d", arrivals, link.Stats(), travelSamples, periodSamples)
+			}
+		})
+	}
+}
+
 // An empty dispatcher must still record an unfinished wait or cancel a stale wake.
 func TestEgressEmptyDispatchClosesBudgetWaitAndCancelsWake(t *testing.T) {
 	for _, waiting := range []bool{true, false} {

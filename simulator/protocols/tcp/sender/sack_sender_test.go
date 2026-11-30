@@ -167,6 +167,27 @@ func TestSACKUnnegotiatedReportsAreIgnored(t *testing.T) {
 	}
 }
 
+// Even without SACK, an ACK claiming a missing report array must be rejected.
+func TestSACKUnnegotiatedMalformedReportCannotConfirmPayload(t *testing.T) {
+	h := newSACKHarness(t, true, false, 8192)
+
+	// ACK=1025 would confirm 1024 bytes, but one SACK block has no storage.
+	h.client.HandlePacket(model.Packet{
+		Key: h.client.key, Flag: model.FlagACK, Seq: 1, Ack: 1025,
+		ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
+		SACKBlockCount:     1,
+	})
+	if h.client.acknowledgedPayloadBytes != 0 || h.client.oldestUnackedSeq != 1 {
+		t.Fatal("malformed unnegotiated SACK confirmed payload")
+	}
+
+	// The same cumulative ACK without malformed options still confirms the data.
+	h.acknowledge(1025)
+	if h.client.acknowledgedPayloadBytes != 1024 || h.client.oldestUnackedSeq != 1025 {
+		t.Fatal("a valid ACK did not confirm the first 1024 bytes")
+	}
+}
+
 // Segment 2 is only half missing; the retransmission must not resend its reported suffix.
 func TestSACKRetriesOnlyTheMissingPartOfASegment(t *testing.T) {
 	h := newSACKHarness(t, true, true, 8192)

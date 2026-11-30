@@ -130,14 +130,14 @@ func (l *Link) availableBandwidth() int64 {
 }
 
 func (l *Link) effectiveLossRate() float64 {
-	config := l.config.LossProcess
-	if config == (LossProcessConfig{}) {
+	// Validation requires a good-period duration or profile when the process is enabled.
+	if l.config.LossProcess.GoodDuration == 0 && l.config.LossProcess.GoodDurationProfile == "" {
 		return l.config.LossRate
 	}
 	if l.random.badPeriod {
-		return config.BadLossRate
+		return l.config.LossProcess.BadLossRate
 	}
-	return config.GoodLossRate
+	return l.config.LossProcess.GoodLossRate
 }
 
 // Plain scalar limits are checked before the world installs sampler callbacks.

@@ -148,7 +148,7 @@ func (output *Output) Transmit(sizeBytes int, onArrival func()) bool {
 	arrival := packetArrival{
 		target: packetArrivalTarget{onArrival: onArrival},
 	}
-	return output.transmit(sizeBytes, NotCapable, arrival, true)
+	return output.transmit(sizeBytes, NotCapable, &arrival, true)
 }
 
 // TransmitECN signals congestion when this output must wait for its link or budget.
@@ -156,15 +156,17 @@ func (output *Output) TransmitECN(sizeBytes int, state ECNState, onArrival func(
 	arrival := packetArrival{
 		target: packetArrivalTarget{onArrivalECN: onArrival},
 	}
-	return output.transmit(sizeBytes, state, arrival, true)
+	return output.transmit(sizeBytes, state, &arrival, true)
 }
 
 // TransmitDelivery admits an immutable packet through this output and its shared budget.
 func (output *Output) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDelivery) bool {
-	return output.transmit(sizeBytes, state, arrivalForDelivery(delivery), true)
+	var arrival packetArrival
+	arrival.setDelivery(delivery)
+	return output.transmit(sizeBytes, state, &arrival, true)
 }
 
-func (output *Output) transmit(sizeBytes int, state ECNState, arrival packetArrival, duplicate bool) bool {
+func (output *Output) transmit(sizeBytes int, state ECNState, arrival *packetArrival, duplicate bool) bool {
 	// Validate before changing counters, including the serialization range.
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
@@ -174,8 +176,8 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival packetArri
 	if output.retired || output.link.retired {
 		return false
 	}
-	serializationDuration(sizeBytes, output.link.config.BandwidthBitsPerSecond)
-	serializationDuration(sizeBytes, output.egress.forwardingBitsPerSecond)
+	validateSerializationDuration(sizeBytes, output.link.config.BandwidthBitsPerSecond)
+	validateSerializationDuration(sizeBytes, output.egress.forwardingBitsPerSecond)
 
 	// An immediate transmission does not consume a waiting slot, even at zero.
 	linkFree := output.link.Ready() && output.queued() == 0
@@ -221,7 +223,7 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival packetArri
 	output.queueWait.account(output.egress.engine.Now(), output.queued())
 	output.queue = append(output.queue, egressPacket{
 		sizeBytes: sizeBytes,
-		arrival:   arrival,
+		arrival:   *arrival,
 		queuedAt:  output.egress.engine.Now(),
 		sequence:  output.egress.nextSequence,
 	})
@@ -230,7 +232,7 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival packetArri
 	output.egress.markReady(output)
 	output.egress.dispatch()
 	if duplicate && output.link.config.Duplication.Probability != 0 {
-		output.link.scheduleDuplicate(sizeBytes, state, arrival, duplicateOwner{output: output})
+		output.link.scheduleDuplicate(sizeBytes, state, *arrival, duplicateOwner{output: output})
 	}
 	return true
 }
@@ -342,7 +344,7 @@ func (e *Egress) dispatch() {
 		packet := output.queue[output.queueHead]
 
 		// Start transmitting that packet on the output's link.
-		if !output.link.tryStartAdmitted(packet.sizeBytes, packet.arrival) {
+		if !output.link.tryStartAdmitted(packet.sizeBytes, &packet.arrival) {
 			panic("network: ready output could not start its transmission")
 		}
 
@@ -473,8 +475,8 @@ func (outputs readyOutputs) Len() int {
 
 // Less orders older virtual admissions first, breaking ties by enqueue sequence.
 func (outputs readyOutputs) Less(i, j int) bool {
-	left := outputs[i].queue[outputs[i].queueHead]
-	right := outputs[j].queue[outputs[j].queueHead]
+	left := &outputs[i].queue[outputs[i].queueHead]
+	right := &outputs[j].queue[outputs[j].queueHead]
 	if left.queuedAt == right.queuedAt {
 		return left.sequence < right.sequence
 	}

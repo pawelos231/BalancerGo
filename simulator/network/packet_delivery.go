@@ -65,20 +65,20 @@ type packetArrivalTarget struct {
 	marked       bool
 }
 
-func arrivalForDelivery(delivery PacketDelivery) packetArrival {
+// setDelivery initializes a zero-valued arrival with a validated delivery.
+func (arrival *packetArrival) setDelivery(delivery PacketDelivery) {
 	if delivery.Packet == nil {
 		panic("network: packet must not be nil")
 	}
 	if delivery.Receiver == nil {
 		panic("network: packet receiver must not be nil")
 	}
-	return packetArrival{
-		packet: delivery.Packet,
-		target: packetArrivalTarget{receiver: delivery.Receiver, owner: delivery.Owner},
-	}
+	arrival.packet = delivery.Packet
+	arrival.target.receiver = delivery.Receiver
+	arrival.target.owner = delivery.Owner
 }
 
-func (arrival packetArrival) validate() {
+func (arrival *packetArrival) validate() {
 	if arrival.target.receiver == nil && arrival.target.onArrival == nil && arrival.target.onArrivalECN == nil {
 		panic("network: arrival callback must not be nil")
 	}

@@ -25,9 +25,9 @@ type LoadBalancer struct {
 	algo           algorithms.Algorithm
 	rng            *rand.Rand
 	servers        []*server.Server
-	clients        map[model.ClientKey]*client.Client
 	clientOrder    []*client.Client
 	connTable      map[*server.Server][]*client.Client
+	clients        map[model.ClientKey]*client.Client
 	byKey          map[model.ClientKey]*server.Server
 	connections    map[model.ClientKey]*connectionState
 	clientOutputs  map[model.ClientKey]*PacketOutput
@@ -208,12 +208,11 @@ func (lb *LoadBalancer) HandleClientPacket(pkt *model.Packet) {
 }
 
 // processClientPacket changes routing state only after the host has finished its work.
-func (lb *LoadBalancer) processClientPacket(pkt *model.Packet) {
-	cl := lb.clients[*pkt.Key]
-	if cl == nil || !lb.HasClient(cl) {
-		return
-	}
-
+func (lb *LoadBalancer) processClientPacket(
+	pkt *model.Packet,
+	cl *client.Client,
+	connection *connectionState,
+) {
 	srv := lb.byKey[*pkt.Key]
 	baseFlags := pkt.Flag &^ (model.FlagECE | model.FlagCWR)
 
@@ -223,13 +222,13 @@ func (lb *LoadBalancer) processClientPacket(pkt *model.Packet) {
 		if err != nil {
 			return
 		} // The client's virtual timeout handles this.
+		connection = lb.connections[*pkt.Key]
 	}
 
 	if srv == nil {
 		return
 	}
 
-	connection := lb.connections[*pkt.Key]
 	connection.observe(pkt, false, lb.engine.Now())
 
 	lb.forward(lb.backendOutputs[srv], pkt, cl, connection)
@@ -248,12 +247,15 @@ func (lb *LoadBalancer) HandleServerPacket(srv *server.Server, pkt *model.Packet
 	}
 }
 
-func (lb *LoadBalancer) processServerPacket(srv *server.Server, pkt *model.Packet) {
-	cl := lb.clients[*pkt.Key]
-	if cl == nil || !lb.HasClient(cl) || lb.byKey[*pkt.Key] != srv || lb.health[srv] == nil {
+func (lb *LoadBalancer) processServerPacket(
+	srv *server.Server,
+	pkt *model.Packet,
+	cl *client.Client,
+	connection *connectionState,
+) {
+	if lb.byKey[*pkt.Key] != srv || lb.health[srv] == nil {
 		return
 	}
-	connection := lb.connections[*pkt.Key]
 	connection.observe(pkt, true, lb.engine.Now())
 	lb.forward(lb.clientOutputs[*pkt.Key], pkt, cl, connection)
 }

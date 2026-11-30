@@ -1,6 +1,7 @@
 package balancer
 
 import (
+	"math/rand"
 	"testing"
 	"time"
 
@@ -40,6 +41,46 @@ func TestBalancerCPUNilMappingGuardsRemainDirectional(t *testing.T) {
 			if toBackend != wantBackend || toClient != 0 || lb.connections[endpoint.Key()].lastActivity != wantActivity {
 				t.Fatalf("late mapping guard changed: backend=%d client=%d activity=%s", toBackend, toClient,
 					lb.connections[endpoint.Key()].lastActivity)
+			}
+		})
+	}
+}
+
+func TestBalancerCPUUsesMappingAndOutputAfterRouteObserver(t *testing.T) {
+	for _, latency := range []time.Duration{0, 5 * time.Microsecond} {
+		t.Run(latency.String(), func(t *testing.T) {
+			lb, backends := routingBackends(t, 0)
+			lb.SetHostConfig(host.Config{Cores: 1, PacketProcessingTime: 10 * time.Microsecond})
+			lb.SetChaosConfig(&model.ChaosConfig{Latency: latency})
+			endpoint := routingClient(t, lb, 40000)
+			key := endpoint.Key()
+			oldOutputCalls, newOutputCalls := 0, 0
+			lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { oldOutputCalls++ })
+			var previous, current *connectionState
+			lb.SetRouteObserver(func(model.ClientKey, string) {
+				previous = lb.connections[key]
+				previous.lastActivity = 3 * time.Microsecond
+				lb.SetRouteObserver(nil)
+				lb.ClearConnectionTable()
+				if _, err := lb.Route(endpoint); err != nil {
+					t.Fatal(err)
+				}
+				current = lb.connections[key]
+				current.lastActivity, current.phase = 4*time.Microsecond, stateClosing
+				lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { newOutputCalls++ })
+			})
+			lb.HandleClientPacket(&model.Packet{Key: &key, Flag: model.FlagSYN})
+			runBalancerCPU(t, lb, 10*time.Microsecond+latency)
+			if previous == nil || current == nil || current == previous || lb.connections[key] != current ||
+				previous.lastActivity != 3*time.Microsecond || current.lastActivity != 10*time.Microsecond ||
+				current.phase != stateClosing || oldOutputCalls != 0 || newOutputCalls != 1 {
+				t.Fatalf("route observer's replacement was not used: previous=%+v current=%+v old=%d new=%d",
+					previous, current, oldOutputCalls, newOutputCalls)
+			}
+			reference := rand.New(rand.NewSource(1))
+			reference.Float64()
+			if lb.rng.Int63() != reference.Int63() {
+				t.Fatal("route observer changed the forwarding RNG draw count")
 			}
 		})
 	}

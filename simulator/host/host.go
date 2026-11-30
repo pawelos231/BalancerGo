@@ -138,15 +138,16 @@ func (h *Host) submit(receiver WorkReceiver, kind WorkKind, token WorkToken, isP
 
 // start reserves a core before scheduling the job's completion.
 func (h *Host) start(token WorkToken) {
-	work, ok := h.work.read(token)
-	if !ok {
-		return
+	// Keep this slot pointer out of the sampler, which can grow or replace storage.
+	{
+		work := h.work.slot(token)
+		if work == nil {
+			return
+		}
+		h.accountTime()
+		h.accountStart(work.queuedAt)
+		work.active = true
 	}
-	h.accountTime()
-	h.accountStart(work)
-
-	work.active = true
-	h.work.replace(token, work)
 	h.busyCores++
 	cost := h.config.PacketProcessingTime
 	if h.config.SamplePacketProcessingTime != nil {
@@ -156,9 +157,8 @@ func (h *Host) start(token WorkToken) {
 	// A zero event ID means this work remains in service beyond the experiment end.
 	id := h.engine.ScheduleAfter(cost, h, hostCompletionEvent)
 	// Sampling can discard this work and reuse its slot. Its old event still exists.
-	if current, live := h.work.read(token); live && current.active {
+	if current := h.work.slot(token); current != nil && current.active {
 		current.completion = id
-		h.work.replace(token, current)
 		if id != 0 {
 			h.completions[id] = token
 		}
@@ -223,15 +223,15 @@ func (h *Host) complete(id engine.EventID) {
 	work.receiver.HandleWork(work.token, work.kind)
 }
 
-func (h *Host) accountStart(work cpuWork) {
+func (h *Host) accountStart(queuedAt time.Duration) {
 	h.stats.StartedPackets++
-	wait := h.engine.Now() - work.queuedAt
+	wait := h.engine.Now() - queuedAt
 	h.stats.QueueWaitTotal += wait
 	h.stats.MaxQueueWait = max(h.stats.MaxQueueWait, wait)
 }
 
 func (h *Host) bypass(work cpuWork) {
-	h.accountStart(work)
+	h.accountStart(work.queuedAt)
 	h.stats.ProcessedPackets++
 	work.receiver.HandleWork(work.token, work.kind)
 }
@@ -296,6 +296,9 @@ func (h *Host) pop() WorkToken {
 func (h *Host) accountTime() {
 	now := h.engine.Now()
 	elapsed := now - h.accountedAt
+	if elapsed == 0 {
+		return
+	}
 	addPacketQueueWait(&h.stats, elapsed, h.queuedPacketJobs)
 
 	h.stats.BusyTime += elapsed * time.Duration(h.busyCores)

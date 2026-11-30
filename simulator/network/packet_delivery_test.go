@@ -322,3 +322,68 @@ func TestPacketDeliveryRejectsNilPacket(t *testing.T) {
 		})
 	}
 }
+
+func TestPacketDeliverySamplerSeesHeadAndCanGrowManagedQueue(t *testing.T) {
+	const nestedPackets = 64
+	for _, kind := range []string{"input", "output"} {
+		t.Run(kind, func(t *testing.T) {
+			e := engine.New(100 * time.Millisecond)
+			link := NewLink(e, Config{
+				BandwidthBitsPerSecond: 8_000, QueueCapacity: nestedPackets + 1,
+				PacketTravelTimeProfile: "travel",
+			}, nil)
+			var queue deliveryQueue
+			if kind == "input" {
+				queue = NewIngress(link).AddInput()
+			} else {
+				queue = NewEgress(e, 8_000).AddOutput(link)
+			}
+			owner := &deliveryTestOwner{key: model.ClientKey{SrcPort: 1}}
+			receiver := &deliveryTestReceiver{engine: e, queue: queue}
+			packets := make([]model.Packet, nestedPackets+1)
+			for index := range packets {
+				packets[index].Seq = uint64(index)
+			}
+			samples := 0
+			link.ConfigureRandomness(RandomBindings{SampleTravelTime: func() time.Duration {
+				samples++
+				if samples != 1 {
+					return time.Microsecond
+				}
+				if link.Ready() || queue.Stats().QueuedPackets != 1 {
+					t.Fatal("start sampler must see a busy link and the queued head")
+				}
+				var head packetArrival
+				switch queue := queue.(type) {
+				case *Input:
+					head = queue.queue[queue.queueHead].arrival
+				case *Output:
+					head = queue.queue[queue.queueHead].arrival
+				}
+				if head.packet != &packets[0] || head.target.owner != owner || !head.target.marked {
+					t.Fatal("sampler observed a changed head packet, owner or mark")
+				}
+				// Appending during start replaces the queue's original backing array.
+				for index := 1; index < len(packets); index++ {
+					if !queue.TransmitDelivery(1, Capable, PacketDelivery{Packet: &packets[index], Receiver: receiver}) {
+						t.Fatalf("reentrant packet %d was rejected", index)
+					}
+				}
+				return time.Microsecond
+			}})
+			if !queue.TransmitDelivery(1, AlreadyMarked, PacketDelivery{Packet: &packets[0], Receiver: receiver, Owner: owner}) {
+				t.Fatal("initial packet was rejected")
+			}
+			runLinkUntil(t, e, e.EndTime())
+			if samples != len(packets) || len(receiver.receipts) != len(packets) {
+				t.Fatalf("samples=%d receipts=%d, want %d each", samples, len(receiver.receipts), len(packets))
+			}
+			for index, receipt := range receiver.receipts {
+				if receiver.packetPointers[index] != &packets[index] || receipt.Marked != (index == 0) ||
+					(index == 0 && receipt.Owner != owner) || (index > 0 && receipt.Owner != nil) {
+					t.Fatalf("delivery %d changed after sampler reentry: %+v", index, receipt)
+				}
+			}
+		})
+	}
+}

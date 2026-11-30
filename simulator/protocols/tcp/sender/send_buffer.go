@@ -47,7 +47,7 @@ func (buffer *sendBuffer) acknowledge(ack uint64) {
 			break
 		}
 
-		buffer.segments[buffer.firstPendingIndex] = pendingSegment{}
+		// These records contain only numbers; consumed slots need no clearing.
 		buffer.firstPendingIndex++
 	}
 
@@ -60,10 +60,9 @@ func (buffer *sendBuffer) acknowledge(ack uint64) {
 
 	// Compact when there are at least as many acknowledged slots as pending segments.
 	// Example: ACK confirms 3 of 5 segments: firstPendingIndex=3, remainingSegments=2.
-	// [empty, empty, empty, A, B] becomes [A, B], with firstPendingIndex reset to 0.
+	// [acked, acked, acked, A, B] becomes [A, B], with firstPendingIndex reset to 0.
 	if buffer.firstPendingIndex >= remainingSegments {
 		copy(buffer.segments, buffer.segments[buffer.firstPendingIndex:])
-		clear(buffer.segments[remainingSegments:])
 		buffer.segments = buffer.segments[:remainingSegments]
 		buffer.firstPendingIndex = 0
 	}

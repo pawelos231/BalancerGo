@@ -75,7 +75,7 @@ func (input *Input) Transmit(sizeBytes int, onArrival func()) bool {
 	arrival := packetArrival{
 		target: packetArrivalTarget{onArrival: onArrival},
 	}
-	return input.transmit(sizeBytes, NotCapable, arrival, true)
+	return input.transmit(sizeBytes, NotCapable, &arrival, true)
 }
 
 // TransmitECN signals congestion at this input's own waiting FIFO.
@@ -83,15 +83,17 @@ func (input *Input) TransmitECN(sizeBytes int, state ECNState, onArrival func(ma
 	arrival := packetArrival{
 		target: packetArrivalTarget{onArrivalECN: onArrival},
 	}
-	return input.transmit(sizeBytes, state, arrival, true)
+	return input.transmit(sizeBytes, state, &arrival, true)
 }
 
 // TransmitDelivery admits an immutable packet through this input's ordinary FIFO.
 func (input *Input) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDelivery) bool {
-	return input.transmit(sizeBytes, state, arrivalForDelivery(delivery), true)
+	var arrival packetArrival
+	arrival.setDelivery(delivery)
+	return input.transmit(sizeBytes, state, &arrival, true)
 }
 
-func (input *Input) transmit(sizeBytes int, state ECNState, arrival packetArrival, duplicate bool) bool {
+func (input *Input) transmit(sizeBytes int, state ECNState, arrival *packetArrival, duplicate bool) bool {
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
 	}
@@ -100,7 +102,7 @@ func (input *Input) transmit(sizeBytes int, state ECNState, arrival packetArriva
 
 	ingress := input.ingress
 	// Validate transmission duration before changing counters or accepting the packet.
-	serializationDuration(sizeBytes, ingress.link.config.BandwidthBitsPerSecond)
+	validateSerializationDuration(sizeBytes, ingress.link.config.BandwidthBitsPerSecond)
 	canStartNow := ingress.link.Ready()
 	queueFull := input.queued() >= ingress.link.config.QueueCapacity
 	accepted := canStartNow || !queueFull
@@ -145,14 +147,14 @@ func (input *Input) transmit(sizeBytes int, state ECNState, arrival packetArriva
 	input.queueWait.account(ingress.link.engine.Now(), input.queued())
 	input.queue = append(input.queue, ingressPacket{
 		sizeBytes: sizeBytes,
-		arrival:   arrival,
+		arrival:   *arrival,
 		sequence:  ingress.nextSequence,
 	})
 
 	// Immediate dispatch keeps zero-capacity admission and link event order intact.
 	ingress.dispatch()
 	if duplicate && ingress.link.config.Duplication.Probability != 0 {
-		ingress.link.scheduleDuplicate(sizeBytes, state, arrival, duplicateOwner{input: input})
+		ingress.link.scheduleDuplicate(sizeBytes, state, *arrival, duplicateOwner{input: input})
 	}
 	return true
 }
@@ -239,7 +241,7 @@ func (ingress *Ingress) dispatch() {
 	oldest.stats.Transmitting = true
 
 	packet.arrival.target.input = oldest
-	started := ingress.link.tryStartAdmitted(packet.sizeBytes, packet.arrival)
+	started := ingress.link.tryStartAdmitted(packet.sizeBytes, &packet.arrival)
 	if !started {
 		panic("network: ready ingress could not start its transmission")
 	}

@@ -79,6 +79,15 @@ func (s *WorkStore[T]) read(token WorkToken) (T, bool) {
 	return s.slots[token.index].value, true
 }
 
+// slot is valid only until the store changes or outside code runs.
+func (s *WorkStore[T]) slot(token WorkToken) *T {
+	if token.generation == 0 || token.index < 0 || token.index >= len(s.slots) ||
+		s.slots[token.index].generation != token.generation {
+		return nil
+	}
+	return &s.slots[token.index].value
+}
+
 func (s *WorkStore[T]) replace(token WorkToken, value T) bool {
 	if _, ok := s.read(token); !ok {
 		return false

@@ -23,11 +23,11 @@ func newFiniteStream(bytes int, gap, endTime time.Duration) *finiteStream {
 
 // Start begins the pause once both the connection and payload are ready.
 func (stream *finiteStream) Start(now time.Duration) {
-	defer stream.changed()
 	stream.withinRun = stream.gap <= stream.endTime-now
 	if stream.withinRun {
 		stream.nextSendAt = now + stream.gap
 	}
+	stream.changed()
 }
 
 func (stream *finiteStream) RemainingBytes() int {

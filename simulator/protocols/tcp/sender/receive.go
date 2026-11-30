@@ -10,11 +10,13 @@ func (c *Sender) HandlePacket(pkt model.Packet) {
 	if c.terminated || pkt.Key == nil || *pkt.Key != *c.key || !pkt.ValidSACKOptions() {
 		return
 	}
+
 	end, valid := pkt.SequenceEnd()
 	invalidControls := pkt.Flag&model.FlagSYN != 0 && pkt.Flag&model.FlagFIN != 0
 	if !valid || invalidControls {
 		return
 	}
+
 	// This profile accepts FIN as a separate control segment, without PSH or payload.
 	if pkt.Flag&model.FlagFIN != 0 && (pkt.Size != 0 || pkt.Flag&model.FlagPSH != 0) {
 		return
@@ -51,6 +53,7 @@ func (c *Sender) HandlePacket(pkt model.Packet) {
 	} else if handledDataACK {
 		newSACKInformation = c.handleDataAck(pkt)
 	}
+
 	if isFIN && !c.terminated {
 		c.handleFin(pkt, end)
 	}
@@ -109,7 +112,11 @@ func (c *Sender) handleSynAck(pkt model.Packet, end uint64) {
 // handleDataAck releases every confirmed segment and counts new bytes once.
 // ACK=2049 can release both [1,1025) and [1025,2049) at the same time.
 func (c *Sender) handleDataAck(pkt model.Packet) (newSACKInformation bool) {
-	blocks, _ := pkt.SACKRanges() // HandlePacket already validated the option shape.
+	var blocks []model.SACKBlock
+	if c.sack.negotiated {
+		blocks, _ = pkt.SACKRanges() // HandlePacket already validated the option shape.
+	}
+
 	staleAck := pkt.Ack < c.oldestUnackedSeq
 	if staleAck {
 		// A reordered ACK can carry a range omitted from a newer four-block report.
@@ -155,6 +162,7 @@ func (c *Sender) handleDataAck(pkt model.Packet) (newSACKInformation bool) {
 		}
 		return
 	}
+
 	if !c.pendingSegments.hasPending() {
 		return
 	}

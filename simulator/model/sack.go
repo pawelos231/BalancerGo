@@ -29,12 +29,13 @@ func (p Packet) ValidSACKOptions() bool {
 	if p.SACKPermitted && p.Flag&FlagSYN == 0 {
 		return false
 	}
+	// No reported blocks means there are no ranges to validate.
+	if p.SACKBlockCount == 0 {
+		return true
+	}
 	blocks, valid := p.SACKRanges()
 	if !valid {
 		return false
-	}
-	if len(blocks) == 0 {
-		return true
 	}
 	if p.Flag&FlagACK == 0 ||
 		p.Flag&(FlagSYN|FlagRST) != 0 {

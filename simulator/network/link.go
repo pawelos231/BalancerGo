@@ -176,7 +176,7 @@ func (l *Link) Transmit(sizeBytes int, onArrival func()) bool {
 	arrival := packetArrival{
 		target: packetArrivalTarget{onArrival: onArrival},
 	}
-	return l.transmit(sizeBytes, NotCapable, arrival, true)
+	return l.transmit(sizeBytes, NotCapable, &arrival, true)
 }
 
 // TransmitECN applies congestion signaling once, when a packet must wait.
@@ -185,15 +185,17 @@ func (l *Link) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked 
 	arrival := packetArrival{
 		target: packetArrivalTarget{onArrivalECN: onArrival},
 	}
-	return l.transmit(sizeBytes, state, arrival, true)
+	return l.transmit(sizeBytes, state, &arrival, true)
 }
 
 // TransmitDelivery admits an immutable packet and receiver through the normal link queue.
 func (l *Link) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDelivery) bool {
-	return l.transmit(sizeBytes, state, arrivalForDelivery(delivery), true)
+	var arrival packetArrival
+	arrival.setDelivery(delivery)
+	return l.transmit(sizeBytes, state, &arrival, true)
 }
 
-func (l *Link) transmit(sizeBytes int, state ECNState, arrival packetArrival, duplicate bool) bool {
+func (l *Link) transmit(sizeBytes int, state ECNState, arrival *packetArrival, duplicate bool) bool {
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
 	}
@@ -210,12 +212,12 @@ func (l *Link) transmit(sizeBytes int, state ECNState, arrival packetArrival, du
 		sizeBytes: sizeBytes,
 	}
 	// Reject unrepresentable packet sizes before counters or queue admission change.
-	serializationDuration(sizeBytes, l.config.BandwidthBitsPerSecond)
+	validateSerializationDuration(sizeBytes, l.config.BandwidthBitsPerSecond)
 	queueFull := l.transmitting && l.queued() >= l.config.QueueCapacity
 	selected := !queueFull && l.transmitting && l.shouldSignalCongestion(l.queued()+1)
 	marked := state == AlreadyMarked || (selected && state == Capable)
 	arrival.target.marked = marked
-	packet.arrival = arrival
+	packet.arrival = *arrival
 	l.stats.OfferedPackets++
 	l.stats.OfferedBytes += uint64(sizeBytes)
 
@@ -239,10 +241,10 @@ func (l *Link) transmit(sizeBytes int, state ECNState, arrival packetArrival, du
 		l.queueWait.account(l.engine.Now(), l.queued())
 		l.queue = append(l.queue, packet)
 	} else {
-		l.start(packet)
+		l.start(&packet)
 	}
 	if duplicate && l.config.Duplication.Probability != 0 {
-		l.scheduleDuplicate(sizeBytes, state, arrival, duplicateOwner{})
+		l.scheduleDuplicate(sizeBytes, state, *arrival, duplicateOwner{})
 	}
 	return true
 }
@@ -264,23 +266,23 @@ func (l *Link) TryStart(sizeBytes int, onArrival func()) bool {
 	if !l.Ready() {
 		return false
 	}
-	serializationDuration(sizeBytes, l.config.BandwidthBitsPerSecond)
+	validateSerializationDuration(sizeBytes, l.config.BandwidthBitsPerSecond)
 	arrival := packetArrival{
 		target: packetArrivalTarget{onArrival: onArrival},
 	}
-	return l.tryStartAdmitted(sizeBytes, arrival)
+	return l.tryStartAdmitted(sizeBytes, &arrival)
 }
 
 // tryStartAdmitted starts work a manager already validated when it entered its queue.
 // A later bandwidth reduction may make that admitted work outlast the run.
-func (l *Link) tryStartAdmitted(sizeBytes int, arrival packetArrival) bool {
+func (l *Link) tryStartAdmitted(sizeBytes int, arrival *packetArrival) bool {
 	if !l.Ready() {
 		return false
 	}
 
 	packet := transmission{
 		sizeBytes: sizeBytes,
-		arrival:   arrival,
+		arrival:   *arrival,
 	}
 
 	l.stats.OfferedPackets++
@@ -288,7 +290,7 @@ func (l *Link) tryStartAdmitted(sizeBytes int, arrival packetArrival) bool {
 	l.stats.AcceptedPackets++
 	l.stats.AcceptedBytes += uint64(sizeBytes)
 
-	l.start(packet)
+	l.start(&packet)
 
 	return true
 }
@@ -378,7 +380,7 @@ func (l *Link) queued() int {
 }
 
 // start releases the transmitter after serialization, before travel completes.
-func (l *Link) start(packet transmission) {
+func (l *Link) start(packet *transmission) {
 	// Random settings require prepared samplers before traffic starts.
 	if !l.random.configured {
 		needsBindings := l.config.PacketTravelTimeProfile != "" ||
@@ -418,7 +420,7 @@ func (l *Link) start(packet transmission) {
 	}
 
 	// Keep this packet on the link until its transmission finishes.
-	l.activeTransmission = packet
+	l.activeTransmission = *packet
 	l.activeTravel = travel
 	l.activeLossRate = lossRate
 	l.transmitEvent = l.engine.ScheduleAfter(transmissionDuration, l, linkTransmitEvent)
@@ -473,7 +475,7 @@ func (l *Link) finishTransmission() {
 		l.onReady()
 	} else if l.queued() > 0 {
 		nextPacket := l.pop()
-		l.start(nextPacket)
+		l.start(&nextPacket)
 	}
 }
 
@@ -511,6 +513,15 @@ func (l *Link) pop() transmission {
 type transmission struct {
 	sizeBytes int
 	arrival   packetArrival
+}
+
+// validateSerializationDuration avoids division when even one bit per second fits.
+func validateSerializationDuration(sizeBytes int, bandwidthBitsPerSecond int64) {
+	const maxAlwaysRepresentableSize = math.MaxInt64 / (8 * 1_000_000_000)
+	if bandwidthBitsPerSecond > 0 && sizeBytes >= 0 && sizeBytes <= maxAlwaysRepresentableSize {
+		return
+	}
+	serializationDuration(sizeBytes, bandwidthBitsPerSecond)
 }
 
 // serializationDuration computes ceil(bytes * 8 * 1e9 / bitsPerSecond) without

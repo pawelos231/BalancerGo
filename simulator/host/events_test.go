@@ -135,3 +135,43 @@ func TestSamplerStopPreservesIgnoredCompletionEvent(t *testing.T) {
 		t.Fatal("stopped sampled work was retained or completed")
 	}
 }
+
+func TestSamplerSeesActiveWorkAndCanGrowWorkStore(t *testing.T) {
+	e := engine.New(10)
+	owner := &testWorkOwner{t: t}
+	var h *Host
+	draws := 0
+	h = New(e, Config{
+		Cores: 2, QueueCapacity: 1,
+		SamplePacketProcessingTime: func() time.Duration {
+			draws++
+			active := 0
+			for _, slot := range h.work.slots {
+				if slot.value.active {
+					active++
+				}
+			}
+			if stats := h.Stats(); stats.StartedPackets != uint64(draws) || stats.BusyCores != active || active == 0 {
+				t.Fatalf("sampler ran before active work was accounted: %+v, active=%d", stats, active)
+			}
+			if draws == 1 {
+				if !h.Submit(owner, 0, owner.work.Put(2)) || !h.Submit(owner, 0, owner.work.Put(3)) {
+					t.Fatal("sampler could not start and queue more work")
+				}
+				return 1
+			}
+			return 2
+		},
+	})
+	h.Submit(owner, 0, owner.work.Put(1))
+	if len(h.work.slots) != 3 || h.work.slots[0].value.completion == 0 {
+		t.Fatal("growing the store lost the first job's completion")
+	}
+	if err := e.RunUntil(10); err != nil {
+		t.Fatal(err)
+	}
+	if stats := h.Stats(); draws != 3 || e.EventsExecuted() != 3 || !slices.Equal(owner.handled, []int{1, 2, 3}) ||
+		len(owner.discarded) != 0 || stats.BusyCores != 0 || stats.BusyTime != 5 || stats.QueueWaitTotal != 1 {
+		t.Fatalf("sampler growth changed completions or accounting: handled=%v stats=%+v", owner.handled, stats)
+	}
+}

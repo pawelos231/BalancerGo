@@ -59,10 +59,10 @@ func (l *Link) duplicate(context duplicateContext) {
 	case owner.input != nil:
 		owner.input.stats.DuplicatedPackets++
 		owner.input.stats.DuplicatedBytes += uint64(context.sizeBytes)
-		owner.input.transmit(context.sizeBytes, context.state, context.arrival, false)
+		owner.input.transmit(context.sizeBytes, context.state, &context.arrival, false)
 	case owner.output != nil:
-		owner.output.transmit(context.sizeBytes, context.state, context.arrival, false)
+		owner.output.transmit(context.sizeBytes, context.state, &context.arrival, false)
 	default:
-		l.transmit(context.sizeBytes, context.state, context.arrival, false)
+		l.transmit(context.sizeBytes, context.state, &context.arrival, false)
 	}
 }

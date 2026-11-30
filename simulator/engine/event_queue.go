@@ -12,10 +12,9 @@ func (e *Engine) removeEvent(heapIndex int) {
 	last := len(e.queue) - 1
 	slotIndex := e.queue[heapIndex]
 	if heapIndex != last {
-		e.swapEvents(heapIndex, last)
+		e.queue[heapIndex] = e.queue[last]
 	}
 
-	e.queue[last] = 0
 	e.queue = e.queue[:last]
 	if heapIndex != last {
 		if !e.moveEventDown(heapIndex) {
@@ -59,6 +58,8 @@ func (e *Engine) moveEventUp(heapIndex int) {
 func (e *Engine) moveEventDown(heapIndex int) bool {
 	start := heapIndex
 	movingSlot := e.queue[heapIndex]
+	moving := &e.eventSlots[movingSlot]
+	movingAt, movingPriority, movingID := moving.at, moving.priority, moving.id
 
 	// Earlier children fill the hole: [9, 2, 3] promotes 2 before placing 9.
 	for {
@@ -71,7 +72,13 @@ func (e *Engine) moveEventDown(heapIndex int) bool {
 		}
 
 		childSlot := e.queue[child]
-		if !e.eventLess(childSlot, movingSlot) {
+		childEvent := &e.eventSlots[childSlot]
+		childIsEarlier := childEvent.at < movingAt
+		if childEvent.at == movingAt {
+			childIsEarlier = childEvent.priority < movingPriority ||
+				childEvent.priority == movingPriority && childEvent.id < movingID
+		}
+		if !childIsEarlier {
 			break
 		}
 		e.queue[heapIndex] = childSlot
