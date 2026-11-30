@@ -226,7 +226,7 @@ func TestServerRSTValidationAndNoResponse(t *testing.T) {
 		{Flag: model.FlagRST, Seq: 1, Size: 1},
 	}
 	for _, packet := range invalid {
-		packet.Key = h.flow
+		packet.Key = &h.flow
 		h.server.HandlePacket(packet)
 		h.assertConnection(model.TCPFinWait1, 1)
 		if len(h.replies) != before {

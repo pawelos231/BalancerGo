@@ -37,6 +37,10 @@ type LoadBalancer struct {
 	cleanup        engine.EventID
 	delayedPackets map[engine.EventID]packetForwardContext
 	delayedProbes  map[engine.EventID]probeForwardContext
+	packetWork     host.WorkStore[packetWorkContext]
+	probeWork      host.WorkStore[probeWorkContext]
+	reportWork     host.WorkStore[reportWorkContext]
+	controlWork    host.WorkStore[controlWorkContext]
 	closed         bool
 
 	timeouts               TimeoutConfig
@@ -190,29 +194,27 @@ func (lb *LoadBalancer) RetireServer(srv *server.Server) {
 }
 
 func (lb *LoadBalancer) HandleClientPacket(pkt *model.Packet) {
-	if lb.closed {
+	if lb.closed || pkt == nil || pkt.Key == nil {
 		return
 	}
 
-	cl := lb.clients[pkt.Key]
-	connection := lb.connections[pkt.Key]
+	cl := lb.clients[*pkt.Key]
+	connection := lb.connections[*pkt.Key]
 
-	lb.processor.Submit(func() {
-		if !lb.HasClient(cl) || (connection != nil && lb.connections[pkt.Key] != connection) {
-			return
-		}
-		lb.processClientPacket(pkt)
-	})
+	token := lb.packetWork.Put(packetWorkContext{packet: pkt, client: cl, connection: connection})
+	if !lb.processor.Submit(lb, balancerClientPacketWork, token) {
+		lb.packetWork.Take(token)
+	}
 }
 
 // processClientPacket changes routing state only after the host has finished its work.
 func (lb *LoadBalancer) processClientPacket(pkt *model.Packet) {
-	cl := lb.clients[pkt.Key]
+	cl := lb.clients[*pkt.Key]
 	if cl == nil || !lb.HasClient(cl) {
 		return
 	}
 
-	srv := lb.byKey[pkt.Key]
+	srv := lb.byKey[*pkt.Key]
 	baseFlags := pkt.Flag &^ (model.FlagECE | model.FlagCWR)
 
 	if srv == nil && baseFlags == model.FlagSYN && supportedMappingPacket(pkt, false) {
@@ -227,35 +229,33 @@ func (lb *LoadBalancer) processClientPacket(pkt *model.Packet) {
 		return
 	}
 
-	connection := lb.connections[pkt.Key]
+	connection := lb.connections[*pkt.Key]
 	connection.observe(pkt, false, lb.engine.Now())
 
 	lb.forward(lb.backendOutputs[srv], pkt, cl, connection)
 }
 
 func (lb *LoadBalancer) HandleServerPacket(srv *server.Server, pkt *model.Packet) {
-	if lb.closed || lb.health[srv] == nil {
+	if lb.closed || pkt == nil || pkt.Key == nil || lb.health[srv] == nil {
 		return
 	}
 
-	cl := lb.clients[pkt.Key]
-	connection := lb.connections[pkt.Key]
-	lb.processor.Submit(func() {
-		if !lb.HasClient(cl) || lb.connections[pkt.Key] != connection {
-			return
-		}
-		lb.processServerPacket(srv, pkt)
-	})
+	cl := lb.clients[*pkt.Key]
+	connection := lb.connections[*pkt.Key]
+	token := lb.packetWork.Put(packetWorkContext{packet: pkt, client: cl, connection: connection, server: srv})
+	if !lb.processor.Submit(lb, balancerServerPacketWork, token) {
+		lb.packetWork.Take(token)
+	}
 }
 
 func (lb *LoadBalancer) processServerPacket(srv *server.Server, pkt *model.Packet) {
-	cl := lb.clients[pkt.Key]
-	if cl == nil || !lb.HasClient(cl) || lb.byKey[pkt.Key] != srv || lb.health[srv] == nil {
+	cl := lb.clients[*pkt.Key]
+	if cl == nil || !lb.HasClient(cl) || lb.byKey[*pkt.Key] != srv || lb.health[srv] == nil {
 		return
 	}
-	connection := lb.connections[pkt.Key]
+	connection := lb.connections[*pkt.Key]
 	connection.observe(pkt, true, lb.engine.Now())
-	lb.forward(lb.clientOutputs[pkt.Key], pkt, cl, connection)
+	lb.forward(lb.clientOutputs[*pkt.Key], pkt, cl, connection)
 }
 
 // Chaos acts before admission to the chosen output's network queue.

@@ -9,6 +9,7 @@ import (
 	"load-balancer/engine"
 	"load-balancer/host"
 	"load-balancer/internal/testsupport/eventtest"
+	"load-balancer/internal/testsupport/hosttest"
 )
 
 // Three old jobs finish at 10 ns after a shrink to one core at 2 ns.
@@ -18,11 +19,11 @@ func TestShrinkRetiresActiveCoresAndRetainsAdmittedWork(t *testing.T) {
 	cpu := host.New(e, cpuConfig(3, 10, 3))
 	var completed []time.Duration
 	for range 5 {
-		cpu.Submit(func() { completed = append(completed, e.Now()) })
+		hosttest.Submit(cpu, func() { completed = append(completed, e.Now()) })
 	}
 	changeCPU(e, cpu, 2, cpuConfig(1, 4, 1))
 	advance(t, e, 2*time.Nanosecond)
-	if cpu.Submit(func() {}) || cpu.Stats().QueuedPackets != 2 {
+	if hosttest.Submit(cpu, func() {}) || cpu.Stats().QueuedPackets != 2 {
 		t.Fatal("shrinking discarded admitted work or accepted an overfull waiter")
 	}
 	advance(t, e, 10*time.Nanosecond)
@@ -47,10 +48,10 @@ func TestGrowDoesNotLetSameTimeArrivalPassWaiters(t *testing.T) {
 	cpu := host.New(e, cpuConfig(1, 10, 2))
 	var completed []time.Duration
 	for range 3 {
-		cpu.Submit(func() { completed = append(completed, e.Now()) })
+		hosttest.Submit(cpu, func() { completed = append(completed, e.Now()) })
 	}
 	eventtest.At(e, 2, func() {
-		if cpu.Submit(func() { t.Error("new arrival passed an old waiter") }) {
+		if hosttest.Submit(cpu, func() { t.Error("new arrival passed an old waiter") }) {
 			t.Error("a full retained FIFO accepted another waiter")
 		}
 	})
@@ -70,19 +71,19 @@ func TestZeroCostToggleKeepsOldDeadlineAndQueuedFIFO(t *testing.T) {
 	e := engine.New(14 * time.Nanosecond)
 	cpu := host.New(e, cpuConfig(1, 10, 2))
 	var completed []string
-	cpu.Submit(func() { completed = append(completed, "old active") })
-	cpu.Submit(func() {
+	hosttest.Submit(cpu, func() { completed = append(completed, "old active") })
+	hosttest.Submit(cpu, func() {
 		completed = append(completed, "first waiter")
-		cpu.Submit(func() { completed = append(completed, "nested arrival") })
+		hosttest.Submit(cpu, func() { completed = append(completed, "nested arrival") })
 	})
-	cpu.Submit(func() { completed = append(completed, "second waiter") })
+	hosttest.Submit(cpu, func() { completed = append(completed, "second waiter") })
 	eventtest.At(e, 2, func() {
-		cpu.Submit(func() { completed = append(completed, "same-time arrival") })
+		hosttest.Submit(cpu, func() { completed = append(completed, "same-time arrival") })
 	})
 	changeCPU(e, cpu, 2, cpuConfig(1, 0, 0))
 	changeCPU(e, cpu, 3, cpuConfig(1, 4, 1))
 	eventtest.At(e, 3, func() {
-		cpu.Submit(func() { completed = append(completed, "finite arrival") })
+		hosttest.Submit(cpu, func() { completed = append(completed, "finite arrival") })
 	})
 	advance(t, e, 2*time.Nanosecond)
 	want := []string{"first waiter", "second waiter", "nested arrival", "same-time arrival"}
@@ -110,7 +111,7 @@ func TestPreparedConfigDefersCallbacksAndCleanupCancelsPump(t *testing.T) {
 			e := engine.New(20)
 			cpu := host.New(e, cpuConfig(1, 10, 1))
 			for range 2 {
-				cpu.Submit(func() { t.Error("discarded callback ran") })
+				hosttest.Submit(cpu, func() { t.Error("discarded callback ran") })
 			}
 			advance(t, e, 2)
 			before := cpu.Stats()
@@ -157,11 +158,11 @@ func TestPreparedConfigValidatesWholeLifetimeEvenAtZeroCost(t *testing.T) {
 func TestBypassWaiterCanStopHostBeforeNewArrivalIsCounted(t *testing.T) {
 	e := engine.New(20)
 	cpu := host.New(e, cpuConfig(1, 10, 1))
-	cpu.Submit(func() { t.Error("the discarded active packet completed") })
-	cpu.Submit(cpu.Stop)
+	hosttest.Submit(cpu, func() { t.Error("the discarded active packet completed") })
+	hosttest.Submit(cpu, cpu.Stop)
 	advance(t, e, 2)
 	cpu.PrepareConfig(cpuConfig(1, 0, 0)).Apply()
-	if cpu.Submit(func() { t.Error("the stopped host accepted another packet") }) {
+	if hosttest.Submit(cpu, func() { t.Error("the stopped host accepted another packet") }) {
 		t.Fatal("the arrival was admitted after a waiter stopped the host")
 	}
 	stats := cpu.Stats()

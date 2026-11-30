@@ -53,10 +53,16 @@ func (h *sackHarness) runUntil(until time.Duration) {
 // Reply with the cumulative ACK and any extra ranges retained by the backend.
 func (h *sackHarness) acknowledge(ack uint64, blocks ...model.SACKBlock) {
 	h.t.Helper()
+	var report *[model.MaxSACKBlocks]model.SACKBlock
+	if len(blocks) > 0 {
+		report = new([model.MaxSACKBlocks]model.SACKBlock)
+		copy(report[:], blocks)
+	}
 	h.client.HandlePacket(model.Packet{
 		Key: h.client.key, Flag: model.FlagACK, Seq: 1, Ack: ack,
 		ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
-		SACKBlocks:         blocks,
+		SACKBlocks:         report,
+		SACKBlockCount:     uint8(len(blocks)),
 	})
 }
 
@@ -95,6 +101,28 @@ func TestSACKRepeatedReportsDoNotInventProgressOrLoss(t *testing.T) {
 	}
 	if h.client.sack.duplicateACKs != 1 {
 		t.Fatalf("new SACK feedback count = %d, want 1", h.client.sack.duplicateACKs)
+	}
+}
+
+// Only the counted prefix enters the scoreboard, which keeps its own range values.
+func TestSACKSenderUsesActiveRangesAndCopiesReports(t *testing.T) {
+	h := newSACKHarness(t, true, true, 8192)
+	blocks := &[model.MaxSACKBlocks]model.SACKBlock{
+		{Start: 1025, End: 2049}, {Start: 3073, End: 8193},
+	}
+	h.client.HandlePacket(model.Packet{
+		Key: h.client.key, Flag: model.FlagACK, Seq: 1, Ack: 1,
+		ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
+		SACKBlocks:         blocks,
+		SACKBlockCount:     1,
+	})
+	if h.client.sack.active || h.client.sack.board.RangeCount() != 1 || h.client.sack.board.HighestReportedEnd() != 2049 {
+		t.Fatal("inactive array entries influenced the scoreboard")
+	}
+
+	blocks[0] = model.SACKBlock{Start: 4097, End: 5121}
+	if h.client.sack.board.HighestReportedEnd() != 2049 {
+		t.Fatal("the scoreboard retained the packet's mutable report storage")
 	}
 }
 
@@ -274,7 +302,8 @@ func TestSACKConsumesPeerFINBeforeSynchronousRepair(t *testing.T) {
 	h.client.HandlePacket(model.Packet{
 		Key: h.client.key, Flag: model.FlagFIN | model.FlagACK, Seq: 1, Ack: 1025,
 		ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
-		SACKBlocks:         []model.SACKBlock{{Start: 2049, End: 8193}},
+		SACKBlocks:         &[model.MaxSACKBlocks]model.SACKBlock{{Start: 2049, End: 8193}},
+		SACKBlockCount:     1,
 	})
 	if h.client.acknowledgedPayloadBytes != 8192 || h.client.nextReceiveSeq != 2 {
 		t.Fatalf("peer FIN caused a valid repair ACK to be discarded: %+v", h.client.GetState())
@@ -300,7 +329,8 @@ func TestSACKDuplicateFINCanCarryNewPayloadFeedback(t *testing.T) {
 		}
 	})
 	fin.Ack = 1025
-	fin.SACKBlocks = []model.SACKBlock{{Start: 2049, End: 8193}}
+	fin.SACKBlocks = &[model.MaxSACKBlocks]model.SACKBlock{{Start: 2049, End: 8193}}
+	fin.SACKBlockCount = 1
 	h.client.HandlePacket(fin)
 	if h.client.acknowledgedPayloadBytes != 8192 || h.client.nextReceiveSeq != 2 {
 		t.Fatalf("a repeated FIN lost newer ACK/SACK feedback: %+v", h.client.GetState())

@@ -39,18 +39,18 @@ func TestReceiverCallbacksCanStopTheEndpoint(t *testing.T) {
 					}
 				},
 			})
-			key := model.ClientKey{SrcIP: "10.0.0.1", DstIP: "10.0.0.2", Protocol: model.TCP}
-			receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagSYN})
+			key := model.ClientKey{SrcIP: model.MustParseIPv4("10.0.0.1"), DstIP: model.MustParseIPv4("10.0.0.2"), Protocol: model.TCP}
+			receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagSYN})
 			payloadBytes := 10
 			if phase == "peerFIN" {
 				payloadBytes = 0
 			}
 			// Data can complete the handshake, so its admission callback runs before delivery.
 			receiver.HandlePacket(model.Packet{
-				Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1, Size: payloadBytes,
+				Key: &key, Flag: model.FlagACK, Seq: 1, Ack: 1, Size: payloadBytes,
 			})
 			if phase == "peerFIN" {
-				receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagFIN | model.FlagACK, Seq: 1, Ack: 1})
+				receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagFIN | model.FlagACK, Seq: 1, Ack: 1})
 			}
 			if !receiver.stopped || receiver.ReceivedPayloadBytes() != 0 || e.Pending() != 0 ||
 				receiver.GetConnectionState(key).State != model.TCPClosed {
@@ -65,18 +65,18 @@ func TestReceiverCallbacksCanStopTheEndpoint(t *testing.T) {
 // Cleanup must leave the replacement SYN and its own timeout intact.
 func TestReceiverAdmissionDoesNotRemoveAReplacementConnection(t *testing.T) {
 	e := engine.New(10 * time.Second)
-	key := model.ClientKey{SrcIP: "10.0.0.1", DstIP: "10.0.0.2", Protocol: model.TCP}
+	key := model.ClientKey{SrcIP: model.MustParseIPv4("10.0.0.1"), DstIP: model.MustParseIPv4("10.0.0.2"), Protocol: model.TCP}
 	var receiver *Receiver
 	receiver = NewReceiver(e, ReceiverCallbacks{
 		CanEstablish: func() bool {
 			receiver.ForgetConnection(key)
-			receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagSYN, Seq: 100})
+			receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagSYN, Seq: 100})
 			return false
 		},
 	})
 	defer receiver.Shutdown()
-	receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagSYN})
-	receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1})
+	receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagSYN})
+	receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	if receiver.GetConnectionState(key).State != model.TCPSynReceived ||
 		receiver.halfOpenConnections != 1 || receiver.activeConnections != 0 || e.Pending() != 1 {
 		t.Fatalf("old admission removed the replacement: state=%+v, halfOpen=%d, pending=%d",

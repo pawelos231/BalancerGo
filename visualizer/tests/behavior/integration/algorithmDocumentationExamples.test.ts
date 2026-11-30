@@ -16,9 +16,9 @@ const expected = [
   ['weighted-least-connections', 'weightedLeastConnections', [3, 9]],
   ['power-of-two-choices', 'powerOfTwoChoices', [6, 6]],
   ['source-hashing', 'sourceHashing', [6, 6]],
-  ['flow-hashing', 'flowHashing', [7, 5]],
-  ['consistent-hashing', 'consistentHashing', [9, 3]],
-  ['maglev', 'maglev', [5, 7]],
+  ['flow-hashing', 'flowHashing', [6, 6]],
+  ['consistent-hashing', 'consistentHashing', [5, 7]],
+  ['maglev', 'maglev', [8, 4]],
   ['shortest-expected-delay', 'shortestExpectedDelay', [3, 9]],
   ['never-queue', 'neverQueue', [3, 9]],
 ] as const;

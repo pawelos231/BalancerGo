@@ -45,7 +45,8 @@ func TestHealthProbesShareLBCPUWithBothPacketDirections(t *testing.T) {
 				t.Fatal(err)
 			}
 			eventtest.At(lb.engine, example.clientAt, func() {
-				lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+				endpointKey := endpoint.Key()
+				lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 			})
 			runHealthUntil(t, lb, 135*time.Millisecond)
 			if requestSentAt != example.requestSentAt || tcpSentAt != example.tcpSentAt {
@@ -114,7 +115,7 @@ func TestHealthProbesRequireExplicitTransportAndRespectCPUQueueDrops(t *testing.
 	lb.PrepareHostConfig(host.Config{
 		Cores: 1, PacketProcessingTime: 100 * time.Millisecond, QueueCapacity: 0,
 	}).Apply()
-	lb.HandleClientPacket(&model.Packet{})
+	lb.HandleClientPacket(&model.Packet{Key: &model.ClientKey{}})
 	runHealthUntil(t, lb, 225*time.Millisecond)
 	observation, ok := lb.ProbeObservation(backend)
 	if lb.HostStats().QueueDroppedPackets != 1 || lb.health[backend].pendingProbeID != 0 ||

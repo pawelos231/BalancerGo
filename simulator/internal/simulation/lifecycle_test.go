@@ -262,7 +262,8 @@ func TestBalancerIgnoresInvalidClosingControls(t *testing.T) {
 
 			// The packet reaches LB processing, then the backend rejects it.
 			packet := test.packet
-			packet.Key = client.Key()
+			clientKey := client.Key()
+			packet.Key = &clientKey
 			world.lb.HandleClientPacket(testPacketSnapshot(packet))
 			runIngressUntil(t, world, 5*time.Second)
 
@@ -287,8 +288,9 @@ func TestBalancerResetObservationDoesNotValidateEndpointSequence(t *testing.T) {
 	runIngressUntil(t, world, time.Second)
 	client := world.clients[0].Client
 	backend := world.lb.GetServers()[0]
+	clientKey2 := client.Key()
 	world.lb.HandleClientPacket(&model.Packet{
-		Key: client.Key(), Flag: model.FlagRST | model.FlagACK, Seq: 999, Ack: 1,
+		Key: &clientKey2, Flag: model.FlagRST | model.FlagACK, Seq: 999, Ack: 1,
 	})
 	runIngressUntil(t, world, 2*time.Second)
 	if lifecycleRouteCount(world) != 1 ||
@@ -325,7 +327,8 @@ func TestBalancerClosingPoliciesIgnoreEndpointRTOAndMSL(t *testing.T) {
 				client := world.clients[0].Client
 				backend := world.lb.GetServers()[0]
 				// Shape is supported by the LB; the endpoint rejects this distant sequence.
-				world.lb.HandleClientPacket(&model.Packet{Key: client.Key(), Flag: flag, Seq: ^uint64(0), Ack: 1})
+				clientKey3 := client.Key()
+				world.lb.HandleClientPacket(&model.Packet{Key: &clientKey3, Flag: flag, Seq: ^uint64(0), Ack: 1})
 				runIngressUntil(t, world, 5*time.Second)
 				if lifecycleRouteCount(world) != 1 {
 					t.Fatal("endpoint timers shortened LB retention")

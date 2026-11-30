@@ -26,7 +26,7 @@ func TestServerSACKNegotiation(t *testing.T) {
 			h.server.SetSACKEnabled(test.enabled)
 			wantSACK := test.enabled && test.offered
 
-			syn := model.Packet{Key: h.flow, Flag: model.FlagSYN, SACKPermitted: test.offered}
+			syn := model.Packet{Key: &h.flow, Flag: model.FlagSYN, SACKPermitted: test.offered}
 			h.server.HandlePacket(syn)
 			if got := h.replies[len(h.replies)-1].SACKPermitted; got != wantSACK {
 				t.Fatalf("SYN-ACK permission = %v, want %v", got, wantSACK)
@@ -42,7 +42,7 @@ func TestServerSACKNegotiation(t *testing.T) {
 			h.receive(model.FlagACK, 1, 1, 0)
 			h.receive(model.FlagACK, 5, 1, 4)
 			got := h.replies[len(h.replies)-1]
-			if got.Ack != 1 || (len(got.SACKBlocks) != 0) != wantSACK {
+			if got.Ack != 1 || (got.SACKBlockCount != 0) != wantSACK {
 				t.Fatalf("out-of-order report = %+v, negotiated=%v", got, wantSACK)
 			}
 		})
@@ -65,7 +65,8 @@ func TestServerSACKReportsMergedRanges(t *testing.T) {
 
 	h.receive(model.FlagACK, 9, 1, 4)
 	assertSACKReport(t, h, 1, []model.SACKBlock{{Start: 5, End: 17}})
-	if !slices.Equal(firstACK.SACKBlocks, []model.SACKBlock{{Start: 5, End: 9}}) {
+	firstBlocks, valid := firstACK.SACKRanges()
+	if !valid || !slices.Equal(firstBlocks, []model.SACKBlock{{Start: 5, End: 9}}) {
 		t.Fatalf("an earlier ACK was mutated: %+v", firstACK)
 	}
 
@@ -81,6 +82,28 @@ func TestServerSACKReportsMergedRanges(t *testing.T) {
 	assertSACKReport(t, h, 17, nil)
 	if got := h.server.GetState().ReceivedPayloadBytes; got != 16 {
 		t.Fatalf("payload after gap repair = %d, want 16", got)
+	}
+}
+
+// FIN/ACK carries its own snapshot while the peer can still send more data.
+func TestServerSACKFINReportIsIndependent(t *testing.T) {
+	h := newSACKServerHarness(t)
+	h.receive(model.FlagACK, 5, 1, 4)
+	ack := h.replies[len(h.replies)-1]
+	h.server.CloseConnection(h.flow)
+	fin := h.replies[len(h.replies)-1]
+	assertSACKReport(t, h, 1, []model.SACKBlock{{Start: 5, End: 9}})
+	if fin.Flag != model.FlagFIN|model.FlagACK || fin.SACKBlocks == ack.SACKBlocks {
+		t.Fatal("FIN/ACK did not receive its own report storage")
+	}
+
+	h.receive(model.FlagACK, 9, 1, 4)
+	assertSACKReport(t, h, 1, []model.SACKBlock{{Start: 5, End: 13}})
+	for _, packet := range []model.Packet{ack, fin} {
+		ranges, valid := packet.SACKRanges()
+		if !valid || !slices.Equal(ranges, []model.SACKBlock{{Start: 5, End: 9}}) {
+			t.Fatalf("an in-flight report changed: %+v", packet)
+		}
 	}
 }
 
@@ -116,7 +139,7 @@ func newSACKServerHarness(t *testing.T) *byteServerHarness {
 	h.server.SetReceiveBufferBytes(64)
 	h.server.SetSACKEnabled(true)
 	h.server.HandlePacket(model.Packet{
-		Key: h.flow, Flag: model.FlagSYN, SACKPermitted: true,
+		Key: &h.flow, Flag: model.FlagSYN, SACKPermitted: true,
 	})
 	h.receive(model.FlagACK, 1, 1, 0)
 	return h
@@ -125,7 +148,11 @@ func newSACKServerHarness(t *testing.T) *byteServerHarness {
 func assertSACKReport(t *testing.T, h *byteServerHarness, ack uint64, blocks []model.SACKBlock) {
 	t.Helper()
 	got := h.replies[len(h.replies)-1]
-	if got.Ack != ack || !slices.Equal(got.SACKBlocks, blocks) {
-		t.Fatalf("ACK=%d blocks=%v; want ACK=%d blocks=%v", got.Ack, got.SACKBlocks, ack, blocks)
+	ranges, valid := got.SACKRanges()
+	if !valid || got.Ack != ack || !slices.Equal(ranges, blocks) {
+		t.Fatalf("ACK=%d blocks=%v; want ACK=%d blocks=%v", got.Ack, ranges, ack, blocks)
+	}
+	if len(blocks) == 0 && got.SACKBlocks != nil {
+		t.Fatal("an empty report retained SACK storage")
 	}
 }

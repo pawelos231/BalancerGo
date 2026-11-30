@@ -34,7 +34,7 @@ type ipRateBucket struct {
 type admissionControl struct {
 	config model.RateLimitsConfig
 	global tokenBucket
-	ips    map[string]ipRateBucket
+	ips    map[model.IPv4]ipRateBucket
 	prune  engine.EventID
 	stats  model.AdmissionStats
 }
@@ -72,7 +72,7 @@ func (s *Server) AdmissionStats() model.AdmissionStats {
 }
 
 // admitTCP checks both scopes before charging either bucket or allocating source-IP state.
-func (s *Server) admitTCP(ip string) bool {
+func (s *Server) admitTCP(ip model.IPv4) bool {
 	state := &s.admission
 	now := s.engine.Now()
 	global := state.config.Global
@@ -110,7 +110,7 @@ func (s *Server) admitTCP(ip string) bool {
 	}
 	if ipConfig.Enabled() {
 		if state.ips == nil {
-			state.ips = make(map[string]ipRateBucket)
+			state.ips = make(map[model.IPv4]ipRateBucket)
 		}
 		state.ips[ip] = source
 		s.planRateLimitPrune()

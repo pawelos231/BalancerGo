@@ -54,7 +54,8 @@ func TestBackendOutputPreservesClientIdentityThroughNetworkAndCPU(t *testing.T) 
 			world := newTimelineWorld(t, definition)
 			original := timelinePolicyClient(t, world, 0)
 			backend := world.backends[world.configuration.Backends[0].ID]
-			world.lb.HandleClientPacket(&model.Packet{Key: original.Key(), Flag: model.FlagSYN})
+			originalKey := original.Key()
+			world.lb.HandleClientPacket(&model.Packet{Key: &originalKey, Flag: model.FlagSYN})
 			runIngressUntil(t, world, test.replaceAt)
 			if backend.server.HostStats().OfferedPackets != test.cpuJobs {
 				t.Fatal("fixture did not leave the packet in the expected network or CPU stage")
@@ -94,7 +95,8 @@ func TestBackendIngressRetainsRemovedInstanceAfterIDReuse(t *testing.T) {
 	if _, err := world.lb.Route(endpoint); err != nil {
 		t.Fatal(err)
 	}
-	original.server.HandlePacket(model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+	endpointKey := endpoint.Key()
+	original.server.HandlePacket(model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 	runIngressUntil(t, world, 5*time.Nanosecond)
 	if world.backendIngress.Stats().TravellingPackets != 1 {
 		t.Fatal("fixture did not leave the old reply travelling in shared ingress")

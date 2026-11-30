@@ -21,20 +21,21 @@ algo fh
 
 ## Verified example
 
-Twelve clients each send 10 kB. These keys give seven connections and 70 kB to A,
-and five connections and 50 kB to B. Hashing keeps a key's choice repeatable;
-it does not guarantee an equal connection or byte split.
+Twelve clients each send 10 kB to the virtual load balancer at `198.18.0.1`.
+These keys give six connections and 60 kB to each backend. Hashing keeps a key's
+choice repeatable; it does not guarantee an equal connection or byte split.
 
 ## What goes into the hash
 
-The key contains source IP, source port, destination IP or logical name,
-destination port and protocol. Changing a port can change the chosen backend,
-unlike [Source Hashing](/docs/language/source-hashing), which uses only source IP.
+The key contains source IPv4 address, source port, destination IPv4 address,
+destination port and protocol. Flow keys support IPv4 only. Changing a port can
+change the chosen backend, unlike [Source Hashing](/docs/language/source-hashing),
+which uses only source IP.
 Two different keys can still select the same backend.
 
 This model uses a versioned 64-bit hash of length-prefixed strings: `flow-v1`,
-canonical source IP, decimal source port, canonical destination IP or unchanged
-logical name, decimal destination port and protocol. A final mixing step spreads
+dotted-decimal source IPv4 address, decimal source port, dotted-decimal destination
+IPv4 address, decimal destination port and protocol. A final mixing step spreads
 the output bits. Each length is eight little-endian bytes. No random seed is used.
 
 Backend IDs are sorted. If the selected backend is full, try the next ID with

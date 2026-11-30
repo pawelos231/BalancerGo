@@ -22,9 +22,10 @@ hash-virtual-nodes 128
 
 ## Verified example
 
-Twelve clients each send 10 kB. The next ring positions send nine connections
-and 90 kB to A, and three connections and 30 kB to B. A small sample need not split
-equally, even though every backend has the same number of virtual positions.
+Twelve clients each send 10 kB to the virtual load balancer at `198.18.0.1`.
+The next ring positions send five connections and 50 kB to A, and seven connections
+and 70 kB to B. A small sample need not split equally, even though every backend
+has the same number of virtual positions.
 
 ## Virtual nodes and pool changes
 
@@ -38,8 +39,9 @@ but do not guarantee equal traffic. Positive weight sizes do not change position
 effective zero excludes a backend.
 
 Flow keys use the [Flow Hashing](/docs/language/flow-hashing#what-goes-into-the-hash)
-encoding. Positions use a mixed versioned hash of `ring-v1`, stable backend ID
-and decimal replica index. Declaration order and the random seed do not change it.
+encoding, with IPv4 source and destination addresses. Positions use a mixed
+versioned hash of `ring-v1`, stable backend ID and decimal replica index.
+Declaration order and the random seed do not change it.
 
 With unlimited capacity and unchanged positions, adding a backend only moves new
 keys that now belong to it; removing one only moves its keys. Capacity fallback

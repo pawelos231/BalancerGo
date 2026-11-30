@@ -13,25 +13,29 @@ import (
 // Changing any single tuple field changes this example's backend among 97 IDs.
 func TestFlowHashingIncludesEveryTupleField(t *testing.T) {
 	base := model.ClientKey{
-		SrcIP: "192.0.2.1", SrcPort: 40000, DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+		SrcIP:    model.MustParseIPv4("192.0.2.1"),
+		SrcPort:  40000,
+		DstIP:    model.MustParseIPv4("198.18.0.1"),
+		DstPort:  80,
+		Protocol: model.TCP,
 	}
 	cases := []struct {
 		name string
 		key  model.ClientKey
 		want int
 	}{
-		{"unchanged", base, 53},
-		{"source IP", base, 88},
-		{"source port", base, 61},
-		{"destination", base, 65},
-		{"destination port", base, 25},
-		{"protocol", base, 14},
+		{"unchanged", base, 54},
+		{"source IP", base, 1},
+		{"source port", base, 24},
+		{"destination", base, 57},
+		{"destination port", base, 1},
+		{"protocol", base, 43},
 	}
-	cases[1].key.SrcIP = "192.0.2.2"
+	cases[1].key.SrcIP = model.MustParseIPv4("192.0.2.2")
 	cases[2].key.SrcPort = 40001
-	cases[3].key.DstIP = "other-lb.local"
+	cases[3].key.DstIP = model.MustParseIPv4("198.18.0.2")
 	cases[4].key.DstPort = 443
-	cases[5].key.Protocol = "TEST"
+	cases[5].key.Protocol = model.UDP
 	candidates := make([]algorithms.Candidate, 97)
 	for index := range candidates {
 		candidates[index].ID = fmt.Sprintf("backend-%03d", index)
@@ -52,8 +56,8 @@ func TestFlowHashingSpreadsRelatedGeneratedFlows(t *testing.T) {
 	seen := make(map[int]bool)
 	for address := 1; address <= 12; address++ {
 		key := model.ClientKey{
-			SrcIP: fmt.Sprintf("192.0.0.%d", address), SrcPort: uint16(40000 + address),
-			DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+			SrcIP: model.IPv4FromOctets(192, 0, 0, byte(address)), SrcPort: uint16(40000 + address),
+			DstIP: model.MustParseIPv4("198.18.0.1"), DstPort: 80, Protocol: model.TCP,
 		}
 		selected, err := (&algorithms.FlowHashing{}).Pick(algorithms.SelectionContext{FlowKey: key}, candidates)
 		if err != nil {
@@ -66,24 +70,26 @@ func TestFlowHashingSpreadsRelatedGeneratedFlows(t *testing.T) {
 	}
 }
 
-// Equivalent literal IPs share a key; IDs retain their meaning when input order changes.
-func TestFlowHashingCanonicalIPsAndStableIDs(t *testing.T) {
+// Backend IDs retain their meaning when candidate input order changes.
+func TestFlowHashingKeepsStableIDs(t *testing.T) {
 	algorithm := &algorithms.FlowHashing{}
 	candidates := []algorithms.Candidate{{ID: "c"}, {ID: "a"}, {ID: "b"}}
 	context := algorithms.SelectionContext{FlowKey: model.ClientKey{
-		SrcIP: "192.0.2.1", SrcPort: 40000, DstIP: "2001:db8::2", DstPort: 80, Protocol: model.TCP,
+		SrcIP:    model.MustParseIPv4("192.0.2.1"),
+		SrcPort:  40000,
+		DstIP:    model.MustParseIPv4("198.18.0.1"),
+		DstPort:  80,
+		Protocol: model.TCP,
 	}}
 	selected, err := algorithm.Pick(context, candidates)
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantID := candidates[selected].ID
-	context.FlowKey.SrcIP = "::ffff:192.0.2.1"
-	context.FlowKey.DstIP = "2001:0db8:0000:0000:0000:0000:0000:0002"
 	reordered := []algorithms.Candidate{candidates[2], candidates[0], candidates[1]}
 	selected, err = algorithm.Pick(context, reordered)
 	if err != nil || reordered[selected].ID != wantID {
-		t.Fatal("canonical IP spelling or candidate reordering changed the flow's backend")
+		t.Fatal("candidate reordering changed the flow's backend")
 	}
 }
 
@@ -91,7 +97,11 @@ func TestFlowHashingCanonicalIPsAndStableIDs(t *testing.T) {
 func TestFlowHashingFallbackAndInvalidKeys(t *testing.T) {
 	algorithm := &algorithms.FlowHashing{}
 	context := algorithms.SelectionContext{FlowKey: model.ClientKey{
-		SrcIP: "192.0.2.1", SrcPort: 40000, DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+		SrcIP:    model.MustParseIPv4("192.0.2.1"),
+		SrcPort:  40000,
+		DstIP:    model.MustParseIPv4("198.18.0.1"),
+		DstPort:  80,
+		Protocol: model.TCP,
 	}}
 	candidates := []algorithms.Candidate{{ID: "b"}, {ID: "a"}}
 	before := append([]algorithms.Candidate(nil), candidates...)
@@ -115,11 +125,15 @@ func TestFlowHashingFallbackAndInvalidKeys(t *testing.T) {
 	}
 
 	// Invalid endpoint metadata fails before selecting any backend.
-	keys := []model.ClientKey{context.FlowKey, context.FlowKey, context.FlowKey, context.FlowKey}
-	keys[0].SrcIP = "invalid"
-	keys[1].SrcIP = "fe80::1%eth0"
-	keys[2].DstIP = ""
-	keys[3].Protocol = ""
+	keys := []model.ClientKey{
+		context.FlowKey, context.FlowKey, context.FlowKey,
+		context.FlowKey, context.FlowKey,
+	}
+	keys[0].SrcIP = 0
+	keys[1].DstIP = 0
+	keys[2].Protocol = model.ProtocolUnknown
+	keys[3].Protocol = model.TCP | model.UDP
+	keys[4].Protocol = model.Protocol(255)
 	for _, key := range keys {
 		if selected, err := algorithm.Pick(algorithms.SelectionContext{FlowKey: key}, before); err == nil || selected != -1 {
 			t.Fatal("an invalid flow key accepted a new mapping")

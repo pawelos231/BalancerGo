@@ -78,7 +78,7 @@ func TestBackendCPUDoesNotDeliverToReplacementClient(t *testing.T) {
 	original := world.clients[0].Client
 	key := original.Key()
 	backend := world.lb.GetServers()[0]
-	backend.HandlePacketIf(&model.Packet{Key: key, Flag: model.FlagSYN}, func() bool {
+	backend.HandlePacketIf(&model.Packet{Key: &key, Flag: model.FlagSYN}, func() bool {
 		return world.lb.HasClient(original)
 	})
 

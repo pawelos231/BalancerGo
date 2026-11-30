@@ -21,7 +21,8 @@ func TestTCPFastRetransmitRejectsUnrelatedACKs(t *testing.T) {
 		{Flag: model.FlagRST | model.FlagACK, Seq: 2, Ack: 1},
 	}
 	for _, packet := range packets {
-		packet.Key = h.client.Key()
+		clientKey := h.client.Key()
+		packet.Key = &clientKey
 		packet.ReceiveWindowBytes = model.DefaultReceiveBufferBytes
 		h.client.HandlePacket(packet)
 	}

@@ -94,7 +94,7 @@ func TestCapacityPreparationAndObservationKeepCPUStreams(t *testing.T) {
 		}
 		world := newTimelineWorld(t, definition)
 		var completed []time.Duration
-		packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}}
+		packet := model.Packet{Key: &model.ClientKey{Protocol: model.TCP}}
 		for range 8 {
 			world.lb.GetServers()[0].HandlePacketIf(testPacketSnapshot(packet), func() bool {
 				completed = append(completed, world.Now())

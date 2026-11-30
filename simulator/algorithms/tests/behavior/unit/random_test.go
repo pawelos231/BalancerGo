@@ -35,8 +35,8 @@ func TestRandomPreservesSelectionOrderAndRNGSequence(t *testing.T) {
 			// Different flows still consume exactly the original sequence of RNG draws.
 			context := algorithms.SelectionContext{
 				FlowKey: model.ClientKey{
-					SrcIP: "192.0.0.1", SrcPort: uint16(40000 + stepIndex),
-					DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+					SrcIP: model.MustParseIPv4("192.0.0.1"), SrcPort: uint16(40000 + stepIndex),
+					DstIP: model.MustParseIPv4("198.18.0.1"), DstPort: 80, Protocol: model.TCP,
 				},
 			}
 			got, err := algorithm.Pick(context, step.candidates)

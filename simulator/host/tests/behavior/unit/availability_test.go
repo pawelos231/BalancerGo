@@ -7,6 +7,7 @@ import (
 	"load-balancer/engine"
 	"load-balancer/host"
 	"load-balancer/internal/testsupport/eventtest"
+	"load-balancer/internal/testsupport/hosttest"
 )
 
 // Outside work takes the core at 5 us. The running packet still finishes at 10 us;
@@ -17,8 +18,8 @@ func TestLimitedCapacityDoesNotRestartRunningPackets(t *testing.T) {
 		Cores: 1, PacketProcessingTime: 10 * time.Microsecond, QueueCapacity: 2,
 	})
 	completed := 0
-	cpu.Submit(func() { completed++ })
-	cpu.Submit(func() { completed++ })
+	hosttest.Submit(cpu, func() { completed++ })
+	hosttest.Submit(cpu, func() { completed++ })
 	eventtest.At(e, 5*time.Microsecond, func() { cpu.SetAvailableCores(0, true) })
 
 	advance(t, e, 20*time.Microsecond)
@@ -45,7 +46,7 @@ func TestZeroCostRespectsUnavailableCores(t *testing.T) {
 	cpu := host.New(e, host.Config{Cores: 1, QueueCapacity: 1})
 	cpu.SetAvailableCores(0, true)
 	completed := 0
-	if !cpu.Submit(func() { completed++ }) || cpu.Submit(func() { completed++ }) {
+	if !hosttest.Submit(cpu, func() { completed++ }) || hosttest.Submit(cpu, func() { completed++ }) {
 		t.Fatal("zero-cost work bypassed the unavailable core or finite FIFO")
 	}
 	if completed != 0 {

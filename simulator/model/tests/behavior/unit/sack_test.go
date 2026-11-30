@@ -1,6 +1,7 @@
 package model_test
 
 import (
+	"fmt"
 	"testing"
 
 	"load-balancer/model"
@@ -21,6 +22,15 @@ func TestSACKOptionsWireSize(t *testing.T) {
 			end:    1025,
 		},
 		{
+			name: "zero count ignores stored entries",
+			packet: model.Packet{
+				Flag: model.FlagACK, Seq: 1,
+				SACKBlocks: &[model.MaxSACKBlocks]model.SACKBlock{{Start: 9, End: 5}},
+			},
+			wire: 40,
+			end:  1,
+		},
+		{
 			name:   "SYN permission is two option bytes plus padding",
 			packet: model.Packet{Flag: model.FlagSYN, SACKPermitted: true},
 			wire:   44,
@@ -30,7 +40,8 @@ func TestSACKOptionsWireSize(t *testing.T) {
 			name: "one block is ten option bytes plus padding",
 			packet: model.Packet{
 				Flag: model.FlagACK, Seq: 1, Ack: 1,
-				SACKBlocks: []model.SACKBlock{{Start: 1025, End: 2049}},
+				SACKBlocks:     &[model.MaxSACKBlocks]model.SACKBlock{{Start: 1025, End: 2049}, {Start: 9, End: 5}},
+				SACKBlockCount: 1,
 			},
 			wire: 52,
 			end:  1,
@@ -39,10 +50,11 @@ func TestSACKOptionsWireSize(t *testing.T) {
 			name: "four blocks fit without other options",
 			packet: model.Packet{
 				Flag: model.FlagACK, Seq: 1, Ack: 1,
-				SACKBlocks: []model.SACKBlock{
+				SACKBlocks: &[model.MaxSACKBlocks]model.SACKBlock{
 					{Start: 2, End: 3}, {Start: 4, End: 5},
 					{Start: 6, End: 7}, {Start: 8, End: 9},
 				},
+				SACKBlockCount: 4,
 			},
 			wire: 76,
 			end:  1,
@@ -53,6 +65,16 @@ func TestSACKOptionsWireSize(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			if !test.packet.ValidSACKOptions() {
 				t.Fatal("valid packet rejected")
+			}
+			ranges, valid := test.packet.SACKRanges()
+			if !valid || len(ranges) != int(test.packet.SACKBlockCount) || cap(ranges) != len(ranges) {
+				t.Fatalf("active ranges = %v, valid=%v", ranges, valid)
+			}
+			if len(ranges) == 0 && ranges != nil {
+				t.Fatal("zero count returned a non-nil report")
+			}
+			if len(ranges) > 0 && &ranges[0] != &test.packet.SACKBlocks[0] {
+				t.Fatal("reading active ranges copied the report")
 			}
 			if got := test.packet.WireSize(); got != test.wire {
 				t.Fatalf("wire size = %d, want %d", got, test.wire)
@@ -77,35 +99,50 @@ func TestInvalidSACKOptions(t *testing.T) {
 			packet: model.Packet{Flag: model.FlagACK, SACKPermitted: true},
 		},
 		{
-			name:   "blocks on SYN",
-			packet: model.Packet{Flag: model.FlagSYN, SACKBlocks: []model.SACKBlock{block}},
+			name: "blocks on SYN",
+			packet: model.Packet{
+				Flag:           model.FlagSYN,
+				SACKBlocks:     &[model.MaxSACKBlocks]model.SACKBlock{block},
+				SACKBlockCount: 1,
+			},
 		},
 		{
-			name:   "blocks without ACK",
-			packet: model.Packet{SACKBlocks: []model.SACKBlock{block}},
+			name: "blocks without ACK",
+			packet: model.Packet{
+				SACKBlocks:     &[model.MaxSACKBlocks]model.SACKBlock{block},
+				SACKBlockCount: 1,
+			},
 		},
 		{
 			name: "blocks on RST",
 			packet: model.Packet{
-				Flag: model.FlagRST | model.FlagACK, SACKBlocks: []model.SACKBlock{block},
+				Flag:           model.FlagRST | model.FlagACK,
+				SACKBlocks:     &[model.MaxSACKBlocks]model.SACKBlock{block},
+				SACKBlockCount: 1,
 			},
 		},
 		{
 			name: "empty range",
 			packet: model.Packet{
-				Flag: model.FlagACK, SACKBlocks: []model.SACKBlock{{Start: 9, End: 9}},
+				Flag:           model.FlagACK,
+				SACKBlocks:     &[model.MaxSACKBlocks]model.SACKBlock{{Start: 9, End: 9}},
+				SACKBlockCount: 1,
 			},
 		},
 		{
 			name: "backwards range",
 			packet: model.Packet{
-				Flag: model.FlagACK, SACKBlocks: []model.SACKBlock{{Start: 9, End: 5}},
+				Flag:           model.FlagACK,
+				SACKBlocks:     &[model.MaxSACKBlocks]model.SACKBlock{{Start: 9, End: 5}},
+				SACKBlockCount: 1,
 			},
 		},
 		{
 			name: "too many blocks",
 			packet: model.Packet{
-				Flag: model.FlagACK, SACKBlocks: []model.SACKBlock{block, block, block, block, block},
+				Flag:           model.FlagACK,
+				SACKBlocks:     &[model.MaxSACKBlocks]model.SACKBlock{block, block, block, block},
+				SACKBlockCount: 5,
 			},
 		},
 	}
@@ -116,5 +153,49 @@ func TestInvalidSACKOptions(t *testing.T) {
 				t.Fatal("malformed options were accepted")
 			}
 		})
+	}
+}
+
+// Queues measure wire size before TCP validates malformed reports.
+func TestSACKStorageCounts(t *testing.T) {
+	for _, test := range []struct {
+		count uint8
+		wire  int
+	}{
+		{count: 0, wire: 40},
+		{count: 1, wire: 52},
+		{count: 4, wire: 76},
+		{count: 5, wire: 76},
+		{count: 255, wire: 76},
+	} {
+		count := test.count
+		for _, stored := range []bool{false, true} {
+			t.Run(fmt.Sprintf("count %d/stored %v", count, stored), func(t *testing.T) {
+				packet := model.Packet{Flag: model.FlagACK, SACKBlockCount: count}
+				if stored {
+					packet.SACKBlocks = &[model.MaxSACKBlocks]model.SACKBlock{
+						{Start: 2, End: 3}, {Start: 4, End: 5},
+						{Start: 6, End: 7}, {Start: 8, End: 9},
+					}
+				}
+
+				if got := packet.WireSize(); got != test.wire {
+					t.Fatalf("wire size = %d, want %d", got, test.wire)
+				}
+
+				wantValid := count == 0 || stored && count <= model.MaxSACKBlocks
+				ranges, valid := packet.SACKRanges()
+				optionsValid := packet.ValidSACKOptions()
+				if valid != wantValid || optionsValid != wantValid {
+					t.Fatalf("range storage valid=%v, options valid=%v; want %v", valid, optionsValid, wantValid)
+				}
+				if wantValid && len(ranges) != int(count) {
+					t.Fatalf("active range count = %d, want %d", len(ranges), count)
+				}
+				if (count == 0 || !wantValid) && ranges != nil {
+					t.Fatalf("empty or invalid storage returned ranges: %v", ranges)
+				}
+			})
+		}
 	}
 }

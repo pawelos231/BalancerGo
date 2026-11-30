@@ -43,11 +43,12 @@ func TestECNNegotiationAndFallback(t *testing.T) {
 					packets[0], sender.GetECNState(), receiver.GetECNState())
 			}
 			// Repeated handshakes cannot renegotiate an existing connection.
-			receiver.HandlePacket(model.Packet{Key: sender.Key(), Flag: model.FlagSYN})
+			senderKey := sender.Key()
+			receiver.HandlePacket(model.Packet{Key: &senderKey, Flag: model.FlagSYN})
 			if replies[len(replies)-1].Flag != replies[0].Flag {
 				t.Fatal("a repeated SYN changed the original ECN agreement")
 			}
-			sender.HandlePacket(model.Packet{Key: sender.Key(), Flag: model.FlagSYN | model.FlagACK, Ack: 1})
+			sender.HandlePacket(model.Packet{Key: &senderKey, Flag: model.FlagSYN | model.FlagACK, Ack: 1})
 			if sender.GetECNState().Negotiated != negotiated {
 				t.Fatal("a repeated SYN/ACK changed the original ECN agreement")
 			}

@@ -3,9 +3,9 @@ package client
 import "load-balancer/model"
 
 func GenerateClientKey(
-	srcIP string,
+	srcIP model.IPv4,
 	srcPort uint16,
-	dstIP string,
+	dstIP model.IPv4,
 	dstPort uint16,
 	protocol model.Protocol,
 ) model.ClientKey {
@@ -19,7 +19,7 @@ func GenerateClientKey(
 }
 
 func GeneratePacket(
-	key model.ClientKey,
+	key *model.ClientKey,
 	flag model.Flag,
 	size int,
 	seq, ack uint64,

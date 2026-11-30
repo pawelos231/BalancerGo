@@ -12,7 +12,14 @@ import (
 // A new flood started while emitting SYN keeps the emitting flood's next step.
 func TestReentrantSYNFloodKeepsEachInvocation(t *testing.T) {
 	e := engine.New(time.Second)
-	c := NewClient(e, "10.0.0.1", 1000, "10.0.0.2", 80, model.TCP)
+	c := NewClient(
+		e,
+		model.MustParseIPv4("10.0.0.1"),
+		1000,
+		model.MustParseIPv4("10.0.0.2"),
+		80,
+		model.TCP,
+	)
 	t.Cleanup(c.Shutdown)
 	var sentAt []time.Duration
 	c.SetSender(func(packet model.Packet) {

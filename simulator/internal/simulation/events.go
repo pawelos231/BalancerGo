@@ -3,6 +3,12 @@ package simulation
 import (
 	"load-balancer/controlplane"
 	"load-balancer/engine"
+	"load-balancer/host"
+)
+
+const (
+	controlDecisionCPUWork host.WorkKind = iota + 1
+	resourceCollectionCPUWork
 )
 
 const (
@@ -92,7 +98,8 @@ func (current *controlPlaneRuntime) HandleEvent(id engine.EventID, kind engine.E
 		if s.stopped || s.controlPlane != current {
 			return
 		}
-		if !s.lb.SubmitControlDecision(func() { s.completeControlDecision(current) }) && s.controlPlane == current {
+		accepted := s.lb.SubmitControlDecision(current, controlDecisionCPUWork, host.WorkToken{})
+		if !accepted && s.controlPlane == current {
 			current.pending = false
 			s.controlSummary.CPUAdmissionDrops++
 			s.recordControlGlobalHold(controlplane.ReasonDecisionCPURejected)
@@ -110,6 +117,14 @@ func (current *controlPlaneRuntime) HandleEvent(id engine.EventID, kind engine.E
 		s.requestControlDecision()
 	}
 }
+
+func (current *controlPlaneRuntime) HandleWork(_ host.WorkToken, kind host.WorkKind) {
+	if kind == controlDecisionCPUWork && !current.world.stopped && current.world.controlPlane == current {
+		current.world.completeControlDecision(current)
+	}
+}
+
+func (current *controlPlaneRuntime) DiscardWork(host.WorkToken, host.WorkKind) {}
 
 func (current *controlPlaneRuntime) DiscardEvent(id engine.EventID, kind engine.EventKind) {
 	switch kind {

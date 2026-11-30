@@ -369,21 +369,21 @@
           "id": "api-0",
           "name": "A",
           "weight": 0.25,
-          "assignedClients": 7,
-          "uniqueReceivedPayloadBytes": 70000,
-          "ackConfirmedPayloadBytes": 70000,
-          "lbToBackendWireBytes": 73920,
-          "backendToLbWireBytes": 3360
+          "assignedClients": 6,
+          "uniqueReceivedPayloadBytes": 60000,
+          "ackConfirmedPayloadBytes": 60000,
+          "lbToBackendWireBytes": 63360,
+          "backendToLbWireBytes": 2880
         },
         {
           "id": "api-1",
           "name": "B",
           "weight": 0.75,
-          "assignedClients": 5,
-          "uniqueReceivedPayloadBytes": 50000,
-          "ackConfirmedPayloadBytes": 50000,
-          "lbToBackendWireBytes": 52800,
-          "backendToLbWireBytes": 2400
+          "assignedClients": 6,
+          "uniqueReceivedPayloadBytes": 60000,
+          "ackConfirmedPayloadBytes": 60000,
+          "lbToBackendWireBytes": 63360,
+          "backendToLbWireBytes": 2880
         }
       ],
       "wireBytes": {
@@ -417,21 +417,21 @@
           "id": "api-0",
           "name": "A",
           "weight": 0.25,
-          "assignedClients": 9,
-          "uniqueReceivedPayloadBytes": 90000,
-          "ackConfirmedPayloadBytes": 90000,
-          "lbToBackendWireBytes": 95040,
-          "backendToLbWireBytes": 4320
+          "assignedClients": 5,
+          "uniqueReceivedPayloadBytes": 50000,
+          "ackConfirmedPayloadBytes": 50000,
+          "lbToBackendWireBytes": 52800,
+          "backendToLbWireBytes": 2400
         },
         {
           "id": "api-1",
           "name": "B",
           "weight": 0.75,
-          "assignedClients": 3,
-          "uniqueReceivedPayloadBytes": 30000,
-          "ackConfirmedPayloadBytes": 30000,
-          "lbToBackendWireBytes": 31680,
-          "backendToLbWireBytes": 1440
+          "assignedClients": 7,
+          "uniqueReceivedPayloadBytes": 70000,
+          "ackConfirmedPayloadBytes": 70000,
+          "lbToBackendWireBytes": 73920,
+          "backendToLbWireBytes": 3360
         }
       ],
       "wireBytes": {
@@ -465,21 +465,21 @@
           "id": "api-0",
           "name": "A",
           "weight": 0.25,
-          "assignedClients": 5,
-          "uniqueReceivedPayloadBytes": 50000,
-          "ackConfirmedPayloadBytes": 50000,
-          "lbToBackendWireBytes": 52800,
-          "backendToLbWireBytes": 2400
+          "assignedClients": 8,
+          "uniqueReceivedPayloadBytes": 80000,
+          "ackConfirmedPayloadBytes": 80000,
+          "lbToBackendWireBytes": 84480,
+          "backendToLbWireBytes": 3840
         },
         {
           "id": "api-1",
           "name": "B",
           "weight": 0.75,
-          "assignedClients": 7,
-          "uniqueReceivedPayloadBytes": 70000,
-          "ackConfirmedPayloadBytes": 70000,
-          "lbToBackendWireBytes": 73920,
-          "backendToLbWireBytes": 3360
+          "assignedClients": 4,
+          "uniqueReceivedPayloadBytes": 40000,
+          "ackConfirmedPayloadBytes": 40000,
+          "lbToBackendWireBytes": 42240,
+          "backendToLbWireBytes": 1920
         }
       ],
       "wireBytes": {

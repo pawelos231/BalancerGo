@@ -15,7 +15,7 @@ func diagnosticHandshake(t *testing.T, e *engine.Engine, c *Sender, window uint1
 	if err := e.RunUntil(0); err != nil {
 		t.Fatal(err)
 	}
-	c.HandlePacket(model.Packet{Key: c.Key(), Flag: model.FlagSYN | model.FlagACK, Ack: 1, ReceiveWindowBytes: window})
+	c.HandlePacket(model.Packet{Key: c.key, Flag: model.FlagSYN | model.FlagACK, Ack: 1, ReceiveWindowBytes: window})
 	if err := e.RunUntil(0); err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestSenderWaitsTrackActualWindowEligibilityAndFinalACK(t *testing.T) {
 	if c.GetWaitState() != waits || e.Pending() != pending || e.EventsExecuted() != executed {
 		t.Fatal("diagnostic read changed TCP events")
 	}
-	c.HandlePacket(model.Packet{Key: c.Key(), Flag: model.FlagACK, Seq: 1, Ack: 1 + model.SEGMENT_SIZE, ReceiveWindowBytes: model.SEGMENT_SIZE})
+	c.HandlePacket(model.Packet{Key: c.key, Flag: model.FlagACK, Seq: 1, Ack: 1 + model.SEGMENT_SIZE, ReceiveWindowBytes: model.SEGMENT_SIZE})
 	if err := e.RunUntil(10 * time.Nanosecond); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestSenderWaitsTrackActualWindowEligibilityAndFinalACK(t *testing.T) {
 	if waits.CwndBlockedNanoseconds != 5 || waits.RwndBlockedNanoseconds != 5 || waits.DataACKPendingNanoseconds != 10 {
 		t.Fatalf("last payload ACK wait was lost or window wait overextended: %+v", waits)
 	}
-	c.HandlePacket(model.Packet{Key: c.Key(), Flag: model.FlagACK, Seq: 1, Ack: 1 + 2*model.SEGMENT_SIZE, ReceiveWindowBytes: model.SEGMENT_SIZE})
+	c.HandlePacket(model.Packet{Key: c.key, Flag: model.FlagACK, Seq: 1, Ack: 1 + 2*model.SEGMENT_SIZE, ReceiveWindowBytes: model.SEGMENT_SIZE})
 	if err := e.RunUntil(20 * time.Nanosecond); err != nil {
 		t.Fatal(err)
 	}

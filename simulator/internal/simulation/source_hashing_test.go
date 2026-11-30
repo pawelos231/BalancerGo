@@ -22,7 +22,7 @@ func TestSourceHashingTimelineDrainingAndSwitchingKeepExistingRoutes(t *testing.
 		candidates[index].ID = backend.ID
 	}
 	home, err := (&algorithms.SourceHashing{}).Pick(algorithms.SelectionContext{
-		FlowKey: model.ClientKey{SrcIP: "192.0.2.1"},
+		FlowKey: model.ClientKey{SrcIP: model.IPv4FromOctets(192, 0, 2, 1)},
 	}, candidates)
 	if err != nil {
 		t.Fatal(err)

@@ -54,13 +54,15 @@ func (r *Receiver) acknowledge(key model.ClientKey, conn *receiveConnection) {
 	// Reset before sending: the callback can immediately deliver the next segment.
 	r.cancelDelayedACK(conn)
 	r.ackState.SentACKCount++
+	blocks, count := conn.sackBlocks()
 	r.emit(model.Packet{
-		Key:                key,
+		Key:                conn.key,
 		Flag:               r.ackFlags(conn, model.FlagACK),
 		Seq:                conn.sendNextSeq,
 		Ack:                conn.receiver.nextExpectedSeq,
 		ReceiveWindowBytes: conn.receiver.windowBytes(),
-		SACKBlocks:         conn.sackBlocks(),
+		SACKBlocks:         blocks,
+		SACKBlockCount:     count,
 	})
 }
 

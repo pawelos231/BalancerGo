@@ -45,7 +45,7 @@ func TestTimelineCreatesBackendAtInsertionBeforeLaterResourceEdits(t *testing.T)
 	}
 	var completed []time.Duration
 	for range 3 {
-		backend.server.HandlePacketIf(&model.Packet{Key: model.ClientKey{Protocol: model.TCP}}, func() bool {
+		backend.server.HandlePacketIf(&model.Packet{Key: &model.ClientKey{Protocol: model.TCP}}, func() bool {
 			completed = append(completed, world.Now())
 			return false
 		})
@@ -87,7 +87,7 @@ func TestTimelineRemovalRetiresBusyCPUAndPhysicalPaths(t *testing.T) {
 	output := scenarioRuntimeLink(t, world, LoadBalancerNodeID, BackendNodeID(backend.server.ID))
 	completed := 0
 	for range 3 {
-		backend.server.HandlePacketIf(&model.Packet{Key: model.ClientKey{Protocol: model.TCP}}, func() bool {
+		backend.server.HandlePacketIf(&model.Packet{Key: &model.ClientKey{Protocol: model.TCP}}, func() bool {
 			completed++
 			return false
 		})
@@ -166,7 +166,8 @@ func TestTimelineRemovalKeepsClientsAndMappingsUntilTheirOwnTimeouts(t *testing.
 	if selected, err := world.lb.Route(fresh); err != nil || selected != remaining {
 		t.Fatal("new selection included the removed backend")
 	}
-	world.lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+	endpointKey := endpoint.Key()
+	world.lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 	advanceTimelinePolicy(t, world, 30*time.Millisecond)
 	if remaining.NumberOfHandledPackets != 0 || endpoint.IsTerminated() {
 		t.Fatal("old traffic was rerouted or removal stopped the remote endpoint")
@@ -203,7 +204,8 @@ func TestTimelineRemovalRejectsRepliesAlreadyInSharedIngress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	backend.HandlePacket(model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+	endpointKey2 := endpoint.Key()
+	backend.HandlePacket(model.Packet{Key: &endpointKey2, Flag: model.FlagSYN})
 	advanceTimelinePolicy(t, world, 5*time.Nanosecond)
 	if world.ingress.Stats().TravellingPackets != 1 || world.lb.HostStats().OfferedPackets != 0 {
 		t.Fatal("fixture did not leave the backend reply travelling inside shared ingress")

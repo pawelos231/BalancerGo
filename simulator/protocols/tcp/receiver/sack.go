@@ -63,9 +63,10 @@ func (conn *receiveConnection) recordSACKArrival(start, end uint64) {
 }
 
 // sackBlocks copies the current report so an in-flight ACK cannot change later.
-func (conn *receiveConnection) sackBlocks() []model.SACKBlock {
+func (conn *receiveConnection) sackBlocks() (*[model.MaxSACKBlocks]model.SACKBlock, uint8) {
 	if conn.sackRecentCount == 0 {
-		return nil
+		return nil, 0
 	}
-	return append([]model.SACKBlock(nil), conn.sackRecent[:conn.sackRecentCount]...)
+	blocks := conn.sackRecent
+	return &blocks, uint8(conn.sackRecentCount)
 }

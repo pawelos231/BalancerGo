@@ -22,7 +22,13 @@ func newCookieFixture(t *testing.T) *cookieFixture {
 	t.Helper()
 	f := &cookieFixture{
 		engine: engine.New(3 * time.Minute),
-		key:    model.ClientKey{SrcIP: "10.0.0.1", SrcPort: 1000, DstIP: "10.0.0.2", DstPort: 80, Protocol: model.TCP},
+		key: model.ClientKey{
+			SrcIP:    model.MustParseIPv4("10.0.0.1"),
+			SrcPort:  1000,
+			DstIP:    model.MustParseIPv4("10.0.0.2"),
+			DstPort:  80,
+			Protocol: model.TCP,
+		},
 	}
 	f.receiver = NewReceiver(f.engine, ReceiverCallbacks{
 		CanOpen: func() bool { return false }, CanOpenOverflow: func() bool { return true },
@@ -43,7 +49,7 @@ func (f *cookieFixture) challenge(t *testing.T, key model.ClientKey, sequence ui
 	t.Helper()
 	before := len(f.replies)
 	f.receiver.HandlePacket(model.Packet{
-		Key: key, Seq: sequence, Flag: model.FlagSYN | model.FlagECE | model.FlagCWR, SACKPermitted: true,
+		Key: &key, Seq: sequence, Flag: model.FlagSYN | model.FlagECE | model.FlagCWR, SACKPermitted: true,
 	})
 	if len(f.replies) != before+1 {
 		t.Fatalf("SYN did not emit exactly one challenge: %+v", f.replies)
@@ -95,7 +101,7 @@ func TestSYNCookieChallengeAndDirectEstablishedRecovery(t *testing.T) {
 		t.Fatal("cookie-established connection accepted an ACK below its server sequence")
 	}
 	before := len(f.replies)
-	f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagSYN, Seq: 100})
+	f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagSYN, Seq: 100})
 	if len(f.replies) != before+1 || f.replies[before].Seq != challenge.Seq || f.receiver.GetSYNCookieStats() != statsFrom(1, 1, 0) {
 		t.Fatal("an existing flow did not retain its original cookie ISN on a repeated SYN")
 	}
@@ -114,16 +120,16 @@ func TestSYNCookiesRequirePositiveOverflowAndDoNotReplaceExistingSYNState(t *tes
 		} else {
 			f.receiver.callbacks.CanOpenOverflow = func() bool { return false }
 		}
-		f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagSYN})
+		f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagSYN})
 		if len(f.replies) != 0 || f.rejected != 1 || f.receiver.GetSYNCookieStats() != (model.SYNCookieStats{}) {
 			t.Fatal("cookies bypassed a missing/negative overflow confirmation")
 		}
 	}
 	f := newCookieFixture(t)
 	f.receiver.callbacks.CanOpen = func() bool { return true }
-	f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagSYN, Seq: 10})
+	f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagSYN, Seq: 10})
 	f.receiver.callbacks.CanOpen = func() bool { return false }
-	f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagSYN, Seq: 10})
+	f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagSYN, Seq: 10})
 	if f.receiver.halfOpenConnections != 1 || len(f.replies) != 2 || f.replies[1].Seq != 0 ||
 		f.receiver.GetSYNCookieStats() != (model.SYNCookieStats{}) {
 		t.Fatal("a retransmitted ordinary SYN became a cookie or reserved another half-open slot")
@@ -168,7 +174,7 @@ func TestSYNCookieConfigurationRequiresKeyAndFreezesKeyBeforeTraffic(t *testing.
 	}
 	r.SetSYNCookieKey([32]byte{})
 	r.SetSYNCookies(model.SYNCookiesOnOverflow)
-	r.HandlePacket(model.Packet{Key: model.ClientKey{Protocol: model.TCP}, Flag: model.FlagACK})
+	r.HandlePacket(model.Packet{Key: &model.ClientKey{Protocol: model.TCP}, Flag: model.FlagACK})
 	r.SetSYNCookies(model.SYNCookiesOff)
 	defer func() {
 		if recover() == nil {

@@ -78,7 +78,7 @@ func TestECNHoldBeyondMaximumTimeDoesNotSendAtHorizon(t *testing.T) {
 	if err := e.RunUntil(end - time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	sender.HandlePacket(model.Packet{Key: sender.Key(), Flag: model.FlagSYN | model.FlagACK | model.FlagECE,
+	sender.HandlePacket(model.Packet{Key: sender.key, Flag: model.FlagSYN | model.FlagACK | model.FlagECE,
 		Ack: 1, ReceiveWindowBytes: 65535})
 	sender.SetSource(newTestPayloadSource(e, 2*model.SEGMENT_SIZE, 0))
 	if err := e.RunUntil(e.Now()); err != nil {

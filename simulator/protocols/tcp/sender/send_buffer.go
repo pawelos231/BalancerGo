@@ -1,11 +1,16 @@
 package sender
 
-import "load-balancer/model"
+// pendingSegment keeps the original ACK while confirmed payload trims Seq and Size.
+type pendingSegment struct {
+	Seq  uint64
+	Ack  uint64
+	Size int
+}
 
 // sendBuffer keeps sent segments in sequence order until their ACK arrives.
 // For example, [1,1025) stays here while the backend still reports ACK=1.
 type sendBuffer struct {
-	segments          []model.Packet
+	segments          []pendingSegment
 	firstPendingIndex int
 }
 
@@ -15,34 +20,34 @@ func (buffer *sendBuffer) hasPending() bool {
 }
 
 // oldest is the first fragment to retry; callers first check hasPending.
-func (buffer *sendBuffer) oldest() model.Packet {
+func (buffer *sendBuffer) oldest() pendingSegment {
 	return buffer.segments[buffer.firstPendingIndex]
 }
 
 // append records a newly sent segment after all earlier unconfirmed segments.
-func (buffer *sendBuffer) append(packet model.Packet) {
-	buffer.segments = append(buffer.segments, packet)
+func (buffer *sendBuffer) append(segment pendingSegment) {
+	buffer.segments = append(buffer.segments, segment)
 }
 
 // acknowledge removes confirmed segments and trims the first remaining fragment.
 // Example: [1,1025), [1025,2049) with ACK=1500 leaves only [1500,2049).
 func (buffer *sendBuffer) acknowledge(ack uint64) {
 	for buffer.hasPending() {
-		packet := &buffer.segments[buffer.firstPendingIndex]
+		segment := &buffer.segments[buffer.firstPendingIndex]
 		// Stop if ACK has not advanced past the start of the first pending segment.
-		if ack <= packet.Seq {
+		if ack <= segment.Seq {
 			break
 		}
 
-		segmentEnd := packet.Seq + uint64(packet.Size)
+		segmentEnd := segment.Seq + uint64(segment.Size)
 		if ack < segmentEnd {
 			// The ACK ends inside this segment; retain only its missing suffix.
-			packet.Size = int(segmentEnd - ack)
-			packet.Seq = ack
+			segment.Size = int(segmentEnd - ack)
+			segment.Seq = ack
 			break
 		}
 
-		buffer.segments[buffer.firstPendingIndex] = model.Packet{}
+		buffer.segments[buffer.firstPendingIndex] = pendingSegment{}
 		buffer.firstPendingIndex++
 	}
 
@@ -64,7 +69,7 @@ func (buffer *sendBuffer) acknowledge(ack uint64) {
 	}
 }
 
-// reset releases packet metadata when the connection closes or is interrupted.
+// reset releases pending records when the connection closes or is interrupted.
 func (buffer *sendBuffer) reset() {
 	buffer.segments = nil
 	buffer.firstPendingIndex = 0

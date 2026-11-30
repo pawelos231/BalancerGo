@@ -38,9 +38,9 @@ const specifications = [
   { name: 'weighted-least-connections', algorithm: 'weightedLeastConnections', counts: [3, 9] },
   { name: 'power-of-two-choices', algorithm: 'powerOfTwoChoices', counts: [6, 6] },
   { name: 'source-hashing', algorithm: 'sourceHashing', counts: [6, 6] },
-  { name: 'flow-hashing', algorithm: 'flowHashing', counts: [7, 5] },
-  { name: 'consistent-hashing', algorithm: 'consistentHashing', counts: [9, 3] },
-  { name: 'maglev', algorithm: 'maglev', counts: [5, 7] },
+  { name: 'flow-hashing', algorithm: 'flowHashing', counts: [6, 6] },
+  { name: 'consistent-hashing', algorithm: 'consistentHashing', counts: [5, 7] },
+  { name: 'maglev', algorithm: 'maglev', counts: [8, 4] },
   { name: 'shortest-expected-delay', algorithm: 'shortestExpectedDelay', counts: [3, 9] },
   { name: 'never-queue', algorithm: 'neverQueue', counts: [3, 9] },
 ];

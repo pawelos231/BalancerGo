@@ -16,12 +16,8 @@ func (s *Server) HandleProbeIf(probe model.Probe, valid func() bool) {
 	if s.Killed || !s.Active {
 		return
 	}
-	s.processor.Submit(func() {
-		if s.Killed || !s.Active || (valid != nil && !valid()) {
-			return
-		}
-		if s.probeSender != nil {
-			s.probeSender(probe)
-		}
-	})
+	token := s.probeWork.Put(probeWork{probe: probe, valid: valid})
+	if !s.processor.Submit(s, probeCPUWork, token) {
+		s.probeWork.Take(token)
+	}
 }

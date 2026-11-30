@@ -49,7 +49,7 @@ func (r *Receiver) CloseConnection(key model.ClientKey) {
 	if conn == nil || !conn.established || conn.state != model.TCPEstablished {
 		return
 	}
-	r.startFIN(key, conn, model.TCPFinWait1)
+	r.startFIN(conn, model.TCPFinWait1)
 }
 
 // AbortConnection sends a reset from the current sequence positions.
@@ -59,7 +59,7 @@ func (r *Receiver) AbortConnection(key model.ClientKey) {
 		return
 	}
 	packet := model.Packet{
-		Key:  key,
+		Key:  conn.key,
 		Flag: model.FlagRST | model.FlagACK,
 		Seq:  conn.sendNextSeq,
 		Ack:  conn.receiver.nextExpectedSeq,
@@ -85,7 +85,7 @@ func (r *Receiver) handleRST(pkt model.Packet, conn *receiveConnection) {
 		(pkt.Flag&model.FlagACK == 0 || pkt.Ack != conn.sendNextSeq) {
 		return
 	}
-	r.finishConnection(pkt.Key, conn, model.CloseReset)
+	r.finishConnection(*pkt.Key, conn, model.CloseReset)
 }
 
 // handleFIN accepts pure FINs only; payload with FIN is outside this profile.
@@ -94,18 +94,18 @@ func (r *Receiver) handleFIN(pkt model.Packet, conn *receiveConnection) {
 		return
 	}
 	if conn.peerFIN {
-		if pkt.Seq != conn.peerFINSeq || !r.acknowledgeFIN(pkt.Key, conn, pkt.Ack) {
+		if pkt.Seq != conn.peerFINSeq || !r.acknowledgeFIN(*pkt.Key, conn, pkt.Ack) {
 			return
 		}
 		r.observeECN(conn, pkt)
 		if conn.state == model.TCPTimeWait {
-			r.enterTimeWait(pkt.Key, conn)
+			r.enterTimeWait(*pkt.Key, conn)
 		}
 		if conn.state == model.TCPLastAck {
 			conn.finRetries++
-			r.emitFIN(pkt.Key, conn)
+			r.emitFIN(conn)
 		} else {
-			r.acknowledge(pkt.Key, conn)
+			r.acknowledge(*pkt.Key, conn)
 		}
 		return
 	}
@@ -121,21 +121,21 @@ func (r *Receiver) handleFIN(pkt model.Packet, conn *receiveConnection) {
 			return // FIN cannot precede payload already accepted from this stream.
 		}
 	}
-	if !conn.established && !r.establishConnection(pkt.Key, conn) {
+	if !conn.established && !r.establishConnection(*pkt.Key, conn) {
 		return
 	}
-	if !r.acknowledgeFIN(pkt.Key, conn, pkt.Ack) {
+	if !r.acknowledgeFIN(*pkt.Key, conn, pkt.Ack) {
 		return
 	}
 	r.observeECN(conn, pkt)
-	r.recordConnectionActivity(pkt.Key, conn)
+	r.recordConnectionActivity(*pkt.Key, conn)
 	if pkt.Seq != conn.receiver.nextExpectedSeq {
 		conn.pendingFIN = true
 		conn.pendingFINSeq = pkt.Seq
-		r.acknowledge(pkt.Key, conn)
+		r.acknowledge(*pkt.Key, conn)
 		return
 	}
-	r.consumeFIN(pkt.Key, conn, pkt.Seq)
+	r.consumeFIN(*pkt.Key, conn, pkt.Seq)
 }
 
 // consumeFIN runs only after every preceding payload byte has arrived.
@@ -157,7 +157,7 @@ func (r *Receiver) consumeFIN(key model.ClientKey, conn *receiveConnection, sequ
 	switch conn.state {
 	case model.TCPEstablished:
 		conn.state = model.TCPCloseWait
-		r.startFIN(key, conn, model.TCPLastAck)
+		r.startFIN(conn, model.TCPLastAck)
 		return
 	case model.TCPFinWait1:
 		conn.state = model.TCPClosing
@@ -189,7 +189,7 @@ func (r *Receiver) acknowledgeFIN(key model.ClientKey, conn *receiveConnection, 
 	return true
 }
 
-func (r *Receiver) startFIN(key model.ClientKey, conn *receiveConnection, state model.TCPState) {
+func (r *Receiver) startFIN(conn *receiveConnection, state model.TCPState) {
 	// Closing has its own retry and wait deadlines.
 	r.cancelIdleTimer(conn)
 
@@ -203,19 +203,21 @@ func (r *Receiver) startFIN(key model.ClientKey, conn *receiveConnection, state 
 	conn.sendNextSeq++
 	conn.finRTO = r.rtoConfig.InitialTimeout
 	r.scheduleFIN(conn)
-	r.emitFIN(key, conn)
+	r.emitFIN(conn)
 }
 
-func (r *Receiver) emitFIN(key model.ClientKey, conn *receiveConnection) {
+func (r *Receiver) emitFIN(conn *receiveConnection) {
 	// FIN/ACK already confirms received data, so its old delayed ACK is unnecessary.
 	r.cancelDelayedACK(conn)
+	blocks, count := conn.sackBlocks()
 	r.emit(model.Packet{
-		Key:                key,
+		Key:                conn.key,
 		Flag:               r.ackFlags(conn, model.FlagFIN|model.FlagACK),
 		Seq:                conn.finSeq,
 		Ack:                conn.receiver.nextExpectedSeq,
 		ReceiveWindowBytes: conn.receiver.windowBytes(),
-		SACKBlocks:         conn.sackBlocks(),
+		SACKBlocks:         blocks,
+		SACKBlockCount:     count,
 	})
 }
 
@@ -244,7 +246,7 @@ func (r *Receiver) retryFIN(key model.ClientKey, conn *receiveConnection) {
 		}
 	}
 	r.scheduleFIN(conn)
-	r.emitFIN(key, conn)
+	r.emitFIN(conn)
 }
 
 func (r *Receiver) enterTimeWait(key model.ClientKey, conn *receiveConnection) {

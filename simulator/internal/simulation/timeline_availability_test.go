@@ -35,7 +35,8 @@ func TestTimelineAvailabilityDoesNotRevealPhysicalHealthToSelection(t *testing.T
 	if selected, err := world.lb.Route(beforeLearning); err != nil || selected != backend {
 		t.Fatal("physical failure leaked into new selection before a probe timeout")
 	}
-	world.lb.HandleClientPacket(&model.Packet{Key: beforeLearning.Key(), Flag: model.FlagSYN})
+	beforeLearningKey := beforeLearning.Key()
+	world.lb.HandleClientPacket(&model.Packet{Key: &beforeLearningKey, Flag: model.FlagSYN})
 	advanceTimelinePolicy(t, world, 200*time.Millisecond)
 	if backend.HostStats().OfferedPackets != 0 || backend.NumberOfHandledPackets != 0 {
 		t.Fatal("a physically unavailable backend accepted local CPU or TCP work")
@@ -82,7 +83,8 @@ func TestTimelineDrainPreservesFirstSYNRetryAndEstablishedTraffic(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	syn := model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN}
+	endpointKey := endpoint.Key()
+	syn := model.Packet{Key: &endpointKey, Flag: model.FlagSYN}
 	world.lb.HandleClientPacket(testPacketSnapshot(syn))
 	advanceTimelinePolicy(t, world, 2*time.Millisecond)
 	if !backend.Draining || backend.HalfOpenConnections != 1 {
@@ -93,9 +95,9 @@ func TestTimelineDrainPreservesFirstSYNRetryAndEstablishedTraffic(t *testing.T) 
 	if backend.NumberOfHandledPackets != 2 || backend.HalfOpenConnections != 1 {
 		t.Fatal("drain blocked a retransmitted SYN or reserved another TCP slot")
 	}
-	world.lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagACK, Seq: 1, Ack: 1})
+	world.lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	world.lb.HandleClientPacket(&model.Packet{
-		Key: endpoint.Key(), Flag: model.FlagACK | model.FlagPSH, Seq: 1, Ack: 1, Size: 7,
+		Key: &endpointKey, Flag: model.FlagACK | model.FlagPSH, Seq: 1, Ack: 1, Size: 7,
 	})
 	advanceTimelinePolicy(t, world, 8*time.Millisecond)
 	if backend.ActiveConnections != 1 || backend.GetState().ReceivedPayloadBytes != 7 {
@@ -163,7 +165,8 @@ func TestTimelineCrashKeepsTravellingReplyClientAndMapping(t *testing.T) {
 		t.Fatal("fixture did not leave an emitted SYN+ACK travelling")
 	}
 	for range 3 {
-		backend.HandlePacket(model.Packet{Key: endpoint.Key(), Flag: model.FlagACK, Seq: 1, Ack: 1})
+		endpointKey2 := endpoint.Key()
+		backend.HandlePacket(model.Packet{Key: &endpointKey2, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	}
 	before := backend.HostStats()
 	advanceTimelinePolicy(t, world, 10*time.Millisecond)
@@ -181,7 +184,8 @@ func TestTimelineCrashKeepsTravellingReplyClientAndMapping(t *testing.T) {
 		backend.HostStats().ProcessedPackets != after.ProcessedPackets || backend.HostStats().DiscardedPackets != 3 {
 		t.Fatal("recovery reset CPU settings or historical packet counters")
 	}
-	backend.HandlePacket(model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+	endpointKey3 := endpoint.Key()
+	backend.HandlePacket(model.Packet{Key: &endpointKey3, Flag: model.FlagSYN})
 	advanceTimelinePolicy(t, world, 21*time.Millisecond)
 	if backend.HalfOpenConnections != 1 || backend.NumberOfHandledPackets != 2 {
 		t.Fatal("the recovered backend could not process a new local handshake")

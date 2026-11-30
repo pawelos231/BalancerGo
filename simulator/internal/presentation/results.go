@@ -22,11 +22,11 @@ func routingWeight(backend simulation.BackendObservation) *contract.RoutingWeigh
 
 func clientKey(key model.ClientKey) contract.ClientKey {
 	return contract.ClientKey{
-		SrcIP:    key.SrcIP,
+		SrcIP:    key.SrcIP.String(),
 		SrcPort:  key.SrcPort,
-		DstIP:    key.DstIP,
+		DstIP:    key.DstIP.String(),
 		DstPort:  key.DstPort,
-		Protocol: contract.Protocol(key.Protocol),
+		Protocol: contract.Protocol(key.Protocol.String()),
 	}
 }
 

@@ -53,7 +53,7 @@ func (r *Receiver) challengeSYNCookie(pkt model.Packet) bool {
 	}
 	epoch := r.synCookieEpoch
 	allowed := r.callbacks.CanOpenOverflow()
-	if r.stopped || r.connections[pkt.Key] != nil || r.synCookieEpoch != epoch || r.synCookieMode != model.SYNCookiesOnOverflow {
+	if r.stopped || r.connections[*pkt.Key] != nil || r.synCookieEpoch != epoch || r.synCookieMode != model.SYNCookiesOnOverflow {
 		return true
 	}
 	if !allowed {
@@ -66,7 +66,7 @@ func (r *Receiver) challengeSYNCookie(pkt model.Packet) bool {
 	if r.ecnState.Enabled && pkt.Flag&(model.FlagECE|model.FlagCWR) == model.FlagECE|model.FlagCWR {
 		options |= synCookieECN
 	}
-	cookie := r.makeSYNCookie(pkt.Key, pkt.Seq, r.synCookieBucket(), options)
+	cookie := r.makeSYNCookie(*pkt.Key, pkt.Seq, r.synCookieBucket(), options)
 	flags := model.FlagSYN | model.FlagACK
 	if options&synCookieECN != 0 {
 		flags |= model.FlagECE
@@ -92,7 +92,7 @@ func (r *Receiver) recoverSYNCookie(pkt model.Packet) *receiveConnection {
 	if cookie&synCookieMarker == 0 {
 		return nil
 	}
-	if !r.validSYNCookie(pkt.Key, pkt.Seq-1, cookie) {
+	if !r.validSYNCookie(*pkt.Key, pkt.Seq-1, cookie) {
 		r.synCookieStats.ValidationDroppedPackets++
 		return nil
 	}
@@ -100,7 +100,7 @@ func (r *Receiver) recoverSYNCookie(pkt model.Packet) *receiveConnection {
 	if r.callbacks.CanEstablish != nil && !r.callbacks.CanEstablish() {
 		return nil
 	}
-	if r.stopped || r.connections[pkt.Key] != nil || r.synCookieEpoch != epoch || r.synCookieMode != model.SYNCookiesOnOverflow {
+	if r.stopped || r.connections[*pkt.Key] != nil || r.synCookieEpoch != epoch || r.synCookieMode != model.SYNCookiesOnOverflow {
 		return nil
 	}
 	conn := &receiveConnection{
@@ -120,12 +120,12 @@ func (r *Receiver) recoverSYNCookie(pkt model.Packet) *receiveConnection {
 			capacity:        r.receiveBufferBytes,
 		},
 	}
-	r.connections[pkt.Key] = conn
+	r.connections[*pkt.Key] = conn
 	r.activeConnections++
 	r.synCookieStats.AcceptedConnections++
-	r.recordConnectionActivity(pkt.Key, conn)
+	r.recordConnectionActivity(*pkt.Key, conn)
 	r.notifyConnectionCounts()
-	if r.stopped || r.connections[pkt.Key] != conn {
+	if r.stopped || r.connections[*pkt.Key] != conn {
 		return nil
 	}
 	return conn
@@ -168,9 +168,9 @@ func (r *Receiver) validSYNCookie(key model.ClientKey, clientISN, cookie uint64)
 // Each variable-length tuple component has its own length prefix; options and reset epoch are authenticated.
 func (r *Receiver) makeSYNCookie(key model.ClientKey, clientISN, bucket, options uint64) uint64 {
 	mac := hmac.New(sha256.New, r.synCookieKey[:])
-	writeSYNCookieString(mac, key.SrcIP)
-	writeSYNCookieString(mac, key.DstIP)
-	writeSYNCookieString(mac, string(key.Protocol))
+	writeSYNCookieString(mac, key.SrcIP.String())
+	writeSYNCookieString(mac, key.DstIP.String())
+	writeSYNCookieString(mac, key.Protocol.String())
 	var fields [29]byte
 	binary.BigEndian.PutUint16(fields[0:2], key.SrcPort)
 	binary.BigEndian.PutUint16(fields[2:4], key.DstPort)

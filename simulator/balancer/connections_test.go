@@ -61,7 +61,7 @@ func TestMappingObservesPacketShapesAndDirection(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			state := connectionState{phase: test.start, lastActivity: time.Second}
-			test.packet.Key.Protocol = model.TCP
+			test.packet.Key = &model.ClientKey{Protocol: model.TCP}
 			state.observe(&test.packet, test.fromServer, 2*time.Second)
 			if state.phase != test.want || state.lastActivity != 2*time.Second {
 				t.Fatalf("observed state = %+v, want phase %v and refreshed activity", state, test.want)
@@ -95,7 +95,7 @@ func TestMappingIgnoresUnsupportedPacketShapes(t *testing.T) {
 		{"unsupported urgent flag", true, model.Packet{Flag: model.FlagACK | model.FlagURG}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			test.packet.Key.Protocol = model.TCP
+			test.packet.Key = &model.ClientKey{Protocol: model.TCP}
 			for _, phase := range []connectionPhase{stateHalfOpen, stateEstablished, stateClosing, stateReset} {
 				state := connectionState{phase: phase, lastActivity: time.Second}
 				before := state
@@ -313,25 +313,26 @@ func TestMappingRefreshesBothDirectionsBeforeChaosAndCleanup(t *testing.T) {
 					fixture.sendClient(model.Packet{Flag: model.FlagACK})
 					fixture.runUntil(t, 4*time.Second)
 					fixture.lb.SetChaosConfig(&chaos.config)
-					packet := model.Packet{Key: fixture.endpoint.Key(), Flag: model.FlagACK}
+					endpointKey := fixture.endpoint.Key()
+					packet := model.Packet{Key: &endpointKey, Flag: model.FlagACK}
 					before := len(fixture.toBackend) + len(fixture.toClient)
 					if direction == "client" {
 						fixture.lb.HandleClientPacket(&packet)
 					} else {
 						fixture.lb.HandleServerPacket(fixture.backend, &packet)
 					}
-					if state := fixture.lb.connections[packet.Key]; state == nil || state.lastActivity != 4*time.Second {
+					if state := fixture.lb.connections[*packet.Key]; state == nil || state.lastActivity != 4*time.Second {
 						t.Fatalf("input did not refresh activity: %+v", state)
 					}
 					fixture.runUntil(t, 5*time.Second)
-					if fixture.lb.byKey[packet.Key] != fixture.backend {
+					if fixture.lb.byKey[*packet.Key] != fixture.backend {
 						t.Fatal("sweep ignored the packet that arrived after the nominal deadline")
 					}
 					if len(fixture.toBackend)+len(fixture.toClient) != before {
 						t.Fatal("chaos did not withhold the output")
 					}
 					fixture.runUntil(t, 10*time.Second)
-					if fixture.lb.byKey[packet.Key] != nil {
+					if fixture.lb.byKey[*packet.Key] != nil {
 						t.Fatal("an idle mapping survived its later cleanup sweep")
 					}
 				})
@@ -397,10 +398,17 @@ func TestUnmatchedPacketsDoNotRefreshMapping(t *testing.T) {
 	before := *fixture.lb.connections[key]
 	fixture.runUntil(t, 2*time.Second)
 	other := server.NewServer(fixture.engine, "other", "Other", "10.0.0.2", 80, 0, 1, 100)
-	fixture.lb.HandleServerPacket(other, &model.Packet{Key: key, Flag: model.FlagRST})
-	unknown := client.NewClient(fixture.engine, "192.0.0.2", 40001, "lb.local", 80, model.TCP).Key()
-	fixture.lb.HandleClientPacket(&model.Packet{Key: unknown, Flag: model.FlagSYN})
-	fixture.lb.HandleServerPacket(fixture.backend, &model.Packet{Key: unknown, Flag: model.FlagRST})
+	fixture.lb.HandleServerPacket(other, &model.Packet{Key: &key, Flag: model.FlagRST})
+	unknown := client.NewClient(
+		fixture.engine,
+		model.MustParseIPv4("192.0.0.2"),
+		40001,
+		model.MustParseIPv4("198.18.0.1"),
+		80,
+		model.TCP,
+	).Key()
+	fixture.lb.HandleClientPacket(&model.Packet{Key: &unknown, Flag: model.FlagSYN})
+	fixture.lb.HandleServerPacket(fixture.backend, &model.Packet{Key: &unknown, Flag: model.FlagRST})
 	if got := *fixture.lb.connections[key]; got != before || len(fixture.lb.connections) != 1 {
 		t.Fatalf("unmatched traffic changed the mapping: %+v", got)
 	}
@@ -462,7 +470,14 @@ func newMappingFixture(t *testing.T, config *TimeoutConfig) *mappingFixture {
 		t.Fatal(err)
 	}
 	wireDirectProbes(t, fixture.lb, fixture.backend)
-	fixture.endpoint = client.NewClient(fixture.engine, "192.0.0.1", 40000, "lb.local", 80, model.TCP)
+	fixture.endpoint = client.NewClient(
+		fixture.engine,
+		model.MustParseIPv4("192.0.0.1"),
+		40000,
+		model.MustParseIPv4("198.18.0.1"),
+		80,
+		model.TCP,
+	)
 	if err := fixture.lb.AddClient(fixture.endpoint, testClientOutput(func(packet *model.Packet) {
 		fixture.toClient = append(fixture.toClient, *packet)
 	})); err != nil {
@@ -472,7 +487,8 @@ func newMappingFixture(t *testing.T, config *TimeoutConfig) *mappingFixture {
 }
 
 func (fixture *mappingFixture) sendClient(packet model.Packet) {
-	packet.Key = fixture.endpoint.Key()
+	endpointKey := fixture.endpoint.Key()
+	packet.Key = &endpointKey
 	fixture.lb.HandleClientPacket(&packet)
 }
 

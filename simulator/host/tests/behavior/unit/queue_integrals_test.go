@@ -7,6 +7,7 @@ import (
 
 	"load-balancer/engine"
 	"load-balancer/host"
+	"load-balancer/internal/testsupport/hosttest"
 )
 
 // Waiting occupancy is two packets for 10 ns, one for 10 ns, then zero.
@@ -14,7 +15,7 @@ func TestQueueIntegralsIncludePartialWaitsWithoutSamplingSideEffects(t *testing.
 	e := engine.New(30 * time.Nanosecond)
 	cpu := host.New(e, cpuConfig(1, 10*time.Nanosecond, 2))
 	for range 3 {
-		cpu.Submit(func() {})
+		hosttest.Submit(cpu, func() {})
 	}
 	advance(t, e, 7*time.Nanosecond)
 	partial := cpu.Stats()
@@ -46,7 +47,7 @@ func TestQueueIntegralsFollowCapacityChangesDiscardAndStop(t *testing.T) {
 	e := engine.New(20 * time.Nanosecond)
 	cpu := host.New(e, cpuConfig(1, 100*time.Nanosecond, 4))
 	for range 4 {
-		cpu.Submit(func() { t.Error("discarded work completed") })
+		hosttest.Submit(cpu, func() { t.Error("discarded work completed") })
 	}
 	advance(t, e, 4*time.Nanosecond)
 	before := cpu.Stats()
@@ -86,7 +87,7 @@ func TestZeroQueueCapacityAccruesFullTimeWithoutBlockingAnIdleCore(t *testing.T)
 	if idle.FullQueueTime != 5*time.Nanosecond || idle.QueuePacketTime != 0 || idle.QueueCapacityTime != 0 {
 		t.Fatalf("zero waiting capacity has inconsistent integral semantics: %+v", idle)
 	}
-	if !cpu.Submit(func() {}) || cpu.Submit(func() {}) {
+	if !hosttest.Submit(cpu, func() {}) || hosttest.Submit(cpu, func() {}) {
 		t.Fatal("queue-integral accounting changed unbuffered admission")
 	}
 	advance(t, e, 10*time.Nanosecond)

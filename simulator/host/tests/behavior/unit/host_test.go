@@ -9,6 +9,7 @@ import (
 	"load-balancer/engine"
 	"load-balancer/host"
 	"load-balancer/internal/testsupport/eventtest"
+	"load-balancer/internal/testsupport/hosttest"
 )
 
 // Two packets work from 0 to 10 us; the next two wait and finish at 20 us.
@@ -22,7 +23,7 @@ func TestCoresAndFIFOHaveSeparateCapacity(t *testing.T) {
 	})
 	var completed []int
 	for packet := 0; packet < 5; packet++ {
-		accepted := cpu.Submit(func() { completed = append(completed, packet) })
+		accepted := hosttest.Submit(cpu, func() { completed = append(completed, packet) })
 		if accepted != (packet < 4) {
 			t.Fatalf("packet %d admission=%v", packet, accepted)
 		}
@@ -79,7 +80,7 @@ func TestZeroCostPreservesImmediateOrdering(t *testing.T) {
 	cpu := host.New(e, host.Config{Cores: 1})
 	var order []string
 	eventtest.At(e, 0, func() {
-		cpu.Submit(func() { order = append(order, "packet") })
+		hosttest.Submit(cpu, func() { order = append(order, "packet") })
 		order = append(order, "submit returned")
 	})
 	eventtest.At(e, 0, func() { order = append(order, "next event") })
@@ -104,11 +105,11 @@ func TestZeroQueueStillAcceptsIdleCores(t *testing.T) {
 	e := engine.New(time.Millisecond)
 	cpu := host.New(e, host.Config{Cores: 2, PacketProcessingTime: 10 * time.Microsecond})
 	noop := func() {}
-	if !cpu.Submit(noop) || !cpu.Submit(noop) || cpu.Submit(noop) {
+	if !hosttest.Submit(cpu, noop) || !hosttest.Submit(cpu, noop) || hosttest.Submit(cpu, noop) {
 		t.Fatal("zero queue should admit exactly the two idle cores")
 	}
 	advance(t, e, 10*time.Microsecond)
-	if !cpu.Submit(noop) || cpu.Stats().QueueDroppedPackets != 1 {
+	if !hosttest.Submit(cpu, noop) || cpu.Stats().QueueDroppedPackets != 1 {
 		t.Fatal("the finished cores did not become available")
 	}
 }
@@ -124,7 +125,7 @@ func TestUnfinishedWorkRetainsPartialBusyTime(t *testing.T) {
 	})
 	completed := 0
 	for packet := 0; packet < 3; packet++ {
-		cpu.Submit(func() { completed++ })
+		hosttest.Submit(cpu, func() { completed++ })
 	}
 	advance(t, e, e.EndTime())
 
@@ -141,7 +142,7 @@ func TestUnfinishedWorkRetainsPartialBusyTime(t *testing.T) {
 	// A late arrival can take the other core; the following one fills the FIFO.
 	// Neither may pretend to finish beyond the inclusive experiment horizon.
 	late := func() { t.Fatal("late work completed beyond the horizon") }
-	if !cpu.Submit(late) || !cpu.Submit(late) || cpu.Submit(late) {
+	if !hosttest.Submit(cpu, late) || !hosttest.Submit(cpu, late) || hosttest.Submit(cpu, late) {
 		t.Fatal("late arrivals did not respect occupied cores and waiting capacity")
 	}
 	advance(t, e, e.EndTime())
@@ -166,15 +167,15 @@ func TestDiscardPendingAllowsRecoveryWithoutOldCallbacks(t *testing.T) {
 		QueueCapacity:        1,
 	})
 	var completed []string
-	cpu.Submit(func() { completed = append(completed, "old active") })
-	cpu.Submit(func() { completed = append(completed, "old waiting") })
+	hosttest.Submit(cpu, func() { completed = append(completed, "old active") })
+	hosttest.Submit(cpu, func() { completed = append(completed, "old waiting") })
 	advance(t, e, 5*time.Microsecond)
 	cpu.DiscardPending()
 	if e.Pending() != 0 || cpu.Stats().DiscardedPackets != 2 {
 		t.Fatal("failure retained CPU work")
 	}
 
-	cpu.Submit(func() { completed = append(completed, "recovered") })
+	hosttest.Submit(cpu, func() { completed = append(completed, "recovered") })
 	advance(t, e, 15*time.Microsecond)
 	stats := cpu.Stats()
 	if !slices.Equal(completed, []string{"recovered"}) || stats.BusyTime != 15*time.Microsecond ||
@@ -193,11 +194,11 @@ func TestCallbackReentrancyPreservesFIFOAndStop(t *testing.T) {
 		QueueCapacity:        1,
 	})
 	var completed []string
-	cpu.Submit(func() {
+	hosttest.Submit(cpu, func() {
 		completed = append(completed, "first")
-		cpu.Submit(func() { completed = append(completed, "nested") })
+		hosttest.Submit(cpu, func() { completed = append(completed, "nested") })
 	})
-	cpu.Submit(func() {
+	hosttest.Submit(cpu, func() {
 		completed = append(completed, "waiting")
 		cpu.Stop()
 	})
@@ -208,7 +209,7 @@ func TestCallbackReentrancyPreservesFIFOAndStop(t *testing.T) {
 		stats.ProcessedPackets != 2 || stats.DiscardedPackets != 1 || !stats.Stopped {
 		t.Fatalf("reentrant callbacks broke FIFO/stop: completed=%v stats=%+v", completed, stats)
 	}
-	if cpu.Submit(func() { t.Fatal("stopped work ran") }) || cpu.Stats() != stats {
+	if hosttest.Submit(cpu, func() { t.Fatal("stopped work ran") }) || cpu.Stats() != stats {
 		t.Fatal("stopped host accepted or counted new work")
 	}
 

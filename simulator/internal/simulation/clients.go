@@ -1,7 +1,6 @@
 package simulation
 
 import (
-	"fmt"
 	"sort"
 	"strconv"
 	"time"
@@ -13,6 +12,9 @@ import (
 	"load-balancer/network"
 	"load-balancer/scenario"
 )
+
+// LoadBalancerVirtualIP is the destination shared by generated client flows.
+const LoadBalancerVirtualIP model.IPv4 = 198<<24 | 18<<16 | 0<<8 | 1
 
 // runtimeClientGroup reserves identities without constructing all its clients.
 // Objects stay at stable addresses, even when future groups become present.
@@ -173,8 +175,8 @@ func (s *World) startClient(
 	}
 	selectedNetwork, selectedNetworkProfile := s.selectInitialNetwork(config.ID, config.Network)
 	config.Network = selectedNetwork
-	sourceIP := fmt.Sprintf(
-		"192.%d.%d.%d",    // 1st octet: always 192.
+	sourceIP := model.IPv4FromOctets(
+		192,               // 1st octet: always 192.
 		byte(address>>16), // 2nd octet.
 		byte(address>>8),  // 3rd octet.
 		byte(address),     // 4th octet.
@@ -183,7 +185,7 @@ func (s *World) startClient(
 		s.engine,
 		sourceIP,
 		uint16(40000+address%20000),
-		"lb.local",
+		LoadBalancerVirtualIP,
 		80,
 		model.TCP,
 	)

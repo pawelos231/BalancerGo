@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"hash/fnv"
-	"net/netip"
 	"sort"
 	"strconv"
 
@@ -67,28 +66,20 @@ func pickHashedBackend(hash uint64, candidates []Candidate) (int, error) {
 }
 
 // flowHash hashes flow-v1 and all five fields with length-prefixed FNV plus a 64-bit mix.
-// IPs are canonical; ports are decimal and logical destinations such as lb.local stay literal.
+// IPv4 addresses use dotted decimal text; ports are decimal and protocols use their names.
 func flowHash(key model.ClientKey) (uint64, error) {
-	source, err := netip.ParseAddr(key.SrcIP)
-	if err != nil || source.Zone() != "" {
-		return 0, errors.New("flow hashing requires a valid unzoned source IP")
+	if key.SrcIP.IsUnspecified() || key.DstIP.IsUnspecified() {
+		return 0, errors.New("flow hashing requires specified source and destination IPv4 addresses")
 	}
-	if key.DstIP == "" || key.Protocol == "" {
-		return 0, errors.New("flow hashing requires a destination and protocol")
-	}
-	destination := key.DstIP
-	if address, err := netip.ParseAddr(destination); err == nil {
-		if address.Zone() != "" {
-			return 0, errors.New("flow hashing requires an unzoned destination IP")
-		}
-		destination = address.Unmap().String()
+	if !key.Protocol.Valid() {
+		return 0, errors.New("flow hashing requires a valid protocol")
 	}
 	return mixedHashStrings(
 		"flow-v1",
-		source.Unmap().String(),
+		key.SrcIP.String(),
 		strconv.Itoa(int(key.SrcPort)),
-		destination,
+		key.DstIP.String(),
 		strconv.Itoa(int(key.DstPort)),
-		string(key.Protocol),
+		key.Protocol.String(),
 	), nil
 }

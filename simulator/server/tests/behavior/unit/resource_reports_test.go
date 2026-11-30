@@ -18,12 +18,12 @@ func TestResourceCollectionPaysSharedCPUAndRejectsUnavailableAdmission(t *testin
 	h.receive(model.FlagSYN, 0, 0, 0)
 	var measured host.Stats
 	var measuredAt time.Duration
-	if !h.server.CollectResourceReport(nil, func(stats host.Stats) {
+	if !collectTestResourceReport(h.server, nil, func(stats host.Stats) {
 		measured, measuredAt = stats, h.engine.Now()
 	}) {
 		t.Fatal("a free waiting slot did not admit collection")
 	}
-	if h.server.CollectResourceReport(nil, func(host.Stats) { t.Error("a rejected collection ran") }) {
+	if collectTestResourceReport(h.server, nil, func(host.Stats) { t.Error("a rejected collection ran") }) {
 		t.Fatal("collection bypassed the full shared CPU queue")
 	}
 	h.runUntil(20*time.Microsecond - time.Nanosecond)
@@ -38,7 +38,7 @@ func TestResourceCollectionPaysSharedCPUAndRejectsUnavailableAdmission(t *testin
 	}
 	h.server.MarkFailed()
 	before := h.server.HostStats().OfferedPackets
-	if h.server.CollectResourceReport(nil, func(host.Stats) { t.Error("unavailable collection ran") }) ||
+	if collectTestResourceReport(h.server, nil, func(host.Stats) { t.Error("unavailable collection ran") }) ||
 		h.server.HostStats().OfferedPackets != before {
 		t.Fatal("a physically unavailable backend accepted CPU collection work")
 	}
@@ -54,7 +54,7 @@ func TestResourceCollectionRespectsCrashShutdownAndLifetime(t *testing.T) {
 				Cores: 1, PacketProcessingTime: 10 * time.Microsecond, QueueCapacity: 1,
 			})
 			valid, calls := true, 0
-			if !h.server.CollectResourceReport(func() bool { return valid }, func(host.Stats) { calls++ }) {
+			if !collectTestResourceReport(h.server, func() bool { return valid }, func(host.Stats) { calls++ }) {
 				t.Fatal("initial collection was not admitted")
 			}
 			h.runUntil(5 * time.Microsecond)
@@ -74,7 +74,7 @@ func TestResourceCollectionRespectsCrashShutdownAndLifetime(t *testing.T) {
 			}
 			if action == "crash" {
 				h.server.MarkHealthy()
-				if !h.server.CollectResourceReport(nil, func(host.Stats) { calls++ }) {
+				if !collectTestResourceReport(h.server, nil, func(host.Stats) { calls++ }) {
 					t.Fatal("recovery did not admit fresh collection")
 				}
 				h.runUntil(30 * time.Microsecond)

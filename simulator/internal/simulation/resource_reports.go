@@ -17,6 +17,7 @@ type backendResourceReports struct {
 	generation        uint64
 	sequence          uint64
 	collector         telemetry.Collector
+	collectionWork    host.WorkStore[uint64]
 }
 
 // EnableResourceReports starts optional resource collection on the engine owner.
@@ -70,19 +71,44 @@ func (s *World) collectResourceReport(backend *runtimeBackend, current *backendR
 	current.collectionPending = true
 	current.generation++
 	generation := current.generation
-	valid := func() bool {
-		return !s.stopped && backend.present && backend.resourceReports == current &&
-			current.collectionPending && current.generation == generation
-	}
-	if !backend.server.CollectResourceReport(valid, func(cpu host.Stats) {
-		current.collectionPending = false
-		current.sequence++
-		report, ok := current.collector.Sample(s.engine.Now(), current.sequence, resourceReportCounters(backend, cpu))
-		if ok {
-			s.sendResourceReport(backend, report)
+	token := current.collectionWork.Put(generation)
+	if !backend.server.CollectResourceReport(current, resourceCollectionCPUWork, token) {
+		current.collectionWork.Take(token)
+		if current.validCollection(generation) {
+			current.collectionPending = false
 		}
-	}) && valid() {
-		current.collectionPending = false
+	}
+}
+
+func (current *backendResourceReports) validCollection(generation uint64) bool {
+	return !current.world.stopped && current.backend.present && current.backend.resourceReports == current &&
+		current.collectionPending && current.generation == generation
+}
+
+func (current *backendResourceReports) HandleWork(token host.WorkToken, kind host.WorkKind) {
+	if kind != resourceCollectionCPUWork {
+		return
+	}
+	generation, ok := current.collectionWork.Take(token)
+	if !ok || !current.validCollection(generation) {
+		return
+	}
+	s, backend := current.world, current.backend
+	if backend.server.Killed || !backend.server.Active {
+		return
+	}
+	cpu := backend.server.HostStats()
+	current.collectionPending = false
+	current.sequence++
+	report, ok := current.collector.Sample(s.engine.Now(), current.sequence, resourceReportCounters(backend, cpu))
+	if ok {
+		s.sendResourceReport(backend, report)
+	}
+}
+
+func (current *backendResourceReports) DiscardWork(token host.WorkToken, kind host.WorkKind) {
+	if kind == resourceCollectionCPUWork {
+		current.collectionWork.Take(token)
 	}
 }
 

@@ -29,7 +29,7 @@ func TestSYNCookieFirstDataRecoverySACKECNAndFIN(t *testing.T) {
 	outOfOrder.ECN.Codepoint = model.NotECT
 	f.receiver.HandlePacket(outOfOrder)
 	ack := f.replies[len(f.replies)-1]
-	if ack.Ack != data.Seq+4 || len(ack.SACKBlocks) != 1 ||
+	if ack.Ack != data.Seq+4 || ack.SACKBlockCount != 1 ||
 		ack.SACKBlocks[0] != (model.SACKBlock{Start: data.Seq + 8, End: data.Seq + 12}) {
 		t.Fatalf("recovered SACK agreement lost an out-of-order range: %+v", ack)
 	}
@@ -42,12 +42,12 @@ func TestSYNCookieFirstDataRecoverySACKECNAndFIN(t *testing.T) {
 	if ack.Ack != data.Seq+12 || ack.Flag&model.FlagECE != 0 || f.receiver.ReceivedPayloadBytes() != 12 {
 		t.Fatal("gap recovery or CWR handling changed after cookie recovery")
 	}
-	f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagFIN | model.FlagACK, Seq: data.Seq + 12, Ack: challenge.Seq + 1})
+	f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagFIN | model.FlagACK, Seq: data.Seq + 12, Ack: challenge.Seq + 1})
 	fin := f.replies[len(f.replies)-1]
 	if fin.Flag != model.FlagFIN|model.FlagACK || fin.Seq != challenge.Seq+1 || fin.Ack != data.Seq+13 || f.peerFIN != 0 {
 		t.Fatalf("cookie FIN used the wrong server ISN or invented a SYN-to-FIN duration: %+v", fin)
 	}
-	f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagACK, Seq: data.Seq + 13, Ack: fin.Seq + 1})
+	f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagACK, Seq: data.Seq + 13, Ack: fin.Seq + 1})
 	if len(f.receiver.connections) != 0 || f.receiver.activeConnections != 0 || f.receiver.halfOpenConnections != 0 ||
 		f.engine.Pending() != 0 || f.receiver.GetSYNCookieStats() != statsFrom(1, 1, 1) {
 		t.Fatal("cookie flow did not close cleanly or changed authentication accounting")
@@ -65,7 +65,7 @@ func TestSYNCookieFirstFINRecovery(t *testing.T) {
 		f.peerFIN != 0 || f.receiver.GetSYNCookieStats() != statsFrom(1, 1, 0) {
 		t.Fatalf("pure FIN recovery lost sequence positions or counted unknown lifetime: %+v", fin)
 	}
-	f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagACK, Seq: ack.Seq + 1, Ack: fin.Seq + 1})
+	f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagACK, Seq: ack.Seq + 1, Ack: fin.Seq + 1})
 	if f.engine.Pending() != 0 || len(f.receiver.connections) != 0 {
 		t.Fatal("pure FIN recovery retained connection work after its final ACK")
 	}
@@ -85,7 +85,7 @@ func TestSYNCookieCallbacksCanInvalidateChallengeAndRecovery(t *testing.T) {
 					}
 					return true
 				}
-				f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagSYN})
+				f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagSYN})
 				if len(f.replies) != 0 || f.rejected != 0 || f.receiver.GetSYNCookieStats() != (model.SYNCookieStats{}) {
 					t.Fatal("invalidated overflow callback emitted a challenge or rejection")
 				}
@@ -93,7 +93,7 @@ func TestSYNCookieCallbacksCanInvalidateChallengeAndRecovery(t *testing.T) {
 			}
 			if phase == "send stop" {
 				f.receiver.callbacks.Send = func(model.Packet) { f.receiver.Shutdown() }
-				f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagSYN})
+				f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagSYN})
 			} else {
 				ack := cookieReply(f.challenge(t, f.key, 0))
 				ack.Size = 4
@@ -136,7 +136,7 @@ func TestSYNCookieRecoveryPreservesCallbackReplacement(t *testing.T) {
 			replace := func() {
 				f.receiver.ForgetConnection(f.key)
 				f.receiver.callbacks.CanOpen = func() bool { return true }
-				f.receiver.HandlePacket(model.Packet{Key: f.key, Flag: model.FlagSYN, Seq: 500})
+				f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagSYN, Seq: 500})
 			}
 			switch phase {
 			case "admission":

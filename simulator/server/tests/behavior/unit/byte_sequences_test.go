@@ -29,8 +29,8 @@ func newByteServerHarness(t *testing.T) *byteServerHarness {
 		engine: e,
 		server: server.NewServer(e, "srv", "backend", "10.0.0.2", 80, 1, 1, 10),
 		flow: model.ClientKey{
-			SrcIP: "10.0.0.1", SrcPort: 1000,
-			DstIP: "10.0.0.2", DstPort: 80,
+			SrcIP: model.IPv4FromOctets(10, 0, 0, 1), SrcPort: 1000,
+			DstIP: model.IPv4FromOctets(10, 0, 0, 2), DstPort: 80,
 			Protocol: model.TCP,
 		},
 	}
@@ -42,8 +42,9 @@ func newByteServerHarness(t *testing.T) *byteServerHarness {
 
 func (h *byteServerHarness) receive(flag model.Flag, seq, ack uint64, size int) {
 	h.t.Helper()
+	key := h.flow
 	h.server.HandlePacket(model.Packet{
-		Key: h.flow, Flag: flag, Seq: seq, Ack: ack, Size: size,
+		Key: &key, Flag: flag, Seq: seq, Ack: ack, Size: size,
 	})
 }
 
@@ -58,7 +59,7 @@ func (h *byteServerHarness) assertReplyWindow(flag model.Flag, seq, ack uint64, 
 	}
 	got := h.replies[len(h.replies)-1]
 	want := model.Packet{
-		Key: h.flow, Flag: flag, Seq: seq, Ack: ack,
+		Key: &h.flow, Flag: flag, Seq: seq, Ack: ack,
 		ReceiveWindowBytes: window,
 	}
 	if !reflect.DeepEqual(got, want) {

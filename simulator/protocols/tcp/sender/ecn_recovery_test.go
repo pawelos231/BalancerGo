@@ -16,12 +16,14 @@ func TestECNSACKRepairTimeoutRetainsHistoryAcrossACKProgress(t *testing.T) {
 	// The source's next burst is after this RTO, keeping the outstanding flight fixed.
 	sender.source.(*testPayloadSource).readyAt = 2 * time.Second
 	ack := ecnTestACK(sender, 1025, model.FlagECE)
-	ack.SACKBlocks = []model.SACKBlock{{Start: 2049, End: 3073}, {Start: 4097, End: 8193}}
+	ack.SACKBlocks = &[model.MaxSACKBlocks]model.SACKBlock{{Start: 2049, End: 3073}, {Start: 4097, End: 8193}}
+	ack.SACKBlockCount = 2
 	sender.HandlePacket(ack)
 	if retry := (*packets)[len(*packets)-1]; retry.Seq != 3073 {
 		t.Fatalf("later hole was not repaired ahead of cumulative ACK progress: %+v", retry)
 	}
-	ack.Ack, ack.SACKBlocks = 3073, []model.SACKBlock{{Start: 4097, End: 8193}}
+	ack.Ack, ack.SACKBlocks = 3073, &[model.MaxSACKBlocks]model.SACKBlock{{Start: 4097, End: 8193}}
+	ack.SACKBlockCount = 1
 	sender.HandlePacket(ack)
 	if sender.oldestSegmentRetransmissions != 0 {
 		t.Fatal("the example did not reset the ordinary head retry count")

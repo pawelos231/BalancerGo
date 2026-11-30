@@ -22,9 +22,10 @@ maglev-table-size 65537
 
 ## Verified example
 
-Twelve clients each send 10 kB. Their lookup entries give five connections and
-50 kB to A, and seven connections and 70 kB to B. Evenly shared table entries do
-not guarantee equal traffic in a small sample.
+Twelve clients each send 10 kB to the virtual load balancer at `198.18.0.1`.
+Their lookup entries give eight connections and 80 kB to A, and four connections
+and 40 kB to B. Evenly shared table entries do not guarantee equal traffic in a
+small sample.
 
 ## Table size and pool changes
 
@@ -37,8 +38,9 @@ least the number of declared backends while Maglev is selected. A larger table
 gives more positions to share. Positive weight sizes do not affect the table;
 effective zero excludes a backend. IDs are sorted before building it.
 
-This model uses fixed versioned hashes with separate domains for flow keys,
-permutation offsets and steps. Its hashes are simulator choices, rather than a
+Flow keys use IPv4 source and destination addresses. This model uses fixed
+versioned hashes with separate domains for flow keys, permutation offsets and
+steps. Its hashes are simulator choices, rather than a
 promise of bit-for-bit compatibility with another implementation.
 
 If a selected backend is full, scan later table entries, wrapping around, until one has room.

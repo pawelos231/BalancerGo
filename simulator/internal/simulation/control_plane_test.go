@@ -7,7 +7,9 @@ import (
 
 	"load-balancer/controlplane"
 	"load-balancer/engine"
+	"load-balancer/host"
 	"load-balancer/internal/testsupport/eventtest"
+	"load-balancer/internal/testsupport/hosttest"
 	"load-balancer/scenario"
 	"load-balancer/telemetry"
 )
@@ -86,7 +88,7 @@ func TestRejectedControlDecisionCanRetryAndStopCancelsQueuedWork(t *testing.T) {
 		calls++
 		return nil
 	}), controlplane.Requirements{})
-	world.lb.SubmitControlDecision(func() {})
+	world.lb.SubmitControlDecision(hosttest.NewReceiver(func() {}), 0, host.WorkToken{})
 	world.requestControlDecision()
 	advanceTimelinePolicy(t, world, 0)
 	if world.controlPlane.pending || world.lb.HostStats().QueueDroppedPackets != 1 {
@@ -106,6 +108,31 @@ func TestRejectedControlDecisionCanRetryAndStopCancelsQueuedWork(t *testing.T) {
 	}
 	if calls != 1 || world.controlPlane != nil || world.engine.Pending() != 0 {
 		t.Fatal("stopped lifetime retained or completed a control decision")
+	}
+}
+
+func TestReplacedControlRuntimeCannotCompleteItsAdmittedDecision(t *testing.T) {
+	world := newTimelineWorld(t, controlDefinition(5*time.Millisecond))
+	oldCalls, newCalls := 0, 0
+	world.installControlPlane(decisionPolicy(func(controlplane.Observation) []controlplane.Proposal {
+		oldCalls++
+		return nil
+	}), controlplane.Requirements{})
+	world.requestControlDecision()
+	advanceTimelinePolicy(t, world, 0)
+	world.installControlPlane(decisionPolicy(func(controlplane.Observation) []controlplane.Proposal {
+		newCalls++
+		return nil
+	}), controlplane.Requirements{})
+	world.requestControlDecision()
+	advanceTimelinePolicy(t, world, 5*time.Millisecond)
+	if oldCalls != 0 || newCalls != 0 || !world.controlPlane.pending || world.ControlSummary().CompletedDecisions != 0 {
+		t.Fatal("obsolete control CPU work ran a policy or consumed the replacement pending slot")
+	}
+	advanceTimelinePolicy(t, world, 10*time.Millisecond)
+	if oldCalls != 0 || newCalls != 1 || world.controlPlane.pending || world.ControlSummary().CompletedDecisions != 1 ||
+		world.lb.HostStats().ProcessedPackets != 2 {
+		t.Fatal("replacement control runtime lost its decision or admitted CPU accounting")
 	}
 }
 

@@ -10,20 +10,37 @@ type SACKBlock struct {
 	End   uint64
 }
 
+// SACKRanges returns the active report without copying; callers must not change it.
+// For example, count 1 exposes only SACKBlocks[0], even if later entries are set.
+// The boolean is false when the count exceeds storage or has no backing array.
+func (p Packet) SACKRanges() ([]SACKBlock, bool) {
+	if p.SACKBlockCount == 0 {
+		return nil, true
+	}
+	if p.SACKBlockCount > MaxSACKBlocks || p.SACKBlocks == nil {
+		return nil, false
+	}
+	return p.SACKBlocks[:p.SACKBlockCount:p.SACKBlockCount], true
+}
+
 // ValidSACKOptions checks option shape; the sender checks its own sequence bounds.
 // SACK-permitted belongs to SYN, while range reports belong to later ACKs.
 func (p Packet) ValidSACKOptions() bool {
 	if p.SACKPermitted && p.Flag&FlagSYN == 0 {
 		return false
 	}
-	if len(p.SACKBlocks) == 0 {
+	blocks, valid := p.SACKRanges()
+	if !valid {
+		return false
+	}
+	if len(blocks) == 0 {
 		return true
 	}
-	if len(p.SACKBlocks) > MaxSACKBlocks || p.Flag&FlagACK == 0 ||
+	if p.Flag&FlagACK == 0 ||
 		p.Flag&(FlagSYN|FlagRST) != 0 {
 		return false
 	}
-	for _, block := range p.SACKBlocks {
+	for _, block := range blocks {
 		if block.Start >= block.End {
 			return false
 		}

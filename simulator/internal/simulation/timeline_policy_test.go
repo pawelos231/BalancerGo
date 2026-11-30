@@ -16,7 +16,7 @@ import (
 func timelinePolicyClient(t *testing.T, world *World, index int) *client.Client {
 	t.Helper()
 	endpoint := client.NewClient(
-		world.engine, "192.0.2.1", uint16(40000+index), "lb.local", 80, model.TCP,
+		world.engine, model.IPv4FromOctets(192, 0, 2, 1), uint16(40000+index), LoadBalancerVirtualIP, 80, model.TCP,
 	)
 	if err := world.lb.AddClient(endpoint, testClientOutput(func(*model.Packet) {})); err != nil {
 		t.Fatal(err)
@@ -57,7 +57,8 @@ func TestTimelineAlgorithmChangesKeepExistingRoutes(t *testing.T) {
 	}
 	// Repeated SYNs follow their existing backend rather than asking the new selector.
 	for _, endpoint := range []*client.Client{first, second} {
-		world.lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+		endpointKey := endpoint.Key()
+		world.lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 	}
 	advanceTimelinePolicy(t, world, 110*time.Millisecond)
 	for index, endpoint := range []*client.Client{first, second} {

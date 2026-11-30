@@ -7,18 +7,19 @@ import (
 
 	"load-balancer/engine"
 	"load-balancer/host"
+	"load-balancer/internal/testsupport/hosttest"
 )
 
 func TestPacketDiagnosticsExcludeTasksAndRetainPartialDiscardedWait(t *testing.T) {
 	e := engine.New(100 * time.Nanosecond)
 	cpu := host.New(e, cpuConfig(1, 20*time.Nanosecond, 2))
-	cpu.SubmitTask(func() {}) // Active task occupies the core.
-	cpu.SubmitTask(func() {}) // Waiting task never contributes packet wait.
-	cpu.Submit(func() {})
-	if cpu.Submit(func() {}) {
+	hosttest.Task(cpu, func() {}) // Active task occupies the core.
+	hosttest.Task(cpu, func() {}) // Waiting task never contributes packet wait.
+	hosttest.Submit(cpu, func() {})
+	if hosttest.Submit(cpu, func() {}) {
 		t.Fatal("full packet queue unexpectedly admitted work")
 	}
-	if cpu.SubmitTask(func() {}) {
+	if hosttest.Task(cpu, func() {}) {
 		t.Fatal("full task queue unexpectedly admitted work")
 	}
 	advance(t, e, 7*time.Nanosecond)
@@ -43,7 +44,7 @@ func TestPacketQueueWaitMarksOverflowWithoutWrapping(t *testing.T) {
 	cpu := host.New(e, cpuConfig(1, 0, 3))
 	cpu.SetAvailableCores(0, true)
 	for range 3 {
-		cpu.Submit(func() {})
+		hosttest.Submit(cpu, func() {})
 	}
 	advance(t, e, e.EndTime())
 	if stats := cpu.Stats(); !stats.PacketQueueWaitOverflow {

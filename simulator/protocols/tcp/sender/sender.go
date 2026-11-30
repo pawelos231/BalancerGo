@@ -10,7 +10,7 @@ import (
 // Sender owns one TCP connection, including windows, retries and orderly shutdown.
 // All calls and callbacks belong to the virtual-time engine's owner.
 type Sender struct {
-	key    model.ClientKey
+	key    *model.ClientKey
 	engine *engine.Engine
 	sender func(model.Packet)
 
@@ -83,9 +83,10 @@ func NewSender(
 	if key.Protocol != model.TCP {
 		panic("tcp: only the simplified TCP model is implemented")
 	}
+	// Own one immutable key shared by this connection's packets.
 	return &Sender{
 		engine:             e,
-		key:                key,
+		key:                &key,
 		receiveWindowBytes: model.DefaultReceiveBufferBytes,
 		mssBytes:           model.DefaultMSSBytes,
 		rto:                newRTOEstimator(model.DefaultRTOConfig()),
@@ -119,7 +120,7 @@ func (c *Sender) SetSender(sender func(model.Packet)) {
 }
 
 func (c *Sender) Key() model.ClientKey {
-	return c.key
+	return *c.key
 }
 
 func (c *Sender) IsHandshakeCompleted() bool {
@@ -262,7 +263,7 @@ func (c *Sender) cancelEvent(id *engine.EventID) {
 func (c *Sender) GetState() model.ClientState {
 	return model.ClientState{
 		Connection:               c.GetConnectionState(),
-		Key:                      c.key,
+		Key:                      *c.key,
 		RetrySyn:                 c.retrySyn,
 		RetryData:                c.oldestSegmentRetransmissions,
 		AcknowledgedPayloadBytes: c.acknowledgedPayloadBytes,

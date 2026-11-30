@@ -22,9 +22,10 @@ func TestTCPByteSequencesAcrossSlidingWindow(t *testing.T) {
 				t.Fatalf("initial SYN = %+v", h.sent)
 			}
 
+			clientKey := h.client.Key()
 			h.client.HandlePacket(model.Packet{
 				ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
-				Key:                h.client.Key(), Flag: model.FlagSYN | model.FlagACK,
+				Key:                &clientKey, Flag: model.FlagSYN | model.FlagACK,
 				Seq: peerInitial, Ack: 1,
 			})
 			if got := h.sent[1]; got.Flag != model.FlagACK || got.Seq != 1 ||
@@ -57,7 +58,7 @@ func TestTCPByteSequencesAcrossSlidingWindow(t *testing.T) {
 
 			// One ACK confirms both full segments; the short final range still waits.
 			h.client.HandlePacket(model.Packet{
-				Key:                h.client.Key(),
+				Key:                &clientKey,
 				Flag:               model.FlagACK,
 				Seq:                peerInitial + 1,
 				Ack:                2049,
@@ -67,7 +68,7 @@ func TestTCPByteSequencesAcrossSlidingWindow(t *testing.T) {
 				t.Fatalf("cumulative ACK did not leave the final two bytes: %+v", h.client.GetState())
 			}
 			h.client.HandlePacket(model.Packet{
-				Key:                h.client.Key(),
+				Key:                &clientKey,
 				Flag:               model.FlagACK,
 				Seq:                peerInitial + 1,
 				Ack:                2051,
@@ -83,7 +84,7 @@ func TestTCPByteSequencesAcrossSlidingWindow(t *testing.T) {
 			}
 			h.client.HandlePacket(model.Packet{
 				ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
-				Key:                h.client.Key(), Flag: model.FlagFIN | model.FlagACK,
+				Key:                &clientKey, Flag: model.FlagFIN | model.FlagACK,
 				Seq: peerInitial + 1, Ack: 2052,
 			})
 			if h.client.IsTerminated() || h.client.GetConnectionState().State != model.TCPTimeWait {
@@ -116,7 +117,8 @@ func TestTCPRejectsInvalidHandshakeNumbers(t *testing.T) {
 			h.client.EstablishConnection()
 			h.runUntil(0)
 			packet := test.packet
-			packet.Key = h.client.Key()
+			clientKey2 := h.client.Key()
+			packet.Key = &clientKey2
 			packet.ReceiveWindowBytes = model.DefaultReceiveBufferBytes
 			h.client.HandlePacket(packet)
 			if h.client.IsHandshakeCompleted() || h.client.IsTerminated() || len(h.sent) != 1 {
@@ -127,9 +129,10 @@ func TestTCPRejectsInvalidHandshakeNumbers(t *testing.T) {
 
 	t.Run("unsolicited SYN ACK", func(t *testing.T) {
 		h := newTransferHarness(t)
+		clientKey3 := h.client.Key()
 		h.client.HandlePacket(model.Packet{
 			ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
-			Key:                h.client.Key(), Flag: model.FlagSYN | model.FlagACK, Ack: 1,
+			Key:                &clientKey3, Flag: model.FlagSYN | model.FlagACK, Ack: 1,
 		})
 		if h.client.IsHandshakeCompleted() || len(h.sent) != 0 {
 			t.Fatal("an unsolicited SYN ACK established a connection")
@@ -182,7 +185,8 @@ func TestTCPDataAcknowledgmentsMatchOutstandingByteRange(t *testing.T) {
 		{Flag: model.FlagACK, Seq: 1, Ack: 18, Size: 1},
 	}
 	for _, packet := range invalid {
-		packet.Key = h.client.Key()
+		clientKey4 := h.client.Key()
+		packet.Key = &clientKey4
 		packet.ReceiveWindowBytes = model.DefaultReceiveBufferBytes
 		h.client.HandlePacket(packet)
 		if h.client.StreamCompleted() || h.client.GetState().AcknowledgedPayloadBytes != 0 {
@@ -225,9 +229,10 @@ func TestTCPDuplicateHandshakeDoesNotResetOutstandingData(t *testing.T) {
 
 	// A changed peer sequence cannot rewrite an established receive position.
 	before := len(h.sent)
+	clientKey5 := h.client.Key()
 	h.client.HandlePacket(model.Packet{
 		ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
-		Key:                h.client.Key(), Flag: model.FlagSYN | model.FlagACK, Seq: 99, Ack: 1,
+		Key:                &clientKey5, Flag: model.FlagSYN | model.FlagACK, Seq: 99, Ack: 1,
 	})
 	if len(h.sent) != before {
 		t.Fatal("a different peer SYN sequence was accepted after establishment")
@@ -260,7 +265,8 @@ func TestTCPEmptyTransferUsesSYNAndFINSequencePositions(t *testing.T) {
 		{Flag: model.FlagFIN | model.FlagACK, Seq: 1, Ack: 3},
 		{Flag: model.FlagFIN | model.FlagACK, Seq: 2, Ack: 2},
 	} {
-		packet.Key = h.client.Key()
+		clientKey6 := h.client.Key()
+		packet.Key = &clientKey6
 		packet.ReceiveWindowBytes = model.DefaultReceiveBufferBytes
 		h.client.HandlePacket(packet)
 		if h.client.IsTerminated() {

@@ -27,9 +27,9 @@ func (e *Engine) removeEvent(heapIndex int) {
 }
 
 // Earlier times run first; equal times use event priority, then scheduling order.
-func (e *Engine) eventLess(i, j int) bool {
-	a := e.eventSlots[e.queue[i]]
-	b := e.eventSlots[e.queue[j]]
+func (e *Engine) eventLess(leftSlot, rightSlot int) bool {
+	a := &e.eventSlots[leftSlot]
+	b := &e.eventSlots[rightSlot]
 	if a.at == b.at {
 		if a.priority != b.priority {
 			return a.priority < b.priority
@@ -48,7 +48,7 @@ func (e *Engine) swapEvents(i, j int) {
 func (e *Engine) moveEventUp(heapIndex int) {
 	for heapIndex > 0 {
 		parent := (heapIndex - 1) / 2
-		if !e.eventLess(heapIndex, parent) {
+		if !e.eventLess(e.queue[heapIndex], e.queue[parent]) {
 			break
 		}
 		e.swapEvents(parent, heapIndex)
@@ -58,19 +58,28 @@ func (e *Engine) moveEventUp(heapIndex int) {
 
 func (e *Engine) moveEventDown(heapIndex int) bool {
 	start := heapIndex
+	movingSlot := e.queue[heapIndex]
+
+	// Earlier children fill the hole: [9, 2, 3] promotes 2 before placing 9.
 	for {
 		child := 2*heapIndex + 1
 		if child >= len(e.queue) || child < 0 {
 			break
 		}
-		if right := child + 1; right < len(e.queue) && e.eventLess(right, child) {
+		if right := child + 1; right < len(e.queue) && e.eventLess(e.queue[right], e.queue[child]) {
 			child = right
 		}
-		if !e.eventLess(child, heapIndex) {
+
+		childSlot := e.queue[child]
+		if !e.eventLess(childSlot, movingSlot) {
 			break
 		}
-		e.swapEvents(heapIndex, child)
+		e.queue[heapIndex] = childSlot
+		e.eventSlots[childSlot].heapIndex = heapIndex
 		heapIndex = child
 	}
+
+	e.queue[heapIndex] = movingSlot
+	e.eventSlots[movingSlot].heapIndex = heapIndex
 	return heapIndex > start
 }

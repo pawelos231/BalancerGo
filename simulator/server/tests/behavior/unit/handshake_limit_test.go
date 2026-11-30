@@ -15,7 +15,7 @@ func TestHandshakeLimitReusesReservationsAndPreservesThemWhenShrinking(t *testin
 	first, second := h.flow, h.flow
 	second.SrcPort++
 	for _, key := range []model.ClientKey{first, second, first} {
-		h.server.HandlePacket(model.Packet{Key: key, Flag: model.FlagSYN})
+		h.server.HandlePacket(model.Packet{Key: &key, Flag: model.FlagSYN})
 	}
 	if h.server.HalfOpenConnections != 2 || h.server.PeakHalfOpenConnections != 2 || len(h.replies) != 3 ||
 		h.server.AdmissionStats().DroppedPackets != 0 {
@@ -23,7 +23,7 @@ func TestHandshakeLimitReusesReservationsAndPreservesThemWhenShrinking(t *testin
 	}
 	third := first
 	third.SrcPort += 2
-	h.server.HandlePacket(model.Packet{Key: third, Flag: model.FlagSYN})
+	h.server.HandlePacket(model.Packet{Key: &third, Flag: model.FlagSYN})
 	if h.server.AdmissionStats().HandshakeLimitDroppedPackets != 1 || h.server.HostStats().ProcessedPackets != 4 {
 		t.Fatal("new-SYN rejection missed its classified drop or bypassed CPU cost")
 	}
@@ -32,17 +32,17 @@ func TestHandshakeLimitReusesReservationsAndPreservesThemWhenShrinking(t *testin
 		t.Fatal("shrinking the limit destroyed existing reservations")
 	}
 	for _, key := range []model.ClientKey{first, second} {
-		h.server.HandlePacket(model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1})
+		h.server.HandlePacket(model.Packet{Key: &key, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	}
 	if h.server.ActiveConnections != 2 || h.server.HalfOpenConnections != 0 {
 		t.Fatal("the reduced limit prevented reserved handshakes from completing")
 	}
-	h.server.HandlePacket(model.Packet{Key: third, Flag: model.FlagSYN})
+	h.server.HandlePacket(model.Packet{Key: &third, Flag: model.FlagSYN})
 	h.server.SetHandshakeLimit(0)
 	for index := range 3 {
 		key := first
 		key.SrcPort += uint16(index + 3)
-		h.server.HandlePacket(model.Packet{Key: key, Flag: model.FlagSYN})
+		h.server.HandlePacket(model.Packet{Key: &key, Flag: model.FlagSYN})
 	}
 	if h.server.HalfOpenConnections != 4 || h.server.PeakHalfOpenConnections != 4 {
 		t.Fatal("explicit unlimited admission retained the earlier cap")
@@ -65,10 +65,10 @@ func TestHandshakeLimitDropClassificationAndNativeControlBypass(t *testing.T) {
 	h.receive(model.FlagSYN, 0, 0, 0)
 	h.flow.SrcPort++
 	for _, invalid := range []model.Packet{
-		{Key: h.flow, Flag: model.FlagSYN | model.FlagACK},
-		{Key: h.flow, Flag: model.FlagSYN, Size: 1},
-		{Key: h.flow, Flag: model.FlagSYN | model.FlagFIN},
-		{Key: h.flow, Flag: model.FlagACK},
+		{Key: &h.flow, Flag: model.FlagSYN | model.FlagACK},
+		{Key: &h.flow, Flag: model.FlagSYN, Size: 1},
+		{Key: &h.flow, Flag: model.FlagSYN | model.FlagFIN},
+		{Key: &h.flow, Flag: model.FlagACK},
 	} {
 		h.server.HandlePacket(invalid)
 	}
@@ -88,7 +88,7 @@ func TestHandshakeLimitDropClassificationAndNativeControlBypass(t *testing.T) {
 	probes, reports := 0, 0
 	h.server.SetProbeSender(func(model.Probe) { probes++ })
 	h.server.HandleProbe(model.Probe{ID: 1})
-	h.server.CollectResourceReport(nil, func(host.Stats) { reports++ })
+	collectTestResourceReport(h.server, nil, func(host.Stats) { reports++ })
 	if probes != 1 || reports != 1 || h.server.AdmissionStats().DroppedPackets != 1 ||
 		h.server.AdmissionStats().HandshakeLimitDroppedPackets != 1 {
 		t.Fatal("a full TCP backlog gated native control work or lost a real new-SYN rejection")

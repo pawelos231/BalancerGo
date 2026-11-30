@@ -37,7 +37,14 @@ func routingBackends(t *testing.T, limits ...uint32) (*LoadBalancer, []*server.S
 
 func routingClient(t *testing.T, lb *LoadBalancer, port uint16) *client.Client {
 	t.Helper()
-	endpoint := client.NewClient(lb.engine, "192.0.0.1", port, "lb.local", 80, model.TCP)
+	endpoint := client.NewClient(
+		lb.engine,
+		model.MustParseIPv4("192.0.0.1"),
+		port,
+		model.MustParseIPv4("198.18.0.1"),
+		80,
+		model.TCP,
+	)
 	if err := lb.AddClient(endpoint, testClientOutput(func(*model.Packet) {})); err != nil {
 		t.Fatal(err)
 	}

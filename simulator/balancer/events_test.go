@@ -46,7 +46,8 @@ func TestClearReleasesBalancerEventsWithoutResolvingProbe(t *testing.T) {
 	if _, err := lb.Route(cl); err != nil {
 		t.Fatal(err)
 	}
-	packet := &model.Packet{Key: cl.Key(), Flag: model.FlagACK}
+	clKey := cl.Key()
+	packet := &model.Packet{Key: &clKey, Flag: model.FlagACK}
 	lb.forward(testClientOutput(func(*model.Packet) {
 		t.Error("discarded packet was sent")
 	}), packet, cl, lb.connections[cl.Key()])

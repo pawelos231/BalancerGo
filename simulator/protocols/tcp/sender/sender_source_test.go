@@ -18,8 +18,8 @@ type testPayloadSource struct {
 
 func newTestSender(e *engine.Engine) *Sender {
 	return NewSender(e, model.ClientKey{
-		SrcIP: "10.0.0.1", SrcPort: 1000,
-		DstIP: "10.0.0.2", DstPort: 80, Protocol: model.TCP,
+		SrcIP: model.MustParseIPv4("10.0.0.1"), SrcPort: 1000,
+		DstIP: model.MustParseIPv4("10.0.0.2"), DstPort: 80, Protocol: model.TCP,
 	})
 }
 

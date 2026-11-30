@@ -14,8 +14,8 @@ func TestReceivedPayloadCountsUniqueSegmentsAcrossFlows(t *testing.T) {
 	e := engine.New(time.Second)
 	s := server.NewServer(e, "srv", "backend", "10.0.0.2", 80, 1, 1, 10)
 	flowA := model.ClientKey{
-		SrcIP: "10.0.0.1", SrcPort: 1000,
-		DstIP: "10.0.0.2", DstPort: 80,
+		SrcIP: model.IPv4FromOctets(10, 0, 0, 1), SrcPort: 1000,
+		DstIP: model.IPv4FromOctets(10, 0, 0, 2), DstPort: 80,
 		Protocol: model.TCP,
 	}
 	flowB := flowA
@@ -36,14 +36,14 @@ func TestReceivedPayloadCountsUniqueSegmentsAcrossFlows(t *testing.T) {
 	}
 	data := func(key model.ClientKey, sequence uint64, size int) {
 		s.HandlePacket(model.Packet{
-			Key: key, Flag: model.FlagPSH | model.FlagACK,
+			Key: &key, Flag: model.FlagPSH | model.FlagACK,
 			Size: size, Seq: sequence, Ack: 1,
 		})
 	}
 
 	for _, flow := range []model.ClientKey{flowA, flowB} {
-		s.HandlePacket(model.Packet{Key: flow, Flag: model.FlagSYN})
-		s.HandlePacket(model.Packet{Key: flow, Flag: model.FlagACK, Seq: 1, Ack: 1})
+		s.HandlePacket(model.Packet{Key: &flow, Flag: model.FlagSYN})
+		s.HandlePacket(model.Packet{Key: &flow, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	}
 	assertTotal(0)
 	if s.GetState().ActiveConnections != 2 {
@@ -78,9 +78,9 @@ func TestReceivedPayloadCountsUniqueSegmentsAcrossFlows(t *testing.T) {
 		t.Fatalf("payload totals visible in callbacks = %v", observedTotals)
 	}
 
-	s.HandlePacket(model.Packet{Key: flowA, Flag: model.FlagFIN | model.FlagACK, Seq: 1062, Ack: 1})
+	s.HandlePacket(model.Packet{Key: &flowA, Flag: model.FlagFIN | model.FlagACK, Seq: 1062, Ack: 1})
 	assertTotal(wantTotal)
-	s.HandlePacket(model.Packet{Key: flowA, Flag: model.FlagACK, Seq: 1063, Ack: 2})
+	s.HandlePacket(model.Packet{Key: &flowA, Flag: model.FlagACK, Seq: 1063, Ack: 2})
 	s.ForgetConnection(flowB)
 	s.ForgetConnection(flowB)
 	if s.GetState().ActiveConnections != 0 {
@@ -101,12 +101,12 @@ func TestReceivedPayloadWithLostHandshakeACK(t *testing.T) {
 	e := engine.New(time.Second)
 	s := server.NewServer(e, "srv", "backend", "10.0.0.2", 80, 1, 1, 10)
 	flow := model.ClientKey{
-		SrcIP: "10.0.0.1", SrcPort: 1000,
-		DstIP: "10.0.0.2", DstPort: 80,
+		SrcIP: model.IPv4FromOctets(10, 0, 0, 1), SrcPort: 1000,
+		DstIP: model.IPv4FromOctets(10, 0, 0, 2), DstPort: 80,
 		Protocol: model.TCP,
 	}
-	s.HandlePacket(model.Packet{Key: flow, Flag: model.FlagSYN})
-	first := model.Packet{Key: flow, Flag: model.FlagPSH | model.FlagACK, Size: 17, Seq: 1, Ack: 1}
+	s.HandlePacket(model.Packet{Key: &flow, Flag: model.FlagSYN})
+	first := model.Packet{Key: &flow, Flag: model.FlagPSH | model.FlagACK, Size: 17, Seq: 1, Ack: 1}
 	s.HandlePacket(first)
 	s.HandlePacket(first)
 	state := s.GetState()

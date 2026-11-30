@@ -63,6 +63,7 @@ func (connection *connectionState) observe(pkt *model.Packet, fromServer bool, n
 	if !supportedMappingPacket(pkt, fromServer) {
 		return
 	}
+
 	connection.lastActivity = now
 
 	if pkt.Flag&model.FlagRST != 0 {
@@ -91,7 +92,7 @@ func (connection *connectionState) observe(pkt *model.Packet, fromServer bool, n
 // supportedMappingPacket defines the packet shapes this simplified L4 observer understands.
 // TCP receivers independently decide whether the sequence numbers are acceptable.
 func supportedMappingPacket(pkt *model.Packet, fromServer bool) bool {
-	if pkt.Key.Protocol != model.TCP || pkt.Size < 0 {
+	if pkt == nil || pkt.Key == nil || pkt.Key.Protocol != model.TCP || pkt.Size < 0 {
 		return false
 	}
 	// ECE/CWR are endpoint signaling; they do not change this mapping's phase.

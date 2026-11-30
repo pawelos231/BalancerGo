@@ -76,8 +76,9 @@ func TestTCPPeerFINClosesOnlyItsSendingHalf(t *testing.T) {
 	if len(sentClientData(h.sent)) != 3 || h.count(model.FlagFIN) != 0 {
 		t.Fatalf("peer FIN stopped accepted payload or sent FIN too early: %+v", h.sent)
 	}
+	clientKey := h.client.Key()
 	h.client.HandlePacket(model.Packet{
-		Key: h.client.Key(), Flag: model.FlagACK, Seq: 2, Ack: 2051,
+		Key: &clientKey, Flag: model.FlagACK, Seq: 2, Ack: 2051,
 		ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
 	})
 	h.runUntil(h.engine.Now())
@@ -87,7 +88,7 @@ func TestTCPPeerFINClosesOnlyItsSendingHalf(t *testing.T) {
 		t.Fatalf("passive close did not wait for the FIN ACK: state=%+v, packet=%+v", state, fin)
 	}
 	h.client.HandlePacket(model.Packet{
-		Key: h.client.Key(), Flag: model.FlagACK, Seq: 2, Ack: 2052,
+		Key: &clientKey, Flag: model.FlagACK, Seq: 2, Ack: 2052,
 		ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
 	})
 	if state := h.client.GetState(); !h.client.IsTerminated() || h.engine.Pending() != 0 ||
@@ -152,7 +153,8 @@ func TestTCPInvalidFINCannotAcknowledgeLocalFIN(t *testing.T) {
 		{Flag: model.FlagFIN | model.FlagACK, Seq: 2, Ack: 2},
 		{Flag: model.FlagFIN | model.FlagACK, Seq: 1, Ack: 0},
 	} {
-		packet.Key = h.client.Key()
+		clientKey2 := h.client.Key()
+		packet.Key = &clientKey2
 		h.client.HandlePacket(packet)
 		if state := h.client.GetConnectionState(); state.State != model.TCPFinWait1 {
 			t.Fatalf("malformed FIN changed our closing state: packet=%+v state=%+v", packet, state)
@@ -290,8 +292,9 @@ func TestTCPDuplicateFINRepeatsFinalACKAndRestartsTimeWait(t *testing.T) {
 		t.Fatalf("duplicate FIN changed the final ACK or added a timer: %+v", h.sent)
 	}
 	h.runUntil(120 * time.Millisecond)
+	clientKey := h.client.Key()
 	h.client.HandlePacket(model.Packet{
-		Key: h.client.Key(), Flag: model.FlagFIN | model.FlagACK, Seq: 99, Ack: 2,
+		Key: &clientKey, Flag: model.FlagFIN | model.FlagACK, Seq: 99, Ack: 2,
 		ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
 	})
 	h.runUntil(160*time.Millisecond - time.Nanosecond)
@@ -357,13 +360,15 @@ func TestTCPResetValidatesFlagsSequenceAndACK(t *testing.T) {
 				{Flag: model.FlagRST | model.FlagACK, Seq: 1, Ack: 1025, Size: 1},
 			}
 			for _, packet := range invalid {
-				packet.Key = h.client.Key()
+				clientKey4 := h.client.Key()
+				packet.Key = &clientKey4
 				h.client.HandlePacket(packet)
 				if h.client.IsTerminated() || h.client.GetConnectionState().State != model.TCPEstablished {
 					t.Fatalf("invalid reset closed the connection: %+v", packet)
 				}
 			}
-			test.reset.Key = h.client.Key()
+			clientKey5 := h.client.Key()
+			test.reset.Key = &clientKey5
 			h.client.HandlePacket(test.reset)
 			state := h.client.GetState()
 			if !h.client.IsTerminated() || state.Connection.Outcome != model.CloseReset ||
@@ -385,13 +390,15 @@ func TestTCPSynSentResetRequiresAnACKForTheSYN(t *testing.T) {
 		{Flag: model.FlagRST | model.FlagACK, Ack: 0},
 		{Flag: model.FlagRST | model.FlagACK, Ack: 2},
 	} {
-		packet.Key = h.client.Key()
+		clientKey6 := h.client.Key()
+		packet.Key = &clientKey6
 		h.client.HandlePacket(packet)
 		if h.client.IsTerminated() || h.client.GetConnectionState().State != model.TCPSynSent {
 			t.Fatalf("unconfirmed SYN accepted a reset: %+v", packet)
 		}
 	}
-	h.client.HandlePacket(model.Packet{Key: h.client.Key(), Flag: model.FlagRST | model.FlagACK, Ack: 1})
+	clientKey7 := h.client.Key()
+	h.client.HandlePacket(model.Packet{Key: &clientKey7, Flag: model.FlagRST | model.FlagACK, Ack: 1})
 	if state := h.client.GetState(); !h.client.IsTerminated() || state.Connection.Outcome != model.CloseReset ||
 		state.Transfer.FailureReason != model.TransferReset || h.engine.Pending() != 0 {
 		t.Fatalf("valid SYN reset retained handshake work: %+v", state)
@@ -472,8 +479,9 @@ func TestTCPFINRetrySupportsSynchronousSimultaneousClose(t *testing.T) {
 		if state := h.client.GetConnectionState(); state.State != model.TCPClosing {
 			t.Fatalf("peer FIN acknowledged our unconfirmed FIN too early: %+v", state)
 		}
+		clientKey8 := h.client.Key()
 		h.client.HandlePacket(model.Packet{
-			Key: h.client.Key(), Flag: model.FlagACK, Seq: 2, Ack: 2,
+			Key: &clientKey8, Flag: model.FlagACK, Seq: 2, Ack: 2,
 			ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
 		})
 	})

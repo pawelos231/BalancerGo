@@ -7,6 +7,7 @@ import (
 
 	"load-balancer/engine"
 	"load-balancer/host"
+	"load-balancer/internal/testsupport/hosttest"
 )
 
 // A 10-ns job keeps its deadline while its waiter uses the new 3-ns profile.
@@ -24,11 +25,11 @@ func TestProcessingSamplerRunsOnlyWhenAdmittedServiceStarts(t *testing.T) {
 	// One packet starts, one waits, and a third must be rejected without sampling.
 	var completed []time.Duration
 	for range 2 {
-		if !cpu.Submit(func() { completed = append(completed, e.Now()) }) {
+		if !hosttest.Submit(cpu, func() { completed = append(completed, e.Now()) }) {
 			t.Fatal("admitted capacity rejected")
 		}
 	}
-	if cpu.Submit(func() {}) {
+	if hosttest.Submit(cpu, func() {}) {
 		t.Fatal("full FIFO accepted work")
 	}
 	_ = cpu.Stats()
@@ -63,9 +64,9 @@ func TestSampledZeroKeepsFiniteCoresFIFOAndCompletionEvents(t *testing.T) {
 	cpu := host.New(e, config)
 
 	var completed []int
-	cpu.Submit(func() { completed = append(completed, 1) })
-	cpu.Submit(func() { completed = append(completed, 2) })
-	if cpu.Submit(func() {}) || draws != 1 || len(completed) != 0 || !cpu.Stats().Enabled {
+	hosttest.Submit(cpu, func() { completed = append(completed, 1) })
+	hosttest.Submit(cpu, func() { completed = append(completed, 2) })
+	if hosttest.Submit(cpu, func() {}) || draws != 1 || len(completed) != 0 || !cpu.Stats().Enabled {
 		t.Fatal("sampled zero bypassed finite service")
 	}
 

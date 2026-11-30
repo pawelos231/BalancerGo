@@ -2,13 +2,6 @@ package model
 
 const DEFAULT_PACKET_SIZE = 1024
 
-type Protocol string
-
-const (
-	TCP Protocol = "TCP"
-	UDP Protocol = "UDP" // not used yet
-)
-
 // PacketOwner identifies the original endpoint instance behind a pending delivery.
 // Its concrete instance remains available even if the same flow key is reused.
 type PacketOwner interface {
@@ -16,21 +9,27 @@ type PacketOwner interface {
 }
 
 // Packet holds TCP segment metadata. A packet shared by network queues is read-only;
-// copy it before changing fields, and copy SACKBlocks too before changing its elements.
+// copy it before changing fields, and copy the pointed-to SACK array before changing entries.
+// Key points to the connection's immutable flow tuple and may be shared by every packet.
+// Copy the key value before changing a packet's tuple.
 type Packet struct {
-	Key  ClientKey
-	Flag Flag
+	Key *ClientKey
+
+	// ACKs report byte ranges received beyond a gap.
+	SACKBlocks *[MaxSACKBlocks]SACKBlock
+
 	Size int    // Payload bytes, excluding headers and SYN/FIN sequence positions.
 	Seq  uint64 // Logical byte position.
 	Ack  uint64 // Next byte position expected from the peer.
-	ECN  ECN    // The two IP ECN bits; separate from TCP's ECE and CWR flags.
 
 	// How many bytes this endpoint is willing to receive starting at Ack.
 	ReceiveWindowBytes uint16
+	Flag               Flag
+	ECN                ECN // The two IP ECN bits; separate from TCP's ECE and CWR flags.
+	SACKBlockCount     uint8
 
-	// SYN offers SACK; later ACKs can report received ranges beyond a gap.
+	// SYN offers SACK support.
 	SACKPermitted bool
-	SACKBlocks    []SACKBlock
 }
 
 // SequenceEnd is the next position after this packet's payload.
@@ -67,9 +66,9 @@ func (p Packet) WireSize() int {
 	if p.SACKPermitted {
 		optionBytes += 2
 	}
-	if len(p.SACKBlocks) > 0 {
+	if p.SACKBlockCount > 0 {
 		// Logical uint64 positions still model the eight-byte TCP SACK block.
-		optionBytes += 2 + 8*min(len(p.SACKBlocks), MaxSACKBlocks)
+		optionBytes += 2 + 8*int(min(p.SACKBlockCount, MaxSACKBlocks))
 	}
 	optionBytes = (optionBytes + 3) / 4 * 4
 	return p.Size + 40 + optionBytes

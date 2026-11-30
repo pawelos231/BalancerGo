@@ -53,6 +53,9 @@ type Server struct {
 	probeSender       func(model.Probe)
 	admission         admissionControl
 	deliveryValidator DeliveryValidator
+	packetWork        host.WorkStore[packetWork]
+	probeWork         host.WorkStore[probeWork]
+	reportWork        host.WorkStore[resourceReportWork]
 	started           bool
 	latencySamples    [100]int64
 	latencyCount      int

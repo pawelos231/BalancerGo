@@ -27,12 +27,12 @@ func TestBalancerCPUIsSharedByBothPacketDirections(t *testing.T) {
 		toBackend = append(toBackend, *packet)
 		if packet.Flag == model.FlagSYN {
 			lb.HandleServerPacket(backends[0], &model.Packet{
-				Key: key, Flag: model.FlagSYN | model.FlagACK, Ack: 1,
+				Key: &key, Flag: model.FlagSYN | model.FlagACK, Ack: 1,
 			})
 		}
 	})
 
-	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagSYN})
+	lb.HandleClientPacket(&model.Packet{Key: &key, Flag: model.FlagSYN})
 	if len(lb.byKey) != 0 || len(toBackend) != 0 {
 		t.Fatal("a SYN created a route before finishing CPU service")
 	}
@@ -42,7 +42,7 @@ func TestBalancerCPUIsSharedByBothPacketDirections(t *testing.T) {
 	}
 
 	// The final client ACK waits behind the backend's SYN+ACK on the same core.
-	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1})
+	lb.HandleClientPacket(&model.Packet{Key: &key, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	runBalancerCPU(t, lb, 20*time.Microsecond)
 	if len(toClient) != 1 || lb.connections[key].phase != stateHalfOpen ||
 		lb.connections[key].lastActivity != 20*time.Microsecond {
@@ -69,7 +69,7 @@ func TestBalancerCPURechecksClientAndMappingIdentity(t *testing.T) {
 	key := original.Key()
 	forwarded := 0
 	lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { forwarded++ })
-	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagSYN})
+	lb.HandleClientPacket(&model.Packet{Key: &key, Flag: model.FlagSYN})
 	runBalancerCPU(t, lb, 5*time.Microsecond)
 
 	// The first SYN has not created a mapping, so the same tuple can be registered again.
@@ -89,9 +89,9 @@ func TestBalancerCPURechecksClientAndMappingIdentity(t *testing.T) {
 		t.Fatal("the old client's queued SYN reached its replacement")
 	}
 
-	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagSYN})
+	lb.HandleClientPacket(&model.Packet{Key: &key, Flag: model.FlagSYN})
 	runBalancerCPU(t, lb, 20*time.Microsecond)
-	lb.HandleClientPacket(&model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1})
+	lb.HandleClientPacket(&model.Packet{Key: &key, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	runBalancerCPU(t, lb, 25*time.Microsecond)
 
 	// Replace the mapping while that ACK is being processed.
@@ -119,18 +119,21 @@ func TestBalancerRetainsReadOnlyPacketThroughCPUAndChaos(t *testing.T) {
 			if _, err := lb.Route(fixture.endpoint); err != nil {
 				t.Fatal(err)
 			}
+			endpointKey := fixture.endpoint.Key()
 			packet := &model.Packet{
-				Key: fixture.endpoint.Key(), Flag: model.FlagACK | model.FlagPSH | model.FlagECE,
+				Key: &endpointKey, Flag: model.FlagACK | model.FlagPSH | model.FlagECE,
 				Size: 17, Seq: 37, Ack: 91, ECN: model.ECN{Codepoint: model.CE},
 				ReceiveWindowBytes: 4096,
-				SACKBlocks:         []model.SACKBlock{{Start: 101, End: 121}},
+				SACKBlocks:         &[model.MaxSACKBlocks]model.SACKBlock{{Start: 101, End: 121}},
+				SACKBlockCount:     1,
 			}
 			want := *packet
-			want.SACKBlocks = append([]model.SACKBlock(nil), packet.SACKBlocks...)
+			blocks := *packet.SACKBlocks
+			want.SACKBlocks = &blocks
 			var delivered *model.Packet
 			receive := func(packet *model.Packet) { delivered = packet }
 			lb.backendOutputs[fixture.backend] = testBackendOutput(receive)
-			lb.clientOutputs[packet.Key] = testClientOutput(receive)
+			lb.clientOutputs[*packet.Key] = testClientOutput(receive)
 			if direction == "client" {
 				lb.HandleClientPacket(packet)
 			} else {
@@ -175,16 +178,19 @@ func TestBalancerPacketLifetimeIsIndependentOfMapping(t *testing.T) {
 				if _, err := lb.Route(fixture.endpoint); err != nil {
 					t.Fatal(err)
 				}
+				endpointKey2 := fixture.endpoint.Key()
 				original := &model.Packet{
-					Key: fixture.endpoint.Key(), Flag: model.FlagACK, Ack: 7,
-					SACKBlocks: []model.SACKBlock{{Start: 21, End: 31}},
+					Key: &endpointKey2, Flag: model.FlagACK, Ack: 7,
+					SACKBlocks:     &[model.MaxSACKBlocks]model.SACKBlock{{Start: 21, End: 31}},
+					SACKBlockCount: 1,
 				}
 				want := *original
-				want.SACKBlocks = append([]model.SACKBlock(nil), original.SACKBlocks...)
+				blocks := *original.SACKBlocks
+				want.SACKBlocks = &blocks
 				var delivered []*model.Packet
 				receive := func(packet *model.Packet) { delivered = append(delivered, packet) }
 				lb.backendOutputs[fixture.backend] = testBackendOutput(receive)
-				lb.clientOutputs[original.Key] = testClientOutput(receive)
+				lb.clientOutputs[*original.Key] = testClientOutput(receive)
 				handle := func(packet *model.Packet) {
 					if direction == "client" {
 						lb.HandleClientPacket(packet)

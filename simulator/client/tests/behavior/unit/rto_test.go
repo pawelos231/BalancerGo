@@ -140,7 +140,14 @@ func TestTCPRTOHandlesDurationLimits(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			e := engine.New(maximumDuration)
-			c := client.NewClient(e, "10.0.0.1", 1000, "10.0.0.2", 80, model.TCP)
+			c := client.NewClient(
+				e,
+				model.MustParseIPv4("10.0.0.1"),
+				1000,
+				model.MustParseIPv4("10.0.0.2"),
+				80,
+				model.TCP,
+			)
 			h := &transferHarness{t: t, engine: e, client: c}
 			c.SetSender(func(packet model.Packet) { h.sent = append(h.sent, packet) })
 			t.Cleanup(c.Shutdown)

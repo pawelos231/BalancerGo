@@ -204,8 +204,9 @@ func TestTCPRTOCleanupCancelsTimersAndProbe(t *testing.T) {
 					peerSeq = 2
 				}
 				for _, ack := range []uint64{1025, 2049} {
+					clientKey := h.client.Key()
 					h.client.HandlePacket(model.Packet{
-						Key: h.client.Key(), Flag: model.FlagACK, Seq: peerSeq, Ack: ack,
+						Key: &clientKey, Flag: model.FlagACK, Seq: peerSeq, Ack: ack,
 						ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
 					})
 					h.runUntil(250 * time.Millisecond)
@@ -215,8 +216,9 @@ func TestTCPRTOCleanupCancelsTimersAndProbe(t *testing.T) {
 				if action == "manual close" {
 					flag |= model.FlagFIN
 				}
+				clientKey2 := h.client.Key()
 				h.client.HandlePacket(model.Packet{
-					Key: h.client.Key(), Flag: flag, Seq: peerSeq, Ack: 2050,
+					Key: &clientKey2, Flag: flag, Seq: peerSeq, Ack: 2050,
 					ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
 				})
 				h.runUntil(300 * time.Millisecond)

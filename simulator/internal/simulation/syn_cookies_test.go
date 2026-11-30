@@ -101,7 +101,7 @@ func TestSYNCookiePhysicalFlowRecoveryAndModeOff(t *testing.T) {
 			world := newTimelineWorld(t, definition)
 			backend := world.backends[initial.Resources.Backends[0].ID].server
 			backend.HandlePacket(model.Packet{
-				Key: model.ClientKey{SrcIP: "attacker", Protocol: model.TCP}, Flag: model.FlagSYN,
+				Key: &model.ClientKey{SrcIP: model.IPv4FromOctets(192, 0, 2, 3), Protocol: model.TCP}, Flag: model.FlagSYN,
 			})
 			advanceTimelinePolicy(t, world, 0)
 			runtime := world.clients[0]
@@ -151,8 +151,14 @@ func TestSYNCookieWorldKeysAreDeterministicIsolatedAndRenewed(t *testing.T) {
 		backend := world.backends[world.configuration.Backends[0].ID].server
 		var cookie uint64
 		backend.SetSender(func(packet model.Packet) { cookie = packet.Seq })
-		backend.HandlePacket(model.Packet{Key: model.ClientKey{SrcIP: "fill", Protocol: model.TCP}, Flag: model.FlagSYN})
-		backend.HandlePacket(model.Packet{Key: model.ClientKey{SrcIP: "client", Protocol: model.TCP}, Flag: model.FlagSYN})
+		backend.HandlePacket(model.Packet{
+			Key:  &model.ClientKey{SrcIP: model.IPv4FromOctets(192, 0, 2, 2), Protocol: model.TCP},
+			Flag: model.FlagSYN,
+		})
+		backend.HandlePacket(model.Packet{
+			Key:  &model.ClientKey{SrcIP: model.IPv4FromOctets(192, 0, 2, 1), Protocol: model.TCP},
+			Flag: model.FlagSYN,
+		})
 		return cookie
 	}
 	first, same, different := makeWorld(81), makeWorld(81), makeWorld(82)
@@ -176,7 +182,10 @@ func TestSYNCookieWorldKeysAreDeterministicIsolatedAndRenewed(t *testing.T) {
 	}
 	backend := first.backends[config.ID].server
 	backend.HandlePacket(model.Packet{
-		Key: model.ClientKey{SrcIP: "client", Protocol: model.TCP}, Flag: model.FlagACK, Seq: 1, Ack: old + 1,
+		Key:  &model.ClientKey{SrcIP: model.IPv4FromOctets(192, 0, 2, 1), Protocol: model.TCP},
+		Flag: model.FlagACK,
+		Seq:  1,
+		Ack:  old + 1,
 	})
 	if backend.ActiveConnections != 0 || backend.AdmissionStats().SYNCookieValidationDroppedPackets != 1 {
 		t.Fatal("a retired backend's cookie restored state in its replacement")

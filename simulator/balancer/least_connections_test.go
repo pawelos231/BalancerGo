@@ -17,10 +17,12 @@ func TestLeastConnectionsReservesOnSYNAndKeepsRetransmissionsPinned(t *testing.T
 	first := routingClient(t, lb, 40000)
 	second := routingClient(t, lb, 40001)
 
-	firstSYN := model.Packet{Key: first.Key(), Flag: model.FlagSYN}
+	firstKey := first.Key()
+	firstSYN := model.Packet{Key: &firstKey, Flag: model.FlagSYN}
 	lb.HandleClientPacket(&firstSYN)
 	lb.HandleClientPacket(&firstSYN)
-	lb.HandleClientPacket(&model.Packet{Key: second.Key(), Flag: model.FlagSYN})
+	secondKey := second.Key()
+	lb.HandleClientPacket(&model.Packet{Key: &secondKey, Flag: model.FlagSYN})
 
 	if lb.byKey[first.Key()] != backends[0] || lb.byKey[second.Key()] != backends[1] {
 		t.Fatal("the next SYN did not see the first half-open reservation")
@@ -56,8 +58,9 @@ func TestLeastConnectionsUsesCountsReleasedByMappingCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := routingClient(t, lb, 40001)
-	lb.HandleClientPacket(&model.Packet{Key: second.Key(), Flag: model.FlagSYN})
-	lb.HandleClientPacket(&model.Packet{Key: second.Key(), Flag: model.FlagACK})
+	secondKey2 := second.Key()
+	lb.HandleClientPacket(&model.Packet{Key: &secondKey2, Flag: model.FlagSYN})
+	lb.HandleClientPacket(&model.Packet{Key: &secondKey2, Flag: model.FlagACK})
 	if lb.byKey[second.Key()] != secondBackend {
 		t.Fatal("the second flow did not choose the empty backend")
 	}

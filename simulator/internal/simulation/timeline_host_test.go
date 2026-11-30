@@ -36,7 +36,7 @@ func TestTimelineCommitsCPUAndNetworkBeforeResumingWaiters(t *testing.T) {
 	link := scenarioRuntimeLink(t, world, LoadBalancerNodeID, BackendNodeID(backend.ID))
 
 	var completions []string
-	packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}}
+	packet := model.Packet{Key: &model.ClientKey{Protocol: model.TCP}}
 	submit := func(name string) {
 		backend.HandlePacketIf(testPacketSnapshot(packet), func() bool {
 			completions = append(completions, name)
@@ -114,7 +114,7 @@ func TestTimelineCPUTracksRetiringCoresAndIdleCapacity(t *testing.T) {
 	world := newTimelineWorld(t, definition)
 	backend := world.lb.GetServers()[0]
 	var completed []time.Duration
-	packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}}
+	packet := model.Packet{Key: &model.ClientKey{Protocol: model.TCP}}
 	for range 5 {
 		backend.HandlePacketIf(testPacketSnapshot(packet), func() bool {
 			completed = append(completed, world.Now())

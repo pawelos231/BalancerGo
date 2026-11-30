@@ -42,7 +42,14 @@ func newAdaptiveTransferHarness(t *testing.T) *transferHarness {
 func newRenoTransferHarness(t *testing.T) *transferHarness {
 	t.Helper()
 	e := engine.New(3 * time.Minute)
-	c := client.NewClient(e, "10.0.0.1", 1000, "10.0.0.2", 80, model.TCP)
+	c := client.NewClient(
+		e,
+		model.MustParseIPv4("10.0.0.1"),
+		1000,
+		model.MustParseIPv4("10.0.0.2"),
+		80,
+		model.TCP,
+	)
 	closeConfig := model.DefaultCloseConfig()
 	closeConfig.MSL = 10 * time.Millisecond
 	c.SetCloseConfig(closeConfig)
@@ -69,8 +76,9 @@ func (h *transferHarness) receiveWindow(flag model.Flag, nextByte uint64, window
 	if flag&model.FlagSYN != 0 {
 		peerSequence = 0
 	}
+	clientKey := h.client.Key()
 	h.client.HandlePacket(model.Packet{
-		Key:                h.client.Key(),
+		Key:                &clientKey,
 		Flag:               flag,
 		Seq:                peerSequence,
 		Ack:                nextByte,

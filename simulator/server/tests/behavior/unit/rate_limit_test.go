@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
@@ -20,7 +19,10 @@ func TestRateLimitAtomicAdmissionAndNativeControlBypass(t *testing.T) {
 		Global: model.RateLimitConfig{PacketsPerSecond: 1, BurstPackets: 2},
 		IP:     model.RateLimitConfig{PacketsPerSecond: 1, BurstPackets: 1},
 	})
-	for _, ip := range []string{"A", "A", "B", "C"} {
+	for _, ip := range []model.IPv4{
+		model.IPv4FromOctets(192, 0, 2, 1), model.IPv4FromOctets(192, 0, 2, 1),
+		model.IPv4FromOctets(192, 0, 2, 2), model.IPv4FromOctets(192, 0, 2, 3),
+	} {
 		h.flow.SrcIP = ip
 		h.receive(model.FlagACK, 1, 1, 0)
 	}
@@ -32,7 +34,7 @@ func TestRateLimitAtomicAdmissionAndNativeControlBypass(t *testing.T) {
 	probes, reports := 0, 0
 	h.server.SetProbeSender(func(model.Probe) { probes++ })
 	h.server.HandleProbe(model.Probe{ID: 1})
-	if !h.server.CollectResourceReport(nil, func(host.Stats) { reports++ }) {
+	if !collectTestResourceReport(h.server, nil, func(host.Stats) { reports++ }) {
 		t.Fatal("an exhausted TCP quota rejected a native resource report")
 	}
 	h.runUntil(40 * time.Microsecond)
@@ -100,13 +102,17 @@ func TestRateLimitIPStateIsBoundedAndExpiresWithoutExtraPermits(t *testing.T) {
 	s := server.NewServer(e, "srv", "backend", "backend", 80, 0, 1, 100)
 	s.SetRateLimits(model.RateLimitsConfig{IP: model.RateLimitConfig{PacketsPerSecond: 1, BurstPackets: 3}})
 	for index := 0; index < server.MaxRateLimitIPs+1; index++ {
-		s.HandlePacket(model.Packet{Key: model.ClientKey{SrcIP: fmt.Sprint(index), Protocol: model.TCP}, Flag: model.FlagACK})
+		ip := model.IPv4FromOctets(192, 0, 0, 1) + model.IPv4(index)
+		s.HandlePacket(model.Packet{Key: &model.ClientKey{SrcIP: ip, Protocol: model.TCP}, Flag: model.FlagACK})
 	}
 	stats := s.AdmissionStats()
 	if stats.TrackedIPCount != server.MaxRateLimitIPs || stats.IPStateLimitDroppedPackets != 1 || e.Pending() != 1 {
 		t.Fatalf("IP state escaped its bound or scheduled more than one prune: %+v pending=%d", stats, e.Pending())
 	}
-	s.HandlePacket(model.Packet{Key: model.ClientKey{SrcIP: "0", Protocol: model.TCP}, Flag: model.FlagACK})
+	s.HandlePacket(model.Packet{
+		Key:  &model.ClientKey{SrcIP: model.IPv4FromOctets(192, 0, 0, 1), Protocol: model.TCP},
+		Flag: model.FlagACK,
+	})
 	if s.HostStats().OfferedPackets != uint64(server.MaxRateLimitIPs+1) {
 		t.Fatal("a full IP table rejected a known source that still had a permit")
 	}
@@ -123,9 +129,9 @@ func TestRateLimitIPStateIsBoundedAndExpiresWithoutExtraPermits(t *testing.T) {
 		t.Fatal("fully refilled idle buckets were retained")
 	}
 	// An exhausted bucket takes three seconds to refill; the one-second idle rule alone cannot remove it.
-	key := model.ClientKey{SrcIP: "busy", Protocol: model.TCP}
+	key := model.ClientKey{SrcIP: model.IPv4FromOctets(192, 0, 2, 1), Protocol: model.TCP}
 	for range 4 {
-		s.HandlePacket(model.Packet{Key: key, Flag: model.FlagACK})
+		s.HandlePacket(model.Packet{Key: &key, Flag: model.FlagACK})
 	}
 	if err := e.RunUntil(3 * time.Second); err != nil {
 		t.Fatal(err)

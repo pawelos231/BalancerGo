@@ -234,7 +234,7 @@ func TestTimelineClientReservationsCoverFutureGroupsAndKeepRemovedClients(t *tes
 		}
 		result := make(map[string]string)
 		for _, runtime := range world.clients {
-			result[runtime.ID] = runtime.Client.Key().SrcIP
+			result[runtime.ID] = runtime.Client.Key().SrcIP.String()
 		}
 		return result
 	}

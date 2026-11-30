@@ -108,9 +108,9 @@ func TestWorldObservationPreservesValuesOrderingAndRandomSequences(t *testing.T)
 	copy := readObservations(inspected)
 	copy.Info.Algorithm = "changed"
 	copy.Clients[0].Config.Stream.Bytes = 1
-	copy.Clients[0].State.Key.SrcIP = "changed"
+	copy.Clients[0].State.Key.SrcIP = model.IPv4FromOctets(192, 0, 2, 99)
 	copy.Backends[0].State.ID = "changed"
-	copy.Routes[0].Key.SrcIP = "changed"
+	copy.Routes[0].Key.SrcIP = model.IPv4FromOctets(192, 0, 2, 99)
 	copy.Links[0].Config.QueueCapacity = 0
 	copy.Ingress.Inputs[0].Stats.OfferedPackets++
 	if after := readObservations(inspected); !reflect.DeepEqual(after, before) {

@@ -25,7 +25,7 @@ func TestDelayedACKCleanupCancelsThePendingReply(t *testing.T) {
 				test.receiver.ForgetConnection(test.key)
 			case "reset":
 				test.receiver.HandlePacket(model.Packet{
-					Key: test.key, Flag: model.FlagRST | model.FlagACK, Seq: 11, Ack: 1,
+					Key: &test.key, Flag: model.FlagRST | model.FlagACK, Seq: 11, Ack: 1,
 				})
 			}
 			test.runUntil(t, 80*time.Millisecond)
@@ -50,7 +50,7 @@ func TestFINACKCancelsThePendingDataACK(t *testing.T) {
 	}
 	test.data(1, 10)
 	test.receiver.HandlePacket(model.Packet{
-		Key: test.key, Flag: model.FlagFIN | model.FlagACK, Seq: 11, Ack: 1,
+		Key: &test.key, Flag: model.FlagFIN | model.FlagACK, Seq: 11, Ack: 1,
 	})
 	test.runUntil(t, 80*time.Millisecond)
 	if finACK.Ack != 12 || len(test.replies) != 0 {
@@ -58,7 +58,7 @@ func TestFINACKCancelsThePendingDataACK(t *testing.T) {
 	}
 
 	// The peer's final ACK releases FIN retry state as well.
-	test.receiver.HandlePacket(model.Packet{Key: test.key, Flag: model.FlagACK, Seq: 12, Ack: 2})
+	test.receiver.HandlePacket(model.Packet{Key: &test.key, Flag: model.FlagACK, Seq: 12, Ack: 2})
 	if test.engine.Pending() != 0 || test.receiver.GetACKState().SentACKCount != 0 {
 		t.Fatal("graceful close retained a timer or counted FIN/ACK as a standalone ACK")
 	}
@@ -97,8 +97,8 @@ func TestDelayedACKDoesNotTouchAReplacementConnection(t *testing.T) {
 	old := test.receiver.connections[test.key]
 	oldEvent := old.delayedACKEvent
 	test.receiver.ForgetConnection(test.key)
-	test.receiver.HandlePacket(model.Packet{Key: test.key, Flag: model.FlagSYN, Seq: 100})
-	test.receiver.HandlePacket(model.Packet{Key: test.key, Flag: model.FlagACK, Seq: 101, Ack: 1})
+	test.receiver.HandlePacket(model.Packet{Key: &test.key, Flag: model.FlagSYN, Seq: 100})
+	test.receiver.HandlePacket(model.Packet{Key: &test.key, Flag: model.FlagACK, Seq: 101, Ack: 1})
 	test.runUntil(t, 10*time.Millisecond)
 	test.data(101, 10)
 	// A late delivery to the old target cannot acknowledge the replacement.

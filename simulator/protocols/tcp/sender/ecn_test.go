@@ -46,13 +46,47 @@ func TestECNFeedbackReducesOnceAndKeepsRetriesClean(t *testing.T) {
 	}
 }
 
+// A peer FIN advances our receive ACK, but a retry keeps the original data's ACK.
+func TestECNDataRetriesPreserveOriginalACKAfterPeerFIN(t *testing.T) {
+	for _, retryPath := range []string{"timeout", "fast"} {
+		t.Run(retryPath, func(t *testing.T) {
+			e, sender, packets := ecnTestFlight(t, 2, 2, false)
+			defer sender.Shutdown()
+			original := (*packets)[1]
+
+			// ACK=513 leaves [513,1025) missing; FIN advances our next receive ACK.
+			sender.HandlePacket(ecnTestACK(sender, 513, model.FlagFIN))
+			if !sender.connection.peerFIN || sender.nextReceiveSeq != original.Ack+1 {
+				t.Fatal("the peer FIN did not advance the receive ACK")
+			}
+
+			if retryPath == "timeout" {
+				if err := e.RunUntil(sender.rto.state.CurrentRTO); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				sender.fastRetransmitOldest(true)
+			}
+
+			retry := (*packets)[len(*packets)-1]
+			if retry.Key != sender.key || retry.Seq != 513 || retry.Size != 512 || retry.Ack != original.Ack {
+				t.Fatalf("retry changed the partial fragment or original ACK: %+v", retry)
+			}
+			if retry.Flag != model.FlagPSH|model.FlagACK || retry.ECN.Codepoint != model.NotECT {
+				t.Fatalf("retry retained new-payload ECN decoration: %+v", retry)
+			}
+		})
+	}
+}
+
 // ECN's flight guard suppresses only reductions: a real SACK hole still enters
 // fast recovery and is repaired immediately, even on the same ECE ACK.
 func TestECNAndSACKLossShareReductionButStillRepair(t *testing.T) {
 	e, sender, packets := ecnTestFlight(t, 8, 16, true)
 	defer sender.Shutdown()
 	ack := ecnTestACK(sender, 1, model.FlagECE)
-	ack.SACKBlocks = []model.SACKBlock{{Start: 2049, End: 5121}}
+	ack.SACKBlocks = &[model.MaxSACKBlocks]model.SACKBlock{{Start: 2049, End: 5121}}
+	ack.SACKBlockCount = 1
 	sender.HandlePacket(ack)
 	state := sender.GetState()
 	if state.ECN.ECNResponseCount != 1 || state.Congestion.SlowStartThresholdBytes != 4096 ||
@@ -191,7 +225,7 @@ func ecnTestFlight(t *testing.T, initialSegments, totalSegments int, sack bool) 
 		t.Fatal(err)
 	}
 	sender.HandlePacket(model.Packet{
-		Key: sender.Key(), Flag: model.FlagSYN | model.FlagACK | model.FlagECE,
+		Key: sender.key, Flag: model.FlagSYN | model.FlagACK | model.FlagECE,
 		Ack: 1, ReceiveWindowBytes: 65535, SACKPermitted: sack,
 	})
 	// Omit the final standalone ACK from packet observations below.
@@ -204,7 +238,7 @@ func ecnTestFlight(t *testing.T, initialSegments, totalSegments int, sack bool) 
 
 func ecnTestACK(sender *Sender, ack uint64, flags model.Flag) model.Packet {
 	return model.Packet{
-		Key: sender.Key(), Flag: model.FlagACK | flags, Seq: 1,
+		Key: sender.key, Flag: model.FlagACK | flags, Seq: 1,
 		Ack: ack, ReceiveWindowBytes: 65535,
 	}
 }

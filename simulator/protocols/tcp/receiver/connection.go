@@ -10,7 +10,7 @@ import (
 // receiveConnection owns one peer's handshake, receive buffer and closing timers.
 type receiveConnection struct {
 	owner            *Receiver
-	key              model.ClientKey
+	key              *model.ClientKey
 	startedAt        time.Duration
 	established      bool
 	state            model.TCPState
@@ -51,7 +51,7 @@ type receiveConnection struct {
 }
 
 func (r *Receiver) HandlePacket(pkt model.Packet) {
-	if r.stopped || pkt.Key.Protocol != model.TCP {
+	if r.stopped || pkt.Key == nil || pkt.Key.Protocol != model.TCP {
 		return
 	}
 
@@ -63,7 +63,7 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		return
 	}
 
-	conn := r.connections[pkt.Key]
+	conn := r.connections[*pkt.Key]
 	if pkt.Flag&model.FlagRST != 0 {
 		r.handleRST(pkt, conn)
 		return
@@ -94,16 +94,16 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		if pkt.Size > 0 {
 			validSequence = conn.receiver.overlapsWindow(pkt.Seq, sequenceEnd)
 		}
-		if !validSequence || !r.establishConnection(pkt.Key, conn) {
+		if !validSequence || !r.establishConnection(*pkt.Key, conn) {
 			return
 		}
 	}
 
 	if pkt.Size == 0 {
 		if pkt.Seq == conn.receiver.nextExpectedSeq {
-			if r.acknowledgeFIN(pkt.Key, conn, pkt.Ack) {
+			if r.acknowledgeFIN(*pkt.Key, conn, pkt.Ack) {
 				r.observeECN(conn, pkt)
-				r.recordConnectionActivity(pkt.Key, conn)
+				r.recordConnectionActivity(*pkt.Key, conn)
 			}
 		}
 		return
@@ -120,11 +120,11 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		(!conn.ecnEcho || pkt.Flag&model.FlagCWR != 0)
 
 	if conn.receiver.overlapsWindow(pkt.Seq, sequenceEnd) {
-		if !r.acknowledgeFIN(pkt.Key, conn, pkt.Ack) {
+		if !r.acknowledgeFIN(*pkt.Key, conn, pkt.Ack) {
 			return
 		}
 		r.observeECN(conn, pkt)
-		r.recordConnectionActivity(pkt.Key, conn)
+		r.recordConnectionActivity(*pkt.Key, conn)
 	}
 
 	if conn.pendingFIN {
@@ -140,18 +140,18 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		}
 	}
 
-	if r.connections[pkt.Key] != conn {
+	if r.connections[*pkt.Key] != conn {
 		return
 	}
 	if conn.pendingFIN && conn.receiver.nextExpectedSeq == conn.pendingFINSeq {
-		r.consumeFIN(pkt.Key, conn, conn.pendingFINSeq)
+		r.consumeFIN(*pkt.Key, conn, conn.pendingFINSeq)
 		return
 	}
 
 	// Partial/out-of-window copies, window changes and fresh CE feedback need an ACK now.
 	mayDelayACK = mayDelayACK && newBytes == pkt.Size &&
 		windowBefore == conn.receiver.windowBytes() && !newECNFeedback
-	r.acknowledgeData(pkt.Key, conn, mayDelayACK)
+	r.acknowledgeData(*pkt.Key, conn, mayDelayACK)
 }
 
 // validACK permits an old ACK while our FIN is still in flight.
@@ -167,18 +167,18 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 	if conn == nil {
 		epoch := r.synCookieEpoch
 		if r.callbacks.CanOpen != nil && !r.callbacks.CanOpen() {
-			if r.stopped || r.connections[pkt.Key] != nil || r.synCookieEpoch != epoch {
+			if r.stopped || r.connections[*pkt.Key] != nil || r.synCookieEpoch != epoch {
 				return
 			}
 			if r.challengeSYNCookie(pkt) {
 				return
 			}
-			if !r.stopped && r.connections[pkt.Key] == nil && r.callbacks.OnNewSYNRejected != nil {
+			if !r.stopped && r.connections[*pkt.Key] == nil && r.callbacks.OnNewSYNRejected != nil {
 				r.callbacks.OnNewSYNRejected(pkt)
 			}
 			return
 		}
-		if r.stopped || r.connections[pkt.Key] != nil || r.synCookieEpoch != epoch {
+		if r.stopped || r.connections[*pkt.Key] != nil || r.synCookieEpoch != epoch {
 			return
 		}
 		conn = &receiveConnection{
@@ -195,7 +195,7 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 				capacity:        r.receiveBufferBytes,
 			},
 		}
-		r.connections[pkt.Key] = conn
+		r.connections[*pkt.Key] = conn
 		r.halfOpenConnections++
 
 		// Retransmitted SYNs keep this first handshake deadline.
@@ -203,7 +203,7 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 		r.scheduleIdleTimeout(conn, r.halfOpenIdleTimeout)
 		r.notifyConnectionCounts()
 		// A host callback can stop the receiver or remove this reservation.
-		if r.stopped || r.connections[pkt.Key] != conn {
+		if r.stopped || r.connections[*pkt.Key] != conn {
 			return
 		}
 	}
@@ -211,7 +211,7 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 		return
 	}
 	r.emit(model.Packet{
-		Key:                pkt.Key,
+		Key:                conn.key,
 		Flag:               synAckFlags(conn),
 		Seq:                conn.serverInitialSeq,
 		Ack:                conn.peerInitialSeq + 1,

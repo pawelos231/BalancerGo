@@ -26,21 +26,8 @@ func (lb *LoadBalancer) HandleResourceReport(srv *server.Server, report telemetr
 	if lb.closed || check == nil {
 		return
 	}
-	lb.processor.Submit(func() {
-		if lb.closed || lb.health[srv] != check || report.Sequence == 0 ||
-			report.WindowStart < 0 || report.MeasuredAt <= report.WindowStart || report.MeasuredAt > lb.engine.Now() {
-			return
-		}
-		previous := check.resourceReport
-		if previous.HasReport && (report.Sequence <= previous.Report.Sequence ||
-			report.MeasuredAt <= previous.Report.MeasuredAt) {
-			return
-		}
-		check.resourceReport = telemetry.Observation{
-			Report: report, DeliveredAt: lb.engine.Now(), HasReport: true,
-		}
-		if observer := lb.resourceReportObserver; observer != nil {
-			observer(srv.ID, check.resourceReport)
-		}
-	})
+	token := lb.reportWork.Put(reportWorkContext{server: srv, check: check, report: report})
+	if !lb.processor.Submit(lb, balancerResourceReportWork, token) {
+		lb.reportWork.Take(token)
+	}
 }

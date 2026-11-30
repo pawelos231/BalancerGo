@@ -167,7 +167,11 @@ func (c *Sender) prepareDataRetry() (model.Packet, bool) {
 		return model.Packet{}, false
 	}
 
-	packet := c.pendingSegments.oldest()
+	segment := c.pendingSegments.oldest()
+	packet := GeneratePacket(
+		c.key, model.FlagPSH|model.FlagACK,
+		segment.Size, segment.Seq, segment.Ack,
+	)
 	c.recordECNRetry(packet)
 	c.oldestSegmentRetransmissions++
 	c.transfer.dataRetransmissions++

@@ -15,16 +15,17 @@ func TestClearDiscardsPruneWithoutChangingAdmissionState(t *testing.T) {
 	s.SetRateLimits(model.RateLimitsConfig{
 		IP: model.RateLimitConfig{PacketsPerSecond: 1, BurstPackets: 1},
 	})
-	if !s.admitTCP("client") || s.admission.prune == 0 {
+	ip := model.IPv4FromOctets(192, 0, 2, 1)
+	if !s.admitTCP(ip) || s.admission.prune == 0 {
 		t.Fatal("admission did not schedule IP state pruning")
 	}
 	id := s.admission.prune
 	before := s.AdmissionStats()
-	source := s.admission.ips["client"]
+	source := s.admission.ips[ip]
 	e.Clear()
 	s.HandleEvent(id, rateLimitPruneEvent)
 	if s.admission.prune != 0 || s.AdmissionStats() != before ||
-		s.admission.ips["client"] != source || e.Pending() != 0 {
+		s.admission.ips[ip] != source || e.Pending() != 0 {
 		t.Fatal("discard pruned admission state or changed its counters")
 	}
 }

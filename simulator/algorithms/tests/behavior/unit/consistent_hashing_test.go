@@ -12,7 +12,11 @@ import (
 
 func consistentHashKey(port int) algorithms.SelectionContext {
 	return algorithms.SelectionContext{FlowKey: model.ClientKey{
-		SrcIP: "192.0.2.1", SrcPort: uint16(port), DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+		SrcIP:    model.MustParseIPv4("192.0.2.1"),
+		SrcPort:  uint16(port),
+		DstIP:    model.MustParseIPv4("198.18.0.1"),
+		DstPort:  80,
+		Protocol: model.TCP,
 	}}
 }
 

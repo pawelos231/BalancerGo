@@ -55,7 +55,7 @@ func TestAcknowledgedPayloadCountsUniqueProgress(t *testing.T) {
 	otherFlow := h.client.Key()
 	otherFlow.SrcPort++
 	h.client.HandlePacket(model.Packet{
-		Key:                otherFlow,
+		Key:                &otherFlow,
 		Flag:               model.FlagACK,
 		Seq:                1,
 		Ack:                1025,
@@ -98,7 +98,14 @@ func TestAcknowledgedPayloadCountsUniqueProgress(t *testing.T) {
 	h.receive(model.FlagFIN|model.FlagACK, 2+streamBytes)
 	h.client.Shutdown()
 	assertTotal(streamBytes)
-	fresh := client.NewClient(h.engine, "10.0.0.1", 1000, "10.0.0.2", 80, model.TCP)
+	fresh := client.NewClient(
+		h.engine,
+		model.MustParseIPv4("10.0.0.1"),
+		1000,
+		model.MustParseIPv4("10.0.0.2"),
+		80,
+		model.TCP,
+	)
 	if got := fresh.GetState().AcknowledgedPayloadBytes; got != 0 {
 		t.Fatalf("fresh client acknowledged payload = %d, want 0", got)
 	}
@@ -113,7 +120,14 @@ func TestAcknowledgedPayloadRetainsPartialTransferAfterClose(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			e := engine.New(time.Second)
-			c := client.NewClient(e, "10.0.0.1", 1000, "10.0.0.2", 80, model.TCP)
+			c := client.NewClient(
+				e,
+				model.MustParseIPv4("10.0.0.1"),
+				1000,
+				model.MustParseIPv4("10.0.0.2"),
+				80,
+				model.TCP,
+			)
 			var data []model.Packet
 			c.SetSender(func(pkt model.Packet) {
 				if pkt.Flag&model.FlagPSH != 0 {
@@ -125,8 +139,9 @@ func TestAcknowledgedPayloadRetainsPartialTransferAfterClose(t *testing.T) {
 			if err := e.RunUntil(0); err != nil {
 				t.Fatal(err)
 			}
+			cKey := c.Key()
 			c.HandlePacket(model.Packet{
-				Key:                c.Key(),
+				Key:                &cKey,
 				Flag:               model.FlagSYN | model.FlagACK,
 				Ack:                1,
 				ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
@@ -135,7 +150,7 @@ func TestAcknowledgedPayloadRetainsPartialTransferAfterClose(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.HandlePacket(model.Packet{
-				Key:                c.Key(),
+				Key:                &cKey,
 				Flag:               model.FlagACK,
 				Seq:                1,
 				Ack:                1025,
@@ -148,8 +163,9 @@ func TestAcknowledgedPayloadRetainsPartialTransferAfterClose(t *testing.T) {
 				t.Fatalf("expected unacknowledged final data, got %+v", data)
 			}
 			if finAck {
+				cKey2 := c.Key()
 				c.HandlePacket(model.Packet{
-					Key:                c.Key(),
+					Key:                &cKey2,
 					Flag:               model.FlagFIN | model.FlagACK,
 					Seq:                1,
 					Ack:                1048,
@@ -167,13 +183,14 @@ func TestAcknowledgedPayloadRetainsPartialTransferAfterClose(t *testing.T) {
 				if err := e.RunUntil(0); err != nil {
 					t.Fatal(err)
 				}
+				cKey3 := c.Key()
 				c.HandlePacket(model.Packet{
-					Key: c.Key(), Flag: model.FlagACK, Seq: 2, Ack: 1049,
+					Key: &cKey3, Flag: model.FlagACK, Seq: 2, Ack: 1049,
 					ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
 				})
 			}
 			c.HandlePacket(model.Packet{
-				Key:                c.Key(),
+				Key:                &cKey,
 				Flag:               model.FlagACK,
 				Seq:                1,
 				Ack:                1048,

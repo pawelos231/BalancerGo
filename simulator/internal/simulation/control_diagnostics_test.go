@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"load-balancer/controlplane"
+	"load-balancer/host"
+	"load-balancer/internal/testsupport/hosttest"
 	"load-balancer/model"
 	"load-balancer/scenario"
 	"load-balancer/server"
@@ -185,7 +187,7 @@ func TestControlHistoryCountsRejectedWorkWithoutRepeatedGlobalEvents(t *testing.
 		state.Resources.LoadBalancer.Host.QueueCapacity = scenarioRuntimeValue(0)
 	})
 	world := newTimelineWorld(t, definition)
-	world.lb.SubmitControlDecision(func() {})
+	world.lb.SubmitControlDecision(hosttest.NewReceiver(func() {}), 0, host.WorkToken{})
 	for range 2 {
 		world.requestControlDecision()
 		advanceTimelinePolicy(t, world, 0)

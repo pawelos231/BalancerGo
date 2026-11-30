@@ -17,12 +17,14 @@ func TestNeverQueueReservesIdleBackendsBeforeHandshake(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := routingClient(t, lb, 40000)
-	firstSYN := model.Packet{Key: first.Key(), Flag: model.FlagSYN}
+	firstKey := first.Key()
+	firstSYN := model.Packet{Key: &firstKey, Flag: model.FlagSYN}
 	lb.HandleClientPacket(&firstSYN)
 	lb.HandleClientPacket(&firstSYN)
 	for index := range 2 {
 		endpoint := routingClient(t, lb, uint16(40001+index))
-		lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+		endpointKey := endpoint.Key()
+		lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 	}
 	if len(lb.connTable[backends[0]]) != 1 || len(lb.connTable[backends[1]]) != 2 {
 		t.Fatal("idle reservations or the later SED fallback selected the wrong counts")

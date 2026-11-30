@@ -1,6 +1,7 @@
 package algorithms_test
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -14,7 +15,11 @@ func TestSourceHashingKeepsSourceAffinityAndStableBackendOrder(t *testing.T) {
 	algorithm := &algorithms.SourceHashing{}
 	candidates := []algorithms.Candidate{{ID: "c"}, {ID: "a"}, {ID: "b"}}
 	context := algorithms.SelectionContext{FlowKey: model.ClientKey{
-		SrcIP: "192.0.2.1", SrcPort: 40000, DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+		SrcIP:    model.MustParseIPv4("192.0.2.1"),
+		SrcPort:  40000,
+		DstIP:    model.MustParseIPv4("198.18.0.1"),
+		DstPort:  80,
+		Protocol: model.TCP,
 	}}
 	selected, err := algorithm.Pick(context, candidates)
 	if err != nil {
@@ -23,8 +28,9 @@ func TestSourceHashingKeepsSourceAffinityAndStableBackendOrder(t *testing.T) {
 	wantID := candidates[selected].ID
 
 	context.FlowKey.SrcPort = 50000
-	context.FlowKey.DstIP = "another-lb.local"
+	context.FlowKey.DstIP = model.MustParseIPv4("198.18.0.2")
 	context.FlowKey.DstPort = 443
+	context.FlowKey.Protocol = model.UDP
 	reordered := []algorithms.Candidate{candidates[2], candidates[0], candidates[1]}
 	selected, err = algorithm.Pick(context, reordered)
 	if err != nil || reordered[selected].ID != wantID {
@@ -32,28 +38,31 @@ func TestSourceHashingKeepsSourceAffinityAndStableBackendOrder(t *testing.T) {
 	}
 }
 
-// Canonical IPv6 spellings and IPv4-mapped IPv6 must hash like their equivalent address.
-func TestSourceHashingNormalizesAddressesAndRejectsInvalidSources(t *testing.T) {
+// Fixed source-v1 buckets preserve the length-prefixed dotted-decimal text hash.
+// The zero value is an unspecified source and cannot select a backend.
+func TestSourceHashingPreservesIPv4BucketsAndRejectsUnspecifiedSources(t *testing.T) {
 	algorithm := &algorithms.SourceHashing{}
-	candidates := []algorithms.Candidate{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}}
-	for _, pair := range [][2]string{
-		{"192.0.2.1", "::ffff:192.0.2.1"},
-		{"2001:db8::1", "2001:0db8:0000:0000:0000:0000:0000:0001"},
+	candidates := make([]algorithms.Candidate, 97)
+	for index := range candidates {
+		candidates[index].ID = fmt.Sprintf("backend-%03d", index)
+	}
+	for _, example := range []struct {
+		source model.IPv4
+		want   int
+	}{
+		{model.MustParseIPv4("192.0.2.1"), 62},
+		{model.MustParseIPv4("192.0.2.2"), 48},
+		{model.MustParseIPv4("203.0.113.255"), 90},
+		{model.MustParseIPv4("255.255.255.255"), 18},
 	} {
-		first, err := algorithm.Pick(algorithms.SelectionContext{FlowKey: model.ClientKey{SrcIP: pair[0]}}, candidates)
-		if err != nil {
-			t.Fatal(err)
-		}
-		second, err := algorithm.Pick(algorithms.SelectionContext{FlowKey: model.ClientKey{SrcIP: pair[1]}}, candidates)
-		if err != nil || first != second {
-			t.Fatalf("equivalent sources %q selected different backends", pair)
+		selected, err := algorithm.Pick(algorithms.SelectionContext{FlowKey: model.ClientKey{SrcIP: example.source}}, candidates)
+		if err != nil || selected != example.want {
+			t.Fatalf("source %s selected %d, %v; want fixed bucket %d", example.source, selected, err, example.want)
 		}
 	}
-	for _, source := range []string{"", "not-an-ip", "fe80::1%eth0"} {
-		selected, err := algorithm.Pick(algorithms.SelectionContext{FlowKey: model.ClientKey{SrcIP: source}}, candidates)
-		if err == nil || selected != -1 {
-			t.Fatalf("invalid source %q returned %d, %v", source, selected, err)
-		}
+	selected, err := algorithm.Pick(algorithms.SelectionContext{}, candidates)
+	if err == nil || selected != -1 {
+		t.Fatalf("unspecified source returned %d, %v", selected, err)
 	}
 }
 
@@ -61,7 +70,7 @@ func TestSourceHashingNormalizesAddressesAndRejectsInvalidSources(t *testing.T) 
 // Positive weight magnitudes do not move a source, while zero removes a backend from the pool.
 func TestSourceHashingCapacityFallbackAndEligibility(t *testing.T) {
 	algorithm := &algorithms.SourceHashing{}
-	context := algorithms.SelectionContext{FlowKey: model.ClientKey{SrcIP: "192.0.2.1"}}
+	context := algorithms.SelectionContext{FlowKey: model.ClientKey{SrcIP: model.MustParseIPv4("192.0.2.1")}}
 	zero, _ := algorithms.NewWeight(0)
 	small, _ := algorithms.NewWeight(0.01)
 	candidates := []algorithms.Candidate{{ID: "c"}, {ID: "a"}, {ID: "b"}}

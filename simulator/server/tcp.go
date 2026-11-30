@@ -36,12 +36,10 @@ func (s *Server) HandlePacketIf(packet *model.Packet, valid func() bool) {
 	if !s.admitPacket(packet) {
 		return
 	}
-	s.processor.Submit(func() {
-		if s.Killed || !s.Active || (valid != nil && !valid()) {
-			return
-		}
-		s.processPacket(packet)
-	})
+	token := s.packetWork.Put(packetWork{packet: packet, valid: valid})
+	if !s.processor.Submit(s, packetCPUWork, token) {
+		s.packetWork.Take(token)
+	}
 }
 
 // HandleOwnedPacket rechecks the fixed validator after waiting for backend CPU.
@@ -53,17 +51,16 @@ func (s *Server) HandleOwnedPacket(packet *model.Packet, owner model.PacketOwner
 	if !s.admitPacket(packet) {
 		return
 	}
-	s.processor.Submit(func() {
-		if s.Killed || !s.Active || owner == nil || !s.deliveryValidator.AllowsDelivery(owner) {
-			return
-		}
-		s.processPacket(packet)
-	})
+	token := s.packetWork.Put(packetWork{packet: packet, owner: owner})
+	if !s.processor.Submit(s, ownedPacketCPUWork, token) {
+		s.packetWork.Take(token)
+	}
 }
 
 // admitPacket applies availability, protocol and rate limits before CPU admission.
 func (s *Server) admitPacket(packet *model.Packet) bool {
-	return !s.Killed && s.Active && packet.Key.Protocol == model.TCP && s.admitTCP(packet.Key.SrcIP)
+	return !s.Killed && s.Active && packet != nil && packet.Key != nil &&
+		packet.Key.Protocol == model.TCP && s.admitTCP(packet.Key.SrcIP)
 }
 
 // processPacket records accepted traffic and passes it to TCP after CPU work.

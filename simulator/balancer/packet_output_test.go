@@ -31,7 +31,14 @@ func testBackendOutput(send func(*model.Packet)) *PacketOutput {
 // Swapping the two output directions must fail before either endpoint is registered.
 func TestPacketOutputRegistrationRejectsWrongDirection(t *testing.T) {
 	lb, _ := routingBackends(t)
-	endpoint := client.NewClient(lb.engine, "192.0.0.1", 40000, "lb.local", 80, model.TCP)
+	endpoint := client.NewClient(
+		lb.engine,
+		model.MustParseIPv4("192.0.0.1"),
+		40000,
+		model.MustParseIPv4("198.18.0.1"),
+		80,
+		model.TCP,
+	)
 	backend := server.NewServer(lb.engine, "backend", "Backend", "10.0.0.1", 80, 0, 1, 100)
 	if err := lb.AddClient(endpoint, testBackendOutput(func(*model.Packet) {})); err == nil {
 		t.Fatal("registered a client with an output directed to a backend")
@@ -99,8 +106,9 @@ func TestBalancerChaosRetainsOriginalPacketOutput(t *testing.T) {
 				}
 			}
 			install(&original)
+			endpointKey := fixture.endpoint.Key()
 			packet := &model.Packet{
-				Key: fixture.endpoint.Key(), Flag: model.FlagACK,
+				Key: &endpointKey, Flag: model.FlagACK,
 				ECN: model.ECN{Codepoint: model.CE},
 			}
 

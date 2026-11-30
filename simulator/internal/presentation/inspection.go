@@ -183,7 +183,7 @@ func fillInspectionClients(world *simulation.World, target contract.InspectionTa
 		if !matches(client) {
 			return
 		}
-		if search != "" && !strings.Contains(strings.ToLower(client.ID+" "+client.State.Key.SrcIP), search) {
+		if search != "" && !strings.Contains(strings.ToLower(client.ID+" "+client.State.Key.SrcIP.String()), search) {
 			return
 		}
 		index := data.TotalClients

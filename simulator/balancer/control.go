@@ -2,19 +2,25 @@ package balancer
 
 import (
 	"load-balancer/controlplane"
+	"load-balancer/host"
 	"load-balancer/server"
 )
 
 // SubmitControlDecision shares the ordinary LB CPU without creating packet or mapping state.
-func (lb *LoadBalancer) SubmitControlDecision(decide func()) bool {
+func (lb *LoadBalancer) SubmitControlDecision(
+	receiver host.WorkReceiver,
+	kind host.WorkKind,
+	token host.WorkToken,
+) bool {
 	if lb.closed {
 		return false
 	}
-	return lb.processor.SubmitTask(func() {
-		if !lb.closed {
-			decide()
-		}
-	})
+	forward := lb.controlWork.Put(controlWorkContext{receiver: receiver, kind: kind, token: token})
+	if !lb.processor.SubmitTask(lb, balancerControlDecisionWork, forward) {
+		lb.controlWork.Take(forward)
+		return false
+	}
+	return true
 }
 
 // VisitControlBackends reads owner-maintained values without querying physical resources.

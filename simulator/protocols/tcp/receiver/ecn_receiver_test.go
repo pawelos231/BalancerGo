@@ -17,10 +17,16 @@ func TestReceiverECNEchoPersistsThroughCWRAndFIN(t *testing.T) {
 	defer receiver.Shutdown()
 	receiver.SetECNEnabled(true)
 	receiver.SetReceiveBufferBytes(16)
-	key := model.ClientKey{SrcIP: "10.0.0.1", SrcPort: 1000, DstIP: "10.0.0.2", DstPort: 80, Protocol: model.TCP}
-	receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagSYN | model.FlagECE | model.FlagCWR})
-	receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1})
-	data := model.Packet{Key: key, Flag: model.FlagPSH | model.FlagACK, Seq: 1, Ack: 1, Size: 4,
+	key := model.ClientKey{
+		SrcIP:    model.MustParseIPv4("10.0.0.1"),
+		SrcPort:  1000,
+		DstIP:    model.MustParseIPv4("10.0.0.2"),
+		DstPort:  80,
+		Protocol: model.TCP,
+	}
+	receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagSYN | model.FlagECE | model.FlagCWR})
+	receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagACK, Seq: 1, Ack: 1})
+	data := model.Packet{Key: &key, Flag: model.FlagPSH | model.FlagACK, Seq: 1, Ack: 1, Size: 4,
 		ECN: model.ECN{Codepoint: model.CE}}
 	receiver.HandlePacket(data)
 	if replies[len(replies)-1].Flag&model.FlagECE == 0 {
@@ -44,7 +50,7 @@ func TestReceiverECNEchoPersistsThroughCWRAndFIN(t *testing.T) {
 	}
 	data.Seq, data.Flag, data.ECN.Codepoint = 13, model.FlagPSH|model.FlagACK, model.CE
 	receiver.HandlePacket(data)
-	receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagFIN | model.FlagACK, Seq: 17, Ack: 1})
+	receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagFIN | model.FlagACK, Seq: 17, Ack: 1})
 	finACK := replies[len(replies)-1]
 	if finACK.Flag != model.FlagFIN|model.FlagACK|model.FlagECE || finACK.ECN.Codepoint != model.NotECT {
 		t.Fatalf("FIN/ACK omitted pending ECE or marked control traffic: %+v", finACK)
@@ -58,20 +64,26 @@ func TestReceiverECNEchoPersistsThroughCWRAndFIN(t *testing.T) {
 // ECN feedback from the old packet must never mutate or acknowledge the replacement.
 func TestReceiverECNRespectsConnectionIdentityAfterPayloadCallback(t *testing.T) {
 	e := engine.New(time.Second)
-	key := model.ClientKey{SrcIP: "10.0.0.1", SrcPort: 1000, DstIP: "10.0.0.2", DstPort: 80, Protocol: model.TCP}
+	key := model.ClientKey{
+		SrcIP:    model.MustParseIPv4("10.0.0.1"),
+		SrcPort:  1000,
+		DstIP:    model.MustParseIPv4("10.0.0.2"),
+		DstPort:  80,
+		Protocol: model.TCP,
+	}
 	var receiver *Receiver
 	var replies []model.Packet
 	receiver = NewReceiver(e, ReceiverCallbacks{
 		Send: func(pkt model.Packet) { replies = append(replies, pkt) },
 		OnPayloadReceived: func(int) {
 			receiver.ForgetConnection(key)
-			receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagSYN, Seq: 100})
+			receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagSYN, Seq: 100})
 		},
 	})
 	defer receiver.Shutdown()
 	receiver.SetECNEnabled(true)
-	receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagSYN | model.FlagECE | model.FlagCWR})
-	receiver.HandlePacket(model.Packet{Key: key, Flag: model.FlagACK, Seq: 1, Ack: 1, Size: 4,
+	receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagSYN | model.FlagECE | model.FlagCWR})
+	receiver.HandlePacket(model.Packet{Key: &key, Flag: model.FlagACK, Seq: 1, Ack: 1, Size: 4,
 		ECN: model.ECN{Codepoint: model.CE}})
 	if len(replies) != 2 || replies[1].Flag != model.FlagSYN|model.FlagACK ||
 		receiver.connections[key].ecnEcho || receiver.GetECNState().Negotiated {

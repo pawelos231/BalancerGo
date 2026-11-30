@@ -20,12 +20,14 @@ func TestWeightedLeastConnectionsReservesBeforeHandshakeAndPinsRetries(t *testin
 	}
 
 	first := routingClient(t, lb, 40000)
-	firstSYN := model.Packet{Key: first.Key(), Flag: model.FlagSYN}
+	firstKey := first.Key()
+	firstSYN := model.Packet{Key: &firstKey, Flag: model.FlagSYN}
 	lb.HandleClientPacket(&firstSYN)
 	lb.HandleClientPacket(&firstSYN)
 	for index := range 3 {
 		endpoint := routingClient(t, lb, uint16(40001+index))
-		lb.HandleClientPacket(&model.Packet{Key: endpoint.Key(), Flag: model.FlagSYN})
+		endpointKey := endpoint.Key()
+		lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 	}
 	for index, want := range []int{1, 3} {
 		if got := len(lb.connTable[backends[index]]); got != want {

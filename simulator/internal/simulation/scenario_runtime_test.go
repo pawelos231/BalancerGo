@@ -400,7 +400,8 @@ func TestScenarioRuntimeInitialClientsKeepStableIdentities(t *testing.T) {
 		t.Fatal("initial clients did not use stable group identities")
 	}
 	firstKey := s.clients[0].Client.Key()
-	if firstKey.SrcIP != "192.0.0.1" || firstKey.SrcPort != 40001 {
+	if firstKey.SrcIP != model.IPv4FromOctets(192, 0, 0, 1) ||
+		firstKey.SrcPort != 40001 || firstKey.DstIP != LoadBalancerVirtualIP {
 		t.Fatalf("unexpected first reserved address and source port: %+v", firstKey)
 	}
 }

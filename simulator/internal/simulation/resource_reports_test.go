@@ -103,6 +103,59 @@ func TestResourceReportsKeepOnePendingCollection(t *testing.T) {
 	}
 }
 
+// An older CPU completion cannot consume the pending slot or baseline of a newer collection.
+func TestResourceCollectionCPUWorkKeepsItsCapturedGenerationAndRuntime(t *testing.T) {
+	for _, replaceRuntime := range []bool{false, true} {
+		name := "new generation"
+		if replaceRuntime {
+			name = "new runtime"
+		}
+		t.Run(name, func(t *testing.T) {
+			world := newTimelineWorld(t, resourceReportDefinition(5*time.Millisecond, 0))
+			enableTestResourceReports(t, world, 50*time.Millisecond)
+			backend := world.backends["srv-00"]
+			old := backend.resourceReports
+			world.collectResourceReport(backend, old)
+			if replaceRuntime {
+				world.stopResourceReports(backend)
+				world.startResourceReports(backend)
+			} else {
+				world.invalidateResourceCollection(backend)
+			}
+			current := backend.resourceReports
+			world.collectResourceReport(backend, current)
+			advanceTimelinePolicy(t, world, 5*time.Millisecond)
+			if !current.collectionPending || current.sequence != 0 || deliveredResourceReport(t, world).HasReport {
+				t.Fatal("obsolete CPU work consumed the newer pending collection or sampled its baseline")
+			}
+			advanceTimelinePolicy(t, world, 18*time.Millisecond)
+			observation := deliveredResourceReport(t, world)
+			if current.collectionPending || current.sequence != 1 || !observation.HasReport ||
+				observation.Report.MeasuredAt != 10*time.Millisecond || observation.Report.WindowStart != 0 ||
+				backend.server.HostStats().ProcessedPackets != 2 {
+				t.Fatalf("current collection lost its CPU cost or original baseline: %+v", observation)
+			}
+			if replaceRuntime && old.sequence != 0 {
+				t.Fatal("obsolete runtime sampled after replacement")
+			}
+		})
+	}
+}
+
+func TestClearingCollectionCPUWorkPreservesPendingState(t *testing.T) {
+	world := newTimelineWorld(t, resourceReportDefinition(5*time.Millisecond, 0))
+	enableTestResourceReports(t, world, 50*time.Millisecond)
+	backend := world.backends["srv-00"]
+	current := backend.resourceReports
+	world.collectResourceReport(backend, current)
+	generation := current.generation
+	world.engine.Clear()
+	if !current.collectionPending || current.generation != generation || current.sequence != 0 ||
+		deliveredResourceReport(t, world).HasReport || world.PendingEvents() != 0 {
+		t.Fatal("discarding CPU work changed collection state or emitted a report")
+	}
+}
+
 // A full ordinary CPU queue rejects collection without advancing its measurement baseline.
 func TestResourceReportAdmissionDropsKeepThePreviousWindow(t *testing.T) {
 	definition := resourceReportDefinition(10*time.Millisecond, 0)
@@ -112,7 +165,7 @@ func TestResourceReportAdmissionDropsKeepThePreviousWindow(t *testing.T) {
 	world := newTimelineWorld(t, definition)
 	enableTestResourceReports(t, world, 5*time.Millisecond)
 	backend := world.backends["srv-00"]
-	backend.server.HandlePacket(model.Packet{Key: model.ClientKey{Protocol: model.TCP}, Flag: model.FlagACK})
+	backend.server.HandlePacket(model.Packet{Key: &model.ClientKey{Protocol: model.TCP}, Flag: model.FlagACK})
 	advanceTimelinePolicy(t, world, 29*time.Millisecond)
 	observation := deliveredResourceReport(t, world)
 	if !observation.HasReport || observation.Report.WindowStart != 0 || observation.Report.MeasuredAt != 20*time.Millisecond ||
@@ -121,7 +174,7 @@ func TestResourceReportAdmissionDropsKeepThePreviousWindow(t *testing.T) {
 		t.Fatalf("CPU admission drop lost its cost or advanced the baseline: %+v", observation)
 	}
 	// Collection also occupies the ordinary CPU slot and can reject a later TCP packet.
-	backend.server.HandlePacket(model.Packet{Key: model.ClientKey{Protocol: model.TCP}, Flag: model.FlagACK})
+	backend.server.HandlePacket(model.Packet{Key: &model.ClientKey{Protocol: model.TCP}, Flag: model.FlagACK})
 	if backend.server.HostStats().QueueDroppedPackets != 2 || backend.server.NumberOfHandledPackets != 1 {
 		t.Fatal("ordinary TCP traffic bypassed a running collection job")
 	}

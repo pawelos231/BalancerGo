@@ -7,15 +7,42 @@ import (
 	"load-balancer/model"
 )
 
+// Compact IPv4 addresses and protocol identifiers retain the original text encoding.
+func TestSYNCookiePreservesProtocolEncoding(t *testing.T) {
+	var secret [32]byte
+	for index := range secret {
+		secret[index] = byte(index)
+	}
+	receiver := Receiver{synCookieKey: secret, synCookieEpoch: 3}
+	key := model.ClientKey{
+		SrcIP: model.MustParseIPv4("192.0.2.1"), SrcPort: 40000,
+		DstIP: model.MustParseIPv4("198.18.0.1"), DstPort: 80,
+	}
+
+	// Fixed HMAC vectors use length-prefixed dotted IPv4 addresses and "TCP"/"UDP" names.
+	for _, example := range []struct {
+		protocol model.Protocol
+		cookie   uint64
+	}{
+		{model.TCP, 5818897428718350467},
+		{model.UDP, 6023478667231581343},
+	} {
+		key.Protocol = example.protocol
+		if got := receiver.makeSYNCookie(key, 12345, 7, 3); got != example.cookie {
+			t.Fatalf("%s cookie=%d; want %d", example.protocol, got, example.cookie)
+		}
+	}
+}
+
 // Tuple components, initial byte position, tag and negotiated option bits are all authenticated.
 func TestSYNCookieRejectsForgedTupleISNAndOptions(t *testing.T) {
 	for _, example := range []struct {
 		name string
 		edit func(*model.Packet)
 	}{
-		{"source IP", func(pkt *model.Packet) { pkt.Key.SrcIP = "10.0.0.9" }},
+		{"source IP", func(pkt *model.Packet) { pkt.Key.SrcIP = model.MustParseIPv4("10.0.0.9") }},
 		{"source port", func(pkt *model.Packet) { pkt.Key.SrcPort++ }},
-		{"destination IP", func(pkt *model.Packet) { pkt.Key.DstIP = "10.0.0.9" }},
+		{"destination IP", func(pkt *model.Packet) { pkt.Key.DstIP = model.MustParseIPv4("10.0.0.9") }},
 		{"destination port", func(pkt *model.Packet) { pkt.Key.DstPort++ }},
 		{"client initial sequence", func(pkt *model.Packet) { pkt.Seq++ }},
 		{"tag", func(pkt *model.Packet) { pkt.Ack = ((pkt.Ack - 1) ^ (1 << 12)) + 1 }},
@@ -25,6 +52,8 @@ func TestSYNCookieRejectsForgedTupleISNAndOptions(t *testing.T) {
 		t.Run(example.name, func(t *testing.T) {
 			f := newCookieFixture(t)
 			ack := cookieReply(f.challenge(t, f.key, 50))
+			forgedKey := *ack.Key
+			ack.Key = &forgedKey
 			example.edit(&ack)
 			f.receiver.HandlePacket(ack)
 			if len(f.receiver.connections) != 0 || f.receiver.GetSYNCookieStats() != statsFrom(1, 0, 1) {

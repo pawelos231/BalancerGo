@@ -84,14 +84,10 @@ func (lb *LoadBalancer) startHealthCheck(srv *server.Server, check *healthCheck)
 	probe := model.Probe{ID: serial}
 	// Install the next tick before a synchronous result observer can retire or stop us.
 	lb.scheduleHealthCheck(srv, check)
-	lb.processor.Submit(func() {
-		if lb.closed || lb.health[srv] != check {
-			return
-		}
-		if send := check.probeSender; send != nil {
-			lb.forwardProbe(srv, check, probe, send)
-		}
-	})
+	token := lb.probeWork.Put(probeWorkContext{server: srv, check: check, probe: probe})
+	if !lb.processor.Submit(lb, balancerProbeSendWork, token) {
+		lb.probeWork.Take(token)
+	}
 }
 
 func (check *healthCheck) HandleEvent(id engine.EventID, kind engine.EventKind) {
@@ -137,9 +133,10 @@ func (lb *LoadBalancer) HandleProbeReply(srv *server.Server, probe model.Probe) 
 	if lb.closed || check == nil {
 		return
 	}
-	lb.processor.Submit(func() {
-		lb.resolveHealthCheck(srv, check, probe.ID, true)
-	})
+	token := lb.probeWork.Put(probeWorkContext{server: srv, check: check, probe: probe})
+	if !lb.processor.Submit(lb, balancerProbeReplyWork, token) {
+		lb.probeWork.Take(token)
+	}
 }
 
 // An attempt resolves once, and replies must precede its deadline even at equal time.

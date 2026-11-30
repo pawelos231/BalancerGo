@@ -21,7 +21,7 @@ func TestNewSYNRejectionCallbackCanStopReceiver(t *testing.T) {
 		},
 		Send: func(model.Packet) { replies++ },
 	})
-	packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}, Flag: model.FlagSYN}
+	packet := model.Packet{Key: &model.ClientKey{Protocol: model.TCP}, Flag: model.FlagSYN}
 	receiver.HandlePacket(packet)
 	receiver.HandlePacket(packet)
 	if rejected != 1 || replies != 0 || !receiver.stopped || len(receiver.connections) != 0 || e.Pending() != 0 {
@@ -32,7 +32,7 @@ func TestNewSYNRejectionCallbackCanStopReceiver(t *testing.T) {
 // Admission may synchronously install a replacement, so the old attempt cannot report a rejection for it.
 func TestNewSYNRejectionDoesNotNotifyForReplacementConnection(t *testing.T) {
 	e := engine.New(time.Second)
-	packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}, Flag: model.FlagSYN}
+	packet := model.Packet{Key: &model.ClientKey{Protocol: model.TCP}, Flag: model.FlagSYN}
 	var receiver *Receiver
 	inside, rejected := false, 0
 	receiver = NewReceiver(e, ReceiverCallbacks{
@@ -49,7 +49,7 @@ func TestNewSYNRejectionDoesNotNotifyForReplacementConnection(t *testing.T) {
 		OnNewSYNRejected: func(model.Packet) { rejected++ },
 	})
 	receiver.HandlePacket(packet)
-	if rejected != 0 || receiver.halfOpenConnections != 1 || receiver.connections[packet.Key].peerInitialSeq != 100 {
+	if rejected != 0 || receiver.halfOpenConnections != 1 || receiver.connections[*packet.Key].peerInitialSeq != 100 {
 		t.Fatal("a replaced admission attempt notified rejection or lost its replacement")
 	}
 	receiver.Shutdown()

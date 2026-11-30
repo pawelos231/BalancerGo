@@ -45,16 +45,19 @@ func TestBackendValuePacketKeepsArrivalSnapshotDuringCPUWait(t *testing.T) {
 		Cores: 1, PacketProcessingTime: 10 * time.Microsecond, QueueCapacity: 2,
 	})
 	t.Cleanup(h.server.Shutdown)
-	packet := model.Packet{Key: h.flow, Flag: model.FlagSYN}
-	firstKey := packet.Key
+	packet := model.Packet{Key: &h.flow, Flag: model.FlagSYN}
+	firstKey := *packet.Key
 	h.server.HandlePacket(packet)
-	packet.Key.SrcPort++
-	secondKey := packet.Key
+	secondKey := firstKey
+	secondKey.SrcPort++
+	packet.Key = &secondKey
 	h.server.HandlePacket(packet)
-	packet.Key.SrcPort++
+	thirdKey := secondKey
+	thirdKey.SrcPort++
+	packet.Key = &thirdKey
 	packet.Flag = model.FlagRST
 	runBackendCPU(t, h, 20*time.Microsecond)
-	if len(h.replies) != 2 || h.replies[0].Key != firstKey || h.replies[1].Key != secondKey ||
+	if len(h.replies) != 2 || *h.replies[0].Key != firstKey || *h.replies[1].Key != secondKey ||
 		h.server.HalfOpenConnections != 2 {
 		t.Fatalf("queued value packets lost their arrival snapshots: replies=%+v", h.replies)
 	}
@@ -134,7 +137,7 @@ func TestBackendFailureAndShutdownDiscardPendingCPUWork(t *testing.T) {
 			// This queued delivery belongs to an identity that is replaced before service ends.
 			h.flow.SrcPort++
 			valid := true
-			h.server.HandlePacketIf(&model.Packet{Key: h.flow, Flag: model.FlagSYN}, func() bool {
+			h.server.HandlePacketIf(&model.Packet{Key: &h.flow, Flag: model.FlagSYN}, func() bool {
 				return valid
 			})
 			valid = false
@@ -150,7 +153,7 @@ func TestBackendFailureAndShutdownDiscardPendingCPUWork(t *testing.T) {
 				}
 				return
 			}
-			if len(h.replies) != 1 || h.replies[0].Key != freshFlow || h.server.HalfOpenConnections != 1 {
+			if len(h.replies) != 1 || *h.replies[0].Key != freshFlow || h.server.HalfOpenConnections != 1 {
 				t.Fatalf("recovery processed old or invalid deliveries: replies=%+v", h.replies)
 			}
 			if stats.OfferedPackets != 4 || stats.AcceptedPackets != 4 ||

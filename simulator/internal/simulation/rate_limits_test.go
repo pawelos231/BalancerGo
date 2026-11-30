@@ -109,7 +109,10 @@ func TestRateLimitTimelinePreservesUnchangedScopeAndDisablesBeforePacket(t *test
 	world := newTimelineWorld(t, definition)
 	id := world.configuration.Backends[0].ID
 	backend := world.backends[id].server
-	packet := model.Packet{Key: model.ClientKey{SrcIP: "source", Protocol: model.TCP}, Flag: model.FlagACK}
+	packet := model.Packet{
+		Key:  &model.ClientKey{SrcIP: model.IPv4FromOctets(192, 0, 2, 1), Protocol: model.TCP},
+		Flag: model.FlagACK,
+	}
 	backend.HandlePacket(packet)
 	for _, at := range []time.Duration{time.Millisecond, 2 * time.Millisecond, 3 * time.Millisecond} {
 		eventtest.At(world, at, func() { backend.HandlePacket(packet) })

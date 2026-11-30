@@ -27,7 +27,7 @@ func newACKTestReceiver(t *testing.T, configure func(*Receiver)) *ackTestReceive
 	t.Helper()
 	test := &ackTestReceiver{
 		engine: engine.New(time.Second),
-		key:    model.ClientKey{SrcIP: "10.0.0.1", DstIP: "10.0.0.2", Protocol: model.TCP},
+		key:    model.ClientKey{SrcIP: model.MustParseIPv4("10.0.0.1"), DstIP: model.MustParseIPv4("10.0.0.2"), Protocol: model.TCP},
 	}
 	test.receiver = NewReceiver(test.engine, ReceiverCallbacks{Send: func(packet model.Packet) {
 		if packet.Flag&(model.FlagSYN|model.FlagFIN|model.FlagRST) == 0 {
@@ -43,16 +43,16 @@ func newACKTestReceiver(t *testing.T, configure func(*Receiver)) *ackTestReceive
 	}
 	t.Cleanup(test.receiver.Shutdown)
 	test.receiver.HandlePacket(model.Packet{
-		Key: test.key, Flag: model.FlagSYN | model.FlagECE | model.FlagCWR,
+		Key: &test.key, Flag: model.FlagSYN | model.FlagECE | model.FlagCWR,
 		SACKPermitted: true,
 	})
-	test.receiver.HandlePacket(model.Packet{Key: test.key, Flag: model.FlagACK, Seq: 1, Ack: 1})
+	test.receiver.HandlePacket(model.Packet{Key: &test.key, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	return test
 }
 
 func (test *ackTestReceiver) data(sequence uint64, size int) {
 	test.receiver.HandlePacket(model.Packet{
-		Key: test.key, Flag: model.FlagACK | model.FlagPSH,
+		Key: &test.key, Flag: model.FlagACK | model.FlagPSH,
 		Seq: sequence, Ack: 1, Size: size,
 	})
 }
@@ -134,12 +134,12 @@ func TestDelayedACKDoesNotHoldGapOrDuplicateFeedback(t *testing.T) {
 	test.data(1, 10)
 	test.data(21, 10)
 	if len(test.replies) != 1 || test.replies[0].packet.Ack != 11 ||
-		len(test.replies[0].packet.SACKBlocks) != 1 || test.replies[0].packet.SACKBlocks[0].Start != 21 {
+		test.replies[0].packet.SACKBlockCount != 1 || test.replies[0].packet.SACKBlocks[0].Start != 21 {
 		t.Fatalf("out-of-order arrival did not report the gap and SACK range: %+v", test.replies)
 	}
 
 	test.data(11, 10)
-	if len(test.replies) != 2 || test.replies[1].packet.Ack != 31 || len(test.replies[1].packet.SACKBlocks) != 0 {
+	if len(test.replies) != 2 || test.replies[1].packet.Ack != 31 || test.replies[1].packet.SACKBlockCount != 0 {
 		t.Fatalf("filling the gap was not acknowledged immediately: %+v", test.replies)
 	}
 
@@ -157,7 +157,7 @@ func TestDelayedACKKeepsFreshECNFeedbackImmediate(t *testing.T) {
 	test := newACKTestReceiver(t, func(receiver *Receiver) { receiver.SetECNEnabled(true) })
 	test.data(1, 10)
 	marked := model.Packet{
-		Key: test.key, Flag: model.FlagACK | model.FlagPSH,
+		Key: &test.key, Flag: model.FlagACK | model.FlagPSH,
 		Seq: 11, Ack: 1, Size: 10, ECN: model.ECN{Codepoint: model.CE},
 	}
 	test.receiver.HandlePacket(marked)

@@ -72,7 +72,7 @@ type deliveryScenarioResult struct {
 
 // Callback and packet deliveries must consume the same random streams and events.
 func TestPacketDeliveryMatchesCallbacks(t *testing.T) {
-	owner := &deliveryTestOwner{key: model.ClientKey{SrcIP: "client", SrcPort: 17}}
+	owner := &deliveryTestOwner{key: model.ClientKey{SrcIP: model.MustParseIPv4("192.0.2.1"), SrcPort: 17}}
 	for _, kind := range []string{"link", "input", "output"} {
 		t.Run(kind, func(t *testing.T) {
 			callbacks := runDeliveryScenario(t, kind, false, owner)
@@ -117,7 +117,8 @@ func runDeliveryScenario(t *testing.T, kind string, packetDelivery bool, owner P
 	receiver := &deliveryTestReceiver{engine: e, queue: queue}
 	var result deliveryScenarioResult
 	transmit := func(sequence uint64, state ECNState) {
-		packet := &model.Packet{Key: owner.Key(), Seq: sequence, Size: 1, ECN: model.ECN{Codepoint: model.ECT0}}
+		ownerKey := owner.Key()
+		packet := &model.Packet{Key: &ownerKey, Seq: sequence, Size: 1, ECN: model.ECN{Codepoint: model.ECT0}}
 		var accepted bool
 		if packetDelivery {
 			accepted = queue.TransmitDelivery(1, state, PacketDelivery{Packet: packet, Receiver: receiver, Owner: owner})
@@ -180,8 +181,9 @@ func TestPacketDeliveryDuplicateUsesOriginalECNState(t *testing.T) {
 			config.Duplication = DuplicationConfig{Probability: 1, Delay: 8 * time.Millisecond}
 			link.PrepareConfig(config, nil).Apply()
 			link.ConfigureRandomness(RandomBindings{})
-			owner := &deliveryTestOwner{key: model.ClientKey{SrcIP: "original-instance"}}
-			packet := &model.Packet{Key: owner.Key(), Seq: 11, ECN: model.ECN{Codepoint: model.ECT0}}
+			owner := &deliveryTestOwner{key: model.ClientKey{SrcIP: model.MustParseIPv4("192.0.2.2")}}
+			ownerKey2 := owner.Key()
+			packet := &model.Packet{Key: &ownerKey2, Seq: 11, ECN: model.ECN{Codepoint: model.ECT0}}
 			receiver := &deliveryTestReceiver{engine: e, queue: queue}
 			if !queue.TransmitDelivery(1, Capable, PacketDelivery{Packet: packet, Receiver: receiver, Owner: owner}) {
 				t.Fatal("original should enter the waiting FIFO")

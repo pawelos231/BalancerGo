@@ -24,7 +24,7 @@ func TestWorldSACKRepairsTwoHolesBeforeWaitingForTheFirstRepairACK(t *testing.T)
 			interceptClosingTraffic(t, world, func(fromClient bool, packet model.Packet) bool {
 				if !fromClient {
 					sawPermission = sawPermission || packet.SACKPermitted
-					sawRangeReport = sawRangeReport || len(packet.SACKBlocks) != 0
+					sawRangeReport = sawRangeReport || packet.SACKBlockCount != 0
 					if packet.Flag == model.FlagACK && packet.Ack > 1025 && firstRepairACKAt == 0 {
 						firstRepairACKAt = world.Now()
 					}
@@ -95,7 +95,7 @@ func TestWorldSACKDisabledKeepsClassicRenoRecovery(t *testing.T) {
 	var secondRepairAt time.Duration
 	sawSACK := false
 	interceptClosingTraffic(t, world, func(fromClient bool, packet model.Packet) bool {
-		sawSACK = sawSACK || packet.SACKPermitted || len(packet.SACKBlocks) != 0
+		sawSACK = sawSACK || packet.SACKPermitted || packet.SACKBlockCount != 0
 		if !fromClient || packet.Size == 0 {
 			return false
 		}

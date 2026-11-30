@@ -81,7 +81,7 @@ func TestHandshakeLimitTimelinePreservesRateTokens(t *testing.T) {
 	definition.States["1000000"] = makeState(2)
 	world := newTimelineWorld(t, definition)
 	backend := world.backends[world.configuration.Backends[0].ID].server
-	packet := model.Packet{Key: model.ClientKey{Protocol: model.TCP}, Flag: model.FlagACK}
+	packet := model.Packet{Key: &model.ClientKey{Protocol: model.TCP}, Flag: model.FlagACK}
 	backend.HandlePacket(packet)
 	eventtest.At(world, time.Millisecond, func() { backend.HandlePacket(packet) })
 	advanceTimelinePolicy(t, world, time.Millisecond)

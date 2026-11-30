@@ -85,7 +85,7 @@ func TestNewDataSchedulingHonorsChangingPolicyDeadline(t *testing.T) {
 			c.SetSender(func(packet model.Packet) {
 				if packet.Flag == model.FlagSYN {
 					c.HandlePacket(model.Packet{
-						Key: c.Key(), Flag: model.FlagSYN | model.FlagACK, Ack: 1,
+						Key: c.key, Flag: model.FlagSYN | model.FlagACK, Ack: 1,
 						ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
 					})
 				}
@@ -97,7 +97,7 @@ func TestNewDataSchedulingHonorsChangingPolicyDeadline(t *testing.T) {
 					// The ACK arrives while the second new-data event is already queued.
 					eventtest.After(e, 25*time.Millisecond, func() {
 						c.HandlePacket(model.Packet{
-							Key: c.Key(), Flag: model.FlagACK, Seq: 1, Ack: 1025,
+							Key: c.key, Flag: model.FlagACK, Seq: 1, Ack: 1025,
 							ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
 						})
 					})

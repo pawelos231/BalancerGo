@@ -36,8 +36,8 @@ func TestRoundRobinPreservesRotationAcrossCapacityAndListChanges(t *testing.T) {
 			// Changing the client's flow must not change the existing RR rotation.
 			context := algorithms.SelectionContext{
 				FlowKey: model.ClientKey{
-					SrcIP: "192.0.0.1", SrcPort: uint16(40000 + stepIndex),
-					DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+					SrcIP: model.MustParseIPv4("192.0.0.1"), SrcPort: uint16(40000 + stepIndex),
+					DstIP: model.MustParseIPv4("198.18.0.1"), DstPort: 80, Protocol: model.TCP,
 				},
 			}
 			got, err := algorithm.Pick(context, step.candidates)

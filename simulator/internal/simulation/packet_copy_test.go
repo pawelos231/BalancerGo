@@ -35,7 +35,7 @@ func TestDeliveryCopiesOnlyForANewCongestionMark(t *testing.T) {
 			)
 			t.Cleanup(lb.Shutdown)
 
-			endpoint := client.NewClient(e, "192.0.2.1", 40000, "lb.local", 80, model.TCP)
+			endpoint := client.NewClient(e, model.IPv4FromOctets(192, 0, 2, 1), 40000, LoadBalancerVirtualIP, 80, model.TCP)
 			if err := lb.AddClient(endpoint, testClientOutput(func(*model.Packet) {})); err != nil {
 				t.Fatal(err)
 			}
@@ -60,13 +60,16 @@ func TestDeliveryCopiesOnlyForANewCongestionMark(t *testing.T) {
 				world: world, kind: deliveryClientAccess,
 				next: &deliveryTarget{world: world, client: endpoint, kind: deliveryClientIngress},
 			}
+			endpointKey := endpoint.Key()
 			original := &model.Packet{
-				Key: endpoint.Key(), Flag: model.FlagACK,
-				ECN:        model.ECN{Codepoint: test.original},
-				SACKBlocks: []model.SACKBlock{{Start: 10, End: 20}},
+				Key: &endpointKey, Flag: model.FlagACK,
+				ECN:            model.ECN{Codepoint: test.original},
+				SACKBlocks:     &[model.MaxSACKBlocks]model.SACKBlock{{Start: 10, End: 20}},
+				SACKBlockCount: 1,
 			}
 			before := *original
-			before.SACKBlocks = append([]model.SACKBlock(nil), original.SACKBlocks...)
+			blocks := *original.SACKBlocks
+			before.SACKBlocks = &blocks
 
 			// Simulate access-link arrival, including that physical copy's CE decision.
 			target.DeliverPacket(original, nil, test.marked)

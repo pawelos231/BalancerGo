@@ -33,7 +33,7 @@ func TestOwnedPacketChecksExactOwnerAfterCPUService(t *testing.T) {
 	validator := &deliveryValidator{current: oldOwner}
 	h.server.SetDeliveryValidator(validator)
 	h.server.Start()
-	packet := &model.Packet{Key: h.flow, Flag: model.FlagSYN}
+	packet := &model.Packet{Key: &h.flow, Flag: model.FlagSYN}
 	h.server.HandleOwnedPacket(packet, oldOwner)
 	validator.current = replacement
 	h.server.HandleOwnedPacket(packet, replacement)
@@ -52,7 +52,7 @@ func TestOwnedPacketChecksExactOwnerAfterCPUService(t *testing.T) {
 		t.Fatal("the replacement owner did not reach TCP after CPU service")
 	}
 	h.server.HandleOwnedPacket(&model.Packet{
-		Key: h.flow, Flag: model.FlagACK, Seq: 1, Ack: 1, Size: 4,
+		Key: &h.flow, Flag: model.FlagACK, Seq: 1, Ack: 1, Size: 4,
 	}, replacement)
 	runBackendCPU(t, h, 30*time.Microsecond)
 	state := h.server.GetState()
@@ -71,7 +71,7 @@ func TestOwnedPacketNilOwnerCannotBypassValidator(t *testing.T) {
 			// This validator would allow nil if the server treated it as an owner.
 			validator := &deliveryValidator{}
 			h.server.SetDeliveryValidator(validator)
-			h.server.HandleOwnedPacket(&model.Packet{Key: h.flow, Flag: model.FlagSYN}, nil)
+			h.server.HandleOwnedPacket(&model.Packet{Key: &h.flow, Flag: model.FlagSYN}, nil)
 			runBackendCPU(t, h, cost)
 			if len(validator.seen) != 0 || len(h.replies) != 0 || h.server.NumberOfHandledPackets != 0 ||
 				h.server.HalfOpenConnections != 0 || h.server.HostStats().ProcessedPackets != 1 {
@@ -79,7 +79,7 @@ func TestOwnedPacketNilOwnerCannotBypassValidator(t *testing.T) {
 			}
 			owner := &deliveryOwner{key: h.flow}
 			validator.current = owner
-			h.server.HandleOwnedPacket(&model.Packet{Key: h.flow, Flag: model.FlagSYN}, owner)
+			h.server.HandleOwnedPacket(&model.Packet{Key: &h.flow, Flag: model.FlagSYN}, owner)
 			runBackendCPU(t, h, 2*cost)
 			if len(validator.seen) != 1 || len(h.replies) != 1 || h.server.HalfOpenConnections != 1 ||
 				h.server.NumberOfHandledPackets != 1 || h.server.HostStats().ProcessedPackets != 2 {
@@ -121,7 +121,7 @@ func TestDeliveryValidatorConfigurationFreezesBeforeStartOrAnyCPUWork(t *testing
 			case "probe":
 				h.server.HandleProbe(model.Probe{})
 			case "resource report":
-				h.server.CollectResourceReport(nil, func(host.Stats) {})
+				collectTestResourceReport(h.server, nil, func(host.Stats) {})
 			}
 			if state == "replacement" {
 				validator = &deliveryValidator{}
@@ -142,7 +142,7 @@ func TestDeliveryValidatorConfigurationFreezesBeforeStartOrAnyCPUWork(t *testing
 		h := newByteServerHarness(t)
 		t.Cleanup(h.server.Shutdown)
 		expectDeliveryPanic(t, func() {
-			h.server.HandleOwnedPacket(&model.Packet{Key: h.flow, Flag: model.FlagSYN}, &deliveryOwner{key: h.flow})
+			h.server.HandleOwnedPacket(&model.Packet{Key: &h.flow, Flag: model.FlagSYN}, &deliveryOwner{key: h.flow})
 		})
 		if h.server.HostStats().OfferedPackets != 0 {
 			t.Fatal("unconfigured owned delivery offered CPU work")
@@ -162,9 +162,11 @@ func TestOwnedPacketPreservesAvailabilityProtocolAndRateAdmission(t *testing.T) 
 	h.server.SetRateLimits(model.RateLimitsConfig{
 		Global: model.RateLimitConfig{PacketsPerSecond: 1, BurstPackets: 1},
 	})
-	packet := model.Packet{Key: h.flow, Flag: model.FlagSYN}
+	packet := model.Packet{Key: &h.flow, Flag: model.FlagSYN}
 	nonTCP := packet
-	nonTCP.Key.Protocol = model.UDP
+	nonTCPKey := *packet.Key
+	nonTCPKey.Protocol = model.UDP
+	nonTCP.Key = &nonTCPKey
 	h.server.HandleOwnedPacket(&nonTCP, owner)
 	h.server.MarkFailed()
 	h.server.HandleOwnedPacket(&packet, owner)
@@ -193,7 +195,7 @@ func TestOwnedPacketFailureAndShutdownDiscardPendingWork(t *testing.T) {
 			owner := &deliveryOwner{key: h.flow}
 			validator := &deliveryValidator{current: owner}
 			h.server.SetDeliveryValidator(validator)
-			packet := &model.Packet{Key: h.flow, Flag: model.FlagSYN}
+			packet := &model.Packet{Key: &h.flow, Flag: model.FlagSYN}
 			h.server.HandleOwnedPacket(packet, owner)
 			h.server.HandleOwnedPacket(packet, owner)
 			runBackendCPU(t, h, 5*time.Microsecond)
@@ -232,10 +234,11 @@ func TestDirectPacketAPIsKeepTheirOwnValidation(t *testing.T) {
 	h.server.SetDeliveryValidator(validator)
 	h.receive(model.FlagSYN, 0, 0, 0)
 	h.flow.SrcPort++
-	h.server.HandlePacketIf(&model.Packet{Key: h.flow, Flag: model.FlagSYN}, nil)
+	secondKey := h.flow
+	h.server.HandlePacketIf(&model.Packet{Key: &secondKey, Flag: model.FlagSYN}, nil)
 	h.flow.SrcPort++
 	valid := true
-	h.server.HandlePacketIf(&model.Packet{Key: h.flow, Flag: model.FlagSYN}, func() bool { return valid })
+	h.server.HandlePacketIf(&model.Packet{Key: &h.flow, Flag: model.FlagSYN}, func() bool { return valid })
 	valid = false
 	runBackendCPU(t, h, 30*time.Microsecond)
 	if len(validator.seen) != 0 || len(h.replies) != 2 || h.server.HalfOpenConnections != 2 ||

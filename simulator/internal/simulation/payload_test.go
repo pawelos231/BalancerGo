@@ -45,7 +45,7 @@ func TestPayloadProgressAfterLostFinalACK(t *testing.T) {
 		if discard {
 			discardedACK = true
 		}
-		originalClient := s.lb.GetClient(packet.Key)
+		originalClient := s.lb.GetClient(*packet.Key)
 		returnLink.Link.Transmit(packet.WireSize(), func() {
 			if discard || !s.lb.HasClient(originalClient) {
 				return
@@ -101,7 +101,7 @@ func TestSmallReceiveWindowCompletesAfterLostACK(t *testing.T) {
 		if discard {
 			droppedACK = true
 		}
-		originalClient := world.lb.GetClient(packet.Key)
+		originalClient := world.lb.GetClient(*packet.Key)
 		returnLink.Link.Transmit(packet.WireSize(), func() {
 			if discard || !world.lb.HasClient(originalClient) {
 				return

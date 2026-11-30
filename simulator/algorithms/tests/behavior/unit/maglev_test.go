@@ -11,7 +11,11 @@ import (
 
 func maglevFlowKey(port int) algorithms.SelectionContext {
 	return algorithms.SelectionContext{FlowKey: model.ClientKey{
-		SrcIP: "192.0.2.1", SrcPort: uint16(port), DstIP: "lb.local", DstPort: 80, Protocol: model.TCP,
+		SrcIP:    model.MustParseIPv4("192.0.2.1"),
+		SrcPort:  uint16(port),
+		DstIP:    model.MustParseIPv4("198.18.0.1"),
+		DstPort:  80,
+		Protocol: model.TCP,
 	}}
 }
 
@@ -19,9 +23,9 @@ func maglevFlowKey(port int) algorithms.SelectionContext {
 // The recorded table for IDs a,b,c owns 6,6,5 slots, not necessarily equal request traffic.
 func TestMaglevRecordedTableBalancesSlotOwnership(t *testing.T) {
 	ports := []int{
-		40048, 40004, 40014, 40006, 40073, 40002,
-		40000, 40008, 40003, 40028, 40019, 40001,
-		40005, 40013, 40009, 40011, 40007,
+		40008, 40052, 40009, 40012, 40003, 40022,
+		40020, 40015, 40002, 40010, 40001, 40005,
+		40016, 40000, 40014, 40048, 40004,
 	}
 	want := []int{0, 1, 1, 2, 2, 0, 0, 1, 0, 1, 1, 2, 1, 2, 2, 0, 0}
 	pool := []algorithms.Candidate{{ID: "a"}, {ID: "b"}, {ID: "c"}}
@@ -78,7 +82,7 @@ func TestMaglevStableIDsAndCapacityFallback(t *testing.T) {
 func TestMaglevMembershipChangeCanMoveSurvivingOwners(t *testing.T) {
 	algorithm := &algorithms.Maglev{TableSize: 17}
 	pool := []algorithms.Candidate{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}}
-	key := maglevFlowKey(40014) // Fixed flow-v1 bucket 2 in a 17-slot table.
+	key := maglevFlowKey(40009) // Fixed flow-v1 bucket 2 in a 17-slot table.
 	before, err := algorithm.Pick(key, pool)
 	if err != nil || pool[before].ID != "d" {
 		t.Fatal("the original recorded table did not select D")

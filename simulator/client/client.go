@@ -32,9 +32,9 @@ type floodStep struct {
 
 func NewClient(
 	e *engine.Engine,
-	srcIP string,
+	srcIP model.IPv4,
 	srcPort uint16,
-	dstIP string,
+	dstIP model.IPv4,
 	dstPort uint16,
 	protocol model.Protocol,
 ) *Client {
