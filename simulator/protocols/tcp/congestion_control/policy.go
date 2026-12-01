@@ -54,6 +54,14 @@ type State struct {
 	LimitsNewData  bool
 }
 
+// SendState reads the same three sending fields as State, without diagnostic details.
+// NextSendAt=0 means no extra pacing deadline.
+type SendState struct {
+	WindowBytes   uint64
+	NextSendAt    time.Duration
+	LimitsNewData bool
+}
+
 // ACK contains sender measurements, not information about remote links.
 type ACK struct {
 	At            time.Duration

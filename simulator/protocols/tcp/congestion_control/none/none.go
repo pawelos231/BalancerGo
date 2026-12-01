@@ -30,3 +30,7 @@ func (unlimitedPolicy) StopRecovery()               {}
 func (unlimitedPolicy) State() congestioncontrol.State {
 	return congestioncontrol.State{Phase: "disabled"}
 }
+
+func (unlimitedPolicy) SendState() congestioncontrol.SendState {
+	return congestioncontrol.SendState{}
+}

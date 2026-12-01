@@ -62,6 +62,12 @@ func (p Packet) SequenceEnd() (uint64, bool) {
 
 // WireSize includes IPv4, TCP and its options, padded to a four-byte boundary.
 func (p Packet) WireSize() int {
+	return PacketWireSize(&p)
+}
+
+// PacketWireSize reads the wire size without copying the packet.
+// Like WireSize, it includes IPv4, TCP and padded TCP options.
+func PacketWireSize(p *Packet) int {
 	optionBytes := 0
 	if p.SACKPermitted {
 		optionBytes += 2

@@ -19,12 +19,12 @@ func (c *Sender) nextPayloadSizeAndDeadline() (int, time.Duration) {
 		if payloadBytes == 0 {
 			return 0, 0
 		}
-		return payloadBytes, c.congestion.policy.State().NextSendAt
+		return payloadBytes, c.congestion.sendState().NextSendAt
 	}
 	if c.peerWindowEnd <= c.nextSendSeq {
 		return 0, 0
 	}
-	window := c.congestion.policy.State()
+	window := c.congestion.sendState()
 	congestionSpace := c.congestionWindowSpace(window)
 	payloadBytes := c.payloadSizeWithCongestionSpace(congestionSpace)
 	return payloadBytes, window.NextSendAt

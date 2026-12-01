@@ -42,7 +42,7 @@ func TransmitPacket(
 		state = AlreadyMarked
 	}
 
-	return link.TransmitDelivery(packet.WireSize(), state, PacketDelivery{
+	return link.TransmitDelivery(model.PacketWireSize(packet), state, PacketDelivery{
 		Packet:   packet,
 		Receiver: receiver,
 		Owner:    owner,

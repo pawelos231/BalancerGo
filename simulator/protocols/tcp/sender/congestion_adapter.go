@@ -8,6 +8,10 @@ import (
 	"load-balancer/protocols/tcp/congestion_control/factory"
 )
 
+type sendStateReader interface {
+	SendState() congestioncontrol.SendState
+}
+
 // congestionControl passes TCP events to the separate congestion_control package.
 // It tracks ACKs and retries; the selected algorithm owns its window and recovery state.
 type congestionControl struct {
@@ -18,6 +22,11 @@ type congestionControl struct {
 	// Only the exact built-in instance can omit its no-op observation. Wrapping
 	// or replacing policy must preserve any custom OnSenderState implementation.
 	policyWithoutSenderState congestioncontrol.Policy
+
+	// Bind the reader only to the factory instance. A wrapper can inherit
+	// SendState while defining its own State, so replacement policies keep full reads.
+	policyWithSendState congestioncontrol.Policy
+	sendStateReader     sendStateReader
 
 	lastDataSentAt time.Duration
 
@@ -41,6 +50,10 @@ func newCongestionControlWithMSS(config model.CongestionConfig, mssBytes int) co
 	control := congestionControl{
 		config: config,
 		policy: factory.NewWithMSS(config, mssBytes),
+	}
+	if reader, ok := control.policy.(sendStateReader); ok {
+		control.policyWithSendState = control.policy
+		control.sendStateReader = reader
 	}
 	switch config.Mode {
 	case model.CongestionNone, model.CongestionReno, model.CongestionTahoe, model.CongestionNewReno:
@@ -90,10 +103,24 @@ func (c *Sender) bytesInFlight() uint64 {
 }
 
 func (c *Sender) availableCongestionWindowBytes() uint64 {
-	return c.congestionWindowSpace(c.congestion.policy.State())
+	return c.congestionWindowSpace(c.congestion.sendState())
 }
 
-func (c *Sender) congestionWindowSpace(window congestioncontrol.State) uint64 {
+// The matching factory instance supplies compact reads. Custom policies keep
+// fresh State calls, including any behavior added by their own State method.
+func (control *congestionControl) sendState() congestioncontrol.SendState {
+	if control.sendStateReader != nil && control.policy == control.policyWithSendState {
+		return control.sendStateReader.SendState()
+	}
+	state := control.policy.State()
+	return congestioncontrol.SendState{
+		WindowBytes:   state.WindowBytes,
+		NextSendAt:    state.NextSendAt,
+		LimitsNewData: state.LimitsNewData,
+	}
+}
+
+func (c *Sender) congestionWindowSpace(window congestioncontrol.SendState) uint64 {
 	if !window.LimitsNewData {
 		return model.MaxCongestionWindowBytes
 	}
@@ -192,9 +219,9 @@ func (control *congestionControl) afterSYNRetry(now time.Duration) {
 // restartAfterIdle notifies the policy only when a send is due after more than one RTO.
 func (control *congestionControl) restartAfterIdle(now, currentRTO time.Duration) {
 	if control.hasSentData && now-control.lastDataSentAt > currentRTO {
-		before := control.policy.State().WindowBytes
+		before := control.sendState().WindowBytes
 		control.policy.OnIdle()
-		if control.ecnNegotiated && control.policy.State().WindowBytes < before {
+		if control.ecnNegotiated && control.sendState().WindowBytes < before {
 			control.cwrPending = true
 		}
 	}

@@ -101,7 +101,7 @@ func (c *Sender) sendQueuedData() {
 	idleRestartPending := c.congestion.hasSentData &&
 		c.engine.Now()-c.congestion.lastDataSentAt > c.rto.state.CurrentRTO
 	reuseWindow := c.canReuseSendQueries() && !idleRestartPending
-	window := c.congestion.policy.State()
+	window := c.congestion.sendState()
 	policyDeadline := window.NextSendAt
 	nextPayloadAt, withinRun := c.source.NextSendAt()
 	if !withinRun {

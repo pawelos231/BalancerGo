@@ -110,6 +110,12 @@ func (window *ClassicWindow) State() State {
 	}
 }
 
+// SendState reads the window without diagnostic details; these policies add no pacing.
+// A policy adding a deadline must define its own SendState, just as it does in State.
+func (window *ClassicWindow) SendState() SendState {
+	return SendState{WindowBytes: window.CongestionWindowBytes, LimitsNewData: true}
+}
+
 // OnSent does nothing: our Reno/Tahoe profiles control new sends through cwnd and ACKs.
 // A paced algorithm such as BBR can use send time/size to space later packets out.
 // Real stacks may add pacing to window-based algorithms too; these profiles do not.
