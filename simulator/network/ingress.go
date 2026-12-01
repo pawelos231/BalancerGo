@@ -39,7 +39,7 @@ func NewIngress(link *Link) *Ingress {
 	}
 
 	ingress := &Ingress{link: link}
-	link.useExternalQueue(ingress.finishTransmission)
+	link.setQueueOwner(ingress)
 	return ingress
 }
 
@@ -280,8 +280,8 @@ func (ingress *Ingress) startTransmission(input *Input, packet *ingressPacket) {
 	}
 }
 
-// finishTransmission attributes loss before another packet starts on the link.
-func (ingress *Ingress) finishTransmission() {
+// linkReady attributes loss before another packet starts on the shared link.
+func (ingress *Ingress) linkReady() {
 	input := ingress.transmittingInput
 	input.stats.Transmitting = false
 	input.stats.TransmittedBytes += uint64(ingress.transmittingBytes)

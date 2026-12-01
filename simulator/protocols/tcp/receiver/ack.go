@@ -18,16 +18,17 @@ func (r *Receiver) GetACKState() model.ACKState { return r.ackState }
 
 // acknowledgeData waits only for fresh, contiguous data while the connection is open.
 // Example: segments at 10 ms and 18 ms share an ACK at 18 ms; alone, the first waits 40 ms.
-func (r *Receiver) acknowledgeData(key model.ClientKey, conn *receiveConnection, mayDelay bool) {
+// The caller has checked the connection after delivering payload callbacks.
+func (r *Receiver) acknowledgeData(conn *receiveConnection, mayDelay bool) {
 	config := r.delayedACKConfig
 	if !config.Enabled || !mayDelay || conn.state != model.TCPEstablished || conn.pendingFIN {
-		r.acknowledge(key, conn)
+		r.acknowledgeCurrent(conn)
 		return
 	}
 
 	conn.pendingACKSegmentCount++
 	if conn.pendingACKSegmentCount >= config.SegmentsPerACK {
-		r.acknowledge(key, conn)
+		r.acknowledgeCurrent(conn)
 		return
 	}
 
@@ -51,6 +52,11 @@ func (r *Receiver) acknowledge(key model.ClientKey, conn *receiveConnection) {
 	if r.stopped || r.connections[key] != conn {
 		return
 	}
+	r.acknowledgeCurrent(conn)
+}
+
+// acknowledgeCurrent sends for a connection validated without an intervening callback.
+func (r *Receiver) acknowledgeCurrent(conn *receiveConnection) {
 	// Reset before sending: the callback can immediately deliver the next segment.
 	r.cancelDelayedACK(conn)
 	r.ackState.SentACKCount++

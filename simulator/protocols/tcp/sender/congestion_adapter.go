@@ -90,7 +90,10 @@ func (c *Sender) bytesInFlight() uint64 {
 }
 
 func (c *Sender) availableCongestionWindowBytes() uint64 {
-	window := c.congestion.policy.State()
+	return c.congestionWindowSpace(c.congestion.policy.State())
+}
+
+func (c *Sender) congestionWindowSpace(window congestioncontrol.State) uint64 {
 	if !window.LimitsNewData {
 		return model.MaxCongestionWindowBytes
 	}
@@ -104,6 +107,13 @@ func (c *Sender) availableCongestionWindowBytes() uint64 {
 	}
 
 	return window.WindowBytes - flight
+}
+
+// Reuse only exact built-ins whose observation is a no-op, with source reads
+// that cannot call back or change state. Custom getters keep every call.
+func (c *Sender) canReuseSendQueries() bool {
+	return c.congestion.policy == c.congestion.policyWithoutSenderState &&
+		(c.source == nil || c.sourceQueriesReadOnly)
 }
 
 // acknowledge handles an ACK that confirms new data and resets the duplicate ACK count.
@@ -122,9 +132,7 @@ func (control *congestionControl) acknowledge(ack congestioncontrol.ACK) congest
 
 // observeSender tells the policy about available payload and its next workload deadline.
 func (c *Sender) observeSender() {
-	knownNoOpPolicy := c.congestion.policy == c.congestion.policyWithoutSenderState
-	sourceQueriesSafe := c.source == nil || c.sourceQueriesReadOnly
-	if knownNoOpPolicy && sourceQueriesSafe {
+	if c.canReuseSendQueries() {
 		return
 	}
 

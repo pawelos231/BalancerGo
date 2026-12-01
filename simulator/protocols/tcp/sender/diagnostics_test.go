@@ -78,3 +78,37 @@ func TestSenderWorkloadGapExcludesPacingAndPostSendACKWait(t *testing.T) {
 	}
 	c.Shutdown()
 }
+
+// SourceReady must finish its refresh before returning into an ACK callback.
+func TestNestedSourceReadyMakesWaitStateVisibleInsideACKCallback(t *testing.T) {
+	c, source := newQuerySender(t, true)
+	config := model.DefaultCongestionConfig()
+	config.InitialWindowSegments = 1
+	c.SetCongestionConfig(config)
+	source.remaining, c.remainingPayloadBytesToConfirm = 2*c.mssBytes, 2*c.mssBytes
+	c.SetSender(func(model.Packet) {})
+	c.queueSegment()
+	if err := c.engine.RunUntil(5 * time.Nanosecond); err != nil {
+		t.Fatal(err)
+	}
+	called := false
+	c.OnPayloadAcknowledged = func(int) {
+		called = true
+		c.SourceReady()
+		c.cancelEvent(&c.sendEvent)
+		if err := c.engine.RunUntil(6 * time.Nanosecond); err != nil {
+			t.Fatal(err)
+		}
+		waits := c.GetWaitState()
+		if waits.CwndBlockedNanoseconds != 5 || waits.DataACKPendingNanoseconds != 5 {
+			t.Fatalf("nested wakeup diagnostics inside ACK callback = %+v", waits)
+		}
+	}
+	c.HandlePacket(model.Packet{
+		Key: c.key, Flag: model.FlagACK, Seq: c.nextReceiveSeq,
+		Ack: 1 + uint64(c.mssBytes), ReceiveWindowBytes: model.DefaultReceiveBufferBytes,
+	})
+	if !called {
+		t.Fatal("payload ACK callback was not called")
+	}
+}

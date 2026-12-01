@@ -128,3 +128,93 @@ func TestClearDiscardsACKTimerWithoutProtocolChanges(t *testing.T) {
 		t.Fatal("discarding the ACK timer changed TCP state or sent feedback")
 	}
 }
+
+// Payload delivery can remove or replace the connection before its ACK is chosen.
+func TestPayloadCallbackRemovalPreventsDataACK(t *testing.T) {
+	for _, delayed := range []bool{false, true} {
+		profile := "immediate"
+		if delayed {
+			profile = "delayed"
+		}
+		for _, removal := range []string{"forget", "replacement", "shutdown"} {
+			t.Run(profile+"/"+removal, func(t *testing.T) {
+				test := newACKTestReceiver(t, func(receiver *Receiver) {
+					config := model.DefaultDelayedACKConfig()
+					config.Enabled = delayed
+					receiver.SetDelayedACKConfig(config)
+				})
+				old := test.receiver.connections[test.key]
+				test.receiver.callbacks.OnPayloadReceived = func(int) {
+					if removal == "shutdown" {
+						test.receiver.Shutdown()
+						return
+					}
+					test.receiver.ForgetConnection(test.key)
+					if removal == "replacement" {
+						test.receiver.HandlePacket(model.Packet{Key: &test.key, Flag: model.FlagSYN, Seq: 100})
+						test.receiver.HandlePacket(model.Packet{Key: &test.key, Flag: model.FlagACK, Seq: 101, Ack: 1})
+					}
+				}
+
+				test.data(1, 10)
+				test.runUntil(t, 80*time.Millisecond)
+				if len(test.replies) != 0 || test.receiver.GetACKState().SentACKCount != 0 {
+					t.Fatal("payload callback removal still sent or counted a data ACK")
+				}
+				if test.engine.Pending() != 0 || old.pendingACKSegmentCount != 0 {
+					t.Fatal("payload callback removal left pending ACK work")
+				}
+				if removal == "replacement" && test.receiver.GetConnectionState(test.key).State != model.TCPEstablished {
+					t.Fatal("the old payload changed its replacement connection")
+				}
+			})
+		}
+	}
+}
+
+// Reentrant payload delivery is included in the immediate cumulative ACK.
+func TestPayloadCallbackDataSharesTheCurrentACK(t *testing.T) {
+	test := newACKTestReceiver(t, nil)
+	test.receiver.callbacks.OnPayloadReceived = func(int) {
+		test.receiver.callbacks.OnPayloadReceived = nil
+		test.data(11, 10)
+	}
+
+	test.data(1, 10)
+	if len(test.replies) != 1 || test.replies[0].packet.Ack != 21 {
+		t.Fatal("the immediate ACK did not include data delivered by the payload callback")
+	}
+	if test.receiver.ReceivedPayloadBytes() != 20 || test.engine.Pending() != 0 {
+		t.Fatal("reentrant payload delivery changed byte accounting or left an ACK timer")
+	}
+	test.runUntil(t, 80*time.Millisecond)
+	if test.receiver.GetACKState().SentACKCount != 1 {
+		t.Fatal("reentrant payload delivery left a second ACK behind")
+	}
+}
+
+// Sending the second segment's ACK can start a fresh delayed ACK from its callback.
+func TestImmediateDataACKPreservesTheSendCallbacksNewTimer(t *testing.T) {
+	test := newACKTestReceiver(t, nil)
+	recordSend := test.receiver.callbacks.Send
+	test.receiver.callbacks.Send = func(packet model.Packet) {
+		recordSend(packet)
+		if len(test.replies) == 1 {
+			test.data(21, 10)
+		}
+	}
+
+	test.data(1, 10)
+	test.data(11, 10)
+	if len(test.replies) != 1 || test.replies[0].packet.Ack != 21 || test.engine.Pending() != 1 {
+		t.Fatal("the immediate data ACK lost the next segment's timer")
+	}
+
+	test.runUntil(t, 40*time.Millisecond)
+	if len(test.replies) != 2 || test.replies[1].packet.Ack != 31 || test.engine.Pending() != 0 {
+		t.Fatal("the send callback's new segment did not keep its delayed ACK")
+	}
+	if test.receiver.GetACKState().TimerTriggeredACKCount != 1 {
+		t.Fatal("the new segment's delayed ACK was not counted once")
+	}
+}

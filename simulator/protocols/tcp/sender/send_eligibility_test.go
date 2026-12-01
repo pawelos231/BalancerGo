@@ -13,13 +13,17 @@ import (
 // Query instrumentation distinguishes opted-in reads from custom source effects.
 type queryPayloadSource struct {
 	testPayloadSource
-	readOnly bool
-	reads    []string
+	readOnly    bool
+	reads       []string
+	onRemaining func()
 }
 
 func (source *queryPayloadSource) PayloadQueriesReadOnly() bool { return source.readOnly }
 func (source *queryPayloadSource) RemainingBytes() int {
 	source.reads = append(source.reads, "remaining")
+	if source.onRemaining != nil {
+		source.onRemaining()
+	}
 	return source.testPayloadSource.RemainingBytes()
 }
 func (source *queryPayloadSource) NextSendAt() (time.Duration, bool) {

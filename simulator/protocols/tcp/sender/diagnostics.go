@@ -58,6 +58,14 @@ func (c *Sender) updateWaits() {
 	waits.rwndBlocked = c.peerWindowEnd <= c.nextSendSeq
 }
 
+// A nested queue can finish this transition's refresh. The caller must clear
+// current before any later state change or callback; custom queries still run.
+func (c *Sender) updateWaitsUnlessCurrent(current bool) {
+	if !current || !c.canReuseSendQueries() {
+		c.updateWaits()
+	}
+}
+
 func (c *Sender) GetWaitState() model.SenderWaitState {
 	waits := c.waits
 	waits.account(c.engine.Now())

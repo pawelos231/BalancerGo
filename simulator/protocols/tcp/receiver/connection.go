@@ -140,7 +140,7 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		}
 	}
 
-	if r.connections[*pkt.Key] != conn {
+	if r.stopped || r.connections[*pkt.Key] != conn {
 		return
 	}
 	if conn.pendingFIN && conn.receiver.nextExpectedSeq == conn.pendingFINSeq {
@@ -151,7 +151,7 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 	// Partial/out-of-window copies, window changes and fresh CE feedback need an ACK now.
 	mayDelayACK = mayDelayACK && newBytes == pkt.Size &&
 		windowBefore == conn.receiver.windowBytes() && !newECNFeedback
-	r.acknowledgeData(*pkt.Key, conn, mayDelayACK)
+	r.acknowledgeData(conn, mayDelayACK)
 }
 
 // validACK permits an old ACK while our FIN is still in flight.

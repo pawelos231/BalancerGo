@@ -117,6 +117,18 @@ func TestManagedLinkNotifiesAfterSerialization(t *testing.T) {
 	}
 }
 
+// Test queues can observe readiness without constructing an ingress or egress.
+type testLinkQueueOwner func()
+
+func (callback testLinkQueueOwner) linkReady() { callback() }
+
+func (l *Link) useExternalQueue(onReady func()) {
+	if onReady == nil {
+		panic("network: readiness callback must not be nil")
+	}
+	l.setQueueOwner(testLinkQueueOwner(onReady))
+}
+
 // TestManagedLinkRequiresFreshOwnership rejects binding after any earlier traffic.
 func TestManagedLinkRequiresFreshOwnership(t *testing.T) {
 	for _, state := range []string{"transmitting", "queued", "travelling", "completed"} {

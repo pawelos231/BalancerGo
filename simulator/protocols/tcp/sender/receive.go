@@ -6,7 +6,8 @@ import (
 )
 
 func (c *Sender) HandlePacket(pkt model.Packet) {
-	defer c.updateWaits()
+	waitsUpdated := false
+	defer func() { c.updateWaitsUnlessCurrent(waitsUpdated) }()
 	if c.terminated || pkt.Key == nil || *pkt.Key != *c.key || !pkt.ValidSACKOptions() {
 		return
 	}
@@ -27,7 +28,7 @@ func (c *Sender) HandlePacket(pkt model.Packet) {
 	}
 	if pkt.Flag&model.FlagSYN != 0 {
 		if !c.connection.finSent {
-			c.handleSynAck(pkt, end)
+			waitsUpdated = c.handleSynAck(pkt, end)
 		}
 		return
 	}
@@ -51,27 +52,30 @@ func (c *Sender) HandlePacket(pkt model.Packet) {
 	if c.connection.finSent {
 		c.acknowledgeFIN(pkt.Ack)
 	} else if handledDataACK {
-		newSACKInformation = c.handleDataAck(pkt)
+		newSACKInformation, waitsUpdated = c.handleDataAck(pkt)
 	}
 
 	if isFIN && !c.terminated {
+		waitsUpdated = false
 		c.handleFin(pkt, end)
 	}
 	// Report progress and consume FIN before a repair can synchronously get its reply.
 	// A callback may already have advanced ACK beyond this packet's position.
 	if handledDataACK && c.oldestUnackedSeq == max(ackBeforePacket, pkt.Ack) {
 		if c.sack.negotiated {
+			waitsUpdated = false
 			c.observeSACKFeedback(newSACKInformation, pkt.Ack > ackBeforePacket)
 		}
 		if c.sack.negotiated || duplicateFIN {
 			c.queueSegment()
+			waitsUpdated = true
 		}
 	}
 }
 
 // handleSynAck confirms our SYN and remembers the peer's independent sequence.
 // A repeated SYN-ACK only repeats our ACK; it cannot reset a live data stream.
-func (c *Sender) handleSynAck(pkt model.Packet, end uint64) {
+func (c *Sender) handleSynAck(pkt model.Packet, end uint64) (waitsUpdated bool) {
 	expectedFlags := model.FlagSYN | model.FlagACK
 	if !c.handshakeStarted || pkt.Flag & ^(model.FlagECE|model.FlagCWR) != expectedFlags || pkt.Size != 0 || pkt.Ack != 1 {
 		return
@@ -107,11 +111,12 @@ func (c *Sender) handleSynAck(pkt model.Packet, end uint64) {
 	}
 	c.emit(GeneratePacket(c.key, model.FlagACK, 0, c.nextSendSeq, c.nextReceiveSeq))
 	c.queueSegment()
+	return true
 }
 
 // handleDataAck releases every confirmed segment and counts new bytes once.
 // ACK=2049 can release both [1,1025) and [1025,2049) at the same time.
-func (c *Sender) handleDataAck(pkt model.Packet) (newSACKInformation bool) {
+func (c *Sender) handleDataAck(pkt model.Packet) (newSACKInformation, waitsUpdated bool) {
 	var blocks []model.SACKBlock
 	if c.sack.negotiated {
 		blocks, _ = pkt.SACKRanges() // HandlePacket already validated the option shape.
@@ -159,6 +164,7 @@ func (c *Sender) handleDataAck(pkt model.Packet) (newSACKInformation bool) {
 		// A larger rwnd or recovery cwnd may now allow another new segment to be sent.
 		if pkt.Flag&model.FlagFIN == 0 {
 			c.queueSegment()
+			waitsUpdated = true
 		}
 		return
 	}
@@ -211,6 +217,7 @@ func (c *Sender) handleDataAck(pkt model.Packet) (newSACKInformation bool) {
 	if !c.sack.negotiated && pkt.Flag&model.FlagFIN == 0 {
 		// A combined FIN/ACK must update the receive half before automatic local close.
 		c.queueSegment()
+		waitsUpdated = true
 	}
 	return
 }

@@ -69,18 +69,24 @@ type Link struct {
 	activeTransmission linkPacket
 	queue              []linkPacket
 	queueWait          queueWaitCounter
+	queueOwner         linkQueueOwner
 	engine             *engine.Engine
 	rng                *rand.Rand
 	congestionRNG      *rand.Rand
 	queueHead          int
 	travelling         int
-	onReady            func()
 	transmitEvent      engine.EventID
 	arrivalEvents      map[engine.EventID]linkPacket
 	activeTravel       time.Duration
 	activeLossRate     float64
 	transmitting       bool
 	retired            bool
+}
+
+// linkQueueOwner starts waiting work when the physical link becomes free.
+// Outputs and shared ingress own their FIFOs; the link owns transmission and travel.
+type linkQueueOwner interface {
+	linkReady()
 }
 
 const (
@@ -208,7 +214,7 @@ func (l *Link) transmit(sizeBytes int, state ECNState, arrival *packetArrival, d
 	if l.retired {
 		return false
 	}
-	if l.onReady != nil {
+	if l.queueOwner != nil {
 		panic("network: managed link must be started through its external queue")
 	}
 
@@ -297,12 +303,12 @@ func (l *Link) tryStartAdmitted(sizeBytes int, arrival *packetArrival) bool {
 	return true
 }
 
-// useExternalQueue gives a fresh link to one manager without notifying it yet.
-func (l *Link) useExternalQueue(onReady func()) {
-	if onReady == nil {
-		panic("network: readiness callback must not be nil")
+// setQueueOwner gives a fresh link to one manager without notifying it yet.
+func (l *Link) setQueueOwner(owner linkQueueOwner) {
+	if owner == nil {
+		panic("network: queue owner must not be nil")
 	}
-	if l.onReady != nil {
+	if l.queueOwner != nil {
 		panic("network: link already has an external queue")
 	}
 	if l.retired {
@@ -314,7 +320,7 @@ func (l *Link) useExternalQueue(onReady func()) {
 		panic("network: external queue requires a fresh link")
 	}
 
-	l.onReady = onReady
+	l.queueOwner = owner
 }
 
 // Config returns a value copy of this directed link's own configuration.
@@ -373,7 +379,7 @@ func (l *Link) Retire() {
 		l.engine.Cancel(eventID)
 	}
 	l.DiscardPending()
-	l.onReady = nil
+	l.queueOwner = nil
 }
 
 // queued excludes consumed slots retained at the front of the slice.
@@ -473,8 +479,8 @@ func (l *Link) finishTransmission() {
 	}
 
 	// A manager owns the waiting queue; autonomous links keep their own FIFO.
-	if l.onReady != nil {
-		l.onReady()
+	if l.queueOwner != nil {
+		l.queueOwner.linkReady()
 	} else if l.queued() > 0 {
 		nextPacket := l.pop()
 		l.start(&nextPacket)

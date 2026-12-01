@@ -105,7 +105,7 @@ func (update PreparedForwardingConfig) Apply() {
 }
 
 // AddOutput registers an existing link, e.g. LB -> backend, as an LB output.
-// It creates its queue and a callback to send the next packet when the link becomes free.
+// The output starts waiting work when the link reports that transmission has finished.
 func (e *Egress) AddOutput(link *Link) *Output {
 	if link == nil {
 		panic("network: output link must not be nil")
@@ -120,12 +120,23 @@ func (e *Egress) AddOutput(link *Link) *Output {
 		link:       link,
 		readyIndex: -1,
 	}
-	link.useExternalQueue(func() {
-		// Travel is scheduled; try dispatch now and wait for a grant only if needed.
-		e.markReady(output)
-		e.dispatch()
-	})
+	link.setQueueOwner(output)
 	return output
+}
+
+// linkReady resumes dispatch after travel has been scheduled for the completed packet.
+func (output *Output) linkReady() {
+	e := output.egress
+
+	// An empty output needs no heap update when the whole dispatcher is idle.
+	nothingWaiting := output.queued() == 0 && output.readyIndex < 0 && e.readyOutputs.Len() == 0
+	noBudgetWork := !e.budgetWaiting && e.wakeEvent == 0
+	if nothingWaiting && noBudgetWork {
+		return
+	}
+
+	e.markReady(output)
+	e.dispatch()
 }
 
 // PrepareConfig checks an edit for this output's physical link and waiting limit.
