@@ -70,6 +70,7 @@ func (p Packet) WireSize() int {
 		// Logical uint64 positions still model the eight-byte TCP SACK block.
 		optionBytes += 2 + 8*int(min(p.SACKBlockCount, MaxSACKBlocks))
 	}
-	optionBytes = (optionBytes + 3) / 4 * 4
+	// Round up to the next multiple of four; options are always nonnegative.
+	optionBytes = (optionBytes + 3) &^ 3
 	return p.Size + 40 + optionBytes
 }

@@ -55,6 +55,45 @@ func TestRemoveEventPreservesHeapLayoutAndInverseIndices(t *testing.T) {
 	}
 }
 
+func TestRemoveRootPreservesSmallHeapLayouts(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		ranks []int
+		want  []int
+	}{
+		{"stays at root", []int{0, 2, 1}, []int{2, 1}},
+		{"stays above leaf", []int{0, 1, 2, 5, 6, 3, 4}, []int{1, 6, 2, 3, 4, 5}},
+		{"reaches leaf", []int{0, 1, 2, 3, 4, 5, 6}, []int{1, 3, 2, 6, 4, 5}},
+		{"left child only", []int{0, 1, 2, 3, 4}, []int{1, 3, 2, 4}},
+		{"one remaining", []int{0, 1}, []int{1}},
+		{"singleton", []int{0}, []int{}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			e := &Engine{eventSlots: make([]event, len(test.ranks))}
+			for slot, rank := range test.ranks {
+				e.queue = append(e.queue, slot)
+				e.eventSlots[slot] = event{
+					at:        time.Duration(rank),
+					id:        EventID(slot + 1),
+					heapIndex: slot,
+				}
+			}
+			e.removeEvent(0)
+			if !reflect.DeepEqual(e.queue, test.want) {
+				t.Fatalf("queue = %v, want %v", e.queue, test.want)
+			}
+			if got := e.eventSlots[0].heapIndex; got != -1 {
+				t.Fatalf("removed slot index = %d, want -1", got)
+			}
+			for index, slot := range e.queue {
+				if got := e.eventSlots[slot].heapIndex; got != index {
+					t.Fatalf("slot %d index = %d, want %d", slot, got, index)
+				}
+			}
+		})
+	}
+}
+
 type queueDiscardReceiver struct {
 	onDiscard func(EventID)
 }
