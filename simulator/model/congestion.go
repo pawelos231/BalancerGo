@@ -29,11 +29,11 @@ const MaxCongestionWindowBytes uint64 = 1<<63 - 1
 // Window size is configured in segments; the threshold counts payload bytes.
 type CongestionConfig struct {
 	Mode                           CongestionMode
-	FastRetransmit                 bool
-	CubicFastConvergence           bool // CUBIC can release capacity faster when competing flows arrive.
 	InitialWindowSegments          int
 	MaximumWindowSegments          int // Zero allows free growth; one holds cwnd at one MSS.
 	InitialSlowStartThresholdBytes uint64
+	FastRetransmit                 bool
+	CubicFastConvergence           bool // CUBIC can release capacity faster when competing flows arrive.
 }
 
 // DefaultCongestionConfig starts with four MSS-sized segments and a high threshold.
@@ -52,10 +52,10 @@ func DefaultCongestionConfig() CongestionConfig {
 // BytesInFlight counts sent payload still awaiting a cumulative ACK.
 type CongestionState struct {
 	Mode                    CongestionMode
+	Phase                   string
 	CongestionWindowBytes   uint64
 	SlowStartThresholdBytes uint64
 	BytesInFlight           uint64
 	DuplicateACKs           uint64
 	FastRetransmissions     uint64
-	Phase                   string
 }

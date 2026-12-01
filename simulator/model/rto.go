@@ -14,10 +14,10 @@ const (
 // Fixed mode with backoff disabled repeats the same timeout after every loss.
 type RTOConfig struct {
 	Mode               RTOMode
-	ExponentialBackoff bool
 	InitialTimeout     time.Duration
 	MinimumTimeout     time.Duration
 	MaximumTimeout     time.Duration
+	ExponentialBackoff bool
 }
 
 // DefaultRTOConfig starts at 1 s and bounds estimated/backed-off timeouts to 200 ms..60 s.

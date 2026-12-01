@@ -11,11 +11,11 @@ const (
 // Maglev keeps a deterministic lookup table built from stable backend IDs.
 // Table construction follows https://research.google.com/pubs/archive/44824.pdf, section 3.4.
 type Maglev struct {
-	TableSize int // Zero uses the default prime size, 65537.
+	backendIDs []string
+	table      []int // Each slot owns an index in the sorted backendIDs slice.
+	TableSize  int   // Zero uses the default prime size, 65537.
 
 	cachedTableSize int
-	backendIDs      []string
-	table           []int // Each slot owns an index in the sorted backendIDs slice.
 }
 
 // ValidMaglevTableSize bounds allocation and ensures permutations can visit every slot.

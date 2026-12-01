@@ -15,11 +15,11 @@ const (
 // ConsistentHashing gives each stable backend ID several positions on a shared ring.
 // A flow uses the first clockwise position; full backends fall back to another owner.
 type ConsistentHashing struct {
+	backendIDs   []string
+	points       []ringPoint
 	VirtualNodes int // Zero uses 128 positions per backend.
 
 	cachedVirtualNodes int
-	backendIDs         []string
-	points             []ringPoint
 }
 
 type ringPoint struct {

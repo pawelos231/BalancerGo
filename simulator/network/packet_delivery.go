@@ -15,9 +15,9 @@ type PacketReceiver interface {
 // Packet must be nonnil and remain immutable after submission.
 // Owner may be nil when the receiver already retains the original client.
 type PacketDelivery struct {
-	Packet   *model.Packet
 	Receiver PacketReceiver
 	Owner    PacketOwner
+	Packet   *model.Packet
 }
 
 // PacketTransmitter is a queue that accepts packets and their delivery targets.
@@ -51,8 +51,8 @@ func TransmitPacket(
 
 // packetArrival shares queue admission between callbacks and packet deliveries.
 type packetArrival struct {
-	packet *model.Packet
 	target packetArrivalTarget
+	packet *model.Packet
 }
 
 // packetArrivalTarget keeps the action and congestion mark for one physical copy.

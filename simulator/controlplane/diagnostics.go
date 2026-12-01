@@ -64,14 +64,14 @@ type Source struct {
 	Kind           SourceKind
 	ProbeToken     ProbeToken
 	ReportSequence uint64
-	HasMeasurement bool
 	MeasuredAt     time.Duration
 	Age            time.Duration
-	HasRTT         bool
 	ResponseTime   time.Duration
+	Pressure       float64
+	HasMeasurement bool
+	HasRTT         bool
 	TimedOut       bool
 	HasPressure    bool
-	Pressure       float64
 }
 
 // Summary contains scalar run counters; inspecting it does not copy the retained ring.
@@ -87,34 +87,34 @@ type Summary struct {
 	CPUAdmissionDrops  uint64
 	HealthTransitions  uint64
 	DrainTransitions   uint64
-	HasRead            bool
-	HasApply           bool
 	LastReadAt         time.Duration
 	LastApplyAt        time.Duration
+	HasRead            bool
+	HasApply           bool
 }
 
 // Record is value-only, so retained history cannot expose mutable policy or measurement state.
 type Record struct {
+	Source                Source
+	Policy                string
+	Reason                Reason
+	BackendID             string
 	Sequence              uint64
 	At                    time.Duration
 	ConfigurationRevision uint64
-	Policy                string
-	Reason                Reason
-	HasBackend            bool
-	BackendID             string
 	NodeLifetime          uint64
 	BaseRevision          uint64
 	BaseWeight            float64
 	ProposedWeight        float64
 	AppliedWeight         float64
-	Source                Source
+	HasBackend            bool
 }
 
 // History reports chronological retained events and run-wide overwrite accounting.
 type History struct {
+	Records            []Record
 	Capacity           int
 	DroppedRecordCount uint64
-	Records            []Record
 }
 
 // Diagnostics combines detached details only for an explicit inspection or final report.

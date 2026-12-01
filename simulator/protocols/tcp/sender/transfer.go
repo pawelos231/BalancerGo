@@ -15,12 +15,12 @@ type transferMetrics struct {
 	finishedAt    time.Duration
 
 	handshakeDuration time.Duration
-	payloadStarted    bool
 	payloadStartedAt  time.Duration
 	payloadDuration   time.Duration
 
 	synRetransmissions  uint64
 	dataRetransmissions uint64
+	payloadStarted      bool
 }
 
 // recordPayloadStart excludes the initial sender pause from payload duration.

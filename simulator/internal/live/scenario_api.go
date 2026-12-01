@@ -40,10 +40,10 @@ func (api *scenarioAPI) StorageStatus() contract.StorageStatus {
 
 // preparedStart keeps the checked plan with its read-only run summary.
 type preparedStart struct {
-	plan          *scenario.Compiled
 	config        contract.SimulationConfig
-	document      []byte
 	metricsConfig metrics.Config
+	document      []byte
+	plan          *scenario.Compiled
 }
 
 func (api *scenarioAPI) Defaults() scenario.Scenario {

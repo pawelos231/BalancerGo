@@ -32,11 +32,11 @@ type ipRateBucket struct {
 }
 
 type admissionControl struct {
-	config model.RateLimitsConfig
+	stats  model.AdmissionStats
 	global tokenBucket
+	config model.RateLimitsConfig
 	ips    map[model.IPv4]ipRateBucket
 	prune  engine.EventID
-	stats  model.AdmissionStats
 }
 
 // SetRateLimits resets only changed scopes; unrelated settings preserve tokens and counters.

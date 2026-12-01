@@ -21,9 +21,9 @@ const (
 
 // Result bounds the difference between Mean and the sampler's expected outcome.
 type Result struct {
+	Method        Method
 	Mean          float64
 	AbsoluteError float64
-	Method        Method
 }
 
 // Scalar preserves the conversion error of a fixed whole-unit setting.

@@ -2,9 +2,9 @@ package controlplane
 
 // thresholdState keeps the hysteresis regime and its two consecutive-sample streaks.
 type thresholdState struct {
-	reduced    bool
 	highStreak int
 	lowStreak  int
+	reduced    bool
 }
 
 // step retains the regime inside the band but breaks both consecutive streaks.

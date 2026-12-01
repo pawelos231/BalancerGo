@@ -14,18 +14,35 @@ import (
 // Server owns backend availability, admission limits and host observations.
 // Its TCP receiver owns connection state, byte ranges and protocol timers.
 type Server struct {
-	ID              string
-	Name            string
-	Address         string
-	Port            uint16
-	Distance        int16
-	Weight          int16 // Old Score metadata; routing weights are owned by the LB.
-	Active          bool
-	Killed          bool
-	Tags            []string
-	Metadata        map[string]string
-	Draining        bool
-	HealthTCP       bool
+	latencySamples [100]int64
+	admission      admissionControl
+	packetWork     host.WorkStore[packetWork]
+	probeWork      host.WorkStore[probeWork]
+	reportWork     host.WorkStore[resourceReportWork]
+	Tags           []string
+	ID             string
+	Name           string
+	Address        string
+
+	Version             string
+	ConfigVersion       string
+	deliveryValidator   DeliveryValidator
+	Metadata            map[string]string
+	DrainTimeout        time.Duration
+	DrainStartedAt      time.Duration
+	LastUpdated         time.Duration
+	receivedDataPackets uint64
+
+	// Called only for new payload accepted by a connection, before its ACK is sent.
+	OnPayloadReceived func(int)
+
+	transport       *receiver.Receiver
+	processor       *host.Host
+	engine          *engine.Engine
+	sender          func(model.Packet)
+	probeSender     func(model.Probe)
+	latencyCount    int
+	latencyPosition int
 	LatencyP95Milli uint32
 
 	MaxConnections          uint32
@@ -33,33 +50,16 @@ type Server struct {
 	HalfOpenConnections     uint32
 	MaxHalfOpen             uint32
 	PeakHalfOpenConnections uint32
-	DrainTimeout            time.Duration
-	DrainStartedAt          time.Duration
-
-	Version       string
-	ConfigVersion string
-	LastUpdated   time.Duration
 
 	NumberOfHandledPackets uint32
-	receivedDataPackets    uint64
-
-	// Called only for new payload accepted by a connection, before its ACK is sent.
-	OnPayloadReceived func(int)
-
-	transport         *receiver.Receiver
-	processor         *host.Host
-	engine            *engine.Engine
-	sender            func(model.Packet)
-	probeSender       func(model.Probe)
-	admission         admissionControl
-	deliveryValidator DeliveryValidator
-	packetWork        host.WorkStore[packetWork]
-	probeWork         host.WorkStore[probeWork]
-	reportWork        host.WorkStore[resourceReportWork]
-	started           bool
-	latencySamples    [100]int64
-	latencyCount      int
-	latencyPosition   int
+	Port                   uint16
+	Distance               int16
+	Weight                 int16 // Old Score metadata; routing weights are owned by the LB.
+	Active                 bool
+	Killed                 bool
+	Draining               bool
+	HealthTCP              bool
+	started                bool
 }
 
 func NewServer(

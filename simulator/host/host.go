@@ -9,32 +9,32 @@ import (
 // Host processes work on a configurable pool of virtual cores.
 // All calls belong to the engine's owner; modeled cores do not create goroutines.
 type Host struct {
-	engine *engine.Engine
-	config Config
 	stats  Stats
+	config Config
 
-	availableCores      int
-	availabilityEnabled bool
+	work   WorkStore[cpuWork]
+	queue  []WorkToken
+	engine *engine.Engine
 
-	work             WorkStore[cpuWork]
-	queue            []WorkToken
+	availableCores   int
 	queueHead        int
 	queuedPacketJobs int
 	busyCores        int
 	completions      map[engine.EventID]WorkToken
-	stopped          bool
-	pumping          bool
 	pumpEvent        engine.EventID
 
-	createdAt   time.Duration
-	accountedAt time.Duration
-	stoppedAt   time.Duration
+	createdAt           time.Duration
+	accountedAt         time.Duration
+	stoppedAt           time.Duration
+	availabilityEnabled bool
+	stopped             bool
+	pumping             bool
 }
 
 type cpuWork struct {
-	queuedAt    time.Duration
 	receiver    WorkReceiver
 	token       WorkToken
+	queuedAt    time.Duration
 	completion  engine.EventID
 	kind        WorkKind
 	isPacketJob bool

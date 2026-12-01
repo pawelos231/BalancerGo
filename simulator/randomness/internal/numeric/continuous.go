@@ -153,10 +153,10 @@ type Distribution struct {
 	CDF, Survival, Quantile, InverseSurvival func(float64) float64
 }
 type conditionalSampler struct {
-	bounds       Bounds
 	distribution Distribution
-	useSurvival  bool
+	bounds       Bounds
 	start, end   float64
+	useSurvival  bool
 }
 
 // NewConditional chooses a stable tail orientation and prepares its inverse.

@@ -19,11 +19,11 @@ const maxSeriesPlanBytes = 1 << 20
 // compiled plan. Variants group configuration dimensions, not seeds/repetitions.
 type seriesAttempt struct {
 	loaded        loadedScenario
-	seed          int64
 	variantID     string
 	scenarioLabel string
 	algorithm     string
 	weightPolicy  string
+	seed          int64
 	repetition    int
 }
 

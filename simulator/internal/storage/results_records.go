@@ -59,8 +59,8 @@ const transferInsert = `
 	RETURNING record_payload_bytes::text`
 
 type preparedRecord struct {
-	sql      string
 	args     []any
+	sql      string
 	isSample bool
 }
 

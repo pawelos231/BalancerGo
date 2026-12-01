@@ -33,8 +33,8 @@ type ScenarioService interface {
 
 type checkedScenario struct {
 	definition scenario.Scenario
-	plan       *scenario.Compiled
 	metrics    metrics.Config
+	plan       *scenario.Compiled
 }
 
 // scenarioAPI translates bounded HTTP documents into calls on the owner service.

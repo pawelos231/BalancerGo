@@ -10,27 +10,27 @@ import (
 
 // A CPU cycle only changes available slots; work in service keeps its deadline.
 type cpuAvailabilityRuntime struct {
-	world        *World
-	id           string
 	config       scenario.CPUAvailabilityConfig
+	id           string
+	world        *World
 	cores        int
-	limited      bool
 	event        engine.EventID
 	setCores     func(int, bool)
 	availableFor func() time.Duration
 	limitedFor   func() time.Duration
+	limited      bool
 }
 
 // A shared cycle can fail several backends at exactly the same virtual timestamp.
 type backendAvailabilityRuntime struct {
-	world   *World
-	key     string
 	config  scenario.BackendAvailabilityConfig
 	members []string
-	down    bool
+	key     string
+	world   *World
 	event   engine.EventID
 	upFor   func() time.Duration
 	downFor func() time.Duration
+	down    bool
 }
 
 // availabilityDuration prepares a duration source without drawing a future phase.

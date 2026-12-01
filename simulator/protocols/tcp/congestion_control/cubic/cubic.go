@@ -16,19 +16,19 @@ type cubicPolicy struct {
 	windowSegments          float64 // Fractional growth survives until it amounts to another byte.
 	previousMaximumSegments float64 // W_max: the remembered window before a congestion reduction.
 	priorWindowSegments     float64 // cwnd_prior: the window before the most recent reduction.
+	epochActiveAt           time.Duration
+	returnToMaximumSecs     float64 // K: active seconds needed to return to W_max from this epoch's window.
+	renoWindowSegments      float64 // W_est: the competing Reno-friendly window estimate.
+	renoAlpha               float64
+	remainingInflations     uint64
+	recoveryWindowBytes     uint64
 	fastConvergence         bool
 	hasCongestionEvent      bool
 
 	epochStarted        bool
-	epochActiveAt       time.Duration
-	returnToMaximumSecs float64 // K: active seconds needed to return to W_max from this epoch's window.
-	renoWindowSegments  float64 // W_est: the competing Reno-friendly window estimate.
-	renoAlpha           float64
 	resetMaximumAtEpoch bool
 
-	activeRecovery      bool
-	remainingInflations uint64
-	recoveryWindowBytes uint64
+	activeRecovery bool
 }
 
 // New builds a CUBIC policy from settings already validated by the factory.

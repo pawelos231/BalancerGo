@@ -9,17 +9,17 @@ import (
 // sackSender owns selective loss recovery; the congestion policy still owns cwnd.
 // Range starts are inclusive; ends are exclusive, like Packet.SequenceEnd().
 type sackSender struct {
-	enabled    bool
-	negotiated bool
-	board      sack.Scoreboard
-
-	active           bool
+	board            sack.Scoreboard
 	recoveryEndSeq   uint64 // A cumulative ACK must reach this point to finish recovery.
 	retransmittedEnd uint64 // Ordinary recovery retries proceed forwards from this point.
 	rescueAfterSeq   uint64 // ACK must pass this point before one rescue retry is allowed.
 	duplicateACKs    uint64
 	pipeBytes        uint64 // Refreshed on ACK; each new transmission adds its bytes.
-	dispatching      bool
+	enabled          bool
+	negotiated       bool
+
+	active      bool
+	dispatching bool
 }
 
 // SetSACKEnabled offers selective acknowledgments during the next handshake.

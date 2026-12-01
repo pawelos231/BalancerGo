@@ -13,6 +13,8 @@ import (
 // healthCheck keeps one backend's probe timers and selection settings.
 // The LB's observed health is separate from the backend's physical availability.
 type healthCheck struct {
+	resourceReport       telemetry.Observation
+	weights              backendWeights
 	lb                   *LoadBalancer
 	server               *server.Server
 	nodeLifetime         uint64
@@ -25,19 +27,17 @@ type healthCheck struct {
 	probeStartedAt       time.Duration
 	consecutiveFailures  int
 	consecutiveSuccesses int
-	healthy              bool
-	draining             bool
-	maxConnections       uint32 // Backend capacity recorded by the LB at registration.
-	weights              backendWeights
 	probeSender          func(model.Probe)
 	replyCount           uint64
 	timeoutCount         uint64
 	lastResultAt         time.Duration
-	lastResultSucceeded  bool
 	lastReplyAt          time.Duration
 	lastResponseTime     time.Duration
 	responseTimeTotal    time.Duration
-	resourceReport       telemetry.Observation
+	maxConnections       uint32 // Backend capacity recorded by the LB at registration.
+	healthy              bool
+	draining             bool
+	lastResultSucceeded  bool
 }
 
 const (

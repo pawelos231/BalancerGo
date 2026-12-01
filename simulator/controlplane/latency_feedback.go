@@ -39,8 +39,8 @@ func (config LatencyFeedbackConfig) Validate() error {
 }
 
 type latencyFeedbackState struct {
-	nodeLifetime uint64
 	consumed     ProbeToken
+	nodeLifetime uint64
 }
 
 type latencyFeedbackPolicy struct {

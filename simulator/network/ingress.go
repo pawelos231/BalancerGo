@@ -5,10 +5,10 @@ import "math/rand"
 // Ingress merges separate input FIFOs onto one physical incoming link.
 // Its queues and link belong to the engine's single owner.
 type Ingress struct {
-	link         *Link
-	inputs       []*Input
-	nextSequence uint64
 	stats        Stats
+	inputs       []*Input
+	link         *Link
+	nextSequence uint64
 
 	transmittingInput *Input
 	transmittingBytes int
@@ -18,17 +18,17 @@ type Ingress struct {
 // Input holds one source class's waiting packets, without its own transmitter.
 // Each input can use the full shared link when the other inputs are idle.
 type Input struct {
-	ingress   *Ingress
-	queue     []ingressPacket
-	queueHead int
 	stats     Stats
+	queue     []ingressPacket
 	queueWait queueWaitCounter
+	ingress   *Ingress
+	queueHead int
 }
 
 // ingressPacket preserves a packet's arrival and its global admission order.
 type ingressPacket struct {
-	sizeBytes int
 	arrival   packetArrival
+	sizeBytes int
 	sequence  uint64
 }
 

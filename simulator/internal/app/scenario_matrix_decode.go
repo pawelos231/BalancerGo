@@ -74,12 +74,12 @@ func decodeSeriesPlan(document []byte) (seriesPlan, error) {
 		return seriesPlan{}, errors.New("seriesPlan.repetitions must be from 1 through 100")
 	}
 	for _, dimension := range []struct {
-		name   string
 		values []string
+		name   string
 	}{
-		{"scenarios", plan.Scenarios},
-		{"algorithms", plan.Algorithms},
-		{"weightPolicies", plan.WeightPolicies},
+		{name: "scenarios", values: plan.Scenarios},
+		{name: "algorithms", values: plan.Algorithms},
+		{name: "weightPolicies", values: plan.WeightPolicies},
 	} {
 		for _, value := range dimension.values {
 			if strings.TrimSpace(value) == "" || strings.TrimSpace(value) != value {

@@ -10,14 +10,14 @@ import (
 
 // backendResourceReports retains one local sampling baseline and at most one collection job.
 type backendResourceReports struct {
+	collector         telemetry.Collector
+	collectionWork    host.WorkStore[uint64]
 	world             *World
 	backend           *runtimeBackend
 	tick              engine.EventID
-	collectionPending bool
 	generation        uint64
 	sequence          uint64
-	collector         telemetry.Collector
-	collectionWork    host.WorkStore[uint64]
+	collectionPending bool
 }
 
 // EnableResourceReports starts optional resource collection on the engine owner.

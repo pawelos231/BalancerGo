@@ -8,10 +8,10 @@ type duplicateOwner struct {
 }
 
 type duplicateContext struct {
-	sizeBytes int
-	state     ECNState
 	arrival   packetArrival
 	owner     duplicateOwner
+	sizeBytes int
+	state     ECNState
 }
 
 // scheduleDuplicate re-admits one delayed copy through the original queue owner.

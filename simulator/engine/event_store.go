@@ -11,9 +11,9 @@ const (
 )
 
 type event struct {
+	receiver  EventReceiver
 	id        EventID
 	at        time.Duration
-	receiver  EventReceiver
 	heapIndex int
 	kind      EventKind
 	priority  eventPriority

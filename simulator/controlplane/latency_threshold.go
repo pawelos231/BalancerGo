@@ -41,11 +41,11 @@ func (config LatencyThresholdConfig) Validate() error {
 }
 
 type latencyThresholdState struct {
+	threshold    thresholdState
+	consumed     ProbeToken
 	nodeLifetime uint64
 	baseRevision uint64
 	baseWeight   float64
-	consumed     ProbeToken
-	threshold    thresholdState
 }
 
 type latencyThresholdPolicy struct {

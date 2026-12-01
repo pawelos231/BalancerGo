@@ -35,11 +35,11 @@ func (config LoadThresholdConfig) Validate() error {
 }
 
 type loadThresholdState struct {
+	threshold    thresholdState
 	nodeLifetime uint64
 	baseRevision uint64
 	baseWeight   float64
 	consumed     uint64
-	threshold    thresholdState
 }
 
 type loadThresholdPolicy struct {

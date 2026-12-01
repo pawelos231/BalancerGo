@@ -14,17 +14,12 @@ type Config struct {
 // Report contains one completed local sampling window, frozen before transmission.
 // CPU queues use time-weighted values; return-link queues are point observations.
 type Report struct {
-	Sequence    uint64
-	WindowStart time.Duration
-	MeasuredAt  time.Duration
-
-	// CPU work and waiting packets over this measurement window.
-	CPUEnabled             bool
-	HasCPUUtilization      bool
+	Sequence               uint64
+	WindowStart            time.Duration
+	MeasuredAt             time.Duration
 	CPUUtilization         float64
 	MeanQueuedPackets      float64
 	MeanQueueCapacity      float64
-	HasQueueOccupancy      bool
 	QueueOccupancy         float64
 	QueueFullTime          time.Duration
 	CPUQueuedPackets       int
@@ -42,6 +37,11 @@ type Report struct {
 	ReturnOfferedPackets      uint64
 	ReturnQueueDroppedPackets uint64
 	ReturnLostPackets         uint64
+
+	// Whether CPU measurements were enabled and available in this window.
+	CPUEnabled        bool
+	HasCPUUtilization bool
+	HasQueueOccupancy bool
 }
 
 // Observation separates missing delivery from a delivered report containing zero load.

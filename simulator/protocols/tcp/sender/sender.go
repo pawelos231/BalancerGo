@@ -10,28 +10,23 @@ import (
 // Sender owns one TCP connection, including windows, retries and orderly shutdown.
 // All calls and callbacks belong to the virtual-time engine's owner.
 type Sender struct {
-	key    *model.ClientKey
-	engine *engine.Engine
-	sender func(model.Packet)
+	congestion congestionControl
+	connection connectionClose
+	ecn        senderECN
 
-	terminated         bool
-	connection         connectionClose
-	handshakeStarted   bool
-	handshakeCompleted bool
-	retrySyn           uint8
+	rto      rtoEstimator
+	transfer transferMetrics
+	sack     sackSender
+	waits    senderWaitDiagnostics
+	rttProbe roundTripProbe
 
 	// Sent segments remain here until their bytes are cumulatively acknowledged.
 	pendingSegments sendBuffer
-
-	// Counts retries of the oldest pending fragment, resetting on ACK progress.
-	oldestSegmentRetransmissions uint8
-
-	rto         rtoEstimator
-	rttProbe    roundTripProbe
-	idleTimeout time.Duration
-	congestion  congestionControl
-	sack        sackSender
-	ecn         senderECN
+	source          PayloadSource
+	key             *model.ClientKey
+	engine          *engine.Engine
+	sender          func(model.Packet)
+	idleTimeout     time.Duration
 
 	nextSendSeq      uint64
 	oldestUnackedSeq uint64
@@ -39,23 +34,11 @@ type Sender struct {
 	peerInitialSeq   uint64
 
 	// New data must stay below the byte position advertised by the backend.
-	peerWindowEnd uint64
-
-	// Keep the raw window too: a window update is not evidence of missing data.
-	peerReceiveWindow uint16
-
-	// Advertised on our packets; this profile receives no backend payload.
-	receiveWindowBytes uint16
-	mssBytes           int // Maximum payload per segment; shared with congestion control and SACK.
-
-	streamCompleted                bool
+	peerWindowEnd                  uint64
+	mssBytes                       int // Maximum payload per segment; shared with congestion control and SACK.
 	remainingPayloadBytesToConfirm int
-	source                         PayloadSource
-	sourceQueriesReadOnly          bool
 
 	acknowledgedPayloadBytes uint64
-	transfer                 transferMetrics
-	waits                    senderWaitDiagnostics
 
 	synSendEvent engine.EventID
 	synTimer     engine.EventID
@@ -72,6 +55,23 @@ type Sender struct {
 	// Tells the simulation how many new payload bytes the client has ACK-confirmed.
 	// Repeated ACKs for the same segment do not count those bytes again.
 	OnPayloadAcknowledged func(int)
+
+	// Keep the raw window too: a window update is not evidence of missing data.
+	peerReceiveWindow uint16
+
+	// Advertised on our packets; this profile receives no backend payload.
+	receiveWindowBytes uint16
+
+	terminated         bool
+	handshakeStarted   bool
+	handshakeCompleted bool
+	retrySyn           uint8
+
+	// Counts retries of the oldest pending fragment, resetting on ACK progress.
+	oldestSegmentRetransmissions uint8
+
+	streamCompleted       bool
+	sourceQueriesReadOnly bool
 }
 
 func NewSender(

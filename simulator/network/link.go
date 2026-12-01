@@ -15,15 +15,15 @@ import (
 
 // Config describes a directed link's transmission, travel and buffering limits.
 type Config struct {
+	LossProcess                 LossProcessConfig
+	BandwidthProcess            BandwidthProcessConfig
+	Duplication                 DuplicationConfig
+	PacketTravelTimeProfile     string
+	QueuePolicy                 string // Empty or tailDrop preserves ordinary FIFO tail drop.
 	BandwidthBitsPerSecond      int64
 	PacketTravelTime            time.Duration // Virtual travel time after transmission.
-	PacketTravelTimeProfile     string
-	BandwidthProcess            BandwidthProcessConfig
-	LossProcess                 LossProcessConfig
-	Duplication                 DuplicationConfig
 	QueueCapacity               int
 	LossRate                    float64
-	QueuePolicy                 string // Empty or tailDrop preserves ordinary FIFO tail drop.
 	CongestionThresholdPercent  float64
 	CongestionSignalProbability float64
 }
@@ -48,39 +48,39 @@ type Stats struct {
 	DeliveredPackets                uint64
 	DeliveredBytes                  uint64
 	QueuedPackets                   int
-	Transmitting                    bool
 	TravellingPackets               int
 	DuplicatedPackets               uint64 // Additional physical copies, including copies later rejected by a full queue.
 	DuplicatedBytes                 uint64
 	AvailableBandwidthBitsPerSecond int64
 	EffectiveLossRate               float64
-	BadLossPeriod                   bool
 	QueueWaitNanoseconds            uint64
+	Transmitting                    bool
+	BadLossPeriod                   bool
 	QueueWaitOverflow               bool
 }
 
 // Link models a one-way network path, e.g. client -> balancer or balancer -> server.
 // Multiple TCP connections share its bandwidth and packet queue.
 type Link struct {
-	engine        *engine.Engine
-	config        Config
-	rng           *rand.Rand
-	congestionRNG *rand.Rand
-	queue         []transmission
-	queueHead     int
-	transmitting  bool
-	travelling    int
-	stats         Stats
-	onReady       func()
-	retired       bool
-	transmitEvent engine.EventID
-	arrivalEvents map[engine.EventID]arrivalContext
-	random        randomLinkState
-	queueWait     queueWaitCounter
+	config Config
+	random randomLinkState
+	stats  Stats
 
 	activeTransmission transmission
+	queue              []transmission
+	queueWait          queueWaitCounter
+	engine             *engine.Engine
+	rng                *rand.Rand
+	congestionRNG      *rand.Rand
+	queueHead          int
+	travelling         int
+	onReady            func()
+	transmitEvent      engine.EventID
+	arrivalEvents      map[engine.EventID]arrivalContext
 	activeTravel       time.Duration
 	activeLossRate     float64
+	transmitting       bool
+	retired            bool
 }
 
 const (
@@ -92,8 +92,8 @@ const (
 )
 
 type arrivalContext struct {
-	sizeBytes int
 	arrival   packetArrival
+	sizeBytes int
 }
 
 // NewLink creates an idle link and panics on invalid configuration.
@@ -138,8 +138,8 @@ func validateLinkConfig(config Config, rng *rand.Rand) {
 // PreparedConfig holds a checked edit for one existing link.
 // Apply only installs settings; active packets keep the values captured at their start.
 type PreparedConfig struct {
-	link          *Link
 	config        Config
+	link          *Link
 	congestionRNG *rand.Rand
 }
 
@@ -511,8 +511,8 @@ func (l *Link) pop() transmission {
 
 // transmission keeps a waiting packet's size and arrival; start computes its cost.
 type transmission struct {
-	sizeBytes int
 	arrival   packetArrival
+	sizeBytes int
 }
 
 // validateSerializationDuration avoids division when even one bit per second fits.

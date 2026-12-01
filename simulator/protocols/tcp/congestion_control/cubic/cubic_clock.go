@@ -9,10 +9,10 @@ import (
 // cubicClock removes time during which local demand cannot use spare cwnd.
 // Waiting for ACKs with a full congestion window is ordinary network time, not a pause.
 type cubicClock struct {
-	limited     bool
 	pausedAt    time.Duration
 	pausedUntil time.Duration // Zero means no known end, e.g. rwnd has closed.
 	totalPaused time.Duration
+	limited     bool
 }
 
 // OnSenderState observes real sender constraints without inspecting queues on remote hosts.

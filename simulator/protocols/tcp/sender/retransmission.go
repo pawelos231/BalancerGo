@@ -9,11 +9,11 @@ import (
 // roundTripProbe measures one original segment; retransmission makes it ambiguous.
 // recoveryUntilSeq prevents a cumulative retry ACK from becoming a fresh sample.
 type roundTripProbe struct {
-	active           bool
 	sentAt           time.Duration
 	endSeq           uint64
-	recovering       bool
 	recoveryUntilSeq uint64
+	active           bool
+	recovering       bool
 }
 
 // SetRTOConfig selects timer behavior before the connection starts.

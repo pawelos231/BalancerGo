@@ -47,11 +47,11 @@ type Policy interface {
 // State is read by the sender and the public state projector.
 // NextSendAt=0 adds no pacing; retries retain their immediate transport path.
 type State struct {
+	Phase          string
 	WindowBytes    uint64
 	ThresholdBytes uint64
-	Phase          string
-	LimitsNewData  bool
 	NextSendAt     time.Duration
+	LimitsNewData  bool
 }
 
 // ACK contains sender measurements, not information about remote links.
@@ -81,9 +81,9 @@ type ACKResponse struct {
 type SenderState struct {
 	At                 time.Duration
 	ReadyAt            time.Duration
-	HasData            bool
 	FlightBytes        uint64
 	ReceiveWindowBytes uint64
+	HasData            bool
 }
 
 // LossKind tells the policy whether loss was detected by ACKs, RTO or handshake retry.
@@ -98,11 +98,11 @@ const (
 // Loss tells the algorithm how loss was detected and how much data was in flight.
 type Loss struct {
 	At              time.Duration
-	Kind            LossKind
 	FlightBytes     uint64
 	CumulativeACK   uint64
 	NextSendSeq     uint64 // Exclusive end of all data sent so far.
 	PendingSegments int
+	Kind            LossKind
 	AlreadyTimedOut bool
 	AlreadyReduced  bool // This flight already reduced cwnd for ECN; loss still requires repair.
 

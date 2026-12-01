@@ -7,12 +7,12 @@ import (
 
 // controlBackendState retains only values needed to detect important transitions.
 type controlBackendState struct {
+	hold         controlplane.Reason
 	lifetime     uint64
 	baseRevision uint64
 	base         float64
 	healthy      bool
 	draining     bool
-	hold         controlplane.Reason
 }
 
 // ControlSummary reads scalar run diagnostics without allocating a history copy.

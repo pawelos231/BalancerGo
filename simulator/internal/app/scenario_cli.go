@@ -21,8 +21,8 @@ import (
 // loadedScenario keeps the importable input beside its checked runtime settings.
 // A series compiles a fresh plan after changing the seed.
 type loadedScenario struct {
-	document   []byte
 	definition scenario.Scenario
+	document   []byte
 	plan       *scenario.Compiled
 }
 

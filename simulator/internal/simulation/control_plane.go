@@ -14,15 +14,15 @@ import (
 
 // controlPlaneRuntime owns scheduling only; policies receive detached measurements.
 type controlPlaneRuntime struct {
-	world        *World
+	nextReal     time.Time
 	policy       controlplane.Policy
-	requirements controlplane.Requirements
-	pending      bool
+	lastError    error
+	world        *World
 	request      engine.EventID
 	tick         engine.EventID
+	requirements controlplane.Requirements
+	pending      bool
 	realStarted  bool
-	nextReal     time.Time
-	lastError    error
 }
 
 func (s *World) startControlPlane() {

@@ -7,10 +7,10 @@ import (
 )
 
 type senderWaitDiagnostics struct {
-	at                                   time.Duration
 	state                                model.SenderWaitState
-	active, unsent, withinRun            bool
+	at                                   time.Duration
 	readyAt                              time.Duration
+	active, unsent, withinRun            bool
 	cwndBlocked, rwndBlocked, ackPending bool
 }
 

@@ -13,19 +13,19 @@ type connectionClose struct {
 	config             model.CloseConfig
 	state              model.TCPState
 	outcome            model.CloseOutcome
-	requested          bool
-	finSent            bool
-	finAcked           bool
-	peerFIN            bool
 	finSeq             uint64
 	finRetransmissions uint64
 	finRetryDelay      time.Duration
-	started            bool
 	startedAt          time.Duration
 	finishedAt         time.Duration
 	sendEvent          engine.EventID
 	finTimer           engine.EventID
 	waitTimer          engine.EventID
+	requested          bool
+	finSent            bool
+	finAcked           bool
+	peerFIN            bool
+	started            bool
 }
 
 func (c *Sender) SetCloseConfig(config model.CloseConfig) {

@@ -19,18 +19,18 @@ var (
 // Engine owns the future-event queue. At one time, configuration runs first,
 // resource phase changes next, and packet work last; ties within a kind use EventID.
 type Engine struct {
+	queue      []int
+	eventSlots []event
+	freeSlots  []int
 	// MaxEvents bounds the total number of events executed over all RunUntil calls.
 	MaxEvents      uint64
 	now            time.Duration
 	endTime        time.Duration // virtual end time; no events are scheduled after it.
 	nextID         EventID
-	queue          []int
-	eventSlots     []event
-	freeSlots      []int
 	byID           map[EventID]int
 	executed       uint64
-	running        bool
 	lastOrdinaryAt time.Duration // -1 until an ordinary event starts.
+	running        bool
 }
 
 // New creates a simulation engine with its clock starting at zero.

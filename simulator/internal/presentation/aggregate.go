@@ -26,14 +26,14 @@ func NewAggregateProjector(runID string) *AggregateProjector {
 
 type groupAggregate struct {
 	group        simulation.ClientGroupObservation
+	uplink       aggregateLink
+	downlink     aggregateLink
 	count        int
 	active       int
 	completed    int
 	acknowledged uint64
 	traffic      *contract.TopologyTraffic
 	trafficCount int
-	uplink       aggregateLink
-	downlink     aggregateLink
 }
 
 // BuildAggregateSnapshot constructs only graph-sized DTOs. Its client/link

@@ -7,9 +7,9 @@ import (
 )
 
 type queuedRecord struct {
-	run    *Recorder
 	body   []byte
 	at     time.Time
+	run    *Recorder
 	charge int64
 }
 

@@ -15,14 +15,16 @@ type Policy interface {
 
 // Observation belongs to one decision at its actual virtual CPU completion time.
 type Observation struct {
+	Backends              []Backend
 	Now                   time.Duration
 	ConfigurationRevision uint64
 	FreshnessWindow       time.Duration
-	Backends              []Backend
 }
 
 // Backend contains known configuration and delivered measurements for one lifetime.
 type Backend struct {
+	ResourceReport      telemetry.Observation
+	Probe               telemetry.ProbeObservation
 	ID                  string
 	NodeLifetime        uint64
 	BaseRevision        uint64 // Numeric base changes, even when one decision coalesces them.
@@ -30,17 +32,15 @@ type Backend struct {
 	ProposedWeight      float64
 	AppliedWeight       float64
 	Draining            bool
-	Probe               telemetry.ProbeObservation
 	ProbeFresh          bool
-	ResourceReport      telemetry.Observation
 	ResourceReportFresh bool
 }
 
 // Proposal names a desired value; the owner validates the entire batch before applying it.
 type Proposal struct {
 	BackendID string
-	Weight    float64
 	Reason    Reason // Policy intent; the owner supplies restriction and rejection reasons.
+	Weight    float64
 }
 
 // PolicyConfig selects the concrete implementation used for weight proposals.

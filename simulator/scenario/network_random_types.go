@@ -38,7 +38,7 @@ type NetworkProfileSelection struct {
 
 // Prepared choices stay private and immutable, so normalized links remain comparable.
 type initialNetworkProfiles struct {
-	distribution string
 	names        []string
 	choices      []DirectionalLinks
+	distribution string
 }

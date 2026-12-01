@@ -35,9 +35,9 @@ type TransferState struct {
 	Status              TransferStatus
 	FailureReason       TransferFailureReason
 	Elapsed             time.Duration
-	HandshakeCompleted  bool
 	HandshakeDuration   time.Duration
 	PayloadDuration     time.Duration
 	SynRetransmissions  uint64
 	DataRetransmissions uint64
+	HandshakeCompleted  bool
 }

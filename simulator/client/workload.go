@@ -9,8 +9,8 @@ type finiteStream struct {
 	gap           time.Duration
 	endTime       time.Duration
 	nextSendAt    time.Duration
-	withinRun     bool
 	stateObserver func()
+	withinRun     bool
 }
 
 // newFiniteStream keeps the requested byte count without creating packets or events.

@@ -15,12 +15,12 @@ import (
 // runPublication owns one run's browser messages and retained final measurement.
 // It numbers samples before queuing and embeds definitions in the end message.
 type runPublication struct {
+	started    time.Time
+	runID      string
 	hub        *httpserver.Hub
 	topology   *httpserver.Publication
 	projector  *presentation.AggregateProjector
-	runID      string
 	experiment *contract.ExperimentContext
-	started    time.Time
 	sequence   uint64
 	ended      *contract.SimulationEndedFrame
 }

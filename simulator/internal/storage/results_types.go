@@ -18,30 +18,30 @@ var (
 
 // RunMetadata is detached from the simulation and is saved before its history.
 type RunMetadata struct {
-	RunID                   string
-	Seed                    int64
-	ModelVersion            string
-	ResultContractVersion   int
-	MetricsCatalogueVersion int
-	ScenarioName            string
-	ScenarioConfig          json.RawMessage
 	MetricsConfig           metrics.Config
+	ScenarioConfig          json.RawMessage
 	ExecutionContext        json.RawMessage
 	StartedAt               time.Time
+	RunID                   string
+	ModelVersion            string
+	ScenarioName            string
 	SeriesID                string
 	VariantID               string
+	Seed                    int64
+	ResultContractVersion   int
+	MetricsCatalogueVersion int
 	Repetition              *int
 }
 
 // Finalization commits the final documents and persistence state together.
 // Series, when supplied, replaces the series manifest in that same transaction.
 type Finalization struct {
-	ExecutionStatus          string
-	PersistenceStatus        string
-	ObservedUntilNanoseconds int64
 	FinishedAt               time.Time
 	Summary                  json.RawMessage
 	HistoryManifest          json.RawMessage
+	ExecutionStatus          string
+	PersistenceStatus        string
+	ObservedUntilNanoseconds int64
 	Series                   *SeriesMetadata
 }
 
@@ -88,8 +88,8 @@ type RunRow struct {
 // SeriesMetadata is a bounded versioned plan document, including exact seeds
 // and each planned attempt's execution and persistence status.
 type SeriesMetadata struct {
-	SeriesID string
 	Manifest json.RawMessage
+	SeriesID string
 }
 
 type SeriesRow struct {

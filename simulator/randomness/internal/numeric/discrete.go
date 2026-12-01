@@ -106,8 +106,8 @@ func (choice *ExactChoice) Index(rng source.RNG) int {
 }
 
 type integerChoice struct {
-	choice *ExactChoice
 	values []int64
+	choice *ExactChoice
 	fixed  bool
 }
 
@@ -119,8 +119,8 @@ func (sampler *integerChoice) Sample(rng source.RNG) int64 {
 }
 
 type floatChoice struct {
-	choice *ExactChoice
 	values []float64
+	choice *ExactChoice
 	fixed  bool
 }
 

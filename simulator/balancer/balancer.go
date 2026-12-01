@@ -19,37 +19,37 @@ import (
 const CleanupInterval = 5 * time.Second
 
 type LoadBalancer struct {
-	engine         *engine.Engine
-	processor      *host.Host
-	Mode           model.LBMode
-	algo           algorithms.Algorithm
-	rng            *rand.Rand
-	servers        []*server.Server
-	clientOrder    []*client.Client
-	connTable      map[*server.Server][]*client.Client
-	clients        map[model.ClientKey]*client.Client
-	byKey          map[model.ClientKey]*server.Server
-	connections    map[model.ClientKey]*connectionState
-	clientOutputs  map[model.ClientKey]*PacketOutput
-	backendOutputs map[*server.Server]*PacketOutput
-	health         map[*server.Server]*healthCheck
-	chaos          model.ChaosConfig
-	cleanup        engine.EventID
-	delayedPackets map[engine.EventID]packetForwardContext
-	delayedProbes  map[engine.EventID]probeForwardContext
-	packetWork     host.WorkStore[packetWorkContext]
-	probeWork      host.WorkStore[probeWorkContext]
-	reportWork     host.WorkStore[reportWorkContext]
-	controlWork    host.WorkStore[controlWorkContext]
-	closed         bool
+	packetWork  host.WorkStore[packetWorkContext]
+	probeWork   host.WorkStore[probeWorkContext]
+	reportWork  host.WorkStore[reportWorkContext]
+	controlWork host.WorkStore[controlWorkContext]
 
 	timeouts               TimeoutConfig
 	healthConfig           model.HealthCheckConfig
-	healthStarted          bool
+	servers                []*server.Server
+	clientOrder            []*client.Client
+	Mode                   model.LBMode
+	algo                   algorithms.Algorithm
+	chaos                  model.ChaosConfig
+	engine                 *engine.Engine
+	processor              *host.Host
+	rng                    *rand.Rand
+	connTable              map[*server.Server][]*client.Client
+	clients                map[model.ClientKey]*client.Client
+	byKey                  map[model.ClientKey]*server.Server
+	connections            map[model.ClientKey]*connectionState
+	clientOutputs          map[model.ClientKey]*PacketOutput
+	backendOutputs         map[*server.Server]*PacketOutput
+	health                 map[*server.Server]*healthCheck
+	cleanup                engine.EventID
+	delayedPackets         map[engine.EventID]packetForwardContext
+	delayedProbes          map[engine.EventID]probeForwardContext
 	probeObserver          func(string, telemetry.ProbeObservation)
 	resourceReportObserver func(string, telemetry.Observation)
 	routeObserver          func(model.ClientKey, string)
 	nextBackendLifetime    uint64
+	closed                 bool
+	healthStarted          bool
 }
 
 func NewLoadBalancer(e *engine.Engine, mode model.LBMode, algo algorithms.Algorithm, rng *rand.Rand) *LoadBalancer {
@@ -405,8 +405,8 @@ func (lb *LoadBalancer) ClearConnectionTable() {
 
 // PreparedAlgorithm binds a selector before a configuration commit starts.
 type PreparedAlgorithm struct {
-	lb        *LoadBalancer
 	algorithm algorithms.Algorithm
+	lb        *LoadBalancer
 }
 
 func (lb *LoadBalancer) PrepareAlgorithm(algo algorithms.Algorithm) PreparedAlgorithm {

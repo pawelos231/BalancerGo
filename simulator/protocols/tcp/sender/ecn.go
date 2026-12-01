@@ -10,11 +10,11 @@ import (
 
 type senderECN struct {
 	state         model.ECNState
+	retryRanges   []model.SACKBlock // Repairs can become the oldest fragment after ACK progress.
 	holdUntil     time.Duration
 	holdEvent     engine.EventID
-	holdRTO       time.Duration     // Repeated one-MSS congestion backs off the sending rate.
-	holdBeyondRun bool              // A deadline beyond the horizon must not release data at the horizon.
-	retryRanges   []model.SACKBlock // Repairs can become the oldest fragment after ACK progress.
+	holdRTO       time.Duration // Repeated one-MSS congestion backs off the sending rate.
+	holdBeyondRun bool          // A deadline beyond the horizon must not release data at the horizon.
 }
 
 // SetECNEnabled offers classic ECN on SYN; it takes effect only if the peer accepts.

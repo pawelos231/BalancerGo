@@ -168,8 +168,8 @@ const recordCheckpointEvent engine.EventKind = 1
 
 // checkpointRecorder owns all scheduled samples for one measurement.
 type checkpointRecorder struct {
-	world       *simulation.World
 	samples     []Checkpoint
+	world       *simulation.World
 	seenSources map[model.ClientKey]struct{}
 	pending     map[engine.EventID]struct{}
 }

@@ -10,10 +10,10 @@ type byteRange struct {
 }
 
 type receiveBuffer struct {
-	nextExpectedSeq uint64
-	capacity        uint16
-	bufferedBytes   int
 	ranges          []byteRange
+	nextExpectedSeq uint64
+	bufferedBytes   int
+	capacity        uint16
 }
 
 // windowBytes limits the accepted sequence range without wrapping its right edge.

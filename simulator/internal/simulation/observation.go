@@ -20,11 +20,18 @@ func BackendNodeID(resourceID string) string { return "backend/" + resourceID }
 // Info contains scalar run configuration and measurements at the current time.
 // It owns no endpoint references, mutable collections or external representation.
 type Info struct {
+	LoadBalancerHost              host.Stats
+	Forwarding                    network.ForwardingStats
+	RTO                           model.RTOConfig
+	CongestionControl             model.CongestionConfig
+	DelayedACK                    model.DelayedACKConfig
+	Close                         model.CloseConfig
 	LoadBalancerID                string
 	Algorithm                     string
 	WeightPolicy                  string // Base-weight source: manual or auto.
-	ConfigurationRevision         uint64 // Committed world settings, independent of telemetry revisions.
 	Mode                          model.LBMode
+	Payload                       PayloadProgress
+	ConfigurationRevision         uint64 // Committed world settings, independent of telemetry revisions.
 	Now                           time.Duration
 	EndTime                       time.Duration
 	SnapshotInterval              time.Duration
@@ -32,12 +39,6 @@ type Info struct {
 	Seed                          int64
 	ReceiveBufferBytes            int
 	MSSBytes                      int
-	SACKEnabled                   bool
-	ECNEnabled                    bool
-	DelayedACK                    model.DelayedACKConfig
-	RTO                           model.RTOConfig
-	Close                         model.CloseConfig
-	CongestionControl             model.CongestionConfig
 	ClientIdleTimeout             time.Duration
 	BackendHalfOpenIdleTimeout    time.Duration
 	BackendEstablishedIdleTimeout time.Duration
@@ -55,33 +56,32 @@ type Info struct {
 	CompletedStreams              int
 	ClosedClients                 int
 	CompletedPayloadBytes         uint64
-	Payload                       PayloadProgress
-	Forwarding                    network.ForwardingStats
-	LoadBalancerHost              host.Stats
+	SACKEnabled                   bool
+	ECNEnabled                    bool
 }
 
 type ClientObservation struct {
-	ID, GroupID                      string
-	Index                            int
 	Config                           scenario.ClientConfig
 	State                            model.ClientState
-	Active, Completed                bool
-	CreatedAt, EndedAt               time.Duration
-	BackendID                        string
 	ToLoadBalancer, FromLoadBalancer network.Stats
+	ID, GroupID                      string
+	BackendID                        string
+	Index                            int
+	CreatedAt, EndedAt               time.Duration
+	Active, Completed                bool
 }
 
 type BackendObservation struct {
 	State                            model.ServerState
+	ResourceReport                   telemetry.Observation
+	ToLoadBalancer, FromLoadBalancer network.Stats
+	Probe                            telemetry.ProbeObservation
 	DeclaredWeight                   algorithms.Weight
 	NodeLifetime                     uint64
 	BaseWeight                       float64
 	ProposedWeight                   float64
 	AppliedWeight                    float64
-	Probe                            telemetry.ProbeObservation
-	ResourceReport                   telemetry.Observation
 	Capacity                         *scenario.CapacityExplanation
-	ToLoadBalancer, FromLoadBalancer network.Stats
 }
 
 type RouteObservation struct {
@@ -90,21 +90,21 @@ type RouteObservation struct {
 }
 
 type LinkObservation struct {
-	ID, Source, Target string
 	Config             network.Config
 	Stats              network.Stats
+	ID, Source, Target string
 }
 
 type IngressInputObservation struct {
+	Stats    network.Stats
 	ID, Side string
 	Capacity int
-	Stats    network.Stats
 }
 
 type IngressObservation struct {
+	Inputs [2]IngressInputObservation
 	Config network.Config
 	Stats  network.Stats
-	Inputs [2]IngressInputObservation
 }
 
 func (s *World) Info() Info {

@@ -19,26 +19,26 @@ const (
 // Status is a detached snapshot without connection details or driver errors.
 type Status struct {
 	State         string
-	SchemaVersion int
 	Message       string
+	SchemaVersion int
 }
 
 // Store owns one pool and one readiness monitor. Run may be called once.
 type Store struct {
-	pool           *pgxpool.Pool
-	migrations     []migration
-	ctx            context.Context
-	cancel         context.CancelFunc
-	done           chan struct{}
+	status     Status
+	migrations []migration
+	ctx        context.Context
+	pool       *pgxpool.Pool
+	cancel     context.CancelFunc
+	done       chan struct{}
+	lease      *writerLease // Owned by the monitor, then Close after the monitor joins.
+
+	mu             sync.RWMutex
 	closeOnce      sync.Once
 	startupCleaned bool // Cleanup runs once before the first ready state, never during an active run.
 	recoverStartup bool
-	lease          *writerLease // Owned by the monitor, then Close after the monitor joins.
-
-	mu      sync.RWMutex
-	status  Status
-	started bool
-	closed  bool
+	started        bool
+	closed         bool
 }
 
 // Open configures a bounded pool without waiting for a database connection.

@@ -27,15 +27,15 @@ func (config StreamConfig) MarshalJSON() ([]byte, error) {
 func validateStreamTiming(config StreamConfig, path string) error {
 	for _, pair := range []struct {
 		profile string
-		value   int64
 		field   string
+		value   int64
 	}{
-		{config.BytesProfile, int64(max(config.Bytes, 0)), "bytesProfile"},
-		{config.PacketGapProfile, int64(config.PacketGap), "packetGapProfile"},
-		{config.HoldOpenProfile, int64(config.HoldOpen), "holdOpenProfile"},
-		{config.DisconnectAfterProfile, int64(config.DisconnectAfter), "disconnectAfterProfile"},
-		{config.Activity.ActiveTimeProfile, int64(config.Activity.ActiveTime), "activity.activeTimeProfile"},
-		{config.Activity.IdleTimeProfile, int64(config.Activity.IdleTime), "activity.idleTimeProfile"},
+		{profile: config.BytesProfile, value: int64(max(config.Bytes, 0)), field: "bytesProfile"},
+		{profile: config.PacketGapProfile, value: int64(config.PacketGap), field: "packetGapProfile"},
+		{profile: config.HoldOpenProfile, value: int64(config.HoldOpen), field: "holdOpenProfile"},
+		{profile: config.DisconnectAfterProfile, value: int64(config.DisconnectAfter), field: "disconnectAfterProfile"},
+		{profile: config.Activity.ActiveTimeProfile, value: int64(config.Activity.ActiveTime), field: "activity.activeTimeProfile"},
+		{profile: config.Activity.IdleTimeProfile, value: int64(config.Activity.IdleTime), field: "activity.idleTimeProfile"},
 	} {
 		if pair.profile != "" && pair.value != 0 {
 			return fmt.Errorf("%s.%s: choose a scalar value or a random profile", path, pair.field)
@@ -58,14 +58,14 @@ func validateStreamTiming(config StreamConfig, path string) error {
 // Patches retain presence, so even an explicit scalar zero conflicts with a profile.
 func validateStreamPatch(patch StreamPatch, path string) error {
 	pairs := []struct {
+		field     string
 		profile   *string
 		hasScalar bool
-		field     string
 	}{
-		{patch.BytesProfile, patch.Bytes != nil, "bytesProfile"},
-		{patch.PacketGapProfile, patch.PacketGap != nil, "packetGapProfile"},
-		{patch.HoldOpenProfile, patch.HoldOpen != nil, "holdOpenProfile"},
-		{patch.DisconnectAfterProfile, patch.DisconnectAfter != nil, "disconnectAfterProfile"},
+		{profile: patch.BytesProfile, hasScalar: patch.Bytes != nil, field: "bytesProfile"},
+		{profile: patch.PacketGapProfile, hasScalar: patch.PacketGap != nil, field: "packetGapProfile"},
+		{profile: patch.HoldOpenProfile, hasScalar: patch.HoldOpen != nil, field: "holdOpenProfile"},
+		{profile: patch.DisconnectAfterProfile, hasScalar: patch.DisconnectAfter != nil, field: "disconnectAfterProfile"},
 	}
 	for _, pair := range pairs {
 		if pair.profile == nil {

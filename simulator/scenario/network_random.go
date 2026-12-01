@@ -149,15 +149,15 @@ func validateLinkRandomBindings(
 	bindings := []struct {
 		name    string
 		unit    randomness.Unit
-		minimum int64
 		field   string
+		minimum int64
 	}{
-		{config.PacketTravelTimeProfile, randomness.UnitNanoseconds, 0, "packetTravelTimeProfile"},
-		{config.BandwidthProcess.ValueProfile, randomness.UnitBitsPerSecond, 1, "bandwidthProcess.valueProfile"},
-		{config.BandwidthProcess.IntervalProfile, randomness.UnitNanoseconds, 1, "bandwidthProcess.intervalProfile"},
-		{config.LossProcess.GoodDurationProfile, randomness.UnitNanoseconds, 1, "lossProcess.goodDurationProfile"},
-		{config.LossProcess.BadDurationProfile, randomness.UnitNanoseconds, 1, "lossProcess.badDurationProfile"},
-		{config.Duplication.DelayProfile, randomness.UnitNanoseconds, 0, "duplication.delayProfile"},
+		{name: config.PacketTravelTimeProfile, unit: randomness.UnitNanoseconds, minimum: 0, field: "packetTravelTimeProfile"},
+		{name: config.BandwidthProcess.ValueProfile, unit: randomness.UnitBitsPerSecond, minimum: 1, field: "bandwidthProcess.valueProfile"},
+		{name: config.BandwidthProcess.IntervalProfile, unit: randomness.UnitNanoseconds, minimum: 1, field: "bandwidthProcess.intervalProfile"},
+		{name: config.LossProcess.GoodDurationProfile, unit: randomness.UnitNanoseconds, minimum: 1, field: "lossProcess.goodDurationProfile"},
+		{name: config.LossProcess.BadDurationProfile, unit: randomness.UnitNanoseconds, minimum: 1, field: "lossProcess.badDurationProfile"},
+		{name: config.Duplication.DelayProfile, unit: randomness.UnitNanoseconds, minimum: 0, field: "duplication.delayProfile"},
 	}
 	for _, binding := range bindings {
 		maximum := int64(math.MaxInt64)

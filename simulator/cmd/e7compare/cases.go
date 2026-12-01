@@ -12,9 +12,9 @@ import (
 )
 
 type comparisonCase struct {
+	Checkpoints []time.Duration
 	Name        string
 	Family      string
-	Checkpoints []time.Duration
 	WindowStart time.Duration
 	WindowEnd   time.Duration
 }

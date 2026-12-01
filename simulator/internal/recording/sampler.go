@@ -22,21 +22,21 @@ type HistorySink interface {
 // Sampler reads the world only on its owner goroutine. Its calendar never
 // creates model events; the writer sees detached records, not endpoint pointers.
 type Sampler struct {
-	world              *simulation.World
-	recorder           HistorySink
 	sections           []samplingSection
+	nextPressureCheck  time.Time
+	recorder           HistorySink
+	world              *simulation.World
 	sequence           uint64
 	routes             map[model.ClientKey]string
 	clientCursor       int
 	intervalMultiplier int64
-	nextPressureCheck  time.Time
-	finished           bool
 	skippedClientSlots uint64
+	finished           bool
 }
 
 type samplingSection struct {
-	kind     string
 	config   metrics.Section
+	kind     string
 	interval time.Duration
 	next     time.Duration
 }

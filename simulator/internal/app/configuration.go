@@ -13,18 +13,26 @@ import (
 )
 
 type configuration struct {
+	ingress                       scenario.LinkConfig
+	rto                           model.RTOConfig
+	congestion                    model.CongestionConfig
+	queuePolicy                   string
+	algorithm                     string
+	tracePath                     string
+	scenarioPath                  string
+	outputPath                    string
+	seeds                         string
+	outputDirectory               string
+	metricsPath                   string
+	seriesPlanPath                string
 	clients                       int
 	servers                       int
 	packets                       int
 	streamBytes                   int
 	mssBytes                      int
 	receiveBufferBytes            int
-	sackEnabled                   bool
-	ecnEnabled                    bool
 	delayedACKConfig              *model.DelayedACKConfig
-	rto                           model.RTOConfig
 	closeConfig                   *model.CloseConfig
-	congestion                    model.CongestionConfig
 	clientIdleTimeout             *time.Duration
 	backendHalfOpenIdleTimeout    *time.Duration
 	backendEstablishedIdleTimeout *time.Duration
@@ -45,25 +53,17 @@ type configuration struct {
 	forwardingBitsPerSecond     int64
 	queue                       int
 	loss                        float64
-	queuePolicy                 string
 	congestionThresholdPercent  float64
 	congestionSignalProbability float64
-	ingress                     scenario.LinkConfig
 
-	speed     float64
-	seed      int64
-	algorithm string
-	maxEvents uint64
+	speed       float64
+	seed        int64
+	maxEvents   uint64
+	sackEnabled bool
+	ecnEnabled  bool
 
-	headless        bool
-	tracePath       string
-	scenarioPath    string
-	outputPath      string
-	seeds           string
-	outputDirectory string
-	recordResults   bool
-	metricsPath     string
-	seriesPlanPath  string
+	headless      bool
+	recordResults bool
 }
 
 func readConfiguration() (configuration, *loadedScenario, error) {

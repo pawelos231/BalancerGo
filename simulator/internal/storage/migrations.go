@@ -18,10 +18,10 @@ import (
 var migrationFiles embed.FS
 
 type migration struct {
-	version  int
 	name     string
 	script   string
 	checksum string
+	version  int
 }
 
 func loadMigrations() ([]migration, error) {

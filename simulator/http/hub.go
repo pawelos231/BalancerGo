@@ -24,16 +24,16 @@ var errHubClosed = errors.New("websocket hub is closed")
 // it must not read or mutate live simulation state. BroadcastState serializes a
 // detached snapshot and never waits for a WebSocket connection or its writer.
 type Hub struct {
-	submit func(contract.Envelope, func(contract.CommandResultFrame)) error
-
-	mu             sync.Mutex
-	clients        map[*wsClient]struct{}
 	latest         []byte
 	currentEnd     []byte
-	closed         bool
+	submit         func(contract.Envelope, func(contract.CommandResultFrame)) error
+	clients        map[*wsClient]struct{}
 	done           chan struct{}
-	runOnce        sync.Once
 	inspectionWake chan struct{}
+	runOnce        sync.Once
+
+	mu     sync.Mutex
+	closed bool
 }
 
 func NewHub(submit func(contract.Envelope, func(contract.CommandResultFrame)) error) *Hub {

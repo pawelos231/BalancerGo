@@ -10,8 +10,8 @@ import (
 
 // stopObservation is detached before the model and HTTP topology are cleared.
 type stopObservation struct {
-	snapshot *contract.SimulationSnapshot
 	topology json.RawMessage
+	snapshot *contract.SimulationSnapshot
 }
 
 // stopRequest keeps the target and reply together while the owner finishes work.

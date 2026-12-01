@@ -33,8 +33,8 @@ type connectionState struct {
 
 // PreparedTimeoutConfig binds checked cleanup limits without changing mapping ages.
 type PreparedTimeoutConfig struct {
-	lb     *LoadBalancer
 	config TimeoutConfig
+	lb     *LoadBalancer
 }
 
 // PrepareMappingTimeouts checks limits before a timeline starts executing.

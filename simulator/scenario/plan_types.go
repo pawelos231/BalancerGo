@@ -19,10 +19,10 @@ type Compiled struct {
 // Transition groups all changes at one virtual timestamp into one atomic update.
 // Initial resources come from StateAt(0); this list starts after zero.
 type Transition struct {
-	At           time.Duration
-	LoadBalancer *LoadBalancerUpdate // Nil means no LB settings changed.
 	Backends     BackendChanges
 	ClientGroups ClientGroupChanges
+	At           time.Duration
+	LoadBalancer *LoadBalancerUpdate // Nil means no LB settings changed.
 }
 
 // LoadBalancerUpdate identifies which parts of the LB need new settings.

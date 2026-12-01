@@ -11,25 +11,25 @@ import (
 // BandwidthProcessConfig chooses an available rate for each virtual period.
 type BandwidthProcessConfig struct {
 	ValueProfile    string
-	Interval        time.Duration
 	IntervalProfile string
+	Interval        time.Duration
 }
 
 // LossProcessConfig alternates between good and bad periods, starting in good.
 type LossProcessConfig struct {
+	GoodDurationProfile string
+	BadDurationProfile  string
 	GoodLossRate        float64
 	BadLossRate         float64
 	GoodDuration        time.Duration
-	GoodDurationProfile string
 	BadDuration         time.Duration
-	BadDurationProfile  string
 }
 
 // DuplicationConfig schedules one copy back into the same physical queue.
 type DuplicationConfig struct {
+	DelayProfile string
 	Probability  float64
 	Delay        time.Duration
-	DelayProfile string
 }
 
 // RandomBindings supplies already prepared samples and independently seeded streams.
@@ -45,15 +45,15 @@ type RandomBindings struct {
 }
 
 type randomLinkState struct {
-	configured     bool
+	lossSpec       LossProcessConfig
 	bindings       RandomBindings
 	bandwidthSpec  BandwidthProcessConfig
-	lossSpec       LossProcessConfig
 	bandwidth      int64
-	badPeriod      bool
 	bandwidthEvent engine.EventID
 	lossEvent      engine.EventID
 	copyEvents     map[engine.EventID]duplicateContext
+	configured     bool
+	badPeriod      bool
 }
 
 // ConfigureRandomness installs prepared callbacks after creation or a timeline edit.

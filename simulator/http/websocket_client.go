@@ -19,20 +19,20 @@ const (
 )
 
 type wsClient struct {
-	conn *websocket.Conn
-
-	mu        sync.Mutex
-	critical  [][]byte
-	latest    []byte
-	wake      chan struct{}
-	done      chan struct{}
-	stopped   bool
-	closeOnce sync.Once
+	critical        [][]byte
+	latest          []byte
+	inspectionFrame []byte
+	conn            *websocket.Conn
+	wake            chan struct{}
+	done            chan struct{}
 
 	inspectionGeneration uint64
 	inspection           *contract.InspectionRequest
-	inspectionFrame      []byte
-	lastWasInspection    bool
+	closeOnce            sync.Once
+
+	mu                sync.Mutex
+	stopped           bool
+	lastWasInspection bool
 }
 
 func newWSClient(conn *websocket.Conn) *wsClient {

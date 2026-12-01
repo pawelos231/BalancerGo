@@ -15,8 +15,8 @@ import (
 const MaxSupportWidth = 65536
 
 type Sampler struct {
-	minimum    int64
 	cumulative []float64
+	minimum    int64
 	total      float64
 }
 

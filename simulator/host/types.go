@@ -11,13 +11,13 @@ import (
 // Config sets how many packets can be processed at once and how long each takes.
 // QueueCapacity counts waiting packets only; zero still permits work on an idle core.
 type Config struct {
-	AvailabilityEnabled         bool
+	PacketProcessingTimeProfile string
 	Cores                       int
 	PacketProcessingTime        time.Duration
-	PacketProcessingTimeProfile string
 	// SamplePacketProcessingTime is called once when an admitted packet starts service.
 	SamplePacketProcessingTime func() time.Duration
 	QueueCapacity              int
+	AvailabilityEnabled        bool
 }
 
 // DefaultConfig preserves immediate packet handling until a positive CPU cost is chosen.
@@ -61,13 +61,10 @@ func (config Config) cpuEnabled() bool {
 // Stats describes virtual host work, separately from link losses and real simulator CPU use.
 // QueueWaitTotal counts waits that ended when service started; divide by StartedPackets.
 type Stats struct {
-	AvailabilityEnabled         bool
+	PacketProcessingTimeProfile string
 	AvailableCores              int
-	Enabled                     bool
-	Stopped                     bool
 	Cores                       int
 	PacketProcessingTime        time.Duration
-	PacketProcessingTimeProfile string
 	BusyCores                   int
 	QueueCapacity               int
 	QueuedPackets               int
@@ -84,16 +81,19 @@ type Stats struct {
 	PacketJobsOffered          uint64
 	PacketJobsDropped          uint64
 	PacketQueueWaitNanoseconds uint64
-	PacketQueueWaitOverflow    bool
 
-	ObservedTime      time.Duration
-	BusyTime          time.Duration // Sum across busy cores, including unfinished packets.
-	AvailableCoreTime time.Duration // Integral of max(available cores, retiring active jobs).
-	QueueWaitTotal    time.Duration
-	MaxQueueWait      time.Duration // Includes the oldest packet still waiting in the FIFO.
-	QueuePacketTime   float64       // Integral of waiting packets, in packet-nanoseconds.
-	QueueCapacityTime float64       // Integral of configured waiting slots, in slot-nanoseconds.
-	FullQueueTime     time.Duration // Time with no spare waiting slot, including every zero-capacity interval.
+	ObservedTime            time.Duration
+	BusyTime                time.Duration // Sum across busy cores, including unfinished packets.
+	AvailableCoreTime       time.Duration // Integral of max(available cores, retiring active jobs).
+	QueueWaitTotal          time.Duration
+	MaxQueueWait            time.Duration // Includes the oldest packet still waiting in the FIFO.
+	QueuePacketTime         float64       // Integral of waiting packets, in packet-nanoseconds.
+	QueueCapacityTime       float64       // Integral of configured waiting slots, in slot-nanoseconds.
+	FullQueueTime           time.Duration // Time with no spare waiting slot, including every zero-capacity interval.
+	AvailabilityEnabled     bool
+	Enabled                 bool
+	Stopped                 bool
+	PacketQueueWaitOverflow bool
 }
 
 // Utilization is the share of available core-time used across the host's lifetime.

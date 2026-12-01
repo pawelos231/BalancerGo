@@ -11,20 +11,19 @@ import (
 // Egress means outgoing traffic: LB -> backends and LB -> clients.
 // It controls all LB outputs in one place.
 type Egress struct {
+	stats                   ForwardingStats
+	readyOutputs            readyOutputs
 	engine                  *engine.Engine
 	forwardingBitsPerSecond int64
-	readyOutputs            readyOutputs
 	nextSequence            uint64
-	dispatching             bool
 
-	nextGrantAt    time.Duration
-	grantBeyondEnd bool
-	wakeEvent      engine.EventID
-	wakeAt         time.Duration
-
-	stats               ForwardingStats
-	budgetWaiting       bool
+	nextGrantAt         time.Duration
+	wakeEvent           engine.EventID
+	wakeAt              time.Duration
 	budgetWaitStartedAt time.Duration
+	dispatching         bool
+	grantBeyondEnd      bool
+	budgetWaiting       bool
 }
 
 const egressWakeEvent engine.EventKind = 1
@@ -48,8 +47,8 @@ type ForwardingStats struct {
 
 // egressPacket keeps one waiting packet and its stable admission order.
 type egressPacket struct {
-	sizeBytes int
 	arrival   packetArrival
+	sizeBytes int
 	queuedAt  time.Duration
 	sequence  uint64
 }
@@ -57,14 +56,14 @@ type egressPacket struct {
 // Output is one LB exit, e.g. the path to backend 1.
 // It holds that link and the queue of packets waiting to be sent through it.
 type Output struct {
+	stats      Stats
+	queue      []egressPacket
+	queueWait  queueWaitCounter
 	egress     *Egress
 	link       *Link
-	queue      []egressPacket
 	queueHead  int // Index of the first waiting packet.
 	readyIndex int
-	stats      Stats
 	retired    bool
-	queueWait  queueWaitCounter
 }
 
 // NewEgress creates a dispatcher with a positive shared limit and no idle events.

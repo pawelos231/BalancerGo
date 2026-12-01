@@ -29,26 +29,26 @@ type timelineRuntime struct {
 // configurationCommit contains checked edits, addressed by stable resource ID.
 // Backend resources are bound only after their lifetime has started.
 type configurationCommit struct {
-	world             *World
-	commitEvent       engine.EventID
-	resumeEvent       engine.EventID
-	at                time.Duration
 	configuration     scenario.NormalizedState
+	groups            scenario.ClientGroupChanges
+	timeouts          balancer.PreparedTimeoutConfig
 	added             []preparedBackend
 	removed           []string
 	backendStates     []backendStateChange
 	protections       []backendProtectionChange
-	groups            scenario.ClientGroupChanges
 	names             []backendNameChange
 	weights           []backendWeightChange
 	links             []linkConfigurationChange
-	forwardingChanged bool
-	forwarding        network.PreparedForwardingConfig
 	hosts             []hostConfigurationChange
-	algorithmChanged  bool
 	algorithm         balancer.PreparedAlgorithm
+	forwarding        network.PreparedForwardingConfig
+	world             *World
+	commitEvent       engine.EventID
+	resumeEvent       engine.EventID
+	at                time.Duration
+	forwardingChanged bool
+	algorithmChanged  bool
 	timeoutsChanged   bool
-	timeouts          balancer.PreparedTimeoutConfig
 }
 
 type backendNameChange struct {
@@ -56,8 +56,8 @@ type backendNameChange struct {
 }
 
 type backendProtectionChange struct {
-	id     string
 	config scenario.NormalizedProtectionConfig
+	id     string
 }
 
 // A weight edit changes future selections without replacing existing mappings.
@@ -74,19 +74,19 @@ type backendStateChange struct {
 }
 
 type hostConfigurationChange struct {
-	backendID string // Empty selects the shared LB CPU.
-	config    host.Config
 	prepared  host.PreparedConfig
+	config    host.Config
+	backendID string // Empty selects the shared LB CPU.
 }
 
 // Link settings and random streams are checked before a future backend is created.
 type linkConfigurationChange struct {
 	endpointNetwork scenario.DirectionalLinks
+	config          network.Config
 	id              string
 	backendID       string // Empty selects the shared LB ingress.
-	toBackend       bool
-	config          network.Config
 	congestionRNG   *rand.Rand
+	toBackend       bool
 }
 
 // NewTimeline prepares a world from a completely checked configuration timeline.

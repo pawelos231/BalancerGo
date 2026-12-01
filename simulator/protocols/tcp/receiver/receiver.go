@@ -25,30 +25,30 @@ type ReceiverCallbacks struct {
 // Receiver owns accepted TCP connections, their byte ranges and virtual timers.
 // The host decides whether a packet reaches it and whether a reply can leave.
 type Receiver struct {
-	engine         *engine.Engine
-	callbacks      ReceiverCallbacks
-	connections    map[model.ClientKey]*receiveConnection
-	stopped        bool
-	trafficStarted bool
-
-	activeConnections    uint32
-	halfOpenConnections  uint32
-	receivedPayloadBytes uint64
-	receiveBufferBytes   uint16
-	sackEnabled          bool
+	callbacks            ReceiverCallbacks
 	ecnState             model.ECNState
+	rtoConfig            model.RTOConfig
+	synCookieKey         [32]byte
 	delayedACKConfig     model.DelayedACKConfig
 	ackState             model.ACKState
-	synCookieMode        model.SYNCookieMode
-	synCookieKey         [32]byte
-	hasSYNCookieKey      bool
-	synCookieEpoch       uint64
 	synCookieStats       model.SYNCookieStats
+	closeConfig          model.CloseConfig
+	synCookieMode        model.SYNCookieMode
+	engine               *engine.Engine
+	connections          map[model.ClientKey]*receiveConnection
+	receivedPayloadBytes uint64
+	synCookieEpoch       uint64
 
 	halfOpenIdleTimeout    time.Duration
 	establishedIdleTimeout time.Duration
-	closeConfig            model.CloseConfig
-	rtoConfig              model.RTOConfig
+
+	activeConnections   uint32
+	halfOpenConnections uint32
+	receiveBufferBytes  uint16
+	stopped             bool
+	trafficStarted      bool
+	sackEnabled         bool
+	hasSYNCookieKey     bool
 }
 
 func NewReceiver(e *engine.Engine, callbacks ReceiverCallbacks) *Receiver {

@@ -13,9 +13,9 @@ const (
 )
 
 type packetWork struct {
+	owner  model.PacketOwner
 	packet *model.Packet
 	valid  func() bool
-	owner  model.PacketOwner
 }
 
 type probeWork struct {
@@ -25,8 +25,8 @@ type probeWork struct {
 
 type resourceReportWork struct {
 	receiver host.WorkReceiver
-	kind     host.WorkKind
 	token    host.WorkToken
+	kind     host.WorkKind
 }
 
 // HandleWork releases saved arguments before calling guards, TCP or another receiver.

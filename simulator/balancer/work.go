@@ -33,15 +33,15 @@ type probeWorkContext struct {
 // Keep reports out of the hot packet store: their value is much larger than the
 // identity pointers a packet needs while waiting for CPU service.
 type reportWorkContext struct {
+	report telemetry.Report
 	server *server.Server
 	check  *healthCheck
-	report telemetry.Report
 }
 
 type controlWorkContext struct {
 	receiver host.WorkReceiver
-	kind     host.WorkKind
 	token    host.WorkToken
+	kind     host.WorkKind
 }
 
 // HandleWork releases its owner context before any model code can reenter us.

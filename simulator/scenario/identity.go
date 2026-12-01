@@ -12,8 +12,8 @@ import (
 type timelineIdentity struct {
 	role        string
 	firstPath   string
-	lastState   int
 	endpoint    string
+	lastState   int
 	startAt     time.Duration
 	clientSlots int
 }

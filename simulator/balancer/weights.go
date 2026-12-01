@@ -22,13 +22,13 @@ type backendWeights struct {
 // For example, declared 0 remains visible even while existing routes stay active.
 type BackendView struct {
 	State          model.ServerState
+	ResourceReport telemetry.Observation
+	Probe          telemetry.ProbeObservation
 	DeclaredWeight algorithms.Weight
 	NodeLifetime   uint64
 	BaseWeight     float64 // Nominal manual or automatic source.
 	ProposedWeight float64 // Last validated controller request.
 	AppliedWeight  float64 // Proposed value after observed health and drain.
-	Probe          telemetry.ProbeObservation
-	ResourceReport telemetry.Observation
 }
 
 // SetBackendManualWeight applies a checked declaration to new mapping choices.

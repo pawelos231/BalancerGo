@@ -17,8 +17,8 @@ type Counters struct {
 
 // Collector retains one baseline, independently from report transmission or delivery.
 type Collector struct {
-	at       time.Duration
 	previous Counters
+	at       time.Duration
 }
 
 // NewCollector starts a window when collection is enabled for this resource lifetime.

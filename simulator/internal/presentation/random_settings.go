@@ -11,15 +11,30 @@ func randomLinkSettings(config network.Config) (*contract.BandwidthProcessConfig
 	var loss *contract.LossProcessConfig
 	var duplication *contract.DuplicationConfig
 	if config.BandwidthProcess != (network.BandwidthProcessConfig{}) {
-		value := contract.BandwidthProcessConfig(config.BandwidthProcess)
+		value := contract.BandwidthProcessConfig{
+			ValueProfile:    config.BandwidthProcess.ValueProfile,
+			Interval:        config.BandwidthProcess.Interval,
+			IntervalProfile: config.BandwidthProcess.IntervalProfile,
+		}
 		bandwidth = &value
 	}
 	if config.LossProcess != (network.LossProcessConfig{}) {
-		value := contract.LossProcessConfig(config.LossProcess)
+		value := contract.LossProcessConfig{
+			GoodLossRate:        config.LossProcess.GoodLossRate,
+			BadLossRate:         config.LossProcess.BadLossRate,
+			GoodDuration:        config.LossProcess.GoodDuration,
+			GoodDurationProfile: config.LossProcess.GoodDurationProfile,
+			BadDuration:         config.LossProcess.BadDuration,
+			BadDurationProfile:  config.LossProcess.BadDurationProfile,
+		}
 		loss = &value
 	}
 	if config.Duplication != (network.DuplicationConfig{}) {
-		value := contract.DuplicationConfig(config.Duplication)
+		value := contract.DuplicationConfig{
+			Probability:  config.Duplication.Probability,
+			Delay:        config.Duplication.Delay,
+			DelayProfile: config.Duplication.DelayProfile,
+		}
 		duplication = &value
 	}
 	return bandwidth, loss, duplication

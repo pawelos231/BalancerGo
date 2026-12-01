@@ -24,10 +24,10 @@ type trafficCounters struct {
 // trafficSampler owns the last sampling boundary and its cached node rates.
 // Reading topology never advances this window or changes the simulation.
 type trafficSampler struct {
-	initialized bool
 	at          time.Duration
 	counters    map[string]trafficCounters
 	rates       map[string]TrafficRate
+	initialized bool
 }
 
 // sample closes one shared interval for all nodes, including newly created clients.

@@ -1,16 +1,16 @@
 package model
 
 type ClientState struct {
-	Connection               CloseState
-	Key                      ClientKey
-	RetrySyn                 uint8
-	RetryData                uint8
-	AcknowledgedPayloadBytes uint64
 	Transfer                 TransferState
-	RTO                      RTOState
 	Congestion               CongestionState
+	Connection               CloseState
+	RTO                      RTOState
 	ECN                      ECNState
 	SenderWaits              SenderWaitState
+	Key                      ClientKey
+	AcknowledgedPayloadBytes uint64
+	RetrySyn                 uint8
+	RetryData                uint8
 }
 
 // SenderWaitState contains passive virtual-time diagnostics. The categories

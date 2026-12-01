@@ -9,45 +9,45 @@ import (
 
 // receiveConnection owns one peer's handshake, receive buffer and closing timers.
 type receiveConnection struct {
+	sackRecent       [model.MaxSACKBlocks]model.SACKBlock
+	receiver         receiveBuffer
+	state            model.TCPState
+	outcome          model.CloseOutcome
 	owner            *Receiver
 	key              *model.ClientKey
 	startedAt        time.Duration
-	established      bool
-	state            model.TCPState
 	peerInitialSeq   uint64
 	serverInitialSeq uint64
-	synTimeUnknown   bool // Stateless recovery cannot recover the original SYN arrival time.
 	sendNextSeq      uint64
-	receiver         receiveBuffer
 	lastActivity     time.Duration
 	idleEvent        engine.EventID
 
 	// The first waiting segment starts one deadline; a second can cancel it.
 	pendingACKSegmentCount int
 	delayedACKEvent        engine.EventID
+	sackRecentCount        int
+	closeStartedAt         time.Duration
+	finSeq                 uint64
+	finRetries             uint64
+	finTimeouts            int
+	finRTO                 time.Duration
+	finEvent               engine.EventID
+	waitEvent              engine.EventID
+	peerFINSeq             uint64
+	pendingFINSeq          uint64
+	established            bool
+	synTimeUnknown         bool // Stateless recovery cannot recover the original SYN arrival time.
 
-	// Keep the first SYN's SACK agreement and recently reported blocks.
-	sackPermitted   bool
-	sackRecent      [model.MaxSACKBlocks]model.SACKBlock
-	sackRecentCount int
-	ecnNegotiated   bool
-	ecnEcho         bool // Repeat ECE until a valid CWR arrives, even after an ACK is lost.
+	// Keep the first SYN's SACK agreement.
+	sackPermitted bool
+	ecnNegotiated bool
+	ecnEcho       bool // Repeat ECE until a valid CWR arrives, even after an ACK is lost.
 
-	closeStarted   bool
-	closeStartedAt time.Duration
-	outcome        model.CloseOutcome
-	finSent        bool
-	finAcked       bool
-	finSeq         uint64
-	finRetries     uint64
-	finTimeouts    int
-	finRTO         time.Duration
-	finEvent       engine.EventID
-	waitEvent      engine.EventID
-	peerFIN        bool
-	peerFINSeq     uint64
-	pendingFIN     bool
-	pendingFINSeq  uint64
+	closeStarted bool
+	finSent      bool
+	finAcked     bool
+	peerFIN      bool
+	pendingFIN   bool
 }
 
 func (r *Receiver) HandlePacket(pkt model.Packet) {

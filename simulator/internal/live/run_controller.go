@@ -27,20 +27,20 @@ const (
 
 // runtimeCommand carries Start input or an addressed Stop to the run owner.
 type runtimeCommand struct {
-	kind        commandKind
 	Payload     []byte
 	runID       string
 	commandID   string
 	reply       func(contract.CommandResultFrame)
+	kind        commandKind
 	saveResults bool
 }
 
 type runReceipt struct{ RunID, Status string }
 type runRecord struct {
+	Experiment     contract.ExperimentContext
+	Scenario       []byte
 	RunID, Status  string
 	RecordingError string
-	Scenario       []byte
-	Experiment     contract.ExperimentContext
 }
 
 func (c *runController) recordingFailed(runID, message string) {
@@ -60,25 +60,25 @@ var (
 // startRequest carries a checked scenario or settings awaiting validation.
 // Only the simulation owner creates the world from this request.
 type startRequest struct {
+	experiment    contract.ExperimentContext
+	metricsConfig metrics.Config
+	document      []byte
 	runID         string
 	command       *runtimeCommand
 	plan          *scenario.Compiled
-	experiment    contract.ExperimentContext
-	document      []byte
-	metricsConfig metrics.Config
 }
 
 // runController coordinates I/O requests without accessing live models.
 type runController struct {
-	mu            sync.Mutex
+	serviceCtx    context.Context
+	runCtx        context.Context
+	reservedRunID string // Includes accepted starts whose model has not been created yet.
 	starts        chan startRequest
 	stops         chan *stopRequest
-	serviceCtx    context.Context
 	current       *runRecord
-	runCtx        context.Context
 	cancelRun     context.CancelFunc
-	reservedRunID string // Includes accepted starts whose model has not been created yet.
 	pendingStop   *stopRequest
+	mu            sync.Mutex
 }
 
 func newRunController(ctx context.Context) *runController {

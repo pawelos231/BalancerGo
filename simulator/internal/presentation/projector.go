@@ -13,10 +13,10 @@ import (
 
 // Sample separates reusable definitions from one complete set of live values.
 type Sample struct {
+	Transfers contract.TransferSummary
 	Topology  contract.TelemetryTopology
 	Servers   []contract.TelemetryServer
 	Document  *contract.TopologyDocument
-	Transfers contract.TransferSummary
 }
 
 // Projector belongs to the world owner. Its previously returned definitions are

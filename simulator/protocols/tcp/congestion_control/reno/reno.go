@@ -14,9 +14,9 @@ func New(config model.CongestionConfig, mssBytes int) congestioncontrol.Policy {
 // Shared TCP detects the third duplicate ACK and owns the retransmission itself.
 type renoPolicy struct {
 	congestioncontrol.ClassicWindow
-	activeRecovery      bool   // Classic Reno waits for ACK progress; SACK waits for the old flight.
 	remainingInflations uint64 // How many further duplicate ACKs may add one MSS to cwnd.
 	recoveryWindowBytes uint64 // Uninflated window retained through a loss after ECN.
+	activeRecovery      bool   // Classic Reno waits for ACK progress; SACK waits for the old flight.
 }
 
 // OnACK exits classic recovery on its first advancing ACK; SACK waits for the full flight.

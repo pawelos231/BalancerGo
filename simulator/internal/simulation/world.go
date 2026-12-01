@@ -22,29 +22,33 @@ import (
 // World owns the protocol endpoints, network and virtual-time measurements.
 // All access, including observation, belongs to one owner goroutine.
 type World struct {
+	controlHistory   controlplane.HistoryRing
 	fixed            scenario.NormalizedFixedConfig
 	configuration    scenario.NormalizedState
-	engine           *engine.Engine
-	timeline         *timelineRuntime
-	lb               *balancer.LoadBalancer
-	randomGenerators *randomness.RandomGenerators
-	algorithmRNG     *rand.Rand
+	controlSummary   controlplane.Summary
+	traffic          trafficSampler
+	links            []namedLink
+	clientGroupOrder []*runtimeClientGroup
+	clients          []runtimeClient
+	observations     ObservationCallbacks
+
+	algorithm         string
+	payload           PayloadProgress
+	controlGlobalHold controlplane.Reason
+	engine            *engine.Engine
+	timeline          *timelineRuntime
+	lb                *balancer.LoadBalancer
+	randomGenerators  *randomness.RandomGenerators
+	algorithmRNG      *rand.Rand
 
 	egress            *network.Egress
 	ingress           *network.Ingress
 	clientIngress     *network.Input
 	backendIngress    *network.Input
-	links             []namedLink
 	backends          map[string]*runtimeBackend
 	clientGroups      map[string]*runtimeClientGroup
-	clientGroupOrder  []*runtimeClientGroup
-	clients           []runtimeClient
-	traffic           trafficSampler
-	observations      ObservationCallbacks
 	retiredCPUOffered uint64
 	retiredCPUDropped uint64
-
-	algorithm string
 
 	scheduledClients         int
 	createdClients           int
@@ -54,16 +58,12 @@ type World struct {
 	closedClients            int
 	closedSources            int
 	completedPayloadBytes    uint64
-	payload                  PayloadProgress
-	stopped                  bool
 	cpuAvailability          map[string]*cpuAvailabilityRuntime
 	backendAvailability      map[string]*backendAvailabilityRuntime
 	resourceReports          *telemetry.Config
 	controlPlane             *controlPlaneRuntime
-	controlSummary           controlplane.Summary
-	controlHistory           controlplane.HistoryRing
 	controlBackends          map[string]*controlBackendState
-	controlGlobalHold        controlplane.Reason
+	stopped                  bool
 }
 
 // namedLink identifies a physical path and its optional LB output.
@@ -281,10 +281,25 @@ func configuredClose(config scenario.NormalizedCloseConfig) model.CloseConfig {
 // configuredLink copies the scenario's link settings into the network model.
 func configuredLink(config scenario.LinkConfig) network.Config {
 	return network.Config{
-		PacketTravelTimeProfile:     config.PacketTravelTimeProfile,
-		BandwidthProcess:            network.BandwidthProcessConfig(config.BandwidthProcess),
-		LossProcess:                 network.LossProcessConfig(config.LossProcess),
-		Duplication:                 network.DuplicationConfig(config.Duplication),
+		PacketTravelTimeProfile: config.PacketTravelTimeProfile,
+		BandwidthProcess: network.BandwidthProcessConfig{
+			ValueProfile:    config.BandwidthProcess.ValueProfile,
+			Interval:        config.BandwidthProcess.Interval,
+			IntervalProfile: config.BandwidthProcess.IntervalProfile,
+		},
+		LossProcess: network.LossProcessConfig{
+			GoodLossRate:        config.LossProcess.GoodLossRate,
+			BadLossRate:         config.LossProcess.BadLossRate,
+			GoodDuration:        config.LossProcess.GoodDuration,
+			GoodDurationProfile: config.LossProcess.GoodDurationProfile,
+			BadDuration:         config.LossProcess.BadDuration,
+			BadDurationProfile:  config.LossProcess.BadDurationProfile,
+		},
+		Duplication: network.DuplicationConfig{
+			Probability:  config.Duplication.Probability,
+			Delay:        config.Duplication.Delay,
+			DelayProfile: config.Duplication.DelayProfile,
+		},
 		BandwidthBitsPerSecond:      config.BandwidthBitsPerSecond,
 		PacketTravelTime:            config.PacketTravelTime,
 		QueueCapacity:               config.QueueCapacity,

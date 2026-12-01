@@ -11,9 +11,9 @@ import (
 )
 
 type writerJob struct {
+	batch []queuedRecord
 	kind  string
 	run   *Recorder
-	batch []queuedRecord
 }
 
 // Run owns all repository calls. Canceling it stops local work without blocking a model.

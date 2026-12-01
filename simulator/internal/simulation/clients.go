@@ -19,18 +19,18 @@ const LoadBalancerVirtualIP model.IPv4 = 198<<24 | 18<<16 | 0<<8 | 1
 // runtimeClientGroup reserves identities without constructing all its clients.
 // Objects stay at stable addresses, even when future groups become present.
 type runtimeClientGroup struct {
-	world          *World
 	Config         scenario.NormalizedClientGroup
+	ClientIndices  []int // Positions in World.clients, in this group's birth order.
+	world          *World
 	AddressBase    int
 	NextIndex      int // Advances only when this client is born.
 	Born           int
-	Present        bool
 	LastBornAt     time.Duration
 	ArrivalEventID engine.EventID
-	ClientIndices  []int // Positions in World.clients, in this group's birth order.
 
 	// Retained across timeline edits until this pending arrival is born.
 	pendingArrivalGap    time.Duration
+	Present              bool
 	hasPendingArrivalGap bool
 }
 
@@ -42,11 +42,11 @@ type clientGroupReservation struct {
 // runtimeClient ties a created source endpoint to its scenario and topology identity.
 // Closed clients remain here so their links retain historical counters.
 type runtimeClient struct {
+	Config                 scenario.ClientConfig
 	SelectedNetworkProfile string
 	ID                     string
 	GroupID                string
 	Index                  int
-	Config                 scenario.ClientConfig
 	Client                 *client.Client
 	ToInput                *network.Link
 	Output                 *network.Output

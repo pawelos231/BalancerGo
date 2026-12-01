@@ -12,24 +12,24 @@ import (
 // It tracks ACKs and retries; the selected algorithm owns its window and recovery state.
 type congestionControl struct {
 	config model.CongestionConfig
-	policy congestioncontrol.Policy // The selected congestion-control algorithm, such as Reno or Tahoe.
 	loss   lossDetection
+	policy congestioncontrol.Policy // The selected congestion-control algorithm, such as Reno or Tahoe.
 
 	// Only the exact built-in instance can omit its no-op observation. Wrapping
 	// or replacing policy must preserve any custom OnSenderState implementation.
 	policyWithoutSenderState congestioncontrol.Policy
 
 	lastDataSentAt time.Duration
-	hasSentData    bool
 
 	// A partial ACK can trim a retry without changing the original segment's end.
 	// Only RTO sets this marker; fast retransmit must not consume the first RTO reduction.
 	timedOutSegmentEnd uint64
+	reductionEndSeq    uint64
+	hasSentData        bool
 
 	// ECN shares window reductions with loss, while loss keeps its own repair guard.
-	ecnNegotiated   bool
-	reductionEndSeq uint64
-	cwrPending      bool
+	ecnNegotiated bool
+	cwrPending    bool
 }
 
 // newCongestionControl chooses one policy before any segment is sent.

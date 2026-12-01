@@ -3,8 +3,8 @@ package host
 // PreparedConfig binds checked settings to one host without replacing its state.
 // Active jobs keep the completion deadline chosen when they started.
 type PreparedConfig struct {
-	host   *Host
 	config Config
+	host   *Host
 }
 
 // PrepareConfig validates against the whole host lifetime, including earlier work.

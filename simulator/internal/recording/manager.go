@@ -14,36 +14,36 @@ import (
 const maxControlDocumentBytes = 1 << 20
 
 type Manager struct {
-	repo             Repository
 	options          Options
-	mu               sync.Mutex
-	runs             map[string]*Recorder
 	order            []*Recorder
 	recent           []Progress
 	queue            []queuedRecord
+	repo             Repository
+	runs             map[string]*Recorder
 	head, count      int
 	dataCapacity     int64
 	used             atomic.Int64
 	wake             chan struct{}
+	mu               sync.Mutex
 	started, stopped bool
 }
 
 type Recorder struct {
-	manager                               *Manager
 	metadata                              storage.RunMetadata
+	progress                              Progress
 	config                                metrics.Config
 	ctx                                   context.Context
+	manager                               *Manager
 	cancel                                context.CancelFunc
-	accepting                             atomic.Bool
 	dropped                               atomic.Uint64
 	droppedBytes                          atomic.Uint64
-	progress                              Progress
 	dbID                                  int64
+	queued                                int
+	final                                 *storage.Finalization
+	accepting                             atomic.Bool
 	createAttempted, created              bool
 	createUncertain                       bool
 	sealed, discarded, terminal, inflight bool
-	queued                                int
-	final                                 *storage.Finalization
 }
 
 func NewManager(repo Repository, options ...Options) *Manager {

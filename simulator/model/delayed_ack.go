@@ -5,9 +5,9 @@ import "time"
 // DelayedACKConfig lets the receiver confirm a pair of segments with one ACK.
 // MaxDelay bounds the wait for the second segment in virtual time.
 type DelayedACKConfig struct {
-	Enabled        bool
 	SegmentsPerACK int
 	MaxDelay       time.Duration
+	Enabled        bool
 }
 
 func DefaultDelayedACKConfig() DelayedACKConfig {
@@ -28,7 +28,7 @@ func (config DelayedACKConfig) Valid() bool {
 // ACKState counts standalone ACK packets; SYN/ACK and FIN/ACK are excluded.
 // TimerTriggeredACKCount is the subset sent after waiting for a missing partner.
 type ACKState struct {
-	Enabled                bool
 	SentACKCount           uint64
 	TimerTriggeredACKCount uint64
+	Enabled                bool
 }

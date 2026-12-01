@@ -44,12 +44,12 @@ type runtimeBackend struct {
 	server                 *server.Server
 	output                 *network.Output
 	returnLink             *network.Link
+	capacity               *scenario.CapacityExplanation
+	resourceReports        *backendResourceReports
 	present                bool
 	configuredAvailable    bool
 	randomlyUnavailable    bool
 	forcedUnavailable      bool // Explicit failure remains until the resource is removed.
-	capacity               *scenario.CapacityExplanation
-	resourceReports        *backendResourceReports
 }
 
 // addBackend creates resources now, so CPU observations start at insertion time.

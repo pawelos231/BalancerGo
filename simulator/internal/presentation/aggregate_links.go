@@ -8,10 +8,10 @@ import (
 // aggregateLink sums traffic counters across independent links. Their configured
 // bitrates are reported as a range, never as one shared physical transmitter.
 type aggregateLink struct {
+	stats            network.Stats
 	count            int
 	minimumBandwidth int64
 	maximumBandwidth int64
-	stats            network.Stats
 }
 
 func (aggregate *aggregateLink) add(link simulation.LinkObservation) {

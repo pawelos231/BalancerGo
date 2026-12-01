@@ -9,11 +9,11 @@ import (
 // It follows RFC 6582 sections 3.2 and 4 without the optional loss heuristics.
 type newRenoPolicy struct {
 	congestioncontrol.ClassicWindow
-	activeRecovery      bool
 	recoveryEndSeq      uint64 // Exclusive boundary; retained after recovery and RTO.
 	remainingInflations uint64
-	partialACKSeen      bool
 	recoveryWindowBytes uint64
+	activeRecovery      bool
+	partialACKSeen      bool
 }
 
 // New builds a NewReno policy from settings already validated by the factory.

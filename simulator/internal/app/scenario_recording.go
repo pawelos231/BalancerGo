@@ -20,9 +20,9 @@ import (
 // cliRecording owns optional SQL work outside the simulation. Plain CLI runs
 // keep their existing file-only behavior, even when a database URL is present.
 type cliRecording struct {
+	config    metrics.Config
 	store     cliRecordingStore
 	manager   *recording.Manager
-	config    metrics.Config
 	cancel    context.CancelFunc
 	done      chan struct{}
 	closeOnce sync.Once

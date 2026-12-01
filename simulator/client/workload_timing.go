@@ -60,14 +60,14 @@ func (c *Client) stopWorkloadEvents() {
 
 // variableStream owns source phases; retries never consume or restart these phases.
 type variableStream struct {
+	timing StreamTiming
 	*finiteStream
 	engine              *engine.Engine
-	timing              StreamTiming
 	wake                func()
 	phaseEvent          engine.EventID
 	activeUntil         time.Duration
-	activeEndsWithinRun bool
 	idleUntil           time.Duration
+	activeEndsWithinRun bool
 	idle                bool
 	stopped             bool
 }
