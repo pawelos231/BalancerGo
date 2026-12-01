@@ -72,17 +72,20 @@ func (input *Input) Transmit(sizeBytes int, onArrival func()) bool {
 	if onArrival == nil {
 		panic("network: arrival callback must not be nil")
 	}
-	arrival := packetArrival{
-		target: packetArrivalTarget{onArrival: onArrival},
-	}
+	arrival := callbackArrival(onArrival)
 	return input.transmit(sizeBytes, NotCapable, &arrival, true)
 }
 
 // TransmitECN signals congestion at this input's own waiting FIFO.
 func (input *Input) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
-	arrival := packetArrival{
-		target: packetArrivalTarget{onArrivalECN: onArrival},
-	}
+	arrival := ecnCallbackArrival(onArrival)
+	return input.transmit(sizeBytes, state, &arrival, true)
+}
+
+// TransmitArrival queues a control message on this shared ingress branch.
+func (input *Input) TransmitArrival(sizeBytes int, state ECNState, delivery ArrivalDelivery) bool {
+	var arrival packetArrival
+	arrival.setArrival(delivery)
 	return input.transmit(sizeBytes, state, &arrival, true)
 }
 

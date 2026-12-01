@@ -5,6 +5,7 @@ import (
 
 	"load-balancer/engine"
 	"load-balancer/host"
+	"load-balancer/network"
 	"load-balancer/telemetry"
 )
 
@@ -114,16 +115,11 @@ func (current *backendResourceReports) DiscardWork(token host.WorkToken, kind ho
 
 // Report loss never rolls back the local window; emitted reports survive physical crashes.
 func (s *World) sendResourceReport(backend *runtimeBackend, report telemetry.Report) {
-	backend.returnLink.Transmit(telemetry.ReportWireSizeBytes, func() {
-		if !backend.present {
-			return
-		}
-		s.backendIngress.Transmit(telemetry.ReportWireSizeBytes, func() {
-			if backend.present {
-				s.lb.HandleResourceReport(backend.server, report)
-			}
-		})
-	})
+	delivery := network.ArrivalDelivery{
+		Receiver: &resourceReportDelivery{report: report, world: s, backend: backend},
+		Kind:     resourceReportReturnArrival,
+	}
+	backend.returnLink.TransmitArrival(telemetry.ReportWireSizeBytes, network.NotCapable, delivery)
 }
 
 // Local cancellation does not invalidate a report that has already entered the network.

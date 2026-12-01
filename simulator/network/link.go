@@ -66,8 +66,8 @@ type Link struct {
 	random randomLinkState
 	stats  Stats
 
-	activeTransmission transmission
-	queue              []transmission
+	activeTransmission linkPacket
+	queue              []linkPacket
 	queueWait          queueWaitCounter
 	engine             *engine.Engine
 	rng                *rand.Rand
@@ -76,7 +76,7 @@ type Link struct {
 	travelling         int
 	onReady            func()
 	transmitEvent      engine.EventID
-	arrivalEvents      map[engine.EventID]arrivalContext
+	arrivalEvents      map[engine.EventID]linkPacket
 	activeTravel       time.Duration
 	activeLossRate     float64
 	transmitting       bool
@@ -91,7 +91,8 @@ const (
 	linkLossEvent
 )
 
-type arrivalContext struct {
+// linkPacket keeps a packet's delivery and wire size while it waits, transmits or travels.
+type linkPacket struct {
 	arrival   packetArrival
 	sizeBytes int
 }
@@ -173,18 +174,21 @@ func (l *Link) Transmit(sizeBytes int, onArrival func()) bool {
 	if onArrival == nil {
 		panic("network: arrival callback must not be nil")
 	}
-	arrival := packetArrival{
-		target: packetArrivalTarget{onArrival: onArrival},
-	}
+	arrival := callbackArrival(onArrival)
 	return l.transmit(sizeBytes, NotCapable, &arrival, true)
 }
 
 // TransmitECN applies congestion signaling once, when a packet must wait.
 // The callback reports its final CE state, including a mark received earlier.
 func (l *Link) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
-	arrival := packetArrival{
-		target: packetArrivalTarget{onArrivalECN: onArrival},
-	}
+	arrival := ecnCallbackArrival(onArrival)
+	return l.transmit(sizeBytes, state, &arrival, true)
+}
+
+// TransmitArrival sends a control message through this link's ordinary queue.
+func (l *Link) TransmitArrival(sizeBytes int, state ECNState, delivery ArrivalDelivery) bool {
+	var arrival packetArrival
+	arrival.setArrival(delivery)
 	return l.transmit(sizeBytes, state, &arrival, true)
 }
 
@@ -208,7 +212,7 @@ func (l *Link) transmit(sizeBytes int, state ECNState, arrival *packetArrival, d
 		panic("network: managed link must be started through its external queue")
 	}
 
-	packet := transmission{
+	packet := linkPacket{
 		sizeBytes: sizeBytes,
 	}
 	// Reject unrepresentable packet sizes before counters or queue admission change.
@@ -267,9 +271,7 @@ func (l *Link) TryStart(sizeBytes int, onArrival func()) bool {
 		return false
 	}
 	validateSerializationDuration(sizeBytes, l.config.BandwidthBitsPerSecond)
-	arrival := packetArrival{
-		target: packetArrivalTarget{onArrival: onArrival},
-	}
+	arrival := callbackArrival(onArrival)
 	return l.tryStartAdmitted(sizeBytes, &arrival)
 }
 
@@ -280,7 +282,7 @@ func (l *Link) tryStartAdmitted(sizeBytes int, arrival *packetArrival) bool {
 		return false
 	}
 
-	packet := transmission{
+	packet := linkPacket{
 		sizeBytes: sizeBytes,
 		arrival:   *arrival,
 	}
@@ -345,7 +347,7 @@ func (l *Link) DiscardPending() {
 	l.transmitting = false
 	l.travelling = 0
 	l.transmitEvent = 0
-	l.activeTransmission = transmission{}
+	l.activeTransmission = linkPacket{}
 	l.activeTravel = 0
 	l.activeLossRate = 0
 	l.arrivalEvents = nil
@@ -380,7 +382,7 @@ func (l *Link) queued() int {
 }
 
 // start releases the transmitter after serialization, before travel completes.
-func (l *Link) start(packet *transmission) {
+func (l *Link) start(packet *linkPacket) {
 	// Random settings require prepared samplers before traffic starts.
 	if !l.random.configured {
 		needsBindings := l.config.PacketTravelTimeProfile != "" ||
@@ -439,7 +441,7 @@ func (l *Link) finishTransmission() {
 	travel := l.activeTravel
 	lossRate := l.activeLossRate
 
-	l.activeTransmission = transmission{}
+	l.activeTransmission = linkPacket{}
 	l.activeTravel = 0
 	l.activeLossRate = 0
 
@@ -461,9 +463,9 @@ func (l *Link) finishTransmission() {
 		arrivalEvent := l.engine.ScheduleAfter(travel, l, linkArrivalEvent)
 		if arrivalEvent != 0 {
 			if l.arrivalEvents == nil {
-				l.arrivalEvents = make(map[engine.EventID]arrivalContext)
+				l.arrivalEvents = make(map[engine.EventID]linkPacket)
 			}
-			l.arrivalEvents[arrivalEvent] = arrivalContext{
+			l.arrivalEvents[arrivalEvent] = linkPacket{
 				sizeBytes: packet.sizeBytes,
 				arrival:   packet.arrival,
 			}
@@ -480,13 +482,13 @@ func (l *Link) finishTransmission() {
 }
 
 // pop releases one waiting packet and occasionally compacts the queue.
-func (l *Link) pop() transmission {
+func (l *Link) pop() linkPacket {
 	const minConsumedSlots = 1024
 	l.queueWait.account(l.engine.Now(), l.queued())
 
 	// Take the first waiting packet and release its slot.
 	packet := l.queue[l.queueHead]
-	l.queue[l.queueHead] = transmission{}
+	l.queue[l.queueHead] = linkPacket{}
 	l.queueHead++
 
 	remainingPacketCount := len(l.queue) - l.queueHead
@@ -507,12 +509,6 @@ func (l *Link) pop() transmission {
 	}
 
 	return packet
-}
-
-// transmission keeps a waiting packet's size and arrival; start computes its cost.
-type transmission struct {
-	arrival   packetArrival
-	sizeBytes int
 }
 
 // validateSerializationDuration avoids division when even one bit per second fits.

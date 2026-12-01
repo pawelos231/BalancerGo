@@ -144,17 +144,20 @@ func (output *Output) Transmit(sizeBytes int, onArrival func()) bool {
 	if onArrival == nil {
 		panic("network: arrival callback must not be nil")
 	}
-	arrival := packetArrival{
-		target: packetArrivalTarget{onArrival: onArrival},
-	}
+	arrival := callbackArrival(onArrival)
 	return output.transmit(sizeBytes, NotCapable, &arrival, true)
 }
 
 // TransmitECN signals congestion when this output must wait for its link or budget.
 func (output *Output) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
-	arrival := packetArrival{
-		target: packetArrivalTarget{onArrivalECN: onArrival},
-	}
+	arrival := ecnCallbackArrival(onArrival)
+	return output.transmit(sizeBytes, state, &arrival, true)
+}
+
+// TransmitArrival shares this output's FIFO and LB budget with TCP traffic.
+func (output *Output) TransmitArrival(sizeBytes int, state ECNState, delivery ArrivalDelivery) bool {
+	var arrival packetArrival
+	arrival.setArrival(delivery)
 	return output.transmit(sizeBytes, state, &arrival, true)
 }
 

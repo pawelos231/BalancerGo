@@ -271,6 +271,64 @@ func TestResourceReportTransportRespectsCrashRetirementAndStop(t *testing.T) {
 	}
 }
 
+// Copies retain the emitted window after its producer is replaced and the first copy arrives.
+func TestResourceReportCopiesKeepFrozenValuesAfterCollectionReplacement(t *testing.T) {
+	definition := resourceReportDefinition(0, 0)
+	editInitialState(&definition, func(state *scenario.StateConfig) {
+		state.Resources.Backends[0].Network.ToLoadBalancer.Duplication = &scenario.DuplicationConfig{
+			Probability: 1, Delay: 10 * time.Millisecond,
+		}
+		state.Resources.LoadBalancer.Ingress.Duplication = scenario.DuplicationConfig{
+			Probability: 1, Delay: 2 * time.Millisecond,
+		}
+	})
+	world := newTimelineWorld(t, definition)
+	enableTestResourceReports(t, world, 50*time.Millisecond)
+	backend := world.backends["srv-00"]
+	advanceTimelinePolicy(t, world, time.Millisecond)
+	report := telemetry.Report{
+		Sequence: 1, MeasuredAt: time.Millisecond, ProcessedPackets: 7, TransmitBytes: 123,
+	}
+	want := report
+	world.sendResourceReport(backend, report)
+	report.ProcessedPackets = 999
+	report.TransmitBytes = 999
+	world.stopResourceReports(backend)
+	world.startResourceReports(backend)
+	advanceTimelinePolicy(t, world, 23*time.Millisecond)
+	observation := deliveredResourceReport(t, world)
+	if !observation.HasReport || observation.Report != want || observation.DeliveredAt != 9*time.Millisecond ||
+		backend.returnLink.Stats().DeliveredPackets != 2 || world.backendIngress.Stats().DeliveredPackets != 4 ||
+		world.lb.HostStats().ProcessedPackets != 4 {
+		t.Fatalf("copies lost their emitted values, physical service or original delivery: %+v", observation)
+	}
+}
+
+func TestResourceReportIngressRetainsRemovedBackendAfterIDReuse(t *testing.T) {
+	world := newTimelineWorld(t, resourceReportDefinition(0, 0))
+	config := world.configuration.Backends[0].NormalizedBackend
+	original := world.backends[config.ID]
+	advanceTimelinePolicy(t, world, time.Millisecond)
+	world.sendResourceReport(original, telemetry.Report{Sequence: 1, MeasuredAt: time.Millisecond})
+	advanceTimelinePolicy(t, world, 5*time.Millisecond)
+	if !world.backendIngress.Stats().Transmitting {
+		t.Fatal("fixture did not leave the old report in shared ingress")
+	}
+	world.removeBackend(config.ID)
+	prepared, err := prepareBackend(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	world.addBackend(prepared)
+	replacement := world.backends[config.ID]
+	advanceTimelinePolicy(t, world, 9*time.Millisecond)
+	observation, registered := world.lb.ResourceReport(replacement.server)
+	if replacement == original || !replacement.present || original.present || !registered || observation.HasReport ||
+		world.backendIngress.Stats().DeliveredPackets != 1 || world.lb.HostStats().OfferedPackets != 0 {
+		t.Fatal("an old report used the replacement backend's identity")
+	}
+}
+
 // Enabling skips permanently stopped hosts, while timeline additions start a fresh local window.
 func TestResourceReportsStartWithNewBackendLifetimes(t *testing.T) {
 	definition := resourceReportDefinition(2*time.Millisecond, time.Millisecond)

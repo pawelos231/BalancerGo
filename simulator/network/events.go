@@ -55,7 +55,7 @@ func (l *Link) DiscardEvent(id engine.EventID, kind engine.EventKind) {
 	case linkTransmitEvent:
 		if l.transmitEvent == id {
 			l.transmitEvent = 0
-			l.activeTransmission = transmission{}
+			l.activeTransmission = linkPacket{}
 			l.activeTravel = 0
 			l.activeLossRate = 0
 		}

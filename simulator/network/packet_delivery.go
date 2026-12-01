@@ -49,7 +49,7 @@ func TransmitPacket(
 	})
 }
 
-// packetArrival shares queue admission between callbacks and packet deliveries.
+// packetArrival keeps one physical copy's packet and delivery target.
 type packetArrival struct {
 	target packetArrivalTarget
 	packet *model.Packet
@@ -57,12 +57,11 @@ type packetArrival struct {
 
 // packetArrivalTarget keeps the action and congestion mark for one physical copy.
 type packetArrivalTarget struct {
-	receiver     PacketReceiver
-	owner        PacketOwner
-	onArrival    func()
-	onArrivalECN func(bool)
-	input        *Input
-	marked       bool
+	receiver any // PacketReceiver for kind zero; ArrivalReceiver for other kinds.
+	owner    PacketOwner
+	input    *Input
+	kind     ArrivalEventKind
+	marked   bool
 }
 
 // setDelivery initializes a zero-valued arrival with a validated delivery.
@@ -79,7 +78,7 @@ func (arrival *packetArrival) setDelivery(delivery PacketDelivery) {
 }
 
 func (arrival *packetArrival) validate() {
-	if arrival.target.receiver == nil && arrival.target.onArrival == nil && arrival.target.onArrivalECN == nil {
+	if arrival.target.receiver == nil {
 		panic("network: arrival callback must not be nil")
 	}
 }
@@ -90,11 +89,9 @@ func (target packetArrivalTarget) deliver(packet *model.Packet, sizeBytes int) {
 		target.input.stats.DeliveredPackets++
 		target.input.stats.DeliveredBytes += uint64(sizeBytes)
 	}
-	if target.receiver != nil {
-		target.receiver.DeliverPacket(packet, target.owner, target.marked)
-	} else if target.onArrivalECN != nil {
-		target.onArrivalECN(target.marked)
-	} else {
-		target.onArrival()
+	if target.kind == 0 {
+		target.receiver.(PacketReceiver).DeliverPacket(packet, target.owner, target.marked)
+		return
 	}
+	target.receiver.(ArrivalReceiver).HandleArrival(target.kind, target.marked)
 }
