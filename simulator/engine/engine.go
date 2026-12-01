@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// EventID identifies one scheduled action.
+// EventID is an opaque slot-and-generation handle, not a timestamp or sequence.
+// Its low 32 bits hold slot+1; the high 32 bits hold that slot's generation.
 type EventID uint64
 
 const DefaultMaxEvents uint64 = 5_000_000_000
@@ -17,7 +18,7 @@ var (
 )
 
 // Engine owns the future-event queue. At one time, configuration runs first,
-// resource phase changes next, and packet work last; ties within a kind use EventID.
+// resource phase changes next, and packet work last; ties use scheduling order.
 type Engine struct {
 	queue      []int
 	eventSlots []event
@@ -26,8 +27,7 @@ type Engine struct {
 	MaxEvents      uint64
 	now            time.Duration
 	endTime        time.Duration // virtual end time; no events are scheduled after it.
-	nextID         EventID
-	byID           map[EventID]int
+	nextOrder      uint64
 	executed       uint64
 	lastOrdinaryAt time.Duration // -1 until an ordinary event starts.
 	running        bool
@@ -41,7 +41,6 @@ func New(endTime time.Duration) *Engine {
 	return &Engine{
 		endTime:        endTime,
 		MaxEvents:      DefaultMaxEvents,
-		byID:           make(map[EventID]int),
 		lastOrdinaryAt: -1,
 	}
 }
@@ -71,20 +70,19 @@ func (e *Engine) EventsExecuted() uint64 {
 }
 
 // Clear discards pending events and asks their owners to release saved state.
-// The clock, executed count and next event ID keep their current values.
+// The clock and execution count stay unchanged; old handles remain invalid.
 func (e *Engine) Clear() {
-	// Detach storage before notifying owners, so old IDs and slots are no longer live.
+	// Invalidate every old handle before the first owner receives a discard.
 	oldQueue := e.queue
-	oldStore := e.eventSlots
 	e.queue = nil
-	e.eventSlots = nil
-	e.freeSlots = nil
-	clear(e.byID)
+	for _, slotIndex := range oldQueue {
+		e.eventSlots[slotIndex].heapIndex = -1
+	}
 
 	for _, slotIndex := range oldQueue {
-		item := oldStore[slotIndex]
-		oldStore[slotIndex] = event{}
-		item.receiver.DiscardEvent(item.id, item.kind)
+		item := e.eventSlots[slotIndex]
+		e.releaseEvent(slotIndex)
+		item.discard()
 	}
 }
 
@@ -130,6 +128,16 @@ func (e *Engine) scheduleAt(
 	receiver EventReceiver,
 	kind EventKind,
 ) EventID {
+	return e.schedule(at, priority, receiver, kind, 0)
+}
+
+func (e *Engine) schedule(
+	at time.Duration,
+	priority eventPriority,
+	receiver EventReceiver,
+	kind EventKind,
+	context EventContext,
+) EventID {
 	if receiver == nil {
 		panic("engine: event receiver must not be nil")
 	}
@@ -149,24 +157,22 @@ func (e *Engine) scheduleAt(
 		panic("engine: resource boundary must be scheduled before packet work at its timestamp starts")
 	}
 
-	if e.nextID == ^EventID(0) {
-		panic("engine: event ID overflow")
+	if e.nextOrder == ^uint64(0) {
+		panic("engine: event scheduling order overflow")
 	}
 
-	e.nextID++
-
 	slotIndex := e.allocateEventSlot()
+	id := e.renewEvent(slotIndex)
 	item := &e.eventSlots[slotIndex]
-	item.id = e.nextID
 	item.at = at
 	item.receiver = receiver
 	item.kind = kind
 	item.priority = priority
+	item.context = context
 
 	e.pushEvent(slotIndex)
 
-	e.byID[e.nextID] = slotIndex
-	return e.nextID
+	return id
 }
 
 // ScheduleAfter schedules relative to Now, or returns zero beyond the end time.
@@ -194,17 +200,16 @@ func (e *Engine) ScheduleAfter(
 // Cancel removes an event, then asks its owner to discard the pending state.
 // It returns false for zero, unknown IDs and events that have already started.
 func (e *Engine) Cancel(id EventID) bool {
-	slotIndex, exists := e.byID[id]
+	slotIndex, exists := e.eventSlot(id)
 	if !exists {
 		return false
 	}
 
 	item := e.eventSlots[slotIndex]
 	e.removeEvent(item.heapIndex)
-	delete(e.byID, id)
 	e.releaseEvent(slotIndex)
 
-	item.receiver.DiscardEvent(item.id, item.kind)
+	item.discard()
 
 	return true
 }
@@ -246,7 +251,6 @@ func (e *Engine) RunUntil(until time.Duration) error {
 		slotIndex := e.queue[0]
 		item := e.eventSlots[slotIndex]
 		e.removeEvent(0)
-		delete(e.byID, item.id)
 		e.releaseEvent(slotIndex)
 
 		e.now = item.at
@@ -255,7 +259,7 @@ func (e *Engine) RunUntil(until time.Duration) error {
 			e.lastOrdinaryAt = item.at
 		}
 
-		item.receiver.HandleEvent(item.id, item.kind)
+		item.handle()
 	}
 
 	e.now = until

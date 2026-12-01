@@ -13,16 +13,6 @@ func (l *Link) HandleEvent(id engine.EventID, kind engine.EventKind) {
 		if l.transmitEvent == id {
 			l.finishTransmission()
 		}
-	case linkArrivalEvent:
-		context, exists := l.arrivalEvents[id]
-		delete(l.arrivalEvents, id)
-		if !exists || l.retired {
-			return
-		}
-		l.travelling--
-		l.stats.DeliveredPackets++
-		l.stats.DeliveredBytes += uint64(context.sizeBytes)
-		context.arrival.target.deliver(context.arrival.packet, context.sizeBytes)
 	case linkDuplicateEvent:
 		context, exists := l.random.copyEvents[id]
 		delete(l.random.copyEvents, id)
@@ -59,8 +49,6 @@ func (l *Link) DiscardEvent(id engine.EventID, kind engine.EventKind) {
 			l.activeTravel = 0
 			l.activeLossRate = 0
 		}
-	case linkArrivalEvent:
-		delete(l.arrivalEvents, id)
 	case linkDuplicateEvent:
 		delete(l.random.copyEvents, id)
 	case linkBandwidthEvent:

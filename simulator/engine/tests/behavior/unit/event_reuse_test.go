@@ -52,8 +52,9 @@ func TestReusedEventStorageKeepsIDsAndOwnersIndependent(t *testing.T) {
 		t.Fatal("the event scheduled after execution could not be canceled")
 	}
 	replacement := first.after(time.Nanosecond, 31)
-	if executed == 0 || canceled <= executed || replacement <= canceled {
-		t.Fatal("event IDs did not remain nonzero and increasing")
+	if executed == 0 || canceled == 0 || replacement == 0 ||
+		executed == canceled || canceled == replacement || executed == replacement {
+		t.Fatal("reused slots did not receive distinct nonzero handles")
 	}
 	for _, stale := range []engine.EventID{0, executed, canceled} {
 		if e.Cancel(stale) {
@@ -175,8 +176,10 @@ func TestReceiverCanClearThenScheduleAtTheCurrentTime(t *testing.T) {
 		}
 
 		replacement = owner.after(0, 9)
-		if replacement <= oldIDs[len(oldIDs)-1] {
-			t.Fatal("Clear reset the event ID sequence")
+		for _, oldID := range oldIDs {
+			if replacement == oldID || e.Cancel(oldID) {
+				t.Fatal("Clear allowed an old handle to name the replacement")
+			}
 		}
 		if len(owner.handled) != 1 || e.Pending() != 1 {
 			t.Fatal("replacement ran before the clearing callback returned")
@@ -199,11 +202,12 @@ func TestReceiverCanClearThenScheduleAtTheCurrentTime(t *testing.T) {
 
 // A seeded mix removes events throughout the heap. For example, configuration
 // at 3 ns must still precede resource and ordinary work there after removals.
-func TestMixedEventRemovalsKeepTimePriorityAndIDOrder(t *testing.T) {
+func TestMixedEventRemovalsKeepTimePriorityAndSchedulingOrder(t *testing.T) {
 	type scheduled struct {
 		eventReceipt
 		at       time.Duration
 		priority int
+		order    int
 	}
 
 	e := engine.New(20 * time.Nanosecond)
@@ -237,6 +241,7 @@ func TestMixedEventRemovalsKeepTimePriorityAndIDOrder(t *testing.T) {
 			eventReceipt: eventReceipt{id: id, kind: kind},
 			at:           at,
 			priority:     priority,
+			order:        i,
 		}
 	}
 
@@ -262,7 +267,7 @@ func TestMixedEventRemovalsKeepTimePriorityAndIDOrder(t *testing.T) {
 		if all[i].priority != all[j].priority {
 			return all[i].priority < all[j].priority
 		}
-		return all[i].id < all[j].id
+		return all[i].order < all[j].order
 	})
 	var want []eventReceipt
 	for _, item := range all {

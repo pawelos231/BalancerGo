@@ -38,7 +38,7 @@ func (e *Engine) eventLess(leftSlot, rightSlot int) bool {
 		if a.priority != b.priority {
 			return a.priority < b.priority
 		}
-		return a.id < b.id
+		return a.order < b.order
 	}
 	return a.at < b.at
 }
@@ -109,7 +109,7 @@ func (e *Engine) moveEventDown(heapIndex int) bool {
 	movingEvent := &e.eventSlots[movingSlot]
 	movingAt := movingEvent.at
 	movingPriority := movingEvent.priority
-	movingID := movingEvent.id
+	movingOrder := movingEvent.order
 
 	for {
 		child := 2*heapIndex + 1
@@ -126,14 +126,14 @@ func (e *Engine) moveEventDown(heapIndex int) bool {
 			child = rightChild
 		}
 
-		// Compare that child with the replacement: time, then priority, then ID.
+		// Compare that child with the replacement: time, priority, then scheduling order.
 		childSlot := e.queue[child]
 		childEvent := &e.eventSlots[childSlot]
 		childIsEarlier := childEvent.at < movingAt
 
 		if childEvent.at == movingAt {
 			if childEvent.priority == movingPriority {
-				childIsEarlier = childEvent.id < movingID
+				childIsEarlier = childEvent.order < movingOrder
 			} else {
 				childIsEarlier = childEvent.priority < movingPriority
 			}

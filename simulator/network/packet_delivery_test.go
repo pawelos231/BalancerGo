@@ -307,7 +307,7 @@ func TestPacketDeliverySurvivesQueueCompactionAndReuse(t *testing.T) {
 					t.Fatalf("packet %d changed across queue compaction or reuse", index)
 				}
 			}
-			if len(link.arrivalEvents) != 0 || e.Pending() != 0 {
+			if pendingLinkArrivals(link) != 0 || e.Pending() != 0 {
 				t.Fatal("completed arrivals retained pending delivery events")
 			}
 		})

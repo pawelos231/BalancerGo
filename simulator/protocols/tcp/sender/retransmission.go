@@ -119,8 +119,11 @@ func (c *Sender) retransmitSyn() {
 // armDataTimer restarts the current RTO for the oldest unconfirmed fragment.
 // New tail segments and duplicate ACKs leave an existing timer untouched.
 func (c *Sender) armDataTimer() {
-	c.cancelEvent(&c.dataTimer)
-	c.dataTimer = c.engine.ScheduleAfter(c.rto.state.CurrentRTO, c, retryDataEvent)
+	timer, pending := c.engine.RescheduleAfter(c.dataTimer, c.rto.state.CurrentRTO)
+	if !pending {
+		timer = c.engine.ScheduleAfter(c.rto.state.CurrentRTO, c, retryDataEvent)
+	}
+	c.dataTimer = timer
 }
 
 // retransmitData retries the oldest fragment and lengthens the next wait.

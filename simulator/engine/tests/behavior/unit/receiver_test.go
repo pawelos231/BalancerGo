@@ -99,8 +99,8 @@ func TestReceiverCancellationAndClearReleasePendingState(t *testing.T) {
 	e := engine.New(time.Second)
 	owner := newEventOwner(t, e)
 	canceled := owner.after(time.Millisecond, 1)
-	owner.after(2*time.Millisecond, 2)
-	owner.after(3*time.Millisecond, 3)
+	second := owner.after(2*time.Millisecond, 2)
+	third := owner.after(3*time.Millisecond, 3)
 	if !e.Cancel(canceled) || e.Cancel(canceled) {
 		t.Fatal("cancellation did not discard exactly one action")
 	}
@@ -118,11 +118,13 @@ func TestReceiverCancellationAndClearReleasePendingState(t *testing.T) {
 		t.Fatal("discarding changed virtual time or execution accounting")
 	}
 
-	// Clearing work does not rewind IDs or remove the ability to schedule again.
+	// Clearing work never lets an old handle cancel a newly scheduled event.
 	owner.clearing = false
 	next := owner.after(0, 4)
-	if next <= canceled+2 {
-		t.Fatal("Clear reused an old event ID")
+	for _, oldID := range []engine.EventID{canceled, second, third} {
+		if next == oldID || e.Cancel(oldID) {
+			t.Fatal("Clear reused an old event handle")
+		}
 	}
 	run(t, e, 0)
 	if len(owner.handled) != 1 || owner.handled[0].id != next {

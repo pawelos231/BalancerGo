@@ -21,17 +21,14 @@ func TestClearReleasesLinkEventsWithoutPhysicalProgress(t *testing.T) {
 		Packet: &model.Packet{Seq: 7}, Receiver: receiver,
 	})
 	runLinkUntil(t, e, time.Nanosecond)
-	if len(link.arrivalEvents) != 1 || len(link.random.copyEvents) != 1 {
+	if pendingLinkArrivals(link) != 1 || len(link.random.copyEvents) != 1 {
 		t.Fatal("expected one travelling packet and one delayed copy")
 	}
-	var arrivalID engine.EventID
-	for id := range link.arrivalEvents {
-		arrivalID = id
-	}
+	arrivalID := link.arrivalSlots[0].eventID
 	before := link.Stats()
 	e.Clear()
-	link.HandleEvent(arrivalID, linkArrivalEvent)
-	if len(link.arrivalEvents) != 0 || len(link.random.copyEvents) != 0 ||
+	link.HandleContextEvent(arrivalID, linkArrivalEvent, 1)
+	if pendingLinkArrivals(link) != 0 || len(link.random.copyEvents) != 0 ||
 		link.Stats() != before || len(receiver.receipts) != 0 || e.Pending() != 0 {
 		t.Fatal("discard retained delivery state or advanced the link")
 	}
@@ -50,8 +47,18 @@ func TestBeyondHorizonArrivalAndCopyKeepNoEventContext(t *testing.T) {
 		Packet: &model.Packet{Seq: 7}, Receiver: receiver,
 	})
 	runLinkUntil(t, e, e.EndTime())
-	if len(link.arrivalEvents) != 0 || len(link.random.copyEvents) != 0 ||
+	if pendingLinkArrivals(link) != 0 || len(link.random.copyEvents) != 0 ||
 		link.Stats().TravellingPackets != 1 || len(receiver.receipts) != 0 {
 		t.Fatal("beyond-horizon work retained event context or changed travelling count")
 	}
+}
+
+func pendingLinkArrivals(link *Link) int {
+	pending := 0
+	for _, slot := range link.arrivalSlots {
+		if slot.eventID != 0 {
+			pending++
+		}
+	}
+	return pending
 }

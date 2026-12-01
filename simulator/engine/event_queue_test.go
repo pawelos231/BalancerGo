@@ -29,6 +29,7 @@ func TestRemoveEventPreservesHeapLayoutAndInverseIndices(t *testing.T) {
 					item := &e.eventSlots[slot]
 					item.heapIndex = slot
 					item.id = EventID(rank + 1)
+					item.order = uint64(rank + 1)
 					switch key {
 					case "time":
 						item.at = time.Duration(rank)
@@ -75,6 +76,7 @@ func TestRemoveRootPreservesSmallHeapLayouts(t *testing.T) {
 				e.eventSlots[slot] = event{
 					at:        time.Duration(rank),
 					id:        EventID(slot + 1),
+					order:     uint64(slot + 1),
 					heapIndex: slot,
 				}
 			}
@@ -120,11 +122,11 @@ func TestCancellationKeepsClearDiscardOrderAndRetiresBeforeCallbacks(t *testing.
 			t.Fatalf("discarded ID %d remained live", id)
 		}
 		if clearing {
-			if e.Pending() != 0 || len(e.eventSlots) != 0 || len(e.byID) != 0 {
-				t.Fatal("Clear callback observed pending old storage")
+			if e.Pending() != 0 {
+				t.Fatal("Clear callback observed pending old events")
 			}
-		} else if e.eventSlots[0] != (event{}) {
-			t.Fatal("cancellation callback observed an uncleared event record")
+		} else if e.eventSlots[0].receiver != nil || e.eventSlots[0].heapIndex != -1 {
+			t.Fatal("cancellation callback observed a live event record")
 		}
 		discarded = append(discarded, id)
 	}

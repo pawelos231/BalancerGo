@@ -68,6 +68,8 @@ type Link struct {
 
 	activeTransmission linkPacket
 	queue              []linkPacket
+	arrivalSlots       []arrivalSlot
+	freeArrivalSlots   []int
 	queueWait          queueWaitCounter
 	queueOwner         linkQueueOwner
 	engine             *engine.Engine
@@ -76,7 +78,6 @@ type Link struct {
 	queueHead          int
 	travelling         int
 	transmitEvent      engine.EventID
-	arrivalEvents      map[engine.EventID]linkPacket
 	activeTravel       time.Duration
 	activeLossRate     float64
 	transmitting       bool
@@ -356,7 +357,8 @@ func (l *Link) DiscardPending() {
 	l.activeTransmission = linkPacket{}
 	l.activeTravel = 0
 	l.activeLossRate = 0
-	l.arrivalEvents = nil
+	l.arrivalSlots = nil
+	l.freeArrivalSlots = nil
 	l.random.bandwidthEvent = 0
 	l.random.lossEvent = 0
 	l.random.copyEvents = nil
@@ -375,8 +377,8 @@ func (l *Link) Retire() {
 	for eventID := range l.random.copyEvents {
 		l.engine.Cancel(eventID)
 	}
-	for eventID := range l.arrivalEvents {
-		l.engine.Cancel(eventID)
+	for index := range l.arrivalSlots {
+		l.engine.Cancel(l.arrivalSlots[index].eventID)
 	}
 	l.DiscardPending()
 	l.queueOwner = nil
@@ -465,17 +467,7 @@ func (l *Link) finishTransmission() {
 		l.stats.LostBytes += uint64(packet.sizeBytes)
 	} else {
 		l.travelling++
-		// Each copy retains its original packet, target and byte count until arrival.
-		arrivalEvent := l.engine.ScheduleAfter(travel, l, linkArrivalEvent)
-		if arrivalEvent != 0 {
-			if l.arrivalEvents == nil {
-				l.arrivalEvents = make(map[engine.EventID]linkPacket)
-			}
-			l.arrivalEvents[arrivalEvent] = linkPacket{
-				sizeBytes: packet.sizeBytes,
-				arrival:   packet.arrival,
-			}
-		}
+		l.scheduleArrival(&packet, travel)
 	}
 
 	// A manager owns the waiting queue; autonomous links keep their own FIFO.
