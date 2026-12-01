@@ -59,9 +59,15 @@ func (s *WorkStore[T]) Take(token WorkToken) (T, bool) {
 	if !ok {
 		return value, false
 	}
-	s.slots[token.index] = workSlot[T]{}
-	s.free = append(s.free, token.index)
+	s.releaseSlot(token.index)
 	return value, true
+}
+
+// releaseSlot clears an already-checked slot and makes it reusable.
+// Call before any callback can clear or reuse that slot.
+func (s *WorkStore[T]) releaseSlot(index int) {
+	s.slots[index] = workSlot[T]{}
+	s.free = append(s.free, index)
 }
 
 // Clear releases storage while keeping old tokens expired after the next Put.

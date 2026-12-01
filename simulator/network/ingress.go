@@ -142,17 +142,37 @@ func (input *Input) transmit(sizeBytes int, state ECNState, arrival *packetArriv
 	input.stats.AcceptedBytes += uint64(sizeBytes)
 	ingress.stats.AcceptedPackets++
 	ingress.stats.AcceptedBytes += uint64(sizeBytes)
+
+	// A travel sampler can inspect or refill the FIFO while transmission starts.
+	startDirectly := canStartNow && ingress.stats.QueuedPackets == 0 &&
+		ingress.link.config.PacketTravelTimeProfile == ""
+	if startDirectly && !ingress.link.random.configured {
+		// Keep missing-binding errors on the original path, including its queued state.
+		startDirectly = ingress.link.config.BandwidthProcess == (BandwidthProcessConfig{}) &&
+			ingress.link.config.LossProcess == (LossProcessConfig{}) &&
+			ingress.link.config.Duplication == (DuplicationConfig{})
+	}
+
 	ingress.stats.QueuedPackets++
 	ingress.nextSequence++
 	input.queueWait.account(ingress.link.engine.Now(), input.queued())
-	input.queue = append(input.queue, ingressPacket{
+	packet := ingressPacket{
 		sizeBytes: sizeBytes,
 		arrival:   *arrival,
 		sequence:  ingress.nextSequence,
-	})
+	}
 
-	// Immediate dispatch keeps zero-capacity admission and link event order intact.
-	ingress.dispatch()
+	if startDirectly {
+		// Nothing is waiting, so skip enqueueing and immediately removing this packet.
+		ingress.startTransmission(input, &packet)
+		ingress.stats.QueuedPackets--
+	} else {
+		input.queue = append(input.queue, packet)
+
+		// Immediate dispatch keeps zero-capacity admission and link event order intact.
+		ingress.dispatch()
+	}
+
 	if duplicate && ingress.link.config.Duplication.Probability != 0 {
 		ingress.link.scheduleDuplicate(sizeBytes, state, *arrival, duplicateOwner{input: input})
 	}
@@ -235,19 +255,24 @@ func (ingress *Ingress) dispatch() {
 	}
 
 	packet := oldest.queue[oldest.queueHead]
-	ingress.transmittingInput = oldest
+	ingress.startTransmission(oldest, &packet)
+
+	oldest.removeHead()
+	ingress.stats.QueuedPackets--
+}
+
+// startTransmission records which input owns the packet, then starts the shared link.
+func (ingress *Ingress) startTransmission(input *Input, packet *ingressPacket) {
+	ingress.transmittingInput = input
 	ingress.transmittingBytes = packet.sizeBytes
 	ingress.lossesBefore = ingress.link.stats.LostPackets
-	oldest.stats.Transmitting = true
+	input.stats.Transmitting = true
 
-	packet.arrival.target.input = oldest
+	packet.arrival.target.input = input
 	started := ingress.link.tryStartAdmitted(packet.sizeBytes, &packet.arrival)
 	if !started {
 		panic("network: ready ingress could not start its transmission")
 	}
-
-	oldest.removeHead()
-	ingress.stats.QueuedPackets--
 }
 
 // finishTransmission attributes loss before another packet starts on the link.

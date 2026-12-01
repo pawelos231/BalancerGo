@@ -213,7 +213,8 @@ func (h *Host) complete(id engine.EventID) {
 		return
 	}
 	h.accountTime()
-	h.work.Take(token)
+	// Accounting cannot invalidate the token checked above, so release it directly.
+	h.work.releaseSlot(token.index)
 	h.busyCores--
 	h.stats.ProcessedPackets++
 
