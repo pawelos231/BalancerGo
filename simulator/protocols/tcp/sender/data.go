@@ -19,6 +19,9 @@ func (c *Sender) SetSource(source PayloadSource) bool {
 		return false
 	}
 	c.source = source
+	if readOnly, ok := source.(interface{ PayloadQueriesReadOnly() bool }); ok {
+		c.sourceQueriesReadOnly = readOnly.PayloadQueriesReadOnly()
+	}
 	if observable, ok := source.(interface{ SetStateObserver(func()) }); ok {
 		observable.SetStateObserver(c.updateWaits)
 	}
@@ -51,6 +54,12 @@ func (c *Sender) queueSegment() {
 	}
 
 	if c.ecn.holdBeyondRun {
+		return
+	}
+
+	// An existing slot at this timestamp cannot move earlier. Its handler still
+	// rechecks deadlines and credit; custom source queries retain their calls.
+	if c.sourceQueriesReadOnly && c.sendEvent != 0 && c.sendEventAt == c.engine.Now() {
 		return
 	}
 
@@ -156,6 +165,10 @@ func (c *Sender) nextPayloadSize() int {
 	congestionSpace := c.availableCongestionWindowBytes()
 	// RFC 6675 recovery waits for one MSS of cwnd space before choosing another send.
 	if c.sack.active && congestionSpace < uint64(c.mssBytes) {
+		return 0
+	}
+	// Custom source reads may do work, so only skip explicitly read-only queries.
+	if congestionSpace == 0 && c.sourceQueriesReadOnly {
 		return 0
 	}
 	availableBytes = min(availableBytes, congestionSpace)

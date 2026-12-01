@@ -218,19 +218,34 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival *packetArr
 
 	output.stats.AcceptedPackets++
 	output.stats.AcceptedBytes += uint64(sizeBytes)
+
+	// Travel samplers can inspect or refill the FIFO while transmission starts.
+	startDirectly := canStartNow && output.link.config.PacketTravelTimeProfile == ""
+	if startDirectly && !output.link.random.configured {
+		// Keep missing-binding errors on the original path, including its queued state.
+		startDirectly = output.link.config.BandwidthProcess == (BandwidthProcessConfig{}) &&
+			output.link.config.LossProcess == (LossProcessConfig{}) &&
+			output.link.config.Duplication == (DuplicationConfig{})
+	}
+
 	output.egress.nextSequence++
 	output.egress.stats.QueuedPackets++
 	output.queueWait.account(output.egress.engine.Now(), output.queued())
-	output.queue = append(output.queue, egressPacket{
-		sizeBytes: sizeBytes,
-		arrival:   *arrival,
-		queuedAt:  output.egress.engine.Now(),
-		sequence:  output.egress.nextSequence,
-	})
+	if startDirectly {
+		// Skip the FIFO and ready heap when this packet already owns the next grant.
+		output.egress.dispatchImmediate(output, sizeBytes, *arrival)
+	} else {
+		output.queue = append(output.queue, egressPacket{
+			sizeBytes: sizeBytes,
+			arrival:   *arrival,
+			queuedAt:  output.egress.engine.Now(),
+			sequence:  output.egress.nextSequence,
+		})
 
-	// Starting synchronously preserves the existing link event order.
-	output.egress.markReady(output)
-	output.egress.dispatch()
+		// Starting synchronously preserves the existing link event order.
+		output.egress.markReady(output)
+		output.egress.dispatch()
+	}
 	if duplicate && output.link.config.Duplication.Probability != 0 {
 		output.link.scheduleDuplicate(sizeBytes, state, *arrival, duplicateOwner{output: output})
 	}
@@ -315,6 +330,25 @@ func (e *Egress) markReady(output *Output) {
 	if !eligible && output.readyIndex >= 0 {
 		heap.Remove(&e.readyOutputs, output.readyIndex)
 	}
+}
+
+// dispatchImmediate preserves dispatch bookkeeping without enqueueing an idle head.
+func (e *Egress) dispatchImmediate(output *Output, sizeBytes int, arrival packetArrival) {
+	e.dispatching = true
+	e.accountBudgetWait()
+	defer func() {
+		e.accountBudgetWait()
+		e.scheduleBudgetWake()
+		e.dispatching = false
+	}()
+
+	if !output.link.tryStartAdmitted(sizeBytes, &arrival) {
+		panic("network: ready output could not start its transmission")
+	}
+	e.stats.QueuedPackets--
+	e.stats.ForwardedPackets++
+	e.stats.ForwardedBytes += uint64(sizeBytes)
+	e.reserveBudget(sizeBytes)
 }
 
 // dispatch starts the oldest ready heads without polling unrelated outputs.

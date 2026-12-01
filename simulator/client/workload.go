@@ -34,6 +34,10 @@ func (stream *finiteStream) RemainingBytes() int {
 	return stream.remaining
 }
 
+// PayloadQueriesReadOnly lets TCP omit redundant reads without advancing timing
+// or sampling workloads. variableStream inherits this contract too.
+func (*finiteStream) PayloadQueriesReadOnly() bool { return true }
+
 // NextSendAt returns the next eligible send time and whether it fits this run.
 func (stream *finiteStream) NextSendAt() (time.Duration, bool) {
 	return stream.nextSendAt, stream.withinRun

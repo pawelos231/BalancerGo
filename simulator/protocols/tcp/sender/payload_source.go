@@ -4,6 +4,11 @@ import "time"
 
 // PayloadSource supplies bytes and their workload deadlines without scheduling events.
 // TCP pulls from it only when the connection's windows allow another new segment.
+// A source may implement PayloadQueriesReadOnly() bool and return true to permit
+// skipping redundant RemainingBytes and NextSendAt calls. Those queries must then
+// have no observable effects (including callbacks, random draws or events), and
+// return the same values at the same virtual time until the source changes.
+// Embedding an opted-in source retains this contract for any overridden queries.
 type PayloadSource interface {
 	// Start prepares the first send when both source and connection are ready.
 	Start(now time.Duration)

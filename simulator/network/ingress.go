@@ -182,6 +182,7 @@ func (input *Input) transmit(sizeBytes int, state ECNState, arrival *packetArriv
 // Stats combines all FIFO admissions with progress on the one physical link.
 func (ingress *Ingress) Stats() Stats {
 	stats := ingress.link.Stats()
+
 	stats.OfferedPackets = ingress.stats.OfferedPackets
 	stats.OfferedBytes = ingress.stats.OfferedBytes
 	stats.AcceptedPackets = ingress.stats.AcceptedPackets
@@ -194,6 +195,7 @@ func (ingress *Ingress) Stats() Stats {
 	stats.CongestionDroppedBytes = ingress.stats.CongestionDroppedBytes
 	stats.QueuedPackets = ingress.stats.QueuedPackets
 	stats.QueueWaitNanoseconds, stats.QueueWaitOverflow = 0, false
+
 	for _, input := range ingress.inputs {
 		total, overflow := input.queueWait.snapshot(ingress.link.engine.Now(), input.queued())
 		addQueueWait(&stats, total, overflow)

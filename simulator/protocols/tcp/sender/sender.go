@@ -51,6 +51,7 @@ type Sender struct {
 	streamCompleted                bool
 	remainingPayloadBytesToConfirm int
 	source                         PayloadSource
+	sourceQueriesReadOnly          bool
 
 	acknowledgedPayloadBytes uint64
 	transfer                 transferMetrics

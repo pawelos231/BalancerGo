@@ -15,6 +15,10 @@ type congestionControl struct {
 	policy congestioncontrol.Policy // The selected congestion-control algorithm, such as Reno or Tahoe.
 	loss   lossDetection
 
+	// Only the exact built-in instance can omit its no-op observation. Wrapping
+	// or replacing policy must preserve any custom OnSenderState implementation.
+	policyWithoutSenderState congestioncontrol.Policy
+
 	lastDataSentAt time.Duration
 	hasSentData    bool
 
@@ -34,10 +38,15 @@ func newCongestionControl(config model.CongestionConfig) congestionControl {
 }
 
 func newCongestionControlWithMSS(config model.CongestionConfig, mssBytes int) congestionControl {
-	return congestionControl{
+	control := congestionControl{
 		config: config,
 		policy: factory.NewWithMSS(config, mssBytes),
 	}
+	switch config.Mode {
+	case model.CongestionNone, model.CongestionReno, model.CongestionTahoe, model.CongestionNewReno:
+		control.policyWithoutSenderState = control.policy
+	}
+	return control
 }
 
 // SetCongestionConfig selects sender behavior before the connection starts.
@@ -113,6 +122,12 @@ func (control *congestionControl) acknowledge(ack congestioncontrol.ACK) congest
 
 // observeSender tells the policy about available payload and its next workload deadline.
 func (c *Sender) observeSender() {
+	knownNoOpPolicy := c.congestion.policy == c.congestion.policyWithoutSenderState
+	sourceQueriesSafe := c.source == nil || c.sourceQueriesReadOnly
+	if knownNoOpPolicy && sourceQueriesSafe {
+		return
+	}
+
 	var readyAt time.Duration
 	if c.source != nil {
 		readyAt, _ = c.source.NextSendAt()

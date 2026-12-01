@@ -240,7 +240,7 @@ func (h *Host) bypass(work cpuWork) {
 // pump uses current settings only for work that has not started yet.
 // Reentrant submissions join the FIFO while bypass callbacks are being flushed.
 func (h *Host) pump() {
-	if h.stopped || h.pumping {
+	if h.stopped || h.pumping || h.queued() == 0 {
 		return
 	}
 	h.pumping = true
