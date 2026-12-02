@@ -15,7 +15,7 @@ func TestIngressTravelSamplerKeepsQueuedAdmission(t *testing.T) {
 	ingress := NewIngress(NewLink(e, Config{
 		BandwidthBitsPerSecond:  8_000,
 		QueueCapacity:           1,
-		PacketTravelTimeProfile: "travel",
+		PacketTravelTimeProfile: 1,
 	}, nil))
 	clients, backends := ingress.AddInput(), ingress.AddInput()
 	var arrivals []int
@@ -68,7 +68,7 @@ func TestIngressDirectStartKeepsDuplicationOrder(t *testing.T) {
 		QueueCapacity:          0,
 		Duplication: DuplicationConfig{
 			Probability:  1,
-			DelayProfile: "copy-delay",
+			DelayProfile: 5,
 		},
 	}, nil))
 	clients, backends := ingress.AddInput(), ingress.AddInput()
@@ -114,7 +114,7 @@ func TestIngressDirectStartKeepsDuplicationOrder(t *testing.T) {
 func TestIngressUnpreparedRandomnessKeepsQueuedPacket(t *testing.T) {
 	configs := map[string]Config{
 		"bandwidth": {BandwidthProcess: BandwidthProcessConfig{
-			ValueProfile: "bandwidth", Interval: time.Millisecond,
+			ValueProfile: 2, Interval: time.Millisecond,
 		}},
 		"loss": {LossProcess: LossProcessConfig{
 			GoodDuration: time.Millisecond, BadDuration: time.Millisecond,

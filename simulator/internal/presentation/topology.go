@@ -14,6 +14,7 @@ import (
 	"load-balancer/internal/simulation"
 	"load-balancer/model"
 	"load-balancer/network"
+	"load-balancer/scenario"
 )
 
 // nodeMetric is the single source for a metric's description, classification and
@@ -241,7 +242,7 @@ func nodeTraffic(world *simulation.World, id string) *contract.TopologyTraffic {
 	}
 }
 
-func topologyConfig(config network.Config) contract.TopologyLinkConfig {
+func topologyConfig(config scenario.LinkConfig) contract.TopologyLinkConfig {
 	bandwidth, loss, duplication := randomLinkSettings(config)
 	return contract.TopologyLinkConfig{
 		PacketTravelTimeProfile: config.PacketTravelTimeProfile,

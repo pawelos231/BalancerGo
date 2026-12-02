@@ -100,7 +100,7 @@ func TestCloseStateUsesExistingTelemetryFrames(t *testing.T) {
 			continue
 		}
 		found = true
-		if node.TCPState != string(native.State) || node.CloseOutcome != string(native.Outcome) ||
+		if node.TCPState != native.State.String() || node.CloseOutcome != string(native.Outcome) ||
 			node.Metrics["finRetransmissions"] != float64(native.FINRetransmissions) ||
 			node.Metrics["closeElapsedNanoseconds"] != float64(native.Elapsed) {
 			t.Fatalf("live close frame = %+v, native = %+v", node, native)

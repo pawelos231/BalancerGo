@@ -92,7 +92,7 @@ func BuildInspection(world *simulation.World, target contract.InspectionTarget) 
 		}
 		definition := clientDefinition(client, nil)
 		data.Node = inspectionNode(definition, &client.Active, nodeTraffic(world, client.ID), metrics)
-		data.Node.TCPState = string(client.State.Connection.State)
+		data.Node.TCPState = client.State.Connection.State.String()
 		data.Node.TCPPhase = client.State.Congestion.Phase
 		data.Node.CloseOutcome = string(client.State.Connection.Outcome)
 		data.Links = inspectionLinks(world, client.ID)

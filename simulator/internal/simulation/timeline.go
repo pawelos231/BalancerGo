@@ -172,7 +172,7 @@ func prepareConfigurationCommits(plan *scenario.Compiled) ([]configurationCommit
 			}
 			if update.IngressChanged {
 				commit.links = append(commit.links, linkConfigurationChange{
-					id: "link/infrastructure/ingress", config: configuredLink(update.Config.Ingress),
+					id: "link/infrastructure/ingress", config: configuredLink(update.Config.Ingress, plan),
 				})
 			}
 			commit.forwardingChanged = update.ForwardingChanged
@@ -218,14 +218,14 @@ func prepareConfigurationCommits(plan *scenario.Compiled) ([]configurationCommit
 						endpointNetwork: update.Config.Network,
 						id:              "link/" + endpoint + "/to-lb",
 						backendID:       update.Config.ID,
-						config:          configuredLink(update.Config.Network.ToLoadBalancer),
+						config:          configuredLink(update.Config.Network.ToLoadBalancer, plan),
 					},
 					linkConfigurationChange{
 						endpointNetwork: update.Config.Network,
 						id:              "link/" + endpoint + "/from-lb",
 						backendID:       update.Config.ID,
 						toBackend:       true,
-						config:          configuredLink(update.Config.Network.FromLoadBalancer),
+						config:          configuredLink(update.Config.Network.FromLoadBalancer, plan),
 					},
 				)
 			}
@@ -263,7 +263,7 @@ func (s *World) prepareResourceCommits(commits []configurationCommit) {
 		for changeIndex := range commit.links {
 			change := &commit.links[changeIndex]
 			config := change.config
-			if config.QueuePolicy == "threshold" &&
+			if config.QueuePolicy == network.QueueThreshold &&
 				config.CongestionSignalProbability > 0 && config.CongestionSignalProbability < 1 {
 				change.congestionRNG = s.randomGenerators.Stream(change.id, randomness.Congestion)
 			}

@@ -305,7 +305,7 @@ func assertIngressSnapshots(t *testing.T, s *World) {
 	t.Helper()
 	observed := s.Ingress()
 	aggregate := s.ingress.Stats()
-	if observed.Stats != aggregate || observed.Config != s.ingress.Config() {
+	if observed.Stats != aggregate || observed.Config != s.observedLinkConfig(s.ingress.Config()) {
 		t.Fatal("ingress observation lost aggregate counters or physical configuration")
 	}
 	capacity := s.ingress.Config().QueueCapacity

@@ -16,16 +16,16 @@ import (
 // Config describes a directed link's transmission, travel and buffering limits.
 type Config struct {
 	LossProcess                 LossProcessConfig
-	BandwidthProcess            BandwidthProcessConfig
 	Duplication                 DuplicationConfig
-	PacketTravelTimeProfile     string
-	QueuePolicy                 string // Empty or tailDrop preserves ordinary FIFO tail drop.
+	BandwidthProcess            BandwidthProcessConfig
 	BandwidthBitsPerSecond      int64
 	PacketTravelTime            time.Duration // Virtual travel time after transmission.
 	QueueCapacity               int
 	LossRate                    float64
 	CongestionThresholdPercent  float64
 	CongestionSignalProbability float64
+	PacketTravelTimeProfile     ProfileID
+	QueuePolicy                 QueuePolicy
 }
 
 // Stats holds packet and byte counters, plus the current state of the link.
@@ -155,7 +155,7 @@ type PreparedConfig struct {
 // A newly enabled probabilistic queue policy needs its own random source.
 func (l *Link) PrepareConfig(config Config, congestionRNG *rand.Rand) PreparedConfig {
 	validateLinkConfig(config, l.rng)
-	needsRNG := config.QueuePolicy == "threshold" &&
+	needsRNG := config.QueuePolicy == QueueThreshold &&
 		config.CongestionSignalProbability > 0 && config.CongestionSignalProbability < 1
 	if needsRNG && l.congestionRNG == nil && congestionRNG == nil {
 		panic("network: probabilistic congestion signaling requires a random source")
@@ -206,57 +206,83 @@ func (l *Link) TransmitDelivery(sizeBytes int, state ECNState, delivery PacketDe
 	return l.transmit(sizeBytes, state, &arrival, true)
 }
 
-func (l *Link) transmit(sizeBytes int, state ECNState, arrival *packetArrival, duplicate bool) bool {
+func (l *Link) transmit(
+	sizeBytes int,
+	state ECNState,
+	arrival *packetArrival,
+	allowDuplication bool,
+) bool {
+	// Validate the packet before changing the queue or counters.
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
 	}
+
 	arrival.validate()
 	validateECNState(state)
+
 	if l.retired {
 		return false
 	}
+
 	if l.queueOwner != nil {
 		panic("network: managed link must be started through its external queue")
 	}
 
+	validateSerializationDuration(sizeBytes, l.config.BandwidthBitsPerSecond)
+
+	// Only waiting packets are considered for early congestion signaling.
+	queueFull := l.transmitting &&
+		l.queued() >= l.config.QueueCapacity
+
+	signalCongestion := !queueFull &&
+		l.transmitting &&
+		l.shouldSignalCongestion(l.queued()+1)
+
+	markForCongestion := signalCongestion && state == Capable
+	dropForCongestion := signalCongestion && state == NotCapable
+
+	arrival.target.marked = state == AlreadyMarked || markForCongestion
 	packet := linkPacket{
+		arrival:   *arrival,
 		sizeBytes: sizeBytes,
 	}
-	// Reject unrepresentable packet sizes before counters or queue admission change.
-	validateSerializationDuration(sizeBytes, l.config.BandwidthBitsPerSecond)
-	queueFull := l.transmitting && l.queued() >= l.config.QueueCapacity
-	selected := !queueFull && l.transmitting && l.shouldSignalCongestion(l.queued()+1)
-	marked := state == AlreadyMarked || (selected && state == Capable)
-	arrival.target.marked = marked
-	packet.arrival = *arrival
+
 	l.stats.OfferedPackets++
 	l.stats.OfferedBytes += uint64(sizeBytes)
 
-	if queueFull || (selected && state == NotCapable) {
+	// A full queue drops the packet; early signaling drops it only without ECN.
+	if queueFull || dropForCongestion {
 		l.stats.QueueDroppedPackets++
 		l.stats.QueueDroppedBytes += uint64(sizeBytes)
-		if !queueFull {
+
+		if dropForCongestion {
 			l.stats.CongestionDroppedPackets++
 			l.stats.CongestionDroppedBytes += uint64(sizeBytes)
 		}
+
 		return false
 	}
-	if selected && state == Capable {
+
+	if markForCongestion {
 		l.stats.ECNMarkedPackets++
 		l.stats.ECNMarkedBytes += uint64(sizeBytes)
 	}
 
 	l.stats.AcceptedPackets++
 	l.stats.AcceptedBytes += uint64(sizeBytes)
+
+	// Wait for the current transmission, or start immediately on an idle link.
 	if l.transmitting {
 		l.queueWait.account(l.engine.Now(), l.queued())
 		l.queue = append(l.queue, packet)
 	} else {
 		l.start(&packet)
 	}
-	if duplicate && l.config.Duplication.Probability != 0 {
+
+	if allowDuplication && l.config.Duplication.Probability != 0 {
 		l.scheduleDuplicate(sizeBytes, state, *arrival, duplicateOwner{})
 	}
+
 	return true
 }
 
@@ -336,7 +362,7 @@ func (l *Link) Stats() Stats {
 	stats.QueuedPackets = l.queued()
 	stats.Transmitting = l.transmitting
 	stats.TravellingPackets = l.travelling
-	if l.config.BandwidthProcess.ValueProfile != "" {
+	if l.config.BandwidthProcess.ValueProfile != 0 {
 		stats.AvailableBandwidthBitsPerSecond = l.availableBandwidth()
 	}
 	if l.config.LossProcess != (LossProcessConfig{}) {
@@ -393,7 +419,7 @@ func (l *Link) queued() int {
 func (l *Link) start(packet *linkPacket) {
 	// Random settings require prepared samplers before traffic starts.
 	if !l.random.configured {
-		needsBindings := l.config.PacketTravelTimeProfile != "" ||
+		needsBindings := l.config.PacketTravelTimeProfile != 0 ||
 			l.config.BandwidthProcess != (BandwidthProcessConfig{}) ||
 			l.config.LossProcess != (LossProcessConfig{}) ||
 			l.config.Duplication != (DuplicationConfig{})
@@ -407,7 +433,7 @@ func (l *Link) start(packet *linkPacket) {
 	// Use a fixed travel time or sample one for this packet.
 	travel := l.config.PacketTravelTime
 	hasTravelSampler := l.random.bindings.SampleTravelTime != nil
-	hasTravelProfile := l.config.PacketTravelTimeProfile != ""
+	hasTravelProfile := l.config.PacketTravelTimeProfile != 0
 	if hasTravelSampler && hasTravelProfile {
 		travel = l.random.bindings.SampleTravelTime()
 	}

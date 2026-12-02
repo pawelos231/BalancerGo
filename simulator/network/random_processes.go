@@ -8,28 +8,32 @@ import (
 	"load-balancer/engine"
 )
 
+// ProfileID identifies a prepared random profile within one simulation.
+// Zero means no profile; names are kept in the scenario rather than on every link.
+type ProfileID uint8
+
 // BandwidthProcessConfig chooses an available rate for each virtual period.
 type BandwidthProcessConfig struct {
-	ValueProfile    string
-	IntervalProfile string
 	Interval        time.Duration
+	ValueProfile    ProfileID
+	IntervalProfile ProfileID
 }
 
 // LossProcessConfig alternates between good and bad periods, starting in good.
 type LossProcessConfig struct {
-	GoodDurationProfile string
-	BadDurationProfile  string
 	GoodLossRate        float64
 	BadLossRate         float64
 	GoodDuration        time.Duration
 	BadDuration         time.Duration
+	GoodDurationProfile ProfileID
+	BadDurationProfile  ProfileID
 }
 
 // DuplicationConfig schedules one copy back into the same physical queue.
 type DuplicationConfig struct {
-	DelayProfile string
 	Probability  float64
 	Delay        time.Duration
+	DelayProfile ProfileID
 }
 
 // RandomBindings supplies already prepared samples and independently seeded streams.
@@ -45,8 +49,8 @@ type RandomBindings struct {
 }
 
 type randomLinkState struct {
-	lossSpec       LossProcessConfig
 	bindings       RandomBindings
+	lossSpec       LossProcessConfig
 	bandwidthSpec  BandwidthProcessConfig
 	bandwidth      int64
 	bandwidthEvent engine.EventID
@@ -71,7 +75,7 @@ func (l *Link) ConfigureRandomness(bindings RandomBindings) {
 		l.random.bandwidthEvent = 0
 		l.random.bandwidthSpec = l.config.BandwidthProcess
 		l.random.bandwidth = 0
-		if l.config.BandwidthProcess.ValueProfile != "" {
+		if l.config.BandwidthProcess.ValueProfile != 0 {
 			l.changeBandwidthPeriod()
 		}
 	}
@@ -123,7 +127,7 @@ func (l *Link) scheduleLossPeriod() {
 }
 
 func (l *Link) availableBandwidth() int64 {
-	if l.config.BandwidthProcess.ValueProfile != "" && l.random.bandwidth > 0 {
+	if l.config.BandwidthProcess.ValueProfile != 0 && l.random.bandwidth > 0 {
 		return l.random.bandwidth
 	}
 	return l.config.BandwidthBitsPerSecond
@@ -131,7 +135,7 @@ func (l *Link) availableBandwidth() int64 {
 
 func (l *Link) effectiveLossRate() float64 {
 	// Validation requires a good-period duration or profile when the process is enabled.
-	if l.config.LossProcess.GoodDuration == 0 && l.config.LossProcess.GoodDurationProfile == "" {
+	if l.config.LossProcess.GoodDuration == 0 && l.config.LossProcess.GoodDurationProfile == 0 {
 		return l.config.LossRate
 	}
 	if l.random.badPeriod {
@@ -142,12 +146,12 @@ func (l *Link) effectiveLossRate() float64 {
 
 // Plain scalar limits are checked before the world installs sampler callbacks.
 func validateRandomLinkConfig(config Config) {
-	if config.PacketTravelTimeProfile != "" && config.PacketTravelTime != 0 {
+	if config.PacketTravelTimeProfile != 0 && config.PacketTravelTime != 0 {
 		panic("network: choose a scalar travel time or a profile")
 	}
 	bandwidth := config.BandwidthProcess
 	if bandwidth != (BandwidthProcessConfig{}) {
-		if bandwidth.ValueProfile == "" {
+		if bandwidth.ValueProfile == 0 {
 			panic("network: bandwidth process requires a value profile")
 		}
 		validatePeriod(bandwidth.Interval, bandwidth.IntervalProfile)
@@ -161,16 +165,16 @@ func validateRandomLinkConfig(config Config) {
 	}
 	validateProbability(config.Duplication.Probability)
 	if config.Duplication.Delay < 0 ||
-		(config.Duplication.DelayProfile != "" && config.Duplication.Delay != 0) {
+		(config.Duplication.DelayProfile != 0 && config.Duplication.Delay != 0) {
 		panic("network: duplication delay must be nonnegative and use only one value source")
 	}
 }
 
-func validatePeriod(duration time.Duration, profile string) {
-	if profile != "" && duration == 0 {
+func validatePeriod(duration time.Duration, profile ProfileID) {
+	if profile != 0 && duration == 0 {
 		return
 	}
-	if profile == "" && duration > 0 {
+	if profile == 0 && duration > 0 {
 		return
 	}
 	panic("network: process period must use a positive scalar or a profile")
@@ -183,22 +187,22 @@ func validateProbability(value float64) {
 }
 
 func validateRandomBindings(config Config, bindings RandomBindings) {
-	if config.PacketTravelTimeProfile != "" && bindings.SampleTravelTime == nil {
+	if config.PacketTravelTimeProfile != 0 && bindings.SampleTravelTime == nil {
 		panic("network: travel profile requires a prepared sampler")
 	}
-	if config.BandwidthProcess.ValueProfile != "" && bindings.SampleBandwidth == nil {
+	if config.BandwidthProcess.ValueProfile != 0 && bindings.SampleBandwidth == nil {
 		panic("network: bandwidth process requires a prepared sampler")
 	}
-	if config.BandwidthProcess.IntervalProfile != "" && bindings.SampleBandwidthInterval == nil {
+	if config.BandwidthProcess.IntervalProfile != 0 && bindings.SampleBandwidthInterval == nil {
 		panic("network: bandwidth interval requires a prepared sampler")
 	}
-	if config.LossProcess.GoodDurationProfile != "" && bindings.SampleGoodDuration == nil {
+	if config.LossProcess.GoodDurationProfile != 0 && bindings.SampleGoodDuration == nil {
 		panic("network: good loss duration requires a prepared sampler")
 	}
-	if config.LossProcess.BadDurationProfile != "" && bindings.SampleBadDuration == nil {
+	if config.LossProcess.BadDurationProfile != 0 && bindings.SampleBadDuration == nil {
 		panic("network: bad loss duration requires a prepared sampler")
 	}
-	if config.Duplication.DelayProfile != "" && bindings.SampleDuplicationDelay == nil {
+	if config.Duplication.DelayProfile != 0 && bindings.SampleDuplicationDelay == nil {
 		panic("network: copy delay requires a prepared sampler")
 	}
 	if config.Duplication.Probability > 0 && config.Duplication.Probability < 1 && bindings.DuplicationRNG == nil {

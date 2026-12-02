@@ -2,15 +2,15 @@ package presentation
 
 import (
 	"load-balancer/internal/contract"
-	"load-balancer/network"
+	"load-balancer/scenario"
 )
 
 // randomLinkSettings omits disabled mechanisms, preserving existing scalar documents.
-func randomLinkSettings(config network.Config) (*contract.BandwidthProcessConfig, *contract.LossProcessConfig, *contract.DuplicationConfig) {
+func randomLinkSettings(config scenario.LinkConfig) (*contract.BandwidthProcessConfig, *contract.LossProcessConfig, *contract.DuplicationConfig) {
 	var bandwidth *contract.BandwidthProcessConfig
 	var loss *contract.LossProcessConfig
 	var duplication *contract.DuplicationConfig
-	if config.BandwidthProcess != (network.BandwidthProcessConfig{}) {
+	if config.BandwidthProcess != (scenario.BandwidthProcessConfig{}) {
 		value := contract.BandwidthProcessConfig{
 			ValueProfile:    config.BandwidthProcess.ValueProfile,
 			Interval:        config.BandwidthProcess.Interval,
@@ -18,7 +18,7 @@ func randomLinkSettings(config network.Config) (*contract.BandwidthProcessConfig
 		}
 		bandwidth = &value
 	}
-	if config.LossProcess != (network.LossProcessConfig{}) {
+	if config.LossProcess != (scenario.LossProcessConfig{}) {
 		value := contract.LossProcessConfig{
 			GoodLossRate:        config.LossProcess.GoodLossRate,
 			BadLossRate:         config.LossProcess.BadLossRate,
@@ -29,7 +29,7 @@ func randomLinkSettings(config network.Config) (*contract.BandwidthProcessConfig
 		}
 		loss = &value
 	}
-	if config.Duplication != (network.DuplicationConfig{}) {
+	if config.Duplication != (scenario.DuplicationConfig{}) {
 		value := contract.DuplicationConfig{
 			Probability:  config.Duplication.Probability,
 			Delay:        config.Duplication.Delay,

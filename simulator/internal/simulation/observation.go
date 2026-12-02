@@ -90,7 +90,7 @@ type RouteObservation struct {
 }
 
 type LinkObservation struct {
-	Config             network.Config
+	Config             scenario.LinkConfig
 	Stats              network.Stats
 	ID, Source, Target string
 }
@@ -103,7 +103,7 @@ type IngressInputObservation struct {
 
 type IngressObservation struct {
 	Inputs [2]IngressInputObservation
-	Config network.Config
+	Config scenario.LinkConfig
 	Stats  network.Stats
 }
 
@@ -189,7 +189,7 @@ func (s *World) VisitLinks(visit func(LinkObservation)) {
 	for _, link := range s.links {
 		visit(LinkObservation{
 			ID: link.ID, Source: link.Source, Target: link.Target,
-			Config: link.Link.Config(), Stats: link.Stats(),
+			Config: s.observedLinkConfig(link.Link.Config()), Stats: link.Stats(),
 		})
 	}
 }
@@ -197,7 +197,7 @@ func (s *World) VisitLinks(visit func(LinkObservation)) {
 func (s *World) Ingress() IngressObservation {
 	config := s.ingress.Config()
 	return IngressObservation{
-		Config: config, Stats: s.ingress.Stats(),
+		Config: s.observedLinkConfig(config), Stats: s.ingress.Stats(),
 		Inputs: [2]IngressInputObservation{
 			{ID: "ingress/clients", Side: "clients", Capacity: config.QueueCapacity, Stats: s.clientIngress.Stats()},
 			{ID: "ingress/backends", Side: "backends", Capacity: config.QueueCapacity, Stats: s.backendIngress.Stats()},

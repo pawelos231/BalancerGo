@@ -8,6 +8,11 @@ Sample travel time, available bandwidth, correlated loss or duplication on
 the right unit and valid outcomes before Start. Planned topology shows
 definitions; live topology shows realized counters and rates.
 
+A scenario may use up to **255 distinct random profiles on network links**.
+This covers all timeline states and all possible initial endpoint classes;
+reusing the same profile counts once. Unused definitions and profiles used
+only for CPU or workload settings do not count toward this limit.
+
 ## On this page
 
 - [Travel time](#travel-time)

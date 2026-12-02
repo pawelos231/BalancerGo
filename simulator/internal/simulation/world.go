@@ -218,7 +218,7 @@ func (s *World) addLink(
 ) *network.Link {
 	link := network.NewLink(
 		s.engine,
-		configuredLink(config),
+		configuredLink(config, s.timeline.plan),
 		s.randomGenerators.Stream(id, randomness.PacketLoss),
 	)
 	s.configureCongestionRNG(link, id, config)
@@ -278,43 +278,11 @@ func configuredClose(config scenario.NormalizedCloseConfig) model.CloseConfig {
 	}
 }
 
-// configuredLink copies the scenario's link settings into the network model.
-func configuredLink(config scenario.LinkConfig) network.Config {
-	return network.Config{
-		PacketTravelTimeProfile: config.PacketTravelTimeProfile,
-		BandwidthProcess: network.BandwidthProcessConfig{
-			ValueProfile:    config.BandwidthProcess.ValueProfile,
-			Interval:        config.BandwidthProcess.Interval,
-			IntervalProfile: config.BandwidthProcess.IntervalProfile,
-		},
-		LossProcess: network.LossProcessConfig{
-			GoodLossRate:        config.LossProcess.GoodLossRate,
-			BadLossRate:         config.LossProcess.BadLossRate,
-			GoodDuration:        config.LossProcess.GoodDuration,
-			GoodDurationProfile: config.LossProcess.GoodDurationProfile,
-			BadDuration:         config.LossProcess.BadDuration,
-			BadDurationProfile:  config.LossProcess.BadDurationProfile,
-		},
-		Duplication: network.DuplicationConfig{
-			Probability:  config.Duplication.Probability,
-			Delay:        config.Duplication.Delay,
-			DelayProfile: config.Duplication.DelayProfile,
-		},
-		BandwidthBitsPerSecond:      config.BandwidthBitsPerSecond,
-		PacketTravelTime:            config.PacketTravelTime,
-		QueueCapacity:               config.QueueCapacity,
-		LossRate:                    config.LossRate,
-		QueuePolicy:                 config.QueuePolicy,
-		CongestionThresholdPercent:  config.CongestionThresholdPercent,
-		CongestionSignalProbability: config.CongestionSignalProbability,
-	}
-}
-
 // connectIngress creates two waiting queues served by one shared input link.
 func (s *World) connectIngress(config scenario.LinkConfig) {
 	link := network.NewLink(
 		s.engine,
-		configuredLink(config),
+		configuredLink(config, s.timeline.plan),
 		s.randomGenerators.Stream("link/infrastructure/ingress", randomness.PacketLoss),
 	)
 	s.configureCongestionRNG(link, "link/infrastructure/ingress", config)

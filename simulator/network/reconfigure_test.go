@@ -164,7 +164,7 @@ func TestLinkReconfigurePreservesCongestionRandomSequence(t *testing.T) {
 	e := engine.New(time.Second)
 	config := Config{BandwidthBitsPerSecond: 8_000, QueueCapacity: 10}
 	link := NewLink(e, config, nil)
-	config.QueuePolicy = "threshold"
+	config.QueuePolicy = QueueThreshold
 	config.CongestionSignalProbability = 0.5
 	stream := rand.New(rand.NewSource(7))
 	expected := rand.New(rand.NewSource(7))
@@ -174,7 +174,7 @@ func TestLinkReconfigurePreservesCongestionRandomSequence(t *testing.T) {
 	}
 
 	paused := config
-	paused.QueuePolicy = "tailDrop"
+	paused.QueuePolicy = QueueTailDrop
 	link.PrepareConfig(paused, nil).Apply()
 	link.PrepareConfig(config, rand.New(rand.NewSource(7))).Apply()
 	if link.shouldSignalCongestion(1) != (expected.Float64() < 0.5) {

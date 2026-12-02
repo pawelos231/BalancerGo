@@ -23,7 +23,7 @@ func TestTravelProfileSamplesAtTransmissionStart(t *testing.T) {
 	link := network.NewLink(e, network.Config{
 		BandwidthBitsPerSecond:  8_000,
 		QueueCapacity:           2,
-		PacketTravelTimeProfile: "jitter",
+		PacketTravelTimeProfile: 1,
 	}, nil)
 	draws := 0
 	link.ConfigureRandomness(network.RandomBindings{
@@ -63,7 +63,7 @@ func TestBandwidthPeriodsPreserveActiveSerialization(t *testing.T) {
 		BandwidthBitsPerSecond: 1_000_000,
 		QueueCapacity:          2,
 		BandwidthProcess: network.BandwidthProcessConfig{
-			ValueProfile: "rate", Interval: time.Millisecond,
+			ValueProfile: 2, Interval: time.Millisecond,
 		},
 	}
 	link := network.NewLink(e, config, nil)
@@ -108,7 +108,7 @@ func TestBandwidthBoundaryPrecedesQueuedPacketStart(t *testing.T) {
 		BandwidthBitsPerSecond: 32_000,
 		QueueCapacity:          1,
 		BandwidthProcess: network.BandwidthProcessConfig{
-			ValueProfile: "rates", Interval: time.Millisecond,
+			ValueProfile: 2, Interval: time.Millisecond,
 		},
 	}, nil)
 	rates := []int64{8_000, 16_000, 32_000}
@@ -256,7 +256,7 @@ func TestRetireCancelsRandomWork(t *testing.T) {
 	e := engine.New(time.Second)
 	link := network.NewLink(e, network.Config{
 		BandwidthBitsPerSecond: 8_000,
-		BandwidthProcess:       network.BandwidthProcessConfig{ValueProfile: "rate", Interval: time.Millisecond},
+		BandwidthProcess:       network.BandwidthProcessConfig{ValueProfile: 2, Interval: time.Millisecond},
 		Duplication:            network.DuplicationConfig{Probability: 1, Delay: time.Millisecond},
 	}, nil)
 	link.ConfigureRandomness(network.RandomBindings{SampleBandwidth: func() int64 { return 8_000 }})

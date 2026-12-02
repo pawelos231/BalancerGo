@@ -19,7 +19,7 @@ func TestLinkTravelSamplerReconfigurationKeepsTravelAndUpdatesTransmission(t *te
 			e := engine.New(20 * time.Millisecond)
 			config := Config{
 				BandwidthBitsPerSecond:  8_000,
-				PacketTravelTimeProfile: "travel",
+				PacketTravelTimeProfile: 1,
 				LossRate:                1,
 			}
 			link := NewLink(e, config, nil)
@@ -29,11 +29,11 @@ func TestLinkTravelSamplerReconfigurationKeepsTravelAndUpdatesTransmission(t *te
 					if link.Ready() {
 						t.Fatal("the travel sampler must see the transmitter as busy")
 					}
-					config.PacketTravelTimeProfile = ""
+					config.PacketTravelTimeProfile = 0
 					config.PacketTravelTime = 15 * time.Millisecond
 					if processes {
 						config.BandwidthProcess = BandwidthProcessConfig{
-							ValueProfile: "bandwidth", Interval: time.Second,
+							ValueProfile: 2, Interval: time.Second,
 						}
 						config.LossProcess = LossProcessConfig{
 							GoodDuration: time.Second, BadDuration: time.Second,
@@ -77,7 +77,7 @@ func TestLinkDisabledDuplicationDelayStillRequiresBindings(t *testing.T) {
 
 func TestTravelSamplerSwitchesBetweenScalarAndProfileLoss(t *testing.T) {
 	process := LossProcessConfig{
-		GoodDurationProfile: "good", BadDurationProfile: "bad", BadLossRate: 1,
+		GoodDurationProfile: 3, BadDurationProfile: 4, BadLossRate: 1,
 	}
 	for _, startWithProcess := range []bool{false, true} {
 		name := "enable profile process"
@@ -87,7 +87,7 @@ func TestTravelSamplerSwitchesBetweenScalarAndProfileLoss(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := engine.New(2 * time.Millisecond)
 			config := Config{
-				BandwidthBitsPerSecond: 8_000, PacketTravelTimeProfile: "travel", LossRate: 1,
+				BandwidthBitsPerSecond: 8_000, PacketTravelTimeProfile: 1, LossRate: 1,
 			}
 			if startWithProcess {
 				config.LossProcess = process

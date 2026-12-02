@@ -118,7 +118,7 @@ func TestIngressReconfigureSignalsOnlyNewAdmissions(t *testing.T) {
 	clients.TransmitECN(1, Capable, record)
 	backends.TransmitECN(1, Capable, record)
 
-	config.QueuePolicy = "threshold"
+	config.QueuePolicy = QueueThreshold
 	config.CongestionSignalProbability = 1
 	ingress.PrepareConfig(config, nil).Apply()
 	if !clients.TransmitECN(1, Capable, record) {
@@ -128,7 +128,7 @@ func TestIngressReconfigureSignalsOnlyNewAdmissions(t *testing.T) {
 		t.Fatal("new non-ECN traffic must use the enabled early-drop policy")
 	}
 
-	config.QueuePolicy = "tailDrop"
+	config.QueuePolicy = QueueTailDrop
 	ingress.PrepareConfig(config, nil).Apply()
 	if !backends.TransmitECN(1, Capable, record) {
 		t.Fatal("disabling signaling must restore ordinary FIFO admission")

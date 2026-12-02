@@ -14,6 +14,10 @@ type Compiled struct {
 
 	// One sampler per used profile, reusable by resources and later timeline states.
 	preparedSamplers map[string]source.IntegerSampler
+
+	// Links keep byte-sized IDs; this one table retains their original profile names.
+	networkProfileIDs   map[string]uint8
+	networkProfileNames []string
 }
 
 // Transition groups all changes at one virtual timestamp into one atomic update.

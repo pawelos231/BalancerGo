@@ -15,7 +15,7 @@ func TestEgressTravelSamplerKeepsQueuedAdmission(t *testing.T) {
 	output := dispatcher.AddOutput(NewLink(e, Config{
 		BandwidthBitsPerSecond:  8_000,
 		QueueCapacity:           1,
-		PacketTravelTimeProfile: "travel",
+		PacketTravelTimeProfile: 1,
 	}, nil))
 	other := dispatcher.AddOutput(NewLink(e, Config{
 		BandwidthBitsPerSecond: 8_000,
@@ -64,7 +64,7 @@ func TestEgressDirectStartKeepsDuplicationOrder(t *testing.T) {
 		QueueCapacity:          0,
 		Duplication: DuplicationConfig{
 			Probability:  1,
-			DelayProfile: "copy-delay",
+			DelayProfile: 5,
 		},
 	}, nil))
 	other := dispatcher.AddOutput(NewLink(e, Config{
@@ -145,7 +145,7 @@ func TestEgressDirectStartClosesBudgetWaitAndCancelsWake(t *testing.T) {
 func TestEgressUnpreparedRandomnessKeepsQueuedPacket(t *testing.T) {
 	configs := map[string]Config{
 		"bandwidth": {BandwidthProcess: BandwidthProcessConfig{
-			ValueProfile: "bandwidth", Interval: time.Millisecond,
+			ValueProfile: 2, Interval: time.Millisecond,
 		}},
 		"loss": {LossProcess: LossProcessConfig{
 			GoodDuration: time.Millisecond, BadDuration: time.Millisecond,

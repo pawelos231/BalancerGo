@@ -112,9 +112,9 @@ func runDeliveryScenario(t *testing.T, kind, mode string, owner PacketOwner) del
 	duplication := &deliveryCountingSource{Source: rand.NewSource(53)}
 	config := Config{
 		BandwidthBitsPerSecond: 8_000, QueueCapacity: 3,
-		PacketTravelTimeProfile: "travel", LossRate: 0.2,
-		QueuePolicy: "threshold", CongestionThresholdPercent: 25, CongestionSignalProbability: 0.45,
-		Duplication: DuplicationConfig{Probability: 0.65, DelayProfile: "copy"},
+		PacketTravelTimeProfile: 1, LossRate: 0.2,
+		QueuePolicy: QueueThreshold, CongestionThresholdPercent: 25, CongestionSignalProbability: 0.45,
+		Duplication: DuplicationConfig{Probability: 0.65, DelayProfile: 5},
 	}
 	link := NewLink(e, config, rand.New(loss))
 	link.SetCongestionRNG(rand.New(congestion))
@@ -218,7 +218,7 @@ func TestPacketDeliveryDuplicateUsesOriginalECNState(t *testing.T) {
 			e := engine.New(15 * time.Millisecond)
 			config := Config{
 				BandwidthBitsPerSecond: 8_000, QueueCapacity: 1,
-				QueuePolicy: "threshold", CongestionSignalProbability: 1,
+				QueuePolicy: QueueThreshold, CongestionSignalProbability: 1,
 			}
 			link := NewLink(e, config, nil)
 			queue, _, _ := makeDeliveryQueue(e, link, kind)
@@ -375,7 +375,7 @@ func TestPacketDeliverySamplerSeesHeadAndCanGrowManagedQueue(t *testing.T) {
 			e := engine.New(100 * time.Millisecond)
 			link := NewLink(e, Config{
 				BandwidthBitsPerSecond: 8_000, QueueCapacity: nestedPackets + 1,
-				PacketTravelTimeProfile: "travel",
+				PacketTravelTimeProfile: 1,
 			}, nil)
 			var queue deliveryQueue
 			if kind == "input" {

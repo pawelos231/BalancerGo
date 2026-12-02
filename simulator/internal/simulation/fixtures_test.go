@@ -52,7 +52,7 @@ func runWorld(ctx context.Context, world *World) error {
 }
 
 type ingressReadings struct {
-	Config network.Config
+	Config scenario.LinkConfig
 	network.Stats
 	Inputs [2]IngressInputObservation
 }

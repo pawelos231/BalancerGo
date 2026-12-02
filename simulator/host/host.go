@@ -32,13 +32,13 @@ type Host struct {
 }
 
 type cpuWork struct {
-	receiver    WorkReceiver
-	token       WorkToken
-	queuedAt    time.Duration
-	completion  engine.EventID
-	kind        WorkKind
-	isPacketJob bool
-	active      bool
+	receiver    WorkReceiver   // Owner called when CPU processing finishes.
+	token       WorkToken      // Locates the saved job data in its owner's store.
+	queuedAt    time.Duration  // Virtual time when this job reached the host.
+	completion  engine.EventID // Scheduled event that finishes this job's CPU processing.
+	kind        WorkKind       // Tells the owner which operation to perform after processing.
+	isPacketJob bool           // Includes this job in packet-processing statistics.
+	active      bool           // True while this job occupies a virtual CPU core.
 }
 
 const (

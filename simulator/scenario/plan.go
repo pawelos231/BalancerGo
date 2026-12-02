@@ -16,11 +16,17 @@ func Compile(input Scenario) (*Compiled, error) {
 	if err != nil {
 		return nil, err
 	}
+	profileIDs, profileNames, err := compileNetworkProfiles(resolved.States)
+	if err != nil {
+		return nil, err
+	}
 
 	plan := &Compiled{
-		scenario:         resolved,
-		transitions:      make([]Transition, 0, len(resolved.States)-1),
-		preparedSamplers: preparedSamplers,
+		scenario:            resolved,
+		transitions:         make([]Transition, 0, len(resolved.States)-1),
+		preparedSamplers:    preparedSamplers,
+		networkProfileIDs:   profileIDs,
+		networkProfileNames: profileNames,
 	}
 	for index := 1; index < len(resolved.States); index++ {
 		previous := resolved.States[index-1]

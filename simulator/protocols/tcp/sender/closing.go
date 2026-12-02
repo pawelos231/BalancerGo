@@ -11,7 +11,6 @@ import (
 // requested drains accepted data; finSent means no more payload can be sent.
 type connectionClose struct {
 	config             model.CloseConfig
-	state              model.TCPState
 	outcome            model.CloseOutcome
 	finSeq             uint64
 	finRetransmissions uint64
@@ -21,6 +20,7 @@ type connectionClose struct {
 	sendEvent          engine.EventID
 	finTimer           engine.EventID
 	waitTimer          engine.EventID
+	state              model.TCPState
 	requested          bool
 	finSent            bool
 	finAcked           bool

@@ -41,14 +41,16 @@ func (conn *receiveConnection) recordSACKArrival(start, end uint64) {
 	}
 
 	// Old reports may now belong to a larger merged range, or have been consumed.
-	for _, previous := range conn.sackRecent[:conn.sackRecentCount] {
-		if count == len(recent) {
-			break
-		}
-		for _, received := range conn.receiver.ranges {
-			if received.start < previous.End && received.end > previous.Start {
-				include(received)
+	if conn.sackRecentCount > 0 {
+		for _, previous := range conn.sackRecent[:conn.sackRecentCount] {
+			if count == len(recent) {
 				break
+			}
+			for _, received := range conn.receiver.ranges {
+				if received.start < previous.End && received.end > previous.Start {
+					include(received)
+					break
+				}
 			}
 		}
 	}
@@ -58,7 +60,14 @@ func (conn *receiveConnection) recordSACKArrival(start, end uint64) {
 		}
 		include(received)
 	}
-	conn.sackRecent = recent
+
+	// Keep storage absent until the first gap, then reuse it for later reports.
+	if conn.sackRecent == nil && count > 0 {
+		conn.sackRecent = new([model.MaxSACKBlocks]model.SACKBlock)
+	}
+	if conn.sackRecent != nil {
+		*conn.sackRecent = recent
+	}
 	conn.sackRecentCount = count
 }
 
@@ -67,6 +76,6 @@ func (conn *receiveConnection) sackBlocks() (*[model.MaxSACKBlocks]model.SACKBlo
 	if conn.sackRecentCount == 0 {
 		return nil, 0
 	}
-	blocks := conn.sackRecent
+	blocks := *conn.sackRecent
 	return &blocks, uint8(conn.sackRecentCount)
 }

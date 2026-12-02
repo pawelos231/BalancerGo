@@ -8,7 +8,6 @@ import (
 
 	"load-balancer/internal/contract"
 	"load-balancer/internal/simulation"
-	"load-balancer/network"
 	"load-balancer/scenario"
 )
 
@@ -279,8 +278,8 @@ func clientLinkGroup(link simulation.LinkObservation) (string, bool, bool) {
 	return endpoint[len("client/"):lastSlash], toLB, true
 }
 
-func networkConfigForGroup(config scenario.LinkConfig) network.Config {
-	return network.Config{
+func networkConfigForGroup(config scenario.LinkConfig) scenario.LinkConfig {
+	return scenario.LinkConfig{
 		BandwidthBitsPerSecond: config.BandwidthBitsPerSecond,
 		PacketTravelTime:       config.PacketTravelTime, QueueCapacity: config.QueueCapacity, LossRate: config.LossRate,
 	}

@@ -7,6 +7,7 @@ import (
 	"load-balancer/internal/simulation"
 	"load-balancer/model"
 	"load-balancer/network"
+	"load-balancer/scenario"
 )
 
 // routingWeight reports LB-owned values, including the distinction between default and explicit 1.
@@ -57,7 +58,7 @@ func clientState(state model.ClientState) contract.ClientState {
 
 func closeState(state model.CloseState) contract.CloseState {
 	return contract.CloseState{
-		State: string(state.State), Outcome: string(state.Outcome),
+		State: state.State.String(), Outcome: string(state.Outcome),
 		FINRetransmissions: state.FINRetransmissions, Elapsed: state.Elapsed,
 	}
 }
@@ -232,7 +233,7 @@ func MeasurePerformance(elapsed time.Duration, events, packets uint64) *contract
 	return measurement
 }
 
-func reportConfig(config network.Config) contract.LinkConfig {
+func reportConfig(config scenario.LinkConfig) contract.LinkConfig {
 	bandwidth, loss, duplication := randomLinkSettings(config)
 	return contract.LinkConfig{
 		PacketTravelTimeProfile: config.PacketTravelTimeProfile,

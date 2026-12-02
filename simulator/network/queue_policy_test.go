@@ -33,7 +33,7 @@ func TestCongestionThresholdUsesArrivingWaitingPacket(t *testing.T) {
 			e := engine.New(100 * time.Millisecond)
 			link := NewLink(e, Config{
 				BandwidthBitsPerSecond: 8_000, QueueCapacity: 3,
-				QueuePolicy: "threshold", CongestionThresholdPercent: 50, CongestionSignalProbability: 1,
+				QueuePolicy: QueueThreshold, CongestionThresholdPercent: 50, CongestionSignalProbability: 1,
 			}, nil)
 			queue := owner.make(e, link)
 			var marks []bool
@@ -78,7 +78,7 @@ func TestCongestionEarlyDropAndExistingMark(t *testing.T) {
 			e := engine.New(100 * time.Millisecond)
 			link := NewLink(e, Config{
 				BandwidthBitsPerSecond: 8_000, QueueCapacity: 2,
-				QueuePolicy: "threshold", CongestionSignalProbability: 1,
+				QueuePolicy: QueueThreshold, CongestionSignalProbability: 1,
 			}, nil)
 			queue := owner.make(e, link)
 			var marks []bool
@@ -131,7 +131,7 @@ func TestCongestionZeroCapacityAndTravellingPackets(t *testing.T) {
 			e := engine.New(30 * time.Millisecond)
 			link := NewLink(e, Config{
 				BandwidthBitsPerSecond: 8_000, PacketTravelTime: 10 * time.Millisecond,
-				QueuePolicy: "threshold", CongestionSignalProbability: 1,
+				QueuePolicy: QueueThreshold, CongestionSignalProbability: 1,
 			}, nil)
 			queue := owner.make(e, link)
 			var marks []bool
@@ -166,17 +166,17 @@ func TestCongestionSkipsUnnecessaryRandomDraws(t *testing.T) {
 	for _, owner := range congestionQueueOwners {
 		for _, test := range []struct {
 			name        string
-			policy      string
+			policy      QueuePolicy
 			probability float64
 			capacity    int
 			threshold   float64
 		}{
-			{"default", "", 0.5, 1, 0},
-			{"tailDrop", "tailDrop", 0.5, 1, 0},
-			{"probabilityZero", "threshold", 0, 1, 0},
-			{"probabilityOne", "threshold", 1, 1, 0},
-			{"zeroCapacity", "threshold", 0.5, 0, 0},
-			{"belowThreshold", "threshold", 0.5, 2, 100},
+			{"default", QueueDefault, 0.5, 1, 0},
+			{"tailDrop", QueueTailDrop, 0.5, 1, 0},
+			{"probabilityZero", QueueThreshold, 0, 1, 0},
+			{"probabilityOne", QueueThreshold, 1, 1, 0},
+			{"zeroCapacity", QueueThreshold, 0.5, 0, 0},
+			{"belowThreshold", QueueThreshold, 0.5, 2, 100},
 		} {
 			t.Run(owner.name+"/"+test.name, func(t *testing.T) {
 				e := engine.New(time.Second)
@@ -193,7 +193,7 @@ func TestCongestionSkipsUnnecessaryRandomDraws(t *testing.T) {
 					t.Fatalf("unnecessary congestion draws: %d", source.draws)
 				}
 				wantMarks := uint64(0)
-				if test.policy == "threshold" && test.probability == 1 && test.capacity > 0 {
+				if test.policy == QueueThreshold && test.probability == 1 && test.capacity > 0 {
 					wantMarks = 1
 				}
 				if stats := queue.Stats(); stats.ECNMarkedPackets != wantMarks || stats.CongestionDroppedPackets != 0 {
@@ -219,7 +219,7 @@ func TestCongestionRNGIsIndependentFromLossAndDispatch(t *testing.T) {
 			aqmControl := rand.New(rand.NewSource(11))
 			link := NewLink(e, Config{
 				BandwidthBitsPerSecond: 8_000, QueueCapacity: 20, LossRate: 0.5,
-				QueuePolicy: "threshold", CongestionSignalProbability: 0.5,
+				QueuePolicy: QueueThreshold, CongestionSignalProbability: 0.5,
 			}, lossRNG)
 			link.SetCongestionRNG(aqmRNG)
 			queue := owner.make(e, link)
@@ -273,7 +273,7 @@ func TestCongestionRNGIsIndependentFromLossAndDispatch(t *testing.T) {
 func TestCongestionEgressBudgetWaitingCounts(t *testing.T) {
 	e := engine.New(100 * time.Millisecond)
 	egress := NewEgress(e, 8_000)
-	config := Config{BandwidthBitsPerSecond: 8_000_000, QueueCapacity: 1, QueuePolicy: "threshold", CongestionThresholdPercent: 100, CongestionSignalProbability: 1}
+	config := Config{BandwidthBitsPerSecond: 8_000_000, QueueCapacity: 1, QueuePolicy: QueueThreshold, CongestionThresholdPercent: 100, CongestionSignalProbability: 1}
 	first := egress.AddOutput(NewLink(e, config, nil))
 	second := egress.AddOutput(NewLink(e, config, nil))
 	first.Transmit(10, func() {})
@@ -291,7 +291,7 @@ func TestCongestionEgressBudgetWaitingCounts(t *testing.T) {
 }
 
 func TestCongestionConfigurationAndStateValidation(t *testing.T) {
-	for _, policy := range []string{"", "tailDrop", "threshold"} {
+	for _, policy := range []QueuePolicy{QueueDefault, QueueTailDrop, QueueThreshold} {
 		for _, invalid := range []float64{-1, 101, math.NaN(), math.Inf(1)} {
 			expectLinkPanic(t, func() {
 				NewLink(engine.New(time.Second), Config{BandwidthBitsPerSecond: 8_000, QueuePolicy: policy, CongestionThresholdPercent: invalid}, nil)
@@ -304,7 +304,7 @@ func TestCongestionConfigurationAndStateValidation(t *testing.T) {
 		}
 	}
 	expectLinkPanic(t, func() {
-		NewLink(engine.New(time.Second), Config{BandwidthBitsPerSecond: 8_000, QueuePolicy: "unknown"}, nil)
+		NewLink(engine.New(time.Second), Config{BandwidthBitsPerSecond: 8_000, QueuePolicy: QueuePolicy(99)}, nil)
 	})
 	for _, owner := range congestionQueueOwners {
 		t.Run(owner.name, func(t *testing.T) {

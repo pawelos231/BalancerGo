@@ -5,6 +5,30 @@ import (
 	"math/rand"
 )
 
+// QueuePolicy selects how a waiting queue signals congestion.
+// The default and explicit tail-drop policy both reject only when the queue is full.
+type QueuePolicy uint8
+
+const (
+	QueueDefault QueuePolicy = iota
+	QueueTailDrop
+	QueueThreshold
+)
+
+// String preserves the names used in scenario documents and reports.
+func (policy QueuePolicy) String() string {
+	switch policy {
+	case QueueDefault:
+		return ""
+	case QueueTailDrop:
+		return "tailDrop"
+	case QueueThreshold:
+		return "threshold"
+	default:
+		panic("network: invalid queue policy")
+	}
+}
+
 // ECNState describes only the capability and CE state needed at a queue.
 type ECNState uint8
 
@@ -21,7 +45,10 @@ func validateECNState(state ECNState) {
 }
 
 func validateCongestionConfig(config Config) {
-	if config.QueuePolicy != "" && config.QueuePolicy != "tailDrop" && config.QueuePolicy != "threshold" {
+	validPolicy := config.QueuePolicy == QueueDefault ||
+		config.QueuePolicy == QueueTailDrop ||
+		config.QueuePolicy == QueueThreshold
+	if !validPolicy {
 		panic("network: queue policy must be tailDrop or threshold")
 	}
 	threshold := config.CongestionThresholdPercent
@@ -40,7 +67,7 @@ func (l *Link) SetCongestionRNG(rng *rand.Rand) {
 	if l.stats.OfferedPackets != 0 || l.transmitting || l.queued() != 0 || l.travelling != 0 {
 		panic("network: congestion random source requires a fresh link")
 	}
-	if l.config.QueuePolicy == "threshold" && l.config.CongestionSignalProbability > 0 && l.config.CongestionSignalProbability < 1 && rng == nil {
+	if l.config.QueuePolicy == QueueThreshold && l.config.CongestionSignalProbability > 0 && l.config.CongestionSignalProbability < 1 && rng == nil {
 		panic("network: probabilistic congestion signaling requires a random source")
 	}
 	l.congestionRNG = rng
@@ -50,7 +77,7 @@ func (l *Link) SetCongestionRNG(rng *rand.Rand) {
 // Waiting occupancy includes this packet; callers check full queues and immediate starts first.
 func (l *Link) shouldSignalCongestion(waiting int) bool {
 	config := l.config
-	if config.QueuePolicy != "threshold" || config.QueueCapacity == 0 || config.CongestionSignalProbability == 0 {
+	if config.QueuePolicy != QueueThreshold || config.QueueCapacity == 0 || config.CongestionSignalProbability == 0 {
 		return false
 	}
 	threshold := math.Ceil(float64(config.QueueCapacity) * config.CongestionThresholdPercent / 100)

@@ -148,7 +148,7 @@ func (input *Input) transmit(sizeBytes int, state ECNState, arrival *packetArriv
 
 	// A travel sampler can inspect or refill the FIFO while transmission starts.
 	startDirectly := canStartNow && ingress.stats.QueuedPackets == 0 &&
-		ingress.link.config.PacketTravelTimeProfile == ""
+		ingress.link.config.PacketTravelTimeProfile == 0
 	if startDirectly && !ingress.link.random.configured {
 		// Keep missing-binding errors on the original path, including its queued state.
 		startDirectly = ingress.link.config.BandwidthProcess == (BandwidthProcessConfig{}) &&

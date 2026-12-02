@@ -9,10 +9,11 @@ import (
 
 // receiveConnection owns one peer's handshake, receive buffer and closing timers.
 type receiveConnection struct {
-	sackRecent       [model.MaxSACKBlocks]model.SACKBlock
-	receiver         receiveBuffer
-	state            model.TCPState
-	outcome          model.CloseOutcome
+	receiver receiveBuffer
+	outcome  model.CloseOutcome
+
+	// SACK storage stays nil until the first buffered range needs a report.
+	sackRecent       *[model.MaxSACKBlocks]model.SACKBlock
 	owner            *Receiver
 	key              *model.ClientKey
 	startedAt        time.Duration
@@ -35,6 +36,7 @@ type receiveConnection struct {
 	waitEvent              engine.EventID
 	peerFINSeq             uint64
 	pendingFINSeq          uint64
+	state                  model.TCPState
 	established            bool
 	synTimeUnknown         bool // Stateless recovery cannot recover the original SYN arrival time.
 

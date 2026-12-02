@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/network"
 	"load-balancer/randomness"
 	"load-balancer/scenario"
 )
@@ -59,7 +60,7 @@ func TestNetworkProfilesAreBoundAndRepeatable(t *testing.T) {
 		t.Fatal("the initial class was not resolved before backend links were created")
 	}
 	link := first.clients[0].ToInput
-	if link.Config().PacketTravelTimeProfile != "jitter" ||
+	if link.Config().PacketTravelTimeProfile != network.ProfileID(first.timeline.plan.NetworkProfileID("jitter")) ||
 		link.Stats().AvailableBandwidthBitsPerSecond < 8_000_000 ||
 		link.Stats().AvailableBandwidthBitsPerSecond >= 16_000_000 {
 		t.Fatal("prepared link settings were not installed")

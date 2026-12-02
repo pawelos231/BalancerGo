@@ -233,7 +233,7 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival *packetArr
 	output.stats.AcceptedBytes += uint64(sizeBytes)
 
 	// Travel samplers can inspect or refill the FIFO while transmission starts.
-	startDirectly := canStartNow && output.link.config.PacketTravelTimeProfile == ""
+	startDirectly := canStartNow && output.link.config.PacketTravelTimeProfile == 0
 	if startDirectly && !output.link.random.configured {
 		// Keep missing-binding errors on the original path, including its queued state.
 		startDirectly = output.link.config.BandwidthProcess == (BandwidthProcessConfig{}) &&
