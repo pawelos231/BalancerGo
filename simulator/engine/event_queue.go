@@ -66,6 +66,7 @@ func (e *Engine) moveEventUp(heapIndex int) {
 func (e *Engine) moveRootDown() {
 	movingSlot := e.queue[0]
 	heapIndex := 0
+
 	for {
 		child := 2*heapIndex + 1
 		if uint(child) >= uint(len(e.queue)) {
