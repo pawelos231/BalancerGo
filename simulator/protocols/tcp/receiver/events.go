@@ -22,17 +22,17 @@ func (conn *receiveConnection) HandleEvent(id engine.EventID, kind engine.EventK
 	r := conn.owner
 	switch kind {
 	case idleTimeoutEvent:
-		r.handleIdleTimeout(*conn.key, conn)
+		r.handleIdleTimeout(conn)
 	case delayedACKEvent:
-		r.handleDelayedACK(*conn.key, conn)
+		r.handleDelayedACK(conn)
 	case finRetryEvent:
-		r.retryFIN(*conn.key, conn)
+		r.retryFIN(conn)
 	case finWaitEvent:
 		conn.waitEvent = 0
-		r.finishConnection(*conn.key, conn, model.CloseWaitTimeout)
+		r.finishConnection(conn, model.CloseWaitTimeout)
 	case timeWaitEvent:
 		conn.waitEvent = 0
-		r.finishConnection(*conn.key, conn, model.CloseGraceful)
+		r.finishConnection(conn, model.CloseGraceful)
 	}
 }
 

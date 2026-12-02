@@ -93,7 +93,7 @@ func TestBalancerChaosRetainsOriginalPacketOutput(t *testing.T) {
 					packettransport.ImmediatePacketLink{}, receiver, test.direction,
 				)
 				if test.direction == OutputToClient {
-					lb.clientOutputs[fixture.endpoint.Key()] = output
+					lb.setClientOutput(fixture.endpoint.Key(), output)
 				} else {
 					lb.backendOutputs[fixture.backend] = output
 				}

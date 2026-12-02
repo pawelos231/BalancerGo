@@ -53,7 +53,7 @@ func (r *Receiver) challengeSYNCookie(pkt model.Packet) bool {
 	}
 	epoch := r.synCookieEpoch
 	allowed := r.callbacks.CanOpenOverflow()
-	if r.stopped || r.connections[*pkt.Key] != nil || r.synCookieEpoch != epoch || r.synCookieMode != model.SYNCookiesOnOverflow {
+	if r.stopped || r.connectionForKey(pkt.Key) != nil || r.synCookieEpoch != epoch || r.synCookieMode != model.SYNCookiesOnOverflow {
 		return true
 	}
 	if !allowed {
@@ -100,7 +100,7 @@ func (r *Receiver) recoverSYNCookie(pkt model.Packet) *receiveConnection {
 	if r.callbacks.CanEstablish != nil && !r.callbacks.CanEstablish() {
 		return nil
 	}
-	if r.stopped || r.connections[*pkt.Key] != nil || r.synCookieEpoch != epoch || r.synCookieMode != model.SYNCookiesOnOverflow {
+	if r.stopped || r.connectionForKey(pkt.Key) != nil || r.synCookieEpoch != epoch || r.synCookieMode != model.SYNCookiesOnOverflow {
 		return nil
 	}
 	conn := &receiveConnection{
@@ -120,12 +120,12 @@ func (r *Receiver) recoverSYNCookie(pkt model.Packet) *receiveConnection {
 			capacity:        r.receiveBufferBytes,
 		},
 	}
-	r.connections[*pkt.Key] = conn
+	r.registerConnection(conn)
 	r.activeConnections++
 	r.synCookieStats.AcceptedConnections++
-	r.recordConnectionActivity(*pkt.Key, conn)
+	r.recordConnectionActivity(conn)
 	r.notifyConnectionCounts()
-	if r.stopped || r.connections[*pkt.Key] != conn {
+	if r.stopped || !r.isCurrentConnection(conn) {
 		return nil
 	}
 	return conn

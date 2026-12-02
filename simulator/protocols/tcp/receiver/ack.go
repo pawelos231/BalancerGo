@@ -38,18 +38,18 @@ func (r *Receiver) acknowledgeData(conn *receiveConnection, mayDelay bool) {
 	}
 }
 
-func (r *Receiver) handleDelayedACK(key model.ClientKey, conn *receiveConnection) {
-	if r.stopped || r.connections[key] != conn || conn.pendingACKSegmentCount == 0 {
+func (r *Receiver) handleDelayedACK(conn *receiveConnection) {
+	if r.stopped || !r.isCurrentConnection(conn) || conn.pendingACKSegmentCount == 0 {
 		return
 	}
 	conn.delayedACKEvent = 0
 	r.ackState.TimerTriggeredACKCount++
-	r.acknowledge(key, conn)
+	r.acknowledge(conn)
 }
 
 // acknowledge reports current ACK/rwnd/SACK/ECE, including any data received while waiting.
-func (r *Receiver) acknowledge(key model.ClientKey, conn *receiveConnection) {
-	if r.stopped || r.connections[key] != conn {
+func (r *Receiver) acknowledge(conn *receiveConnection) {
+	if r.stopped || !r.isCurrentConnection(conn) {
 		return
 	}
 	r.acknowledgeCurrent(conn)

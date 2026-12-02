@@ -41,9 +41,11 @@ func (lb *LoadBalancer) HandleEvent(id engine.EventID, kind engine.EventKind) {
 		context, exists := lb.delayedPackets[id]
 		delete(lb.delayedPackets, id)
 		// The client or mapping may have been replaced while this packet waited.
-		if exists && lb.HasClient(context.client) &&
-			lb.connections[*context.packet.Key] == context.connection {
-			context.output.transmit(context.packet, context.client)
+		if exists {
+			registration, current := lb.registeredClient(context.client)
+			if current && registration.connection == context.connection {
+				context.output.transmit(context.packet, context.client)
+			}
 		}
 	case balancerProbeEvent:
 		context, exists := lb.delayedProbes[id]

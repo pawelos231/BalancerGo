@@ -27,7 +27,11 @@ func (c *Client) SetCongestionConfigWithMSS(config model.CongestionConfig, mssBy
 	c.transport.SetCongestionConfigWithMSS(config, mssBytes)
 }
 
-func (c *Client) Key() model.ClientKey                  { return c.transport.Key() }
+func (c *Client) Key() model.ClientKey { return c.transport.Key() }
+
+// KeyRef returns the client's shared, immutable connection key. Do not modify it.
+func (c *Client) KeyRef() *model.ClientKey { return c.transport.KeyRef() }
+
 func (c *Client) IsHandshakeCompleted() bool            { return c.transport.IsHandshakeCompleted() }
 func (c *Client) IsTerminated() bool                    { return c.transport.IsTerminated() }
 func (c *Client) IsClosing() bool                       { return c.transport.IsClosing() }

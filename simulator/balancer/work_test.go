@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/client"
 	"load-balancer/host"
 	"load-balancer/model"
 )
@@ -23,7 +24,7 @@ func TestBalancerCPUNilMappingGuardsRemainDirectional(t *testing.T) {
 			endpoint := routingClient(t, lb, 40000)
 			toBackend, toClient := 0, 0
 			lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { toBackend++ })
-			lb.clientOutputs[endpoint.Key()] = testClientOutput(func(*model.Packet) { toClient++ })
+			lb.setClientOutput(endpoint.Key(), testClientOutput(func(*model.Packet) { toClient++ }))
 			endpointKey := endpoint.Key()
 			lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 			if fromServer {
@@ -83,6 +84,48 @@ func TestBalancerCPUUsesMappingAndOutputAfterRouteObserver(t *testing.T) {
 				t.Fatal("route observer changed the forwarding RNG draw count")
 			}
 		})
+	}
+}
+
+// Reentrant observers can replace the endpoint as well as its route. The outer
+// SYN keeps its selected backend, but observes the current connection afterward.
+func TestBalancerCPURefreshesConnectionAfterRouteObserver(t *testing.T) {
+	lb, backends := routingBackends(t, 0, 0)
+	lb.SetHostConfig(host.Config{Cores: 1, PacketProcessingTime: 10 * time.Microsecond})
+	original := routingClient(t, lb, 40000)
+	key := original.Key()
+	toOriginalBackend, toReplacementBackend := 0, 0
+	lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { toOriginalBackend++ })
+	lb.backendOutputs[backends[1]] = testBackendOutput(func(*model.Packet) { toReplacementBackend++ })
+	var replacement *client.Client
+	var previous, current *connectionState
+	lb.SetRouteObserver(func(model.ClientKey, string) {
+		previous = lb.connections[key]
+		previous.lastActivity = 3 * time.Microsecond
+		lb.SetRouteObserver(nil)
+		lb.ClearConnectionTable()
+		replacement = routingClient(t, lb, key.SrcPort)
+		if _, err := lb.Route(replacement); err != nil {
+			t.Fatal(err)
+		}
+		current = lb.connections[key]
+		current.lastActivity, current.phase = 4*time.Microsecond, stateClosing
+	})
+	lb.HandleClientPacket(&model.Packet{Key: original.KeyRef(), Flag: model.FlagSYN})
+	runBalancerCPU(t, lb, 10*time.Microsecond)
+	if previous == nil || current == nil || previous == current ||
+		previous.lastActivity != 3*time.Microsecond || current.lastActivity != 10*time.Microsecond ||
+		current.phase != stateClosing || lb.HasClient(original) || !lb.HasClient(replacement) ||
+		toOriginalBackend != 1 || toReplacementBackend != 0 {
+		t.Fatal("the observer's endpoint replacement changed the outer SYN's forwarding or connection")
+	}
+
+	// An old canonical address now needs the value fallback to the replacement.
+	lb.HandleClientPacket(&model.Packet{Key: original.KeyRef(), Flag: model.FlagACK})
+	runBalancerCPU(t, lb, 20*time.Microsecond)
+	if toOriginalBackend != 1 || toReplacementBackend != 1 ||
+		current.lastActivity != 20*time.Microsecond || len(lb.clientsByKeyRef) != 1 {
+		t.Fatal("an old endpoint key did not resolve to the current registered route")
 	}
 }
 

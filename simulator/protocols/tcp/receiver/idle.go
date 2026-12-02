@@ -21,8 +21,8 @@ func (r *Receiver) SetIdleTimeouts(halfOpen, established time.Duration) {
 
 // recordConnectionActivity moves the established deadline after valid peer traffic.
 // For example, traffic at 8 s with a 10 s limit keeps the connection until 18 s.
-func (r *Receiver) recordConnectionActivity(key model.ClientKey, conn *receiveConnection) {
-	if r.connections[key] != conn || conn.state != model.TCPEstablished {
+func (r *Receiver) recordConnectionActivity(conn *receiveConnection) {
+	if !r.isCurrentConnection(conn) || conn.state != model.TCPEstablished {
 		return
 	}
 
@@ -41,8 +41,8 @@ func (r *Receiver) scheduleIdleTimeout(conn *receiveConnection, delay time.Durat
 	conn.idleEvent = r.engine.ScheduleAfter(delay, conn, idleTimeoutEvent)
 }
 
-func (r *Receiver) handleIdleTimeout(key model.ClientKey, conn *receiveConnection) {
-	if r.connections[key] != conn {
+func (r *Receiver) handleIdleTimeout(conn *receiveConnection) {
+	if !r.isCurrentConnection(conn) {
 		return
 	}
 	conn.idleEvent = 0
@@ -62,7 +62,7 @@ func (r *Receiver) handleIdleTimeout(key model.ClientKey, conn *receiveConnectio
 	}
 
 	// Only this backend's reservation expires; the peer and LB keep their state.
-	r.finishConnection(key, conn, model.CloseAborted)
+	r.finishConnection(conn, model.CloseAborted)
 }
 
 func (r *Receiver) cancelIdleTimer(conn *receiveConnection) {

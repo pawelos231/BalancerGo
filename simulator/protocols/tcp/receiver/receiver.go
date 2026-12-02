@@ -36,6 +36,7 @@ type Receiver struct {
 	synCookieMode        model.SYNCookieMode
 	engine               *engine.Engine
 	connections          map[model.ClientKey]*receiveConnection
+	connectionsByKeyRef  map[*model.ClientKey]*receiveConnection
 	receivedPayloadBytes uint64
 	synCookieEpoch       uint64
 
@@ -59,6 +60,7 @@ func NewReceiver(e *engine.Engine, callbacks ReceiverCallbacks) *Receiver {
 		engine:                 e,
 		callbacks:              callbacks,
 		connections:            make(map[model.ClientKey]*receiveConnection),
+		connectionsByKeyRef:    make(map[*model.ClientKey]*receiveConnection),
 		receiveBufferBytes:     model.DefaultReceiveBufferBytes,
 		closeConfig:            model.DefaultCloseConfig(),
 		rtoConfig:              model.DefaultRTOConfig(),
@@ -67,6 +69,31 @@ func NewReceiver(e *engine.Engine, callbacks ReceiverCallbacks) *Receiver {
 		halfOpenIdleTimeout:    model.DefaultBackendHalfOpenIdleTimeout,
 		establishedIdleTimeout: model.DefaultBackendEstablishedIdleTimeout,
 	}
+}
+
+// connectionForKey keeps value-equal packet keys compatible without retaining aliases.
+func (r *Receiver) connectionForKey(key *model.ClientKey) *receiveConnection {
+	if key == nil {
+		return nil
+	}
+	if conn := r.connectionsByKeyRef[key]; conn != nil {
+		return conn
+	}
+	return r.connections[*key]
+}
+
+func (r *Receiver) isCurrentConnection(conn *receiveConnection) bool {
+	return r.connectionsByKeyRef[conn.key] == conn
+}
+
+func (r *Receiver) registerConnection(conn *receiveConnection) {
+	r.connections[*conn.key] = conn
+	r.connectionsByKeyRef[conn.key] = conn
+}
+
+func (r *Receiver) removeConnection(conn *receiveConnection) {
+	delete(r.connections, *conn.key)
+	delete(r.connectionsByKeyRef, conn.key)
 }
 
 // SetReceiveBufferBytes sets each connection's capacity before any packet arrives.

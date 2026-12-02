@@ -65,7 +65,7 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		return
 	}
 
-	conn := r.connections[*pkt.Key]
+	conn := r.connectionForKey(pkt.Key)
 	if pkt.Flag&model.FlagRST != 0 {
 		r.handleRST(pkt, conn)
 		return
@@ -96,16 +96,16 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		if pkt.Size > 0 {
 			validSequence = conn.receiver.overlapsWindow(pkt.Seq, sequenceEnd)
 		}
-		if !validSequence || !r.establishConnection(*pkt.Key, conn) {
+		if !validSequence || !r.establishConnection(conn) {
 			return
 		}
 	}
 
 	if pkt.Size == 0 {
 		if pkt.Seq == conn.receiver.nextExpectedSeq {
-			if r.acknowledgeFIN(*pkt.Key, conn, pkt.Ack) {
+			if r.acknowledgeFIN(conn, pkt.Ack) {
 				r.observeECN(conn, pkt)
-				r.recordConnectionActivity(*pkt.Key, conn)
+				r.recordConnectionActivity(conn)
 			}
 		}
 		return
@@ -122,11 +122,11 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		(!conn.ecnEcho || pkt.Flag&model.FlagCWR != 0)
 
 	if conn.receiver.overlapsWindow(pkt.Seq, sequenceEnd) {
-		if !r.acknowledgeFIN(*pkt.Key, conn, pkt.Ack) {
+		if !r.acknowledgeFIN(conn, pkt.Ack) {
 			return
 		}
 		r.observeECN(conn, pkt)
-		r.recordConnectionActivity(*pkt.Key, conn)
+		r.recordConnectionActivity(conn)
 	}
 
 	if conn.pendingFIN {
@@ -142,11 +142,11 @@ func (r *Receiver) HandlePacket(pkt model.Packet) {
 		}
 	}
 
-	if r.stopped || r.connections[*pkt.Key] != conn {
+	if r.stopped || !r.isCurrentConnection(conn) {
 		return
 	}
 	if conn.pendingFIN && conn.receiver.nextExpectedSeq == conn.pendingFINSeq {
-		r.consumeFIN(*pkt.Key, conn, conn.pendingFINSeq)
+		r.consumeFIN(conn, conn.pendingFINSeq)
 		return
 	}
 
@@ -169,18 +169,18 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 	if conn == nil {
 		epoch := r.synCookieEpoch
 		if r.callbacks.CanOpen != nil && !r.callbacks.CanOpen() {
-			if r.stopped || r.connections[*pkt.Key] != nil || r.synCookieEpoch != epoch {
+			if r.stopped || r.connectionForKey(pkt.Key) != nil || r.synCookieEpoch != epoch {
 				return
 			}
 			if r.challengeSYNCookie(pkt) {
 				return
 			}
-			if !r.stopped && r.connections[*pkt.Key] == nil && r.callbacks.OnNewSYNRejected != nil {
+			if !r.stopped && r.connectionForKey(pkt.Key) == nil && r.callbacks.OnNewSYNRejected != nil {
 				r.callbacks.OnNewSYNRejected(pkt)
 			}
 			return
 		}
-		if r.stopped || r.connections[*pkt.Key] != nil || r.synCookieEpoch != epoch {
+		if r.stopped || r.connectionForKey(pkt.Key) != nil || r.synCookieEpoch != epoch {
 			return
 		}
 		conn = &receiveConnection{
@@ -197,7 +197,7 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 				capacity:        r.receiveBufferBytes,
 			},
 		}
-		r.connections[*pkt.Key] = conn
+		r.registerConnection(conn)
 		r.halfOpenConnections++
 
 		// Retransmitted SYNs keep this first handshake deadline.
@@ -205,7 +205,7 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 		r.scheduleIdleTimeout(conn, r.halfOpenIdleTimeout)
 		r.notifyConnectionCounts()
 		// A host callback can stop the receiver or remove this reservation.
-		if r.stopped || r.connections[*pkt.Key] != conn {
+		if r.stopped || !r.isCurrentConnection(conn) {
 			return
 		}
 	}
@@ -223,29 +223,29 @@ func (r *Receiver) handleSYN(pkt model.Packet, conn *receiveConnection, sequence
 }
 
 // establishConnection moves one reservation from half-open to active once.
-func (r *Receiver) establishConnection(key model.ClientKey, conn *receiveConnection) bool {
+func (r *Receiver) establishConnection(conn *receiveConnection) bool {
 	if r.callbacks.CanEstablish != nil && !r.callbacks.CanEstablish() {
-		r.finishConnection(key, conn, model.CloseAborted)
+		r.finishConnection(conn, model.CloseAborted)
 		return false
 	}
-	if r.stopped || r.connections[key] != conn {
+	if r.stopped || !r.isCurrentConnection(conn) {
 		return false
 	}
 	conn.established = true
 	conn.state = model.TCPEstablished
 	r.cancelIdleTimer(conn)
-	r.recordConnectionActivity(key, conn)
+	r.recordConnectionActivity(conn)
 	if r.halfOpenConnections > 0 {
 		r.halfOpenConnections--
 	}
 	r.activeConnections++
 	r.notifyConnectionCounts()
-	return !r.stopped && r.connections[key] == conn
+	return !r.stopped && r.isCurrentConnection(conn)
 }
 
 // ForgetConnection releases local state and cancels every connection timer.
 func (r *Receiver) ForgetConnection(key model.ClientKey) {
 	if conn := r.connections[key]; conn != nil {
-		r.finishConnection(key, conn, model.CloseAborted)
+		r.finishConnection(conn, model.CloseAborted)
 	}
 }

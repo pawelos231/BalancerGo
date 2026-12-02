@@ -11,14 +11,20 @@ func TestBalancerMatchesEqualKeyValuesAcrossPacketAllocations(t *testing.T) {
 	firstKey := f.endpoint.Key()
 	secondKey := firstKey
 	thirdKey := firstKey
-	f.lb.HandleClientPacket(&model.Packet{Key: &firstKey, Flag: model.FlagSYN})
+	f.lb.HandleClientPacket(&model.Packet{Key: f.endpoint.KeyRef(), Flag: model.FlagSYN})
 	f.lb.HandleClientPacket(&model.Packet{Key: &secondKey, Flag: model.FlagACK})
 	f.lb.HandleServerPacket(f.backend, &model.Packet{
 		Key: &thirdKey, Flag: model.FlagSYN | model.FlagACK,
 	})
-	if len(f.toBackend) != 2 || len(f.toClient) != 1 ||
+	f.lb.HandleServerPacket(f.backend, &model.Packet{
+		Key: f.endpoint.KeyRef(), Flag: model.FlagACK,
+	})
+	if len(f.toBackend) != 2 || len(f.toClient) != 2 ||
 		f.lb.connections[firstKey].phase != stateEstablished {
 		t.Fatal("separate key allocations did not match the same registered flow")
+	}
+	if len(f.lb.clientsByKeyRef) != 1 || f.lb.clientsByKeyRef[f.endpoint.KeyRef()].client != f.endpoint {
+		t.Fatal("foreign packet key addresses were retained as registration aliases")
 	}
 }
 

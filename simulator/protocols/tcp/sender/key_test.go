@@ -12,7 +12,7 @@ func TestSenderSharesOneImmutableKeyAcrossPackets(t *testing.T) {
 	h := newSACKHarness(t, true, true, 8192)
 	key := h.client.Key()
 	shared := h.sent[0].Key
-	if shared == nil || *shared != key {
+	if shared == nil || *shared != key || h.client.KeyRef() != shared {
 		t.Fatal("SYN lost its connection key")
 	}
 
@@ -28,6 +28,9 @@ func TestSenderSharesOneImmutableKeyAcrossPackets(t *testing.T) {
 	h.runUntil(time.Second)
 	h.acknowledge(8193)
 	h.runUntil(h.engine.Now())
+	if h.client.KeyRef() != shared {
+		t.Fatal("TCP work changed the sender's shared key address")
+	}
 	flags := model.Flag(0)
 	for _, packet := range h.sent {
 		if packet.Key != shared {

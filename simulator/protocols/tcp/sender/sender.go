@@ -124,6 +124,12 @@ func (c *Sender) Key() model.ClientKey {
 	return *c.key
 }
 
+// KeyRef returns the one key shared by this sender's packets. Do not modify it.
+// It lives on the heap, so growing the goroutine's stack does not move it.
+func (c *Sender) KeyRef() *model.ClientKey {
+	return c.key
+}
+
 func (c *Sender) IsHandshakeCompleted() bool {
 	return c.handshakeCompleted
 }

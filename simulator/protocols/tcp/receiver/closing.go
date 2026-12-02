@@ -69,7 +69,7 @@ func (r *Receiver) AbortConnection(key model.ClientKey) {
 	conn.state = model.TCPClosed
 	conn.outcome = model.CloseAborted
 	r.emit(packet)
-	r.finishConnection(key, conn, model.CloseAborted)
+	r.finishConnection(conn, model.CloseAborted)
 }
 
 func (r *Receiver) handleRST(pkt model.Packet, conn *receiveConnection) {
@@ -85,7 +85,7 @@ func (r *Receiver) handleRST(pkt model.Packet, conn *receiveConnection) {
 		(pkt.Flag&model.FlagACK == 0 || pkt.Ack != conn.sendNextSeq) {
 		return
 	}
-	r.finishConnection(*pkt.Key, conn, model.CloseReset)
+	r.finishConnection(conn, model.CloseReset)
 }
 
 // handleFIN accepts pure FINs only; payload with FIN is outside this profile.
@@ -94,18 +94,18 @@ func (r *Receiver) handleFIN(pkt model.Packet, conn *receiveConnection) {
 		return
 	}
 	if conn.peerFIN {
-		if pkt.Seq != conn.peerFINSeq || !r.acknowledgeFIN(*pkt.Key, conn, pkt.Ack) {
+		if pkt.Seq != conn.peerFINSeq || !r.acknowledgeFIN(conn, pkt.Ack) {
 			return
 		}
 		r.observeECN(conn, pkt)
 		if conn.state == model.TCPTimeWait {
-			r.enterTimeWait(*pkt.Key, conn)
+			r.enterTimeWait(conn)
 		}
 		if conn.state == model.TCPLastAck {
 			conn.finRetries++
 			r.emitFIN(conn)
 		} else {
-			r.acknowledge(*pkt.Key, conn)
+			r.acknowledge(conn)
 		}
 		return
 	}
@@ -121,25 +121,25 @@ func (r *Receiver) handleFIN(pkt model.Packet, conn *receiveConnection) {
 			return // FIN cannot precede payload already accepted from this stream.
 		}
 	}
-	if !conn.established && !r.establishConnection(*pkt.Key, conn) {
+	if !conn.established && !r.establishConnection(conn) {
 		return
 	}
-	if !r.acknowledgeFIN(*pkt.Key, conn, pkt.Ack) {
+	if !r.acknowledgeFIN(conn, pkt.Ack) {
 		return
 	}
 	r.observeECN(conn, pkt)
-	r.recordConnectionActivity(*pkt.Key, conn)
+	r.recordConnectionActivity(conn)
 	if pkt.Seq != conn.receiver.nextExpectedSeq {
 		conn.pendingFIN = true
 		conn.pendingFINSeq = pkt.Seq
-		r.acknowledge(*pkt.Key, conn)
+		r.acknowledge(conn)
 		return
 	}
-	r.consumeFIN(*pkt.Key, conn, pkt.Seq)
+	r.consumeFIN(conn, pkt.Seq)
 }
 
 // consumeFIN runs only after every preceding payload byte has arrived.
-func (r *Receiver) consumeFIN(key model.ClientKey, conn *receiveConnection, sequence uint64) {
+func (r *Receiver) consumeFIN(conn *receiveConnection, sequence uint64) {
 	conn.pendingFIN = false
 	conn.peerFIN = true
 	conn.peerFINSeq = sequence
@@ -151,7 +151,7 @@ func (r *Receiver) consumeFIN(key model.ClientKey, conn *receiveConnection, sequ
 	if !conn.synTimeUnknown {
 		r.recordPeerFIN(r.engine.Now() - conn.startedAt)
 	}
-	if r.stopped || r.connections[key] != conn {
+	if r.stopped || !r.isCurrentConnection(conn) {
 		return
 	}
 	switch conn.state {
@@ -162,14 +162,14 @@ func (r *Receiver) consumeFIN(key model.ClientKey, conn *receiveConnection, sequ
 	case model.TCPFinWait1:
 		conn.state = model.TCPClosing
 	case model.TCPFinWait2:
-		r.enterTimeWait(key, conn)
+		r.enterTimeWait(conn)
 	}
-	r.acknowledge(key, conn)
+	r.acknowledge(conn)
 }
 
 // acknowledgeFIN handles our FIN independently from the peer's FIN.
 // It returns false when the ACK closes and removes the connection.
-func (r *Receiver) acknowledgeFIN(key model.ClientKey, conn *receiveConnection, ack uint64) (stillOpen bool) {
+func (r *Receiver) acknowledgeFIN(conn *receiveConnection, ack uint64) (stillOpen bool) {
 	if !conn.finSent || conn.finAcked || ack != conn.sendNextSeq {
 		return true
 	}
@@ -181,9 +181,9 @@ func (r *Receiver) acknowledgeFIN(key model.ClientKey, conn *receiveConnection, 
 		conn.state = model.TCPFinWait2
 		conn.waitEvent = r.engine.ScheduleAfter(r.closeConfig.FinWaitTimeout, conn, finWaitEvent)
 	case model.TCPClosing:
-		r.enterTimeWait(key, conn)
+		r.enterTimeWait(conn)
 	case model.TCPLastAck:
-		r.finishConnection(key, conn, model.CloseGraceful)
+		r.finishConnection(conn, model.CloseGraceful)
 		return false
 	}
 	return true
@@ -226,13 +226,13 @@ func (r *Receiver) scheduleFIN(conn *receiveConnection) {
 	conn.finEvent = r.engine.ScheduleAfter(conn.finRTO, conn, finRetryEvent)
 }
 
-func (r *Receiver) retryFIN(key model.ClientKey, conn *receiveConnection) {
+func (r *Receiver) retryFIN(conn *receiveConnection) {
 	conn.finEvent = 0
-	if r.connections[key] != conn || conn.finAcked {
+	if !r.isCurrentConnection(conn) || conn.finAcked {
 		return
 	}
 	if conn.finTimeouts >= r.closeConfig.MaxFINRetries {
-		r.finishConnection(key, conn, model.CloseFINRetryLimit)
+		r.finishConnection(conn, model.CloseFINRetryLimit)
 		return
 	}
 	conn.finTimeouts++
@@ -249,7 +249,7 @@ func (r *Receiver) retryFIN(key model.ClientKey, conn *receiveConnection) {
 	r.emitFIN(conn)
 }
 
-func (r *Receiver) enterTimeWait(key model.ClientKey, conn *receiveConnection) {
+func (r *Receiver) enterTimeWait(conn *receiveConnection) {
 	r.cancelCloseTimers(conn)
 	r.cancelDelayedACK(conn)
 	conn.state = model.TCPTimeWait
@@ -263,8 +263,8 @@ func (r *Receiver) cancelCloseTimers(conn *receiveConnection) {
 	conn.waitEvent = 0
 }
 
-func (r *Receiver) finishConnection(key model.ClientKey, conn *receiveConnection, outcome model.CloseOutcome) {
-	if r.connections[key] != conn {
+func (r *Receiver) finishConnection(conn *receiveConnection, outcome model.CloseOutcome) {
+	if !r.isCurrentConnection(conn) {
 		return
 	}
 	r.cancelIdleTimer(conn)
@@ -272,7 +272,7 @@ func (r *Receiver) finishConnection(key model.ClientKey, conn *receiveConnection
 	r.cancelDelayedACK(conn)
 	conn.state = model.TCPClosed
 	conn.outcome = outcome
-	delete(r.connections, key)
+	r.removeConnection(conn)
 	if conn.established {
 		if r.activeConnections > 0 {
 			r.activeConnections--

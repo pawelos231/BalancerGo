@@ -48,7 +48,8 @@ func TestSYNCookieFirstDataRecoverySACKECNAndFIN(t *testing.T) {
 		t.Fatalf("cookie FIN used the wrong server ISN or invented a SYN-to-FIN duration: %+v", fin)
 	}
 	f.receiver.HandlePacket(model.Packet{Key: &f.key, Flag: model.FlagACK, Seq: data.Seq + 13, Ack: fin.Seq + 1})
-	if len(f.receiver.connections) != 0 || f.receiver.activeConnections != 0 || f.receiver.halfOpenConnections != 0 ||
+	if len(f.receiver.connections) != 0 || len(f.receiver.connectionsByKeyRef) != 0 ||
+		f.receiver.activeConnections != 0 || f.receiver.halfOpenConnections != 0 ||
 		f.engine.Pending() != 0 || f.receiver.GetSYNCookieStats() != statsFrom(1, 1, 1) {
 		t.Fatal("cookie flow did not close cleanly or changed authentication accounting")
 	}

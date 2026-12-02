@@ -36,6 +36,7 @@ type LoadBalancer struct {
 	rng                    *rand.Rand
 	connTable              map[*server.Server][]*client.Client
 	clients                map[model.ClientKey]*client.Client
+	clientsByKeyRef        map[*model.ClientKey]clientRegistration
 	byKey                  map[model.ClientKey]*server.Server
 	connections            map[model.ClientKey]*connectionState
 	clientOutputs          map[model.ClientKey]*PacketOutput
@@ -58,15 +59,16 @@ func NewLoadBalancer(e *engine.Engine, mode model.LBMode, algo algorithms.Algori
 	}
 	lb := &LoadBalancer{
 		engine: e, Mode: mode, algo: algo, rng: rng,
-		processor:      host.New(e, host.DefaultConfig()),
-		clients:        make(map[model.ClientKey]*client.Client),
-		connTable:      make(map[*server.Server][]*client.Client),
-		byKey:          make(map[model.ClientKey]*server.Server),
-		connections:    make(map[model.ClientKey]*connectionState),
-		clientOutputs:  make(map[model.ClientKey]*PacketOutput),
-		backendOutputs: make(map[*server.Server]*PacketOutput),
-		health:         make(map[*server.Server]*healthCheck),
-		healthConfig:   model.DefaultHealthCheckConfig(),
+		processor:       host.New(e, host.DefaultConfig()),
+		clients:         make(map[model.ClientKey]*client.Client),
+		clientsByKeyRef: make(map[*model.ClientKey]clientRegistration),
+		connTable:       make(map[*server.Server][]*client.Client),
+		byKey:           make(map[model.ClientKey]*server.Server),
+		connections:     make(map[model.ClientKey]*connectionState),
+		clientOutputs:   make(map[model.ClientKey]*PacketOutput),
+		backendOutputs:  make(map[*server.Server]*PacketOutput),
+		health:          make(map[*server.Server]*healthCheck),
+		healthConfig:    model.DefaultHealthCheckConfig(),
 		timeouts: TimeoutConfig{
 			HalfOpen:    model.DefaultLBHalfOpenIdleTimeout,
 			Established: model.DefaultLBEstablishedIdleTimeout,
@@ -89,7 +91,15 @@ func (lb *LoadBalancer) AddClient(cl *client.Client, output *PacketOutput) error
 	}
 
 	previous := lb.clients[key]
-	lb.clients[key], lb.clientOutputs[key] = cl, output
+	if previous != nil {
+		// A replaced client must stop passing pending delivery checks immediately.
+		delete(lb.clientsByKeyRef, previous.KeyRef())
+	}
+	lb.clients[key] = cl
+	lb.clientsByKeyRef[cl.KeyRef()] = clientRegistration{
+		client: cl, server: lb.byKey[key], connection: lb.connections[key],
+	}
+	lb.setClientOutput(key, output)
 	if previous != nil {
 		for i, existing := range lb.clientOrder {
 			if existing == previous {
@@ -102,9 +112,10 @@ func (lb *LoadBalancer) AddClient(cl *client.Client, output *PacketOutput) error
 	return nil
 }
 
-// The instance check prevents old deliveries from reaching a replacement client.
+// HasClient checks the exact instance with a pointer hash instead of hashing its tuple.
+// A replaced client fails this check even when its tuple matches the new client's key.
 func (lb *LoadBalancer) HasClient(cl *client.Client) bool {
-	return !lb.closed && cl != nil && lb.clients[cl.Key()] == cl
+	return !lb.closed && cl != nil && lb.clientsByKeyRef[cl.KeyRef()].client == cl
 }
 
 func (lb *LoadBalancer) GetClient(key model.ClientKey) *client.Client { return lb.clients[key] }
@@ -198,8 +209,8 @@ func (lb *LoadBalancer) HandleClientPacket(pkt *model.Packet) {
 		return
 	}
 
-	cl := lb.clients[*pkt.Key]
-	connection := lb.connections[*pkt.Key]
+	registration := lb.registrationForKey(pkt.Key)
+	cl, connection := registration.client, registration.connection
 
 	token := lb.packetWork.Put(packetWorkContext{packet: pkt, client: cl, connection: connection})
 	if !lb.processor.Submit(lb, balancerClientPacketWork, token) {
@@ -210,10 +221,10 @@ func (lb *LoadBalancer) HandleClientPacket(pkt *model.Packet) {
 // processClientPacket changes routing state only after the host has finished its work.
 func (lb *LoadBalancer) processClientPacket(
 	pkt *model.Packet,
-	cl *client.Client,
-	connection *connectionState,
+	registration clientRegistration,
 ) {
-	srv := lb.byKey[*pkt.Key]
+	cl, connection := registration.client, registration.connection
+	srv := registration.server
 	baseFlags := pkt.Flag &^ (model.FlagECE | model.FlagCWR)
 
 	if srv == nil && baseFlags == model.FlagSYN && supportedMappingPacket(pkt, false) {
@@ -222,7 +233,8 @@ func (lb *LoadBalancer) processClientPacket(
 		if err != nil {
 			return
 		} // The client's virtual timeout handles this.
-		connection = lb.connections[*pkt.Key]
+		// The route observer may have cleared or replaced this tuple's mapping.
+		connection = lb.registrationForKey(pkt.Key).connection
 	}
 
 	if srv == nil {
@@ -239,8 +251,8 @@ func (lb *LoadBalancer) HandleServerPacket(srv *server.Server, pkt *model.Packet
 		return
 	}
 
-	cl := lb.clients[*pkt.Key]
-	connection := lb.connections[*pkt.Key]
+	registration := lb.registrationForKey(pkt.Key)
+	cl, connection := registration.client, registration.connection
 	token := lb.packetWork.Put(packetWorkContext{packet: pkt, client: cl, connection: connection, server: srv})
 	if !lb.processor.Submit(lb, balancerServerPacketWork, token) {
 		lb.packetWork.Take(token)
@@ -250,14 +262,14 @@ func (lb *LoadBalancer) HandleServerPacket(srv *server.Server, pkt *model.Packet
 func (lb *LoadBalancer) processServerPacket(
 	srv *server.Server,
 	pkt *model.Packet,
-	cl *client.Client,
-	connection *connectionState,
+	registration clientRegistration,
 ) {
-	if lb.byKey[*pkt.Key] != srv || lb.health[srv] == nil {
+	if registration.server != srv || lb.health[srv] == nil {
 		return
 	}
+	cl, connection := registration.client, registration.connection
 	connection.observe(pkt, true, lb.engine.Now())
-	lb.forward(lb.clientOutputs[*pkt.Key], pkt, cl, connection)
+	lb.forward(registration.output, pkt, cl, connection)
 }
 
 // Chaos acts before admission to the chosen output's network queue.
@@ -356,6 +368,7 @@ func (lb *LoadBalancer) Route(cl *client.Client) (*server.Server, error) {
 		lastActivity: lb.engine.Now(),
 		phase:        stateHalfOpen,
 	}
+	lb.updateRegisteredRoute(key, srv, lb.connections[key])
 	if lb.routeObserver != nil {
 		lb.routeObserver(key, srv.ID)
 	}
@@ -382,6 +395,7 @@ func (lb *LoadBalancer) forgetRoute(key model.ClientKey) {
 	}
 	delete(lb.byKey, key)
 	delete(lb.connections, key)
+	lb.updateRegisteredRoute(key, nil, nil)
 }
 
 func (lb *LoadBalancer) GetServers() []*server.Server {
@@ -401,6 +415,11 @@ func (lb *LoadBalancer) ClearConnectionTable() {
 	clear(lb.connTable)
 	clear(lb.byKey)
 	clear(lb.connections)
+	for ref, registration := range lb.clientsByKeyRef {
+		registration.server = nil
+		registration.connection = nil
+		lb.clientsByKeyRef[ref] = registration
+	}
 }
 
 // PreparedAlgorithm binds a selector before a configuration commit starts.
@@ -502,6 +521,7 @@ func (lb *LoadBalancer) Shutdown() {
 		check.pendingProbeID = 0
 	}
 	clear(lb.clients)
+	clear(lb.clientsByKeyRef)
 	clear(lb.clientOutputs)
 	clear(lb.backendOutputs)
 	clear(lb.health)

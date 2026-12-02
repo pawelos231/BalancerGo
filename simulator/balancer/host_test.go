@@ -22,7 +22,7 @@ func TestBalancerCPUIsSharedByBothPacketDirections(t *testing.T) {
 	endpoint := routingClient(t, lb, 40000)
 	key := endpoint.Key()
 	var toBackend, toClient []model.Packet
-	lb.clientOutputs[key] = testClientOutput(func(packet *model.Packet) { toClient = append(toClient, *packet) })
+	lb.setClientOutput(key, testClientOutput(func(packet *model.Packet) { toClient = append(toClient, *packet) }))
 	lb.backendOutputs[backends[0]] = testBackendOutput(func(packet *model.Packet) {
 		toBackend = append(toBackend, *packet)
 		if packet.Flag == model.FlagSYN {
@@ -133,7 +133,7 @@ func TestBalancerRetainsReadOnlyPacketThroughCPUAndChaos(t *testing.T) {
 			var delivered *model.Packet
 			receive := func(packet *model.Packet) { delivered = packet }
 			lb.backendOutputs[fixture.backend] = testBackendOutput(receive)
-			lb.clientOutputs[*packet.Key] = testClientOutput(receive)
+			lb.setClientOutput(*packet.Key, testClientOutput(receive))
 			if direction == "client" {
 				lb.HandleClientPacket(packet)
 			} else {
@@ -190,7 +190,7 @@ func TestBalancerPacketLifetimeIsIndependentOfMapping(t *testing.T) {
 				var delivered []*model.Packet
 				receive := func(packet *model.Packet) { delivered = append(delivered, packet) }
 				lb.backendOutputs[fixture.backend] = testBackendOutput(receive)
-				lb.clientOutputs[*original.Key] = testClientOutput(receive)
+				lb.setClientOutput(*original.Key, testClientOutput(receive))
 				handle := func(packet *model.Packet) {
 					if direction == "client" {
 						lb.HandleClientPacket(packet)
