@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/balancer/internal/connections"
 	"load-balancer/client"
 	"load-balancer/host"
 	"load-balancer/model"
@@ -22,7 +23,7 @@ func TestBalancerCPUIsSharedByBothPacketDirections(t *testing.T) {
 	endpoint := routingClient(t, lb, 40000)
 	key := endpoint.Key()
 	var toBackend, toClient []model.Packet
-	lb.setClientOutput(key, testClientOutput(func(packet *model.Packet) { toClient = append(toClient, *packet) }))
+	lb.connections.SetClientOutput(key, testClientOutput(func(packet *model.Packet) { toClient = append(toClient, *packet) }))
 	lb.backendOutputs[backends[0]] = testBackendOutput(func(packet *model.Packet) {
 		toBackend = append(toBackend, *packet)
 		if packet.Flag == model.FlagSYN {
@@ -33,24 +34,24 @@ func TestBalancerCPUIsSharedByBothPacketDirections(t *testing.T) {
 	})
 
 	lb.HandleClientPacket(&model.Packet{Key: &key, Flag: model.FlagSYN})
-	if len(lb.byKey) != 0 || len(toBackend) != 0 {
+	if lb.connections.RouteCount() != 0 || len(toBackend) != 0 {
 		t.Fatal("a SYN created a route before finishing CPU service")
 	}
 	runBalancerCPU(t, lb, 10*time.Microsecond)
-	if lb.byKey[key] != backends[0] || len(toBackend) != 1 || len(toClient) != 0 {
+	if lb.connections.Backend(key) != backends[0] || len(toBackend) != 1 || len(toClient) != 0 {
 		t.Fatal("SYN routing or backend reply skipped the CPU boundary")
 	}
 
 	// The final client ACK waits behind the backend's SYN+ACK on the same core.
 	lb.HandleClientPacket(&model.Packet{Key: &key, Flag: model.FlagACK, Seq: 1, Ack: 1})
 	runBalancerCPU(t, lb, 20*time.Microsecond)
-	if len(toClient) != 1 || lb.connections[key].phase != stateHalfOpen ||
-		lb.connections[key].lastActivity != 20*time.Microsecond {
+	if len(toClient) != 1 || lb.connections.Connection(key).Phase != connections.HalfOpen ||
+		lb.connections.Connection(key).LastActivity != 20*time.Microsecond {
 		t.Fatal("opposite packet directions did not share the same core")
 	}
 	runBalancerCPU(t, lb, 30*time.Microsecond)
 	stats := lb.HostStats()
-	if len(toBackend) != 2 || lb.connections[key].phase != stateEstablished ||
+	if len(toBackend) != 2 || lb.connections.Connection(key).Phase != connections.Established ||
 		stats.ProcessedPackets != 3 || stats.BusyTime != 30*time.Microsecond {
 		t.Fatalf("shared CPU did not finish the three handshake packets: %+v", stats)
 	}
@@ -85,7 +86,7 @@ func TestBalancerCPURechecksClientAndMappingIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	runBalancerCPU(t, lb, 10*time.Microsecond)
-	if len(lb.connections) != 0 || forwarded != 0 {
+	if lb.connections.StateCount() != 0 || forwarded != 0 {
 		t.Fatal("the old client's queued SYN reached its replacement")
 	}
 
@@ -99,10 +100,10 @@ func TestBalancerCPURechecksClientAndMappingIdentity(t *testing.T) {
 	if _, err := lb.Route(replacement); err != nil {
 		t.Fatal(err)
 	}
-	current := lb.connections[key]
+	current := lb.connections.Connection(key)
 	runBalancerCPU(t, lb, 30*time.Microsecond)
-	if lb.connections[key] != current || current.phase != stateHalfOpen ||
-		current.lastActivity != 25*time.Microsecond || forwarded != 1 {
+	if lb.connections.Connection(key) != current || current.Phase != connections.HalfOpen ||
+		current.LastActivity != 25*time.Microsecond || forwarded != 1 {
 		t.Fatal("an old queued ACK updated the new mapping")
 	}
 }
@@ -133,7 +134,7 @@ func TestBalancerRetainsReadOnlyPacketThroughCPUAndChaos(t *testing.T) {
 			var delivered *model.Packet
 			receive := func(packet *model.Packet) { delivered = packet }
 			lb.backendOutputs[fixture.backend] = testBackendOutput(receive)
-			lb.setClientOutput(*packet.Key, testClientOutput(receive))
+			lb.connections.SetClientOutput(*packet.Key, testClientOutput(receive))
 			if direction == "client" {
 				lb.HandleClientPacket(packet)
 			} else {
@@ -190,7 +191,7 @@ func TestBalancerPacketLifetimeIsIndependentOfMapping(t *testing.T) {
 				var delivered []*model.Packet
 				receive := func(packet *model.Packet) { delivered = append(delivered, packet) }
 				lb.backendOutputs[fixture.backend] = testBackendOutput(receive)
-				lb.setClientOutput(*original.Key, testClientOutput(receive))
+				lb.connections.SetClientOutput(*original.Key, testClientOutput(receive))
 				handle := func(packet *model.Packet) {
 					if direction == "client" {
 						lb.HandleClientPacket(packet)

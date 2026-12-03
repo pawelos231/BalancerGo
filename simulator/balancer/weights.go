@@ -5,18 +5,11 @@ import (
 	"fmt"
 
 	"load-balancer/algorithms"
+	backendstate "load-balancer/balancer/internal/backend"
 	"load-balancer/model"
 	"load-balancer/server"
 	"load-balancer/telemetry"
 )
-
-// backendWeights separates the declaration, nominal source and controller request.
-// A backend starts with the default 1 at each stage.
-type backendWeights struct {
-	declared algorithms.Weight
-	base     algorithms.Weight
-	proposed algorithms.Weight
-}
 
 // BackendView pairs server counters with LB-owned weights and probe observations.
 // For example, declared 0 remains visible even while existing routes stay active.
@@ -45,22 +38,12 @@ func (lb *LoadBalancer) SetBackendBaseWeights(
 	backend *server.Server,
 	declared, base algorithms.Weight,
 ) error {
-	check := lb.health[backend]
+	check := lb.health.Get(backend)
 	if lb.closed || check == nil {
 		return errors.New("balancer: cannot set weight for an unregistered backend")
 	}
 
-	previousBase := check.weights.base.Value()
-	baseChanged := base.Value() != previousBase
-	if baseChanged {
-		check.baseRevision++
-	}
-	proposalStillAtBase := check.weights.proposed.Value() == previousBase
-	// Refresh default/explicit metadata too when the controller still uses the base.
-	if baseChanged || proposalStillAtBase {
-		check.weights.proposed = base
-	}
-	check.weights.declared, check.weights.base = declared, base
+	check.SetBaseWeights(declared, base)
 	return nil
 }
 
@@ -76,16 +59,16 @@ func (lb *LoadBalancer) ApplyProposedWeights(proposals []ProposedWeight) error {
 	if lb.closed {
 		return errors.New("balancer: cannot apply weights after shutdown")
 	}
-	byID := make(map[string]*healthCheck, len(lb.servers))
+	byID := make(map[string]*backendstate.Check, len(lb.servers))
 	for _, backend := range lb.servers {
-		byID[backend.ID] = lb.health[backend]
+		byID[backend.ID] = lb.health.Get(backend)
 	}
-	checks := make([]*healthCheck, len(proposals))
+	checks := make([]*backendstate.Check, len(proposals))
 	weights := make([]algorithms.Weight, len(proposals))
 	seen := make(map[string]bool, len(proposals))
 	for index, proposal := range proposals {
 		check := byID[proposal.BackendID]
-		if check == nil || check.nodeLifetime != proposal.NodeLifetime {
+		if check == nil || check.NodeLifetime != proposal.NodeLifetime {
 			return fmt.Errorf("balancer: unknown backend lifetime %s", proposal.BackendID)
 		}
 		if seen[proposal.BackendID] {
@@ -95,22 +78,14 @@ func (lb *LoadBalancer) ApplyProposedWeights(proposals []ProposedWeight) error {
 		if err != nil {
 			return fmt.Errorf("balancer: backend %s: %w", proposal.BackendID, err)
 		}
-		if weight.Value() == check.weights.base.Value() {
-			weight = check.weights.base
+		if weight.Value() == check.Weights.Base.Value() {
+			weight = check.Weights.Base
 		}
 		seen[proposal.BackendID] = true
 		checks[index], weights[index] = check, weight
 	}
 	for index, check := range checks {
-		check.weights.proposed = weights[index]
+		check.Weights.Proposed = weights[index]
 	}
 	return nil
-}
-
-// appliedWeight masks the retained proposal while health or drain excludes new routes.
-func (check *healthCheck) appliedWeight() float64 {
-	if !check.healthy || check.draining {
-		return 0
-	}
-	return check.weights.proposed.Value()
 }

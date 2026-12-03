@@ -68,7 +68,7 @@ func TestProbeResultObservationsCountResolvedAttemptsOnce(t *testing.T) {
 	var results []telemetry.ProbeObservation
 	lb.SetProbeObserver(func(id string, observation telemetry.ProbeObservation) {
 		current, ok := lb.ProbeObservation(backend)
-		if id != backend.ID || !ok || current != observation || lb.health[backend].pendingProbeID != 0 {
+		if id != backend.ID || !ok || current != observation || lb.health.Get(backend).PendingProbeID != 0 {
 			t.Fatal("observer ran before the result and health state were committed")
 		}
 		results = append(results, observation)

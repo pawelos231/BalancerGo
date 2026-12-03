@@ -49,18 +49,18 @@ func runHealthUntil(t *testing.T, lb *LoadBalancer, at time.Duration) {
 // Physical failure stays unknown until three default probe attempts time out.
 func TestHealthCheckDefaultsDelayFirstProbeAndRequireThreeFailures(t *testing.T) {
 	lb, backend := healthFixture(t, nil)
-	if lb.healthConfig != model.DefaultHealthCheckConfig() {
-		t.Fatalf("direct constructor has different health defaults: %+v", lb.healthConfig)
+	if lb.health.Config() != model.DefaultHealthCheckConfig() {
+		t.Fatalf("direct constructor has different health defaults: %+v", lb.health.Config())
 	}
 	backend.MarkFailed()
-	check := lb.health[backend]
+	check := lb.health.Get(backend)
 	runHealthUntil(t, lb, 2*time.Second-time.Nanosecond)
-	if !check.healthy || check.serial != 0 {
+	if !check.Healthy || check.Serial != 0 {
 		t.Fatal("initial health changed or a probe started before its interval")
 	}
 	for index, at := range []time.Duration{3 * time.Second, 5 * time.Second, 7 * time.Second} {
 		runHealthUntil(t, lb, at)
-		if check.healthy != (index < 2) || check.consecutiveFailures != index+1 || check.pendingProbeID != 0 {
+		if check.Healthy != (index < 2) || check.ConsecutiveFailures != index+1 || check.PendingProbeID != 0 {
 			t.Fatalf("after failure %d: %+v", index+1, check)
 		}
 	}
@@ -85,7 +85,7 @@ func TestHealthCheckConsecutiveResultsPreserveAdmissionAndMappings(t *testing.T)
 	if err := lb.SetBackendManualWeight(backend, zero); err != nil {
 		t.Fatal(err)
 	}
-	check := lb.health[backend]
+	check := lb.health.Get(backend)
 	for _, step := range []struct {
 		at        time.Duration
 		available bool
@@ -104,20 +104,20 @@ func TestHealthCheckConsecutiveResultsPreserveAdmissionAndMappings(t *testing.T)
 	} {
 		backend.SetPhysicalAvailable(step.available)
 		runHealthUntil(t, lb, step.at)
-		if check.healthy != step.healthy {
-			t.Fatalf("health at %s = %v, want %v", step.at, check.healthy, step.healthy)
+		if check.Healthy != step.healthy {
+			t.Fatalf("health at %s = %v, want %v", step.at, check.Healthy, step.healthy)
 		}
 		if selected, err := lb.Route(endpoint); err != nil || selected != backend {
 			t.Fatalf("probe moved the existing mapping at %s: %v, %v", step.at, selected, err)
 		}
 	}
-	if !check.draining || !backend.Draining || check.weights.base.Value() != 0 || check.maxConnections != 7 {
+	if !check.Draining || !backend.Draining || check.Weights.Base.Value() != 0 || check.MaxConnections != 7 {
 		t.Fatal("probe results changed drain, routing weight or registration capacity")
 	}
 	if _, err := lb.Route(routingClient(t, lb, 40001)); err == nil {
 		t.Fatal("recovery bypassed administrative admission policy")
 	}
-	if check.serial != 10 || lb.HostStats().OfferedPackets != 14 || backend.HostStats().OfferedPackets != 4 {
+	if check.Serial != 10 || lb.HostStats().OfferedPackets != 14 || backend.HostStats().OfferedPackets != 4 {
 		t.Fatal("probes stopped on an excluded backend or skipped the shared CPU path")
 	}
 }
@@ -130,35 +130,35 @@ func TestHealthCheckIgnoresDuplicateExpiredAndOldAttemptReplies(t *testing.T) {
 	}
 	lb, backend := healthFixture(t, &config)
 	backend.MarkFailed()
-	check := lb.health[backend]
+	check := lb.health.Get(backend)
 	runHealthUntil(t, lb, 10*time.Millisecond)
-	first := check.pendingProbeID
-	lb.resolveHealthCheck(backend, check, first, true)
-	lb.resolveHealthCheck(backend, check, first, false)
-	lb.resolveHealthCheck(backend, check, first, true)
-	if !check.healthy || check.pendingProbeID != 0 || check.consecutiveFailures != 0 || check.consecutiveSuccesses != 1 {
+	first := check.PendingProbeID
+	lb.health.Resolve(backend, check, first, true)
+	lb.health.Resolve(backend, check, first, false)
+	lb.health.Resolve(backend, check, first, true)
+	if !check.Healthy || check.PendingProbeID != 0 || check.ConsecutiveFailures != 0 || check.ConsecutiveSuccesses != 1 {
 		t.Fatal("a resolved attempt accepted a duplicate result")
 	}
 	runHealthUntil(t, lb, 20*time.Millisecond)
-	second := check.pendingProbeID
-	lb.resolveHealthCheck(backend, check, first, true)
-	if check.pendingProbeID != second {
+	second := check.PendingProbeID
+	lb.health.Resolve(backend, check, first, true)
+	if check.PendingProbeID != second {
 		t.Fatal("an old reply resolved the new pending attempt")
 	}
 	runHealthUntil(t, lb, 25*time.Millisecond)
-	lb.resolveHealthCheck(backend, check, second, true)
-	if check.healthy || check.pendingProbeID != 0 {
+	lb.health.Resolve(backend, check, second, true)
+	if check.Healthy || check.PendingProbeID != 0 {
 		t.Fatal("an expired reply restored health")
 	}
 	// Insert the deadline reply before the timeout itself is scheduled. Its earlier
 	// EventID must not make a reply at the deadline count as a success.
 	sawPending := false
 	eventtest.At(lb.engine, 35*time.Millisecond, func() {
-		sawPending = check.pendingProbeID != 0
-		lb.resolveHealthCheck(backend, check, check.pendingProbeID, true)
+		sawPending = check.PendingProbeID != 0
+		lb.health.Resolve(backend, check, check.PendingProbeID, true)
 	})
 	runHealthUntil(t, lb, 35*time.Millisecond)
-	if !sawPending || check.healthy || check.pendingProbeID != 0 || check.consecutiveFailures != 1 {
+	if !sawPending || check.Healthy || check.PendingProbeID != 0 || check.ConsecutiveFailures != 1 {
 		t.Fatal("a reply at its deadline won a tie with the timeout")
 	}
 }
@@ -171,12 +171,12 @@ func TestHealthCheckEqualTimeoutIntervalRetirementAndShutdown(t *testing.T) {
 	}
 	lb, backend := healthFixture(t, &config)
 	backend.MarkFailed()
-	check := lb.health[backend]
+	check := lb.health.Get(backend)
 	runHealthUntil(t, lb, 20*time.Millisecond)
-	if check.healthy || check.consecutiveFailures != 1 || check.pendingProbeID != 2 {
+	if check.Healthy || check.ConsecutiveFailures != 1 || check.PendingProbeID != 2 {
 		t.Fatal("equal timeout and interval did not resolve the old attempt before starting the next")
 	}
-	tick, timeout, serial := check.tick, check.timeout, check.pendingProbeID
+	tick, timeout, serial := check.Tick, check.Timeout, check.PendingProbeID
 	lb.RetireServer(backend)
 	if lb.engine.Cancel(tick) || lb.engine.Cancel(timeout) {
 		t.Fatal("retirement retained a probe timer")
@@ -186,17 +186,17 @@ func TestHealthCheckEqualTimeoutIntervalRetirementAndShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	wireDirectProbes(t, lb, replacement)
-	lb.resolveHealthCheck(backend, check, serial, true)
-	if lb.health[backend] != nil || lb.health[replacement].serial != 0 {
+	lb.health.Resolve(backend, check, serial, true)
+	if lb.health.Get(backend) != nil || lb.health.Get(replacement).Serial != 0 {
 		t.Fatal("an old backend's reply changed its replacement")
 	}
 	replacement.MarkFailed()
 	runHealthUntil(t, lb, 30*time.Millisecond)
-	current := lb.health[replacement]
-	tick, timeout, serial = current.tick, current.timeout, current.pendingProbeID
+	current := lb.health.Get(replacement)
+	tick, timeout, serial = current.Tick, current.Timeout, current.PendingProbeID
 	lb.Shutdown()
-	lb.resolveHealthCheck(replacement, current, serial, true)
-	if lb.engine.Cancel(tick) || lb.engine.Cancel(timeout) || len(lb.health) != 0 {
+	lb.health.Resolve(replacement, current, serial, true)
+	if lb.engine.Cancel(tick) || lb.engine.Cancel(timeout) || lb.health.Size() != 0 {
 		t.Fatal("shutdown retained probe work or accepted a late reply")
 	}
 }
@@ -223,7 +223,7 @@ func TestHealthCheckConfigurationValidatesAndFreezesBeforeRegistration(t *testin
 			}()
 			lb.SetHealthCheckConfig(invalid)
 		}()
-		if lb.healthConfig != defaults {
+		if lb.health.Config() != defaults {
 			t.Fatal("invalid configuration changed active defaults")
 		}
 	}

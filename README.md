@@ -29,7 +29,9 @@ before previewing or starting. The frontend exports native JSON for the Go CLI;
 the backend contract is unchanged. See the
 [language guide and experiment recipes](visualizer/docs/scenario-language.md).
 
-The [final E7 comparisons](examples/comparisons/e7-final/README.md) retain matched
+The [scenario comparison command](simulator/cmd/scenario-compare/README.md)
+runs matched experiments from the CLI. The archived
+[final E7 comparisons](examples/comparisons/e7-final/README.md) retain matched
 policy and SYN-defense inputs, scalar measurements and a native reproduction
 wrapper. They distinguish virtual ACK-confirmed goodput from real simulator
 execution rate.
@@ -42,6 +44,7 @@ publishing detached data. Packages under `simulator/` divide the work as follows
 | Location                                                     | Responsibility                                                                                  |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | `engine/`                                                    | Ordered events, virtual time, cancellation and execution limits.                                |
+| [`cmd/`](simulator/cmd/docs.md)                               | Standalone terminal tools for running and comparing experiments.                               |
 | `network/`, `client/`, `server/`, `balancer/`, `algorithms/` | Links and queues, client workloads, backend hosts, forwarding and backend selection.            |
 | `protocols/tcp/sender/`                                      | Packetization, send windows, ACK handling, RTT/RTO, loss recovery and sender observations.      |
 | `protocols/tcp/receiver/`                                    | Accepted connections, receive ranges, receive windows, ACK policy and receiver observations.    |

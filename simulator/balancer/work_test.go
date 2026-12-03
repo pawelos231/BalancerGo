@@ -5,9 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"load-balancer/balancer/internal/connections"
 	"load-balancer/client"
 	"load-balancer/host"
 	"load-balancer/model"
+	"load-balancer/telemetry"
 )
 
 // A client packet captured before routing may use the route created ahead of it.
@@ -24,7 +26,7 @@ func TestBalancerCPUNilMappingGuardsRemainDirectional(t *testing.T) {
 			endpoint := routingClient(t, lb, 40000)
 			toBackend, toClient := 0, 0
 			lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { toBackend++ })
-			lb.setClientOutput(endpoint.Key(), testClientOutput(func(*model.Packet) { toClient++ }))
+			lb.connections.SetClientOutput(endpoint.Key(), testClientOutput(func(*model.Packet) { toClient++ }))
 			endpointKey := endpoint.Key()
 			lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 			if fromServer {
@@ -39,9 +41,9 @@ func TestBalancerCPUNilMappingGuardsRemainDirectional(t *testing.T) {
 			if fromServer {
 				wantBackend, wantActivity = 1, 10*time.Microsecond
 			}
-			if toBackend != wantBackend || toClient != 0 || lb.connections[endpoint.Key()].lastActivity != wantActivity {
+			if toBackend != wantBackend || toClient != 0 || lb.connections.Connection(endpoint.Key()).LastActivity != wantActivity {
 				t.Fatalf("late mapping guard changed: backend=%d client=%d activity=%s", toBackend, toClient,
-					lb.connections[endpoint.Key()].lastActivity)
+					lb.connections.Connection(endpoint.Key()).LastActivity)
 			}
 		})
 	}
@@ -57,24 +59,24 @@ func TestBalancerCPUUsesMappingAndOutputAfterRouteObserver(t *testing.T) {
 			key := endpoint.Key()
 			oldOutputCalls, newOutputCalls := 0, 0
 			lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { oldOutputCalls++ })
-			var previous, current *connectionState
+			var previous, current *connections.State
 			lb.SetRouteObserver(func(model.ClientKey, string) {
-				previous = lb.connections[key]
-				previous.lastActivity = 3 * time.Microsecond
+				previous = lb.connections.Connection(key)
+				previous.LastActivity = 3 * time.Microsecond
 				lb.SetRouteObserver(nil)
 				lb.ClearConnectionTable()
 				if _, err := lb.Route(endpoint); err != nil {
 					t.Fatal(err)
 				}
-				current = lb.connections[key]
-				current.lastActivity, current.phase = 4*time.Microsecond, stateClosing
+				current = lb.connections.Connection(key)
+				current.LastActivity, current.Phase = 4*time.Microsecond, connections.Closing
 				lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { newOutputCalls++ })
 			})
 			lb.HandleClientPacket(&model.Packet{Key: &key, Flag: model.FlagSYN})
 			runBalancerCPU(t, lb, 10*time.Microsecond+latency)
-			if previous == nil || current == nil || current == previous || lb.connections[key] != current ||
-				previous.lastActivity != 3*time.Microsecond || current.lastActivity != 10*time.Microsecond ||
-				current.phase != stateClosing || oldOutputCalls != 0 || newOutputCalls != 1 {
+			if previous == nil || current == nil || current == previous || lb.connections.Connection(key) != current ||
+				previous.LastActivity != 3*time.Microsecond || current.LastActivity != 10*time.Microsecond ||
+				current.Phase != connections.Closing || oldOutputCalls != 0 || newOutputCalls != 1 {
 				t.Fatalf("route observer's replacement was not used: previous=%+v current=%+v old=%d new=%d",
 					previous, current, oldOutputCalls, newOutputCalls)
 			}
@@ -98,24 +100,24 @@ func TestBalancerCPURefreshesConnectionAfterRouteObserver(t *testing.T) {
 	lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { toOriginalBackend++ })
 	lb.backendOutputs[backends[1]] = testBackendOutput(func(*model.Packet) { toReplacementBackend++ })
 	var replacement *client.Client
-	var previous, current *connectionState
+	var previous, current *connections.State
 	lb.SetRouteObserver(func(model.ClientKey, string) {
-		previous = lb.connections[key]
-		previous.lastActivity = 3 * time.Microsecond
+		previous = lb.connections.Connection(key)
+		previous.LastActivity = 3 * time.Microsecond
 		lb.SetRouteObserver(nil)
 		lb.ClearConnectionTable()
 		replacement = routingClient(t, lb, key.SrcPort)
 		if _, err := lb.Route(replacement); err != nil {
 			t.Fatal(err)
 		}
-		current = lb.connections[key]
-		current.lastActivity, current.phase = 4*time.Microsecond, stateClosing
+		current = lb.connections.Connection(key)
+		current.LastActivity, current.Phase = 4*time.Microsecond, connections.Closing
 	})
 	lb.HandleClientPacket(&model.Packet{Key: original.KeyRef(), Flag: model.FlagSYN})
 	runBalancerCPU(t, lb, 10*time.Microsecond)
 	if previous == nil || current == nil || previous == current ||
-		previous.lastActivity != 3*time.Microsecond || current.lastActivity != 10*time.Microsecond ||
-		current.phase != stateClosing || lb.HasClient(original) || !lb.HasClient(replacement) ||
+		previous.LastActivity != 3*time.Microsecond || current.LastActivity != 10*time.Microsecond ||
+		current.Phase != connections.Closing || lb.HasClient(original) || !lb.HasClient(replacement) ||
 		toOriginalBackend != 1 || toReplacementBackend != 0 {
 		t.Fatal("the observer's endpoint replacement changed the outer SYN's forwarding or connection")
 	}
@@ -124,7 +126,7 @@ func TestBalancerCPURefreshesConnectionAfterRouteObserver(t *testing.T) {
 	lb.HandleClientPacket(&model.Packet{Key: original.KeyRef(), Flag: model.FlagACK})
 	runBalancerCPU(t, lb, 20*time.Microsecond)
 	if toOriginalBackend != 1 || toReplacementBackend != 1 ||
-		current.lastActivity != 20*time.Microsecond || len(lb.clientsByKeyRef) != 1 {
+		current.LastActivity != 20*time.Microsecond || lb.connections.ReferenceCount() != 1 {
 		t.Fatal("an old endpoint key did not resolve to the current registered route")
 	}
 }
@@ -132,6 +134,7 @@ func TestBalancerCPURefreshesConnectionAfterRouteObserver(t *testing.T) {
 type controlWorkRecorder struct {
 	values    host.WorkStore[uint64]
 	lb        *LoadBalancer
+	onDiscard func()
 	shutdown  bool
 	handled   int
 	discarded int
@@ -155,6 +158,9 @@ func (r *controlWorkRecorder) DiscardWork(token host.WorkToken, kind host.WorkKi
 	if _, ok := r.values.Take(token); ok {
 		r.discarded++
 		r.lastKind = kind
+		if r.onDiscard != nil {
+			r.onDiscard()
+		}
 	}
 }
 
@@ -219,6 +225,50 @@ func TestBalancerControlWorkCleansDetachedCompletionAfterShutdown(t *testing.T) 
 	}
 }
 
+// CPU cleanup can advance the engine before shutdown cancels health timers.
+// Neither a pending timeout nor the next tick may change health after closure.
+func TestBalancerShutdownStopsHealthBeforeDiscardCallbacks(t *testing.T) {
+	config := model.HealthCheckConfig{
+		Interval: 10 * time.Millisecond, Timeout: 5 * time.Millisecond,
+		FailureThreshold: 1, SuccessThreshold: 1,
+	}
+	lb, backend := healthFixture(t, &config)
+	lb.SetHostConfig(host.Config{
+		Cores: 1, PacketProcessingTime: 100 * time.Millisecond, QueueCapacity: 1,
+	})
+	backend.MarkFailed()
+	runHealthUntil(t, lb, config.Interval)
+	check := lb.health.Get(backend)
+	before := check.Observation()
+	if before.AttemptCount != 1 || check.PendingProbeID == 0 || check.Tick == 0 || check.Timeout == 0 {
+		t.Fatal("expected an unresolved probe and both health timers before shutdown")
+	}
+
+	var during telemetry.ProbeObservation
+	var runErr error
+	timersStopped, observations := false, 0
+	receiver := &controlWorkRecorder{onDiscard: func() {
+		lb.SetProbeObserver(func(string, telemetry.ProbeObservation) { observations++ })
+		runErr = lb.engine.RunUntil(40 * time.Millisecond)
+		during = check.Observation()
+		timersStopped = check.Tick == 0 && check.Timeout == 0
+	}}
+	if !lb.SubmitControlDecision(receiver, 91, receiver.values.Put(17)) {
+		t.Fatal("failed to queue control work behind the pending probe")
+	}
+	lb.Shutdown()
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	if receiver.handled != 0 || receiver.discarded != 1 {
+		t.Fatal("shutdown did not discard the queued control work exactly once")
+	}
+	if during != before || !timersStopped || observations != 0 {
+		t.Fatalf("health changed during shutdown cleanup: before=%+v during=%+v timersStopped=%v observations=%d",
+			before, during, timersStopped, observations)
+	}
+}
+
 func TestBalancerProbeWorkReadsLatestSenderAtCompletion(t *testing.T) {
 	lb, backends := routingBackends(t, 0)
 	lb.SetHostConfig(host.Config{Cores: 1, PacketProcessingTime: 10 * time.Microsecond})
@@ -227,7 +277,7 @@ func TestBalancerProbeWorkReadsLatestSenderAtCompletion(t *testing.T) {
 	if err := lb.SetBackendProbeSender(backend, func(model.Probe) { oldCalls++ }); err != nil {
 		t.Fatal(err)
 	}
-	lb.startHealthCheck(backend, lb.health[backend])
+	lb.health.Start(backend, lb.health.Get(backend))
 	if err := lb.SetBackendProbeSender(backend, func(model.Probe) { newCalls++ }); err != nil {
 		t.Fatal(err)
 	}

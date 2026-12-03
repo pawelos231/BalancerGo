@@ -1,6 +1,8 @@
 package balancer
 
 import (
+	backendstate "load-balancer/balancer/internal/backend"
+	"load-balancer/balancer/internal/connections"
 	"load-balancer/client"
 	"load-balancer/host"
 	"load-balancer/model"
@@ -20,13 +22,13 @@ const (
 type packetWorkContext struct {
 	packet     *model.Packet
 	client     *client.Client
-	connection *connectionState
+	connection *connections.State
 	server     *server.Server
 }
 
 type probeWorkContext struct {
 	server *server.Server
-	check  *healthCheck
+	check  *backendstate.Check
 	probe  model.Probe
 }
 
@@ -35,82 +37,70 @@ type probeWorkContext struct {
 type reportWorkContext struct {
 	report telemetry.Report
 	server *server.Server
-	check  *healthCheck
-}
-
-type controlWorkContext struct {
-	receiver host.WorkReceiver
-	token    host.WorkToken
-	kind     host.WorkKind
+	check  *backendstate.Check
 }
 
 // HandleWork releases its owner context before any model code can reenter us.
 func (lb *LoadBalancer) HandleWork(token host.WorkToken, kind host.WorkKind) {
 	switch kind {
 	case balancerClientPacketWork:
-		context, ok := lb.packetWork.Take(token)
-		if !ok {
+		context, ok := lb.cpu.TakePacket(token)
+		if !ok || lb.closed {
 			return
 		}
-		registration, current := lb.registeredClient(context.client)
-		if !current || (context.connection != nil && registration.connection != context.connection) {
+		registration, current := lb.connections.RegisteredClient(context.client)
+		if !current || (context.connection != nil && registration.Connection != context.connection) {
 			return
 		}
 		lb.processClientPacket(context.packet, registration)
 	case balancerServerPacketWork:
-		context, ok := lb.packetWork.Take(token)
-		if !ok {
+		context, ok := lb.cpu.TakePacket(token)
+		if !ok || lb.closed {
 			return
 		}
-		registration, current := lb.registeredClient(context.client)
-		if !current || registration.connection != context.connection {
+		registration, current := lb.connections.RegisteredClient(context.client)
+		if !current || registration.Connection != context.connection {
 			return
 		}
 		lb.processServerPacket(context.server, context.packet, registration)
 	case balancerProbeSendWork:
-		context, ok := lb.probeWork.Take(token)
-		if !ok || lb.closed || lb.health[context.server] != context.check {
+		context, ok := lb.cpu.TakeProbe(token)
+		if !ok || lb.closed || lb.health.Get(context.server) != context.check {
 			return
 		}
-		if send := context.check.probeSender; send != nil {
+		if send := context.check.Sender; send != nil {
 			lb.forwardProbe(context.server, context.check, context.probe, send)
 		}
 	case balancerProbeReplyWork:
-		context, ok := lb.probeWork.Take(token)
-		if ok {
-			lb.resolveHealthCheck(context.server, context.check, context.probe.ID, true)
+		context, ok := lb.cpu.TakeProbe(token)
+		if ok && !lb.closed {
+			lb.health.Resolve(context.server, context.check, context.probe.ID, true)
 		}
 	case balancerResourceReportWork:
-		context, ok := lb.reportWork.Take(token)
+		context, ok := lb.cpu.TakeReport(token)
 		if !ok {
 			return
 		}
 		check, report := context.check, context.report
-		if lb.closed || lb.health[context.server] != check || report.Sequence == 0 ||
-			report.WindowStart < 0 || report.MeasuredAt <= report.WindowStart || report.MeasuredAt > lb.engine.Now() {
+		if lb.closed || lb.health.Get(context.server) != check {
 			return
 		}
-		previous := check.resourceReport
-		if previous.HasReport && (report.Sequence <= previous.Report.Sequence ||
-			report.MeasuredAt <= previous.Report.MeasuredAt) {
+		if !check.AcceptResourceReport(report, lb.engine.Now()) {
 			return
-		}
-		check.resourceReport = telemetry.Observation{
-			Report: report, DeliveredAt: lb.engine.Now(), HasReport: true,
 		}
 		if observer := lb.resourceReportObserver; observer != nil {
-			observer(context.server.ID, check.resourceReport)
+			observer(context.server.ID, check.ResourceReport)
 		}
 	case balancerControlDecisionWork:
-		context, ok := lb.controlWork.Take(token)
+		context, ok := lb.cpu.TakeControl(token)
 		if !ok {
 			return
 		}
 		if lb.closed {
-			context.receiver.DiscardWork(context.token, context.kind)
+			context.Receiver.DiscardWork(context.Token, context.Kind)
 			return
 		}
-		context.receiver.HandleWork(context.token, context.kind)
+		context.Receiver.HandleWork(context.Token, context.Kind)
 	}
 }
 
@@ -118,14 +108,14 @@ func (lb *LoadBalancer) HandleWork(token host.WorkToken, kind host.WorkKind) {
 func (lb *LoadBalancer) DiscardWork(token host.WorkToken, kind host.WorkKind) {
 	switch kind {
 	case balancerClientPacketWork, balancerServerPacketWork:
-		lb.packetWork.Take(token)
+		lb.cpu.TakePacket(token)
 	case balancerProbeSendWork, balancerProbeReplyWork:
-		lb.probeWork.Take(token)
+		lb.cpu.TakeProbe(token)
 	case balancerResourceReportWork:
-		lb.reportWork.Take(token)
+		lb.cpu.TakeReport(token)
 	case balancerControlDecisionWork:
-		if context, ok := lb.controlWork.Take(token); ok {
-			context.receiver.DiscardWork(context.token, context.kind)
+		if context, ok := lb.cpu.TakeControl(token); ok {
+			context.Receiver.DiscardWork(context.Token, context.Kind)
 		}
 	}
 }

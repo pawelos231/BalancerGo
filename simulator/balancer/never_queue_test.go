@@ -26,7 +26,7 @@ func TestNeverQueueReservesIdleBackendsBeforeHandshake(t *testing.T) {
 		endpointKey := endpoint.Key()
 		lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 	}
-	if len(lb.connTable[backends[0]]) != 1 || len(lb.connTable[backends[1]]) != 2 {
+	if lb.connections.Count(backends[0]) != 1 || lb.connections.Count(backends[1]) != 2 {
 		t.Fatal("idle reservations or the later SED fallback selected the wrong counts")
 	}
 	if backends[0].ActiveConnections != 0 || backends[1].ActiveConnections != 0 {

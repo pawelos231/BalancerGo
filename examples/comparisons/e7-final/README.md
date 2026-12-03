@@ -8,6 +8,8 @@ Native environment: Microsoft Windows 10 Home 10.0.19045; AMD Ryzen 9 9950X3D 16
 
 Reproduce from the repository root in PowerShell with `./examples/comparisons/e7-final/run.ps1`. Its default is a fresh unique directory under `.repo-backups`; existing destinations are rejected before artifact writes. The [wrapper](run.ps1) builds the native driver, reads hardware metadata, and runs one excluded warmup plus three measured repetitions per case. Other local processes are not machine-wide isolated.
 
+The maintained driver is now named [`scenario-compare`](../../../simulator/cmd/scenario-compare/README.md). The archived JSON retains the command names and hashes recorded when these measurements were collected.
+
 ## CPU pressure: five policies
 
 All policies receive the same seed 85, 1,000 regular 64 KB arrivals every 20 ms, manual equal WRR bases, and backend B slowdown from 5 to 15 virtual seconds. The finite backend queue rejects actual work; observed health stays true. Static/probe-only policies request no resource reports; load policies pay collection, wire and LB processing costs.

@@ -28,16 +28,16 @@ func TestManualWeightKeepsDeclarationAndEffectiveValue(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	configured := lb.health[backends[0]].weights
-	if configured.declared != weight || configured.base != weight {
+	configured := lb.health.Get(backends[0]).Weights
+	if configured.Declared != weight || configured.Base != weight {
 		t.Fatal("manual routing changed the declared weight")
 	}
 	if selection.candidates[0].Weight != weight {
 		t.Fatal("the algorithm did not receive the effective weight")
 	}
 
-	omitted := lb.health[backends[1]].weights
-	if omitted.declared.IsExplicit() || omitted.declared.Value() != 1 {
+	omitted := lb.health.Get(backends[1]).Weights
+	if omitted.Declared.IsExplicit() || omitted.Declared.Value() != 1 {
 		t.Fatal("the missing declaration did not retain the default 1")
 	}
 	if selection.candidates[1].Weight.IsExplicit() || selection.candidates[1].Weight.Value() != 1 {
@@ -120,11 +120,11 @@ func TestAllZeroWeightsRejectNewMappings(t *testing.T) {
 	if _, err := lb.Route(routingClient(t, lb, 40000)); err == nil {
 		t.Fatal("zero-weight backends accepted a new mapping")
 	}
-	if len(lb.byKey) != 0 || len(lb.connections) != 0 {
+	if lb.connections.RouteCount() != 0 || lb.connections.StateCount() != 0 {
 		t.Fatal("failed selection left a partial mapping")
 	}
 	for _, backend := range backends {
-		if len(lb.connTable[backend]) != 0 {
+		if lb.connections.Count(backend) != 0 {
 			t.Fatal("failed selection reserved backend capacity")
 		}
 	}
@@ -144,7 +144,7 @@ func TestManualWeightRequiresRegisteredBackend(t *testing.T) {
 			t.Fatal("an unregistered backend accepted a weight update")
 		}
 	}
-	if lb.health[backends[0]].weights.base.Value() != 1 {
+	if lb.health.Get(backends[0]).Weights.Base.Value() != 1 {
 		t.Fatal("an unrelated update changed the registered backend's weight")
 	}
 

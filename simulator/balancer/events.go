@@ -1,6 +1,8 @@
 package balancer
 
 import (
+	backendstate "load-balancer/balancer/internal/backend"
+	"load-balancer/balancer/internal/connections"
 	"load-balancer/client"
 	"load-balancer/engine"
 	"load-balancer/model"
@@ -17,12 +19,12 @@ type packetForwardContext struct {
 	output     *PacketOutput
 	packet     *model.Packet
 	client     *client.Client
-	connection *connectionState
+	connection *connections.State
 }
 
 type probeForwardContext struct {
 	server *server.Server
-	check  *healthCheck
+	check  *backendstate.Check
 	probe  model.Probe
 	send   func(model.Probe)
 }
@@ -42,15 +44,15 @@ func (lb *LoadBalancer) HandleEvent(id engine.EventID, kind engine.EventKind) {
 		delete(lb.delayedPackets, id)
 		// The client or mapping may have been replaced while this packet waited.
 		if exists {
-			registration, current := lb.registeredClient(context.client)
-			if current && registration.connection == context.connection {
-				context.output.transmit(context.packet, context.client)
+			registration, current := lb.connections.RegisteredClient(context.client)
+			if !lb.closed && current && registration.Connection == context.connection {
+				context.output.Transmit(context.packet, context.client)
 			}
 		}
 	case balancerProbeEvent:
 		context, exists := lb.delayedProbes[id]
 		delete(lb.delayedProbes, id)
-		if exists && !lb.closed && lb.health[context.server] == context.check {
+		if exists && !lb.closed && lb.health.Get(context.server) == context.check {
 			context.send(context.probe)
 		}
 	}
