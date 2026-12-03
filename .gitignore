@@ -21,7 +21,36 @@ logs/
 /plan/ARCHITECTURE_PLAN.md
 question.md
 perf_results.md
-/benchmarks
+
+# Maintained benchmark tools; generated results remain local.
+/benchmarks/*
+!/benchmarks/README.md
+!/benchmarks/run-performance.mjs
+!/benchmarks/run-telemetry-performance.mjs
+!/benchmarks/packet-flow/
+/benchmarks/packet-flow/*
+!/benchmarks/packet-flow/README.md
+!/benchmarks/packet-flow/run.ps1
+!/benchmarks/packet-flow/summarize.mjs
+!/benchmarks/packet-flow/scenario.json
+!/benchmarks/engine/
+/benchmarks/engine/*
+!/benchmarks/engine/README.md
+!/benchmarks/application/
+/benchmarks/application/*
+!/benchmarks/application/README.md
+!/benchmarks/application/fixtures/
+/benchmarks/application/fixtures/*
+!/benchmarks/application/fixtures/baseline.json
+!/benchmarks/application/fixtures/limits.json
+!/benchmarks/results/
+/benchmarks/results/*
+!/benchmarks/results/README.md
+
+# Local examples, plans and experiment material.
+/examples/
+/example/
+/plan/
 
 # Local backup of the former frontend repository
 /.repo-backups/

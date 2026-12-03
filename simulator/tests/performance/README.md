@@ -1,102 +1,61 @@
-# Packet-flow microbenchmark (Windows)
+# Performance tests
 
-`BenchmarkPacketFlowColdCache` runs one 1024-byte TCP DATA packet from a client,
-through its access link, shared LB ingress, LB CPU, output link and backend CPU,
-then delivers its ACK through the return path. One connection is reused.
-There is no UI, WebSocket or database writer. LB/backend CPU cost is 5 microseconds;
-links are 1 Gbit/s, without loss or travel delay. TCP uses Reno and a one-MSS window.
+Start with the [benchmark catalog](../../../benchmarks/README.md). It groups the
+maintained entry points by the flow they measure:
 
-The virtual end time is fixed at one hour for every iteration count. This keeps
-RTO and read timers inside the run in short allocation profiles and longer CPU
-profiles alike. Historical profiles with an iteration-dependent end time are
-not directly comparable to this baseline.
+| Scope | Implementation | Guide |
+| --- | --- | --- |
+| One cold DATA + ACK exchange | `internal/simulation/packet_flow_benchmark_windows_test.go` | [Packet flow](../../../benchmarks/packet-flow/README.md#cold-data--ack) |
+| Sustained model throughput and GC | `internal/simulation/packet_runtime_windows_test.go` | [Runtime](../../../benchmarks/packet-flow/README.md#sustained-runtime) |
+| CPU hotspots across the full model | `internal/simulation/packet_cpu_profile_windows_test.go` | [CPU](../../../benchmarks/packet-flow/README.md#cpu-profile) |
+| Event execution and replacement | `engine/tests/performance/event_reuse_test.go` | [Engine](../../../benchmarks/engine/README.md) |
+| CLI and HTTP/WebSocket boundaries | `benchmarks/run-*.mjs` | [Application](../../../benchmarks/application/README.md) |
 
-The benchmark remains in `internal/simulation` because it verifies private native
-payload and forwarding counters without adding production APIs for measurement.
+The simulation tests remain in their model package because they assert private
+payload/event counters without adding production measurement APIs. Runtime and
+CPU collection skip normal test runs unless `LB_PACKET_RUNTIME_DIRECTORY` is
+set. The packet-flow runner sets and restores it for the selected test only.
+Windows-only helpers are excluded from other platforms by their filenames.
 
-Handshake, construction, validation and cache eviction are outside the benchmark
-timer. Before each operation it reads 256 MiB of prefaulted native memory on the
-model's pinned logical CPU. This approximates cold data caches; it does not guarantee
-that every cache line is cold or flush the instruction cache. Native memory keeps
-the eviction buffer out of Go's heap profile and GC heap target.
+## Optional packet allocation profile
 
-Run from `simulator` in PowerShell:
+From `simulator` in PowerShell, create a fresh output directory:
 
 ```powershell
-New-Item -ItemType Directory -Force '../benchmarks/packet-flow-cold-2026-11-28'
-go test '-run=^$' '-bench=^BenchmarkPacketFlowColdCache$' `
+$packetProfile = Join-Path '../benchmarks/results' `
+  ((Get-Date -Format 'yyyyMMdd-HHmmssfff') + '-cold-memory')
+New-Item -ItemType Directory -Path $packetProfile | Out-Null
+
+go test ./internal/simulation '-run=^$' '-bench=^BenchmarkPacketFlowColdCache$' `
   '-benchtime=128x' '-count=1' -benchmem `
-  '-memprofile=../benchmarks/packet-flow-cold-2026-11-28/mem.prof' `
-  '-memprofilerate=1' ./internal/simulation
+  "-o=$packetProfile/packet.test.exe" `
+  "-memprofile=$packetProfile/mem.prof" '-memprofilerate=1'
+
+go tool pprof '-http=127.0.0.1:8080' '-no_browser' -alloc_objects `
+  "$packetProfile/packet.test.exe" "$packetProfile/mem.prof"
 ```
 
-Use a fixed iteration count: automatic calibration ignores untimed eviction and
-can choose an impractically large number of expensive cache sweeps.
-`memprofilerate=1` records every allocation and adds substantial profiling overhead;
-these timings are diagnostic, not a performance baseline.
+Open `http://127.0.0.1:8080/ui/flamegraph?si=alloc_objects`. The same profile
+supports `?si=alloc_space` for allocated bytes. Use an unused port.
 
-From the profile directory, open the object-count view:
+One timed operation is one 1024-byte DATA segment plus its returning ACK on an
+established connection. Handshake, cache displacement and validation are untimed.
+The virtual horizon is always one hour, independent of `b.N`. Fixed iteration
+counts avoid runaway calibration of the expensive untimed cache sweeps.
 
-```powershell
-go tool pprof '-http=:8080' -alloc_objects mem.prof
-```
+The profile covers the whole test process, including setup and test-framework
+allocations; `B/op` and `allocs/op` describe the timed operation. Focus allocation
+stacks on `packetFlowBenchmark.*run` when inspecting packet-only work. Go's tiny
+allocator can group logical allocations into fewer profile blocks.
 
-The same profile also supports `-alloc_space` for cumulative allocated bytes.
-Stop the previous server before starting a second one on port 8080, or switch the
-sample in the existing UI. The flamegraph views work without Graphviz:
+`alloc_space` is cumulative allocated storage, not retained RAM. Instrumenting
+every allocation is expensive, so those timings are not the before/after CPU
+baseline. Use the separate sustained CPU mode for full-model flamegraphs;
+profiling the cold microbenchmark mostly captures the untimed cache sweeps.
 
-- `http://localhost:8080/ui/flamegraph?si=alloc_objects`
-- `http://localhost:8080/ui/flamegraph?si=alloc_space`
+## Historical results
 
-The memory profile covers the whole test process, including untimed setup and test
-runner allocations. The benchmark's `B/op` and `allocs/op` cover the timed operation.
-For packet-only allocation stacks, focus pprof on `packetFlowBenchmark.*run`.
-
-## CPU profile
-
-Collect CPU samples in a separate run, without `memprofilerate=1`:
-
-```powershell
-go test '-run=^$' '-bench=^BenchmarkPacketFlowColdCache$' `
-  '-benchtime=32768x' '-count=1' -benchmem `
-  '-cpuprofile=../benchmarks/packet-flow-cold-2026-11-28/cpu.prof' `
-  ./internal/simulation
-```
-
-The CPU sampler runs across the whole process, including untimed cache eviction.
-Enough iterations are needed because one packet is much shorter than the profiler's
-10 ms sampling period. These cold-cache sweeps can make collection take several minutes.
-
-From the profile directory, use an unused port:
-
-```powershell
-go tool pprof '-http=127.0.0.1:8083' cpu.prof
-```
-
-Open `http://localhost:8083/ui/flamegraph?f=packetFlowBenchmark.*run&i=testing.*run1`
-to retain synchronous packet work and exclude calibration. That filter also omits
-GC workers whose stacks do not contain `run`; inspect the unfiltered profile for
-those workers. Whole-profile percentages will be dominated by the eviction workload.
-
-Use unprofiled `ns/op` for before/after timing comparisons. Inspect how many CPU
-samples survive the filter before interpreting percentages; sparse samples only
-support coarse findings. CPU profiling does not measure hardware cycles.
-
-## Delivery optimization comparison
-
-The local [2026-11-28 comparison](../../../benchmarks/delivery-2026-11-28/REPORT.md)
-retains before/after source snapshots, binaries, exact scenario comparisons,
-unprofiled timings and separate CPU/allocation profiles. It also repeats the
-50-client/5-backend, 10-second headless packet-flow measurement. Its counters
-include forwarded DATA and ACK packets; it does not measure browser or SQL work.
-
-The subsequent [packet pointer/COW comparison](../../../benchmarks/packet-cow-2026-11-28/REPORT.md)
-uses the same benchmark driver and scenario. Each TCP emission owns one stable
-packet snapshot, shared by network and LB forwarding. A new CE mark copies the
-header first; the TCP retransmission buffer remains independent. Count both
-allocation objects and bytes: fewer copied bytes can still mean more objects.
-
-The [fixed backend validator comparison](../../../benchmarks/backend-validator-2026-11-29/REPORT.md)
-uses the same workload again. Its server-lifetime validator removes the per-packet
-ownership closure while preserving the CPU callback and the ownership check after
-CPU service. Native scenario comparisons and raw before/after profiles are retained.
+Before/after reports, frozen binaries, old profiler helpers and source snapshots
+remain in the [local history archive](../../../.repo-backups/benchmarks-history-2026-12-03/README.md).
+They describe their recorded builds. Current tests no longer depend on those
+dated directories.

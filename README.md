@@ -15,6 +15,12 @@ This repository contains both parts of the project:
 - `simulator/` - Go backend, including `main.go`, `go.mod`, and all Go packages.
 - `visualizer/` - React, TypeScript, and Vite frontend.
 
+Maintained performance tools and their inputs are in the
+[benchmark catalog](benchmarks/README.md). Generated results stay local.
+The root `examples/` and `plan/` directories are local-only and are not included
+in a clone. Links and verification tests that read the example catalog require
+those local files; the application build and maintained benchmarks do not.
+
 Configure experiments in the frontend using native JSON v2 or the shorter `.lb`
 language. Choose **Language**, import/paste source, then **Compile and apply**
 before previewing or starting. The frontend exports native JSON for the Go CLI;

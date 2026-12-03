@@ -140,7 +140,7 @@ func newPacketFlowBenchmark(b *testing.B) *packetFlowBenchmark {
 var packetBenchmarkKernel = syscall.NewLazyDLL("kernel32.dll")
 
 // pinPacketBenchmarkThread keeps the model on one logical CPU during eviction and flow.
-func pinPacketBenchmarkThread(b *testing.B) func() {
+func pinPacketBenchmarkThread(b testing.TB) func() {
 	b.Helper()
 	runtime.LockOSThread()
 	getAffinity := packetBenchmarkKernel.NewProc("GetProcessAffinityMask")
