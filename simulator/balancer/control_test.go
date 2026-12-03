@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"load-balancer/algorithms"
+	backendstate "load-balancer/balancer/internal/backend"
 	"load-balancer/model"
 	"load-balancer/server"
 	"load-balancer/telemetry"
@@ -15,12 +16,12 @@ import (
 func TestControlProposalsValidateAtomically(t *testing.T) {
 	lb, backends := routingBackends(t, 0, 0)
 	first := ProposedWeight{
-		BackendID: backends[0].ID, NodeLifetime: lb.health[backends[0]].nodeLifetime, Weight: 0.25,
+		BackendID: backends[0].ID, NodeLifetime: lb.health.Get(backends[0]).NodeLifetime, Weight: 0.25,
 	}
 	second := ProposedWeight{
-		BackendID: backends[1].ID, NodeLifetime: lb.health[backends[1]].nodeLifetime, Weight: 0.75,
+		BackendID: backends[1].ID, NodeLifetime: lb.health.Get(backends[1]).NodeLifetime, Weight: 0.75,
 	}
-	before := []backendWeights{lb.health[backends[0]].weights, lb.health[backends[1]].weights}
+	before := []backendstate.Weights{lb.health.Get(backends[0]).Weights, lb.health.Get(backends[1]).Weights}
 	for _, example := range []struct {
 		name string
 		bad  ProposedWeight
@@ -38,7 +39,7 @@ func TestControlProposalsValidateAtomically(t *testing.T) {
 				t.Fatal("invalid proposal batch was accepted")
 			}
 			for index, backend := range backends {
-				if lb.health[backend].weights != before[index] {
+				if lb.health.Get(backend).Weights != before[index] {
 					t.Fatalf("rejected batch changed backend %s", backend.ID)
 				}
 			}
@@ -47,8 +48,8 @@ func TestControlProposalsValidateAtomically(t *testing.T) {
 	if err := lb.ApplyProposedWeights([]ProposedWeight{first, second}); err != nil {
 		t.Fatal(err)
 	}
-	if lb.health[backends[0]].weights.proposed.Value() != 0.25 ||
-		lb.health[backends[1]].weights.proposed.Value() != 0.75 {
+	if lb.health.Get(backends[0]).Weights.Proposed.Value() != 0.25 ||
+		lb.health.Get(backends[1]).Weights.Proposed.Value() != 0.75 {
 		t.Fatal("a valid complete batch lost one of its proposed values")
 	}
 }
@@ -69,8 +70,8 @@ func TestProposedWeightStagesRetainProposalThroughHealthAndDrain(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := lb.ApplyProposedWeights([]ProposedWeight{
-		{BackendID: backend.ID, NodeLifetime: lb.health[backend].nodeLifetime, Weight: 0.25},
-		{BackendID: backends[1].ID, NodeLifetime: lb.health[backends[1]].nodeLifetime, Weight: 1},
+		{BackendID: backend.ID, NodeLifetime: lb.health.Get(backend).NodeLifetime, Weight: 0.25},
+		{BackendID: backends[1].ID, NodeLifetime: lb.health.Get(backends[1]).NodeLifetime, Weight: 1},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func TestProposedWeightStagesRetainProposalThroughHealthAndDrain(t *testing.T) {
 		{"restored", true, false, 0.25},
 	} {
 		t.Run(step.name, func(t *testing.T) {
-			lb.health[backend].healthy = step.healthy
+			lb.health.Get(backend).Healthy = step.healthy
 			lb.SetBackendDraining(backend, step.draining)
 			var views []BackendView
 			lb.VisitBackends(func(view BackendView) { views = append(views, view) })
@@ -117,7 +118,7 @@ func TestControlProposalRejectsRetiredBackendLifetime(t *testing.T) {
 	lb, backends := routingBackends(t, 0)
 	retired := backends[0]
 	proposal := ProposedWeight{
-		BackendID: retired.ID, NodeLifetime: lb.health[retired].nodeLifetime, Weight: 0.25,
+		BackendID: retired.ID, NodeLifetime: lb.health.Get(retired).NodeLifetime, Weight: 0.25,
 	}
 	lb.RetireServer(retired)
 	replacement := server.NewServer(lb.engine, retired.ID, "Replacement", "10.0.0.2", 80, 0, 1, 100)
@@ -125,20 +126,20 @@ func TestControlProposalRejectsRetiredBackendLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	wireDirectProbes(t, lb, replacement)
-	if lb.health[replacement].nodeLifetime == proposal.NodeLifetime {
+	if lb.health.Get(replacement).NodeLifetime == proposal.NodeLifetime {
 		t.Fatal("replacement reused its retired backend lifetime")
 	}
 	if err := lb.ApplyProposedWeights([]ProposedWeight{proposal}); err == nil {
 		t.Fatal("an old proposal was applied to the replacement")
 	}
-	if lb.health[replacement].weights.proposed.Value() != 1 {
+	if lb.health.Get(replacement).Weights.Proposed.Value() != 1 {
 		t.Fatal("rejected old proposal changed the replacement weight")
 	}
-	proposal.NodeLifetime = lb.health[replacement].nodeLifetime
+	proposal.NodeLifetime = lb.health.Get(replacement).NodeLifetime
 	if err := lb.ApplyProposedWeights([]ProposedWeight{proposal}); err != nil {
 		t.Fatal(err)
 	}
-	if lb.health[replacement].weights.proposed.Value() != 0.25 {
+	if lb.health.Get(replacement).Weights.Proposed.Value() != 0.25 {
 		t.Fatal("replacement rejected a proposal for its current lifetime")
 	}
 }

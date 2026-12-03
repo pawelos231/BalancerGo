@@ -3,6 +3,7 @@ package balancer
 import (
 	"testing"
 
+	"load-balancer/balancer/internal/connections"
 	"load-balancer/model"
 )
 
@@ -20,10 +21,10 @@ func TestBalancerMatchesEqualKeyValuesAcrossPacketAllocations(t *testing.T) {
 		Key: f.endpoint.KeyRef(), Flag: model.FlagACK,
 	})
 	if len(f.toBackend) != 2 || len(f.toClient) != 2 ||
-		f.lb.connections[firstKey].phase != stateEstablished {
+		f.lb.connections.Connection(firstKey).Phase != connections.Established {
 		t.Fatal("separate key allocations did not match the same registered flow")
 	}
-	if len(f.lb.clientsByKeyRef) != 1 || f.lb.clientsByKeyRef[f.endpoint.KeyRef()].client != f.endpoint {
+	if f.lb.connections.ReferenceCount() != 1 || f.lb.connections.Reference(f.endpoint.KeyRef()).Client != f.endpoint {
 		t.Fatal("foreign packet key addresses were retained as registration aliases")
 	}
 }
@@ -35,7 +36,7 @@ func TestBalancerRejectsMissingKeysBeforeCPUAdmission(t *testing.T) {
 		f.lb.HandleClientPacket(packet)
 		f.lb.HandleServerPacket(f.backend, packet)
 	}
-	if f.lb.HostStats() != before || len(f.lb.connections) != 0 ||
+	if f.lb.HostStats() != before || f.lb.connections.StateCount() != 0 ||
 		len(f.toBackend) != 0 || len(f.toClient) != 0 {
 		t.Fatal("a missing key reached CPU work, routing or output")
 	}

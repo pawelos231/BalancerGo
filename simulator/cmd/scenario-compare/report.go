@@ -140,7 +140,7 @@ func median(values []float64) float64 {
 
 func writeReport(destination string, result campaign) error {
 	var report strings.Builder
-	fmt.Fprint(&report, "# E7 final comparisons\n\n")
+	fmt.Fprint(&report, "# Scenario comparisons\n\n")
 	fmt.Fprintf(&report, "Measured %s from source `%s`, CPU-pressure queue %d. One excluded warmup and %d measured fresh "+
 		"processes per case.\n\n",
 		result.CreatedAtUTC, result.SourceRevision, result.CPUQueue, result.MeasuredRepetitions)

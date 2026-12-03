@@ -6,107 +6,13 @@ import (
 	"time"
 
 	"load-balancer/algorithms"
+	"load-balancer/balancer/internal/connections"
 	"load-balancer/client"
 	"load-balancer/engine"
 	"load-balancer/internal/testsupport/eventtest"
 	"load-balancer/model"
 	"load-balancer/server"
 )
-
-func TestMappingObservesPacketShapesAndDirection(t *testing.T) {
-	for _, test := range []struct {
-		name       string
-		start      connectionPhase
-		fromServer bool
-		packet     model.Packet
-		want       connectionPhase
-	}{
-		{"client SYN", stateHalfOpen, false, model.Packet{Flag: model.FlagSYN}, stateHalfOpen},
-		{
-			name: "client ECN SYN", start: stateHalfOpen,
-			packet: model.Packet{Flag: model.FlagSYN | model.FlagECE | model.FlagCWR},
-			want:   stateHalfOpen,
-		},
-		{
-			name: "backend ECN SYN ACK", start: stateHalfOpen, fromServer: true,
-			packet: model.Packet{Flag: model.FlagSYN | model.FlagACK | model.FlagECE},
-			want:   stateHalfOpen,
-		},
-		{
-			name: "client CWR completes handshake", start: stateHalfOpen,
-			packet: model.Packet{Flag: model.FlagACK | model.FlagCWR},
-			want:   stateEstablished,
-		},
-		{"backend SYN ACK", stateHalfOpen, true, model.Packet{Flag: model.FlagSYN | model.FlagACK}, stateHalfOpen},
-		{"backend ACK cannot complete handshake", stateHalfOpen, true, model.Packet{Flag: model.FlagACK}, stateHalfOpen},
-		{"client ACK completes handshake", stateHalfOpen, false, model.Packet{Flag: model.FlagACK}, stateEstablished},
-		{"first client data ACK completes handshake", stateHalfOpen, false, model.Packet{Flag: model.FlagACK | model.FlagPSH, Size: 100}, stateEstablished},
-		{"client data without PSH", stateEstablished, false, model.Packet{Flag: model.FlagACK, Size: 100}, stateEstablished},
-		{"backend data", stateEstablished, true, model.Packet{Flag: model.FlagACK | model.FlagPSH, Size: 100}, stateEstablished},
-		{"empty PSH ACK", stateEstablished, false, model.Packet{Flag: model.FlagACK | model.FlagPSH}, stateEstablished},
-		{"client FIN before handshake ACK", stateHalfOpen, false, model.Packet{Flag: model.FlagFIN | model.FlagACK}, stateClosing},
-		{"backend FIN", stateEstablished, true, model.Packet{Flag: model.FlagFIN | model.FlagACK}, stateClosing},
-		{"client reset", stateEstablished, false, model.Packet{Flag: model.FlagRST}, stateReset},
-		{"backend reset ACK", stateEstablished, true, model.Packet{Flag: model.FlagRST | model.FlagACK}, stateReset},
-		{"closing ignores new SYN", stateClosing, false, model.Packet{Flag: model.FlagSYN}, stateClosing},
-		{"closing ignores backend SYN ACK", stateClosing, true, model.Packet{Flag: model.FlagSYN | model.FlagACK}, stateClosing},
-		{"closing ignores ACK", stateClosing, false, model.Packet{Flag: model.FlagACK}, stateClosing},
-		{"reset overrides closing", stateClosing, true, model.Packet{Flag: model.FlagRST}, stateReset},
-		{"reset ignores FIN", stateReset, false, model.Packet{Flag: model.FlagFIN | model.FlagACK}, stateReset},
-		{"reset ignores new SYN", stateReset, false, model.Packet{Flag: model.FlagSYN}, stateReset},
-		{"reset ignores ACK", stateReset, true, model.Packet{Flag: model.FlagACK}, stateReset},
-		// The LB classifies shape, including controls whose sequence numbers an endpoint rejects.
-		{"reset does not validate sequence", stateEstablished, false, model.Packet{Flag: model.FlagRST | model.FlagACK, Seq: ^uint64(0)}, stateReset},
-		{"ACK does not validate sequence range", stateHalfOpen, false, model.Packet{Flag: model.FlagACK, Seq: ^uint64(0), Size: 1}, stateEstablished},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			state := connectionState{phase: test.start, lastActivity: time.Second}
-			test.packet.Key = &model.ClientKey{Protocol: model.TCP}
-			state.observe(&test.packet, test.fromServer, 2*time.Second)
-			if state.phase != test.want || state.lastActivity != 2*time.Second {
-				t.Fatalf("observed state = %+v, want phase %v and refreshed activity", state, test.want)
-			}
-		})
-	}
-}
-
-func TestMappingIgnoresUnsupportedPacketShapes(t *testing.T) {
-	for _, test := range []struct {
-		name       string
-		fromServer bool
-		packet     model.Packet
-	}{
-		{"backend pure SYN", true, model.Packet{Flag: model.FlagSYN}},
-		{"client SYN ACK", false, model.Packet{Flag: model.FlagSYN | model.FlagACK}},
-		{"SYN with payload", false, model.Packet{Flag: model.FlagSYN, Size: 1}},
-		{"SYN ACK with payload", true, model.Packet{Flag: model.FlagSYN | model.FlagACK, Size: 1}},
-		{"FIN with payload", false, model.Packet{Flag: model.FlagFIN | model.FlagACK, Size: 1}},
-		{"RST with payload", true, model.Packet{Flag: model.FlagRST | model.FlagACK, Size: 1}},
-		{"SYN FIN", false, model.Packet{Flag: model.FlagSYN | model.FlagFIN}},
-		{"FIN RST", true, model.Packet{Flag: model.FlagFIN | model.FlagRST | model.FlagACK}},
-		{"SYN RST", false, model.Packet{Flag: model.FlagSYN | model.FlagRST}},
-		{"SYN PSH", false, model.Packet{Flag: model.FlagSYN | model.FlagPSH}},
-		{"FIN PSH", true, model.Packet{Flag: model.FlagFIN | model.FlagACK | model.FlagPSH}},
-		{"RST PSH", false, model.Packet{Flag: model.FlagRST | model.FlagACK | model.FlagPSH}},
-		{"bare FIN", true, model.Packet{Flag: model.FlagFIN}},
-		{"bare payload", false, model.Packet{Size: 1}},
-		{"bare PSH", true, model.Packet{Flag: model.FlagPSH, Size: 1}},
-		{"negative payload", false, model.Packet{Flag: model.FlagACK, Size: -1}},
-		{"unsupported urgent flag", true, model.Packet{Flag: model.FlagACK | model.FlagURG}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			test.packet.Key = &model.ClientKey{Protocol: model.TCP}
-			for _, phase := range []connectionPhase{stateHalfOpen, stateEstablished, stateClosing, stateReset} {
-				state := connectionState{phase: phase, lastActivity: time.Second}
-				before := state
-				state.observe(&test.packet, test.fromServer, 2*time.Second)
-				if state != before {
-					t.Fatalf("unsupported shape changed state from %+v to %+v", before, state)
-				}
-			}
-		})
-	}
-}
 
 func TestMappingTimeoutsAreIndependent(t *testing.T) {
 	custom := TimeoutConfig{
@@ -145,11 +51,11 @@ func TestMappingTimeoutsAreIndependent(t *testing.T) {
 					fixture.sendClient(model.Packet{Flag: model.FlagSYN})
 					fixture.sendClient(phase.packet)
 					fixture.runUntil(t, policy.sweep-time.Nanosecond)
-					if fixture.lb.byKey[fixture.endpoint.Key()] != fixture.backend {
+					if fixture.lb.connections.Backend(fixture.endpoint.Key()) != fixture.backend {
 						t.Fatal("route expired before its cleanup sweep")
 					}
 					fixture.runUntil(t, policy.sweep)
-					if got := fixture.lb.byKey[fixture.endpoint.Key()] != nil; got == policy.expires {
+					if got := fixture.lb.connections.Backend(fixture.endpoint.Key()) != nil; got == policy.expires {
 						t.Fatalf("route present = %v, want expiry = %v", got, policy.expires)
 					}
 					if fixture.lb.GetClient(fixture.endpoint.Key()) != fixture.endpoint ||
@@ -166,12 +72,12 @@ func TestMappingTimeoutChangesUseExistingActivityAtNextSweep(t *testing.T) {
 	for _, phase := range []struct {
 		name   string
 		packet model.Packet
-		phase  connectionPhase
+		phase  connections.Phase
 	}{
-		{"half open", model.Packet{Flag: model.FlagSYN}, stateHalfOpen},
-		{"established", model.Packet{Flag: model.FlagACK}, stateEstablished},
-		{"closing", model.Packet{Flag: model.FlagFIN | model.FlagACK}, stateClosing},
-		{"reset", model.Packet{Flag: model.FlagRST}, stateReset},
+		{"half open", model.Packet{Flag: model.FlagSYN}, connections.HalfOpen},
+		{"established", model.Packet{Flag: model.FlagACK}, connections.Established},
+		{"closing", model.Packet{Flag: model.FlagFIN | model.FlagACK}, connections.Closing},
+		{"reset", model.Packet{Flag: model.FlagRST}, connections.Reset},
 	} {
 		t.Run(phase.name, func(t *testing.T) {
 			for _, change := range []struct {
@@ -194,17 +100,17 @@ func TestMappingTimeoutChangesUseExistingActivityAtNextSweep(t *testing.T) {
 					fixture.sendClient(model.Packet{Flag: model.FlagSYN})
 					fixture.sendClient(phase.packet)
 					key := fixture.endpoint.Key()
-					state := fixture.lb.connections[key]
+					state := fixture.lb.connections.Connection(key)
 					before := *state
-					if before.phase != phase.phase || before.lastActivity != time.Second {
+					if before.Phase != phase.phase || before.LastActivity != time.Second {
 						t.Fatalf("initial mapping = %+v, want phase %v and activity at 1 s", before, phase.phase)
 					}
 					assertMapping := func(present bool) {
 						t.Helper()
-						if got := fixture.lb.byKey[key]; (got != nil) != present || (present && got != fixture.backend) {
+						if got := fixture.lb.connections.Backend(key); (got != nil) != present || (present && got != fixture.backend) {
 							t.Fatalf("route = %v, want present = %v and original backend", got, present)
 						}
-						if got := fixture.lb.connections[key]; present {
+						if got := fixture.lb.connections.Connection(key); present {
 							if got != state || *got != before {
 								t.Fatalf("timeout update or cleanup changed retained mapping: %+v", got)
 							}
@@ -219,13 +125,13 @@ func TestMappingTimeoutChangesUseExistingActivityAtNextSweep(t *testing.T) {
 					// Apply between sweeps, when a short timeout can already be overdue.
 					fixture.runUntil(t, 4*time.Second)
 					switch phase.phase {
-					case stateHalfOpen:
+					case connections.HalfOpen:
 						config.HalfOpen = change.timeout
-					case stateEstablished:
+					case connections.Established:
 						config.Established = change.timeout
-					case stateClosing:
+					case connections.Closing:
 						config.Closing = change.timeout
-					case stateReset:
+					case connections.Reset:
 						config.Reset = change.timeout
 					}
 					fixture.lb.SetMappingTimeouts(config)
@@ -255,7 +161,7 @@ func TestPreparedMappingTimeoutsValidateBeforeApplying(t *testing.T) {
 	fixture.sendClient(model.Packet{Flag: model.FlagSYN})
 	fixture.sendClient(model.Packet{Flag: model.FlagACK})
 	key := fixture.endpoint.Key()
-	state := fixture.lb.connections[key]
+	state := fixture.lb.connections.Connection(key)
 	before := *state
 	for _, invalid := range []TimeoutConfig{
 		{HalfOpen: -time.Nanosecond},
@@ -276,18 +182,18 @@ func TestPreparedMappingTimeoutsValidateBeforeApplying(t *testing.T) {
 	prepared := fixture.lb.PrepareMappingTimeouts(config)
 	config.Established = 0
 	fixture.runUntil(t, 5*time.Second)
-	if fixture.lb.timeouts != initial || fixture.lb.byKey[key] != fixture.backend ||
-		fixture.lb.connections[key] != state || *state != before {
+	if fixture.lb.timeouts != initial || fixture.lb.connections.Backend(key) != fixture.backend ||
+		fixture.lb.connections.Connection(key) != state || *state != before {
 		t.Fatal("preparing timeout changes mutated the active configuration or mapping")
 	}
 	fixture.runUntil(t, 6*time.Second)
 	prepared.Apply()
-	if fixture.lb.timeouts.Established != 2*time.Second || fixture.lb.byKey[key] != fixture.backend ||
-		fixture.lb.connections[key] != state || *state != before {
+	if fixture.lb.timeouts.Established != 2*time.Second || fixture.lb.connections.Backend(key) != fixture.backend ||
+		fixture.lb.connections.Connection(key) != state || *state != before {
 		t.Fatal("applying prepared timeouts lost the prepared value or changed the mapping immediately")
 	}
 	fixture.runUntil(t, 10*time.Second)
-	if fixture.lb.byKey[key] != nil || fixture.lb.connections[key] != nil {
+	if fixture.lb.connections.Backend(key) != nil || fixture.lb.connections.Connection(key) != nil {
 		t.Fatal("the next sweep did not apply the prepared timeout to existing activity")
 	}
 	if fixture.lb.GetClient(key) != fixture.endpoint || fixture.endpoint.IsTerminated() || fixture.backend.Killed {
@@ -321,18 +227,18 @@ func TestMappingRefreshesBothDirectionsBeforeChaosAndCleanup(t *testing.T) {
 					} else {
 						fixture.lb.HandleServerPacket(fixture.backend, &packet)
 					}
-					if state := fixture.lb.connections[*packet.Key]; state == nil || state.lastActivity != 4*time.Second {
+					if state := fixture.lb.connections.Connection(*packet.Key); state == nil || state.LastActivity != 4*time.Second {
 						t.Fatalf("input did not refresh activity: %+v", state)
 					}
 					fixture.runUntil(t, 5*time.Second)
-					if fixture.lb.byKey[*packet.Key] != fixture.backend {
+					if fixture.lb.connections.Backend(*packet.Key) != fixture.backend {
 						t.Fatal("sweep ignored the packet that arrived after the nominal deadline")
 					}
 					if len(fixture.toBackend)+len(fixture.toClient) != before {
 						t.Fatal("chaos did not withhold the output")
 					}
 					fixture.runUntil(t, 10*time.Second)
-					if fixture.lb.byKey[*packet.Key] != nil {
+					if fixture.lb.connections.Backend(*packet.Key) != nil {
 						t.Fatal("an idle mapping survived its later cleanup sweep")
 					}
 				})
@@ -363,7 +269,7 @@ func TestMappingCleanupAndEqualTimePacketFollowEventOrder(t *testing.T) {
 				schedulePacket()
 			}
 			fixture.runUntil(t, 10*time.Second)
-			if got := fixture.lb.byKey[fixture.endpoint.Key()] != nil; got != packetFirst {
+			if got := fixture.lb.connections.Backend(fixture.endpoint.Key()) != nil; got != packetFirst {
 				t.Fatalf("route present = %v, packet first = %v", got, packetFirst)
 			}
 		})
@@ -384,7 +290,7 @@ func TestMappingAllocationRequiresPureClientSYN(t *testing.T) {
 	} {
 		fixture := newMappingFixture(t, nil)
 		fixture.sendClient(packet)
-		if len(fixture.lb.connections) != 0 || len(fixture.toBackend) != 0 {
+		if fixture.lb.connections.StateCount() != 0 || len(fixture.toBackend) != 0 {
 			t.Fatalf("packet %+v allocated or forwarded without a route", packet)
 		}
 	}
@@ -395,7 +301,7 @@ func TestUnmatchedPacketsDoNotRefreshMapping(t *testing.T) {
 	fixture.sendClient(model.Packet{Flag: model.FlagSYN})
 	fixture.sendClient(model.Packet{Flag: model.FlagACK})
 	key := fixture.endpoint.Key()
-	before := *fixture.lb.connections[key]
+	before := *fixture.lb.connections.Connection(key)
 	fixture.runUntil(t, 2*time.Second)
 	other := server.NewServer(fixture.engine, "other", "Other", "10.0.0.2", 80, 0, 1, 100)
 	fixture.lb.HandleServerPacket(other, &model.Packet{Key: &key, Flag: model.FlagRST})
@@ -409,7 +315,7 @@ func TestUnmatchedPacketsDoNotRefreshMapping(t *testing.T) {
 	).Key()
 	fixture.lb.HandleClientPacket(&model.Packet{Key: &unknown, Flag: model.FlagSYN})
 	fixture.lb.HandleServerPacket(fixture.backend, &model.Packet{Key: &unknown, Flag: model.FlagRST})
-	if got := *fixture.lb.connections[key]; got != before || len(fixture.lb.connections) != 1 {
+	if got := *fixture.lb.connections.Connection(key); got != before || fixture.lb.connections.StateCount() != 1 {
 		t.Fatalf("unmatched traffic changed the mapping: %+v", got)
 	}
 	if len(fixture.toBackend) != 2 || len(fixture.toClient) != 0 {
@@ -418,7 +324,7 @@ func TestUnmatchedPacketsDoNotRefreshMapping(t *testing.T) {
 
 	// Unsupported traffic on an existing route still reaches the endpoint for validation.
 	fixture.sendClient(model.Packet{Flag: model.FlagRST | model.FlagACK, Size: 1})
-	if got := *fixture.lb.connections[key]; got != before || len(fixture.toBackend) != 3 {
+	if got := *fixture.lb.connections.Connection(key); got != before || len(fixture.toBackend) != 3 {
 		t.Fatal("an unsupported shape changed LB state or bypassed endpoint forwarding")
 	}
 }
@@ -433,13 +339,13 @@ func TestSameKeySYNKeepsTerminalMappingPinned(t *testing.T) {
 		}
 		fixture.sendClient(model.Packet{Flag: model.FlagSYN})
 		fixture.sendClient(model.Packet{Flag: terminal})
-		state := fixture.lb.connections[fixture.endpoint.Key()]
-		phase := state.phase
+		state := fixture.lb.connections.Connection(fixture.endpoint.Key())
+		phase := state.Phase
 		fixture.runUntil(t, time.Second)
 		fixture.sendClient(model.Packet{Flag: model.FlagSYN})
-		if fixture.lb.byKey[fixture.endpoint.Key()] != fixture.backend ||
-			fixture.lb.connections[fixture.endpoint.Key()] != state || state.phase != phase ||
-			state.lastActivity != time.Second || otherPackets != 0 || len(fixture.toBackend) != 3 {
+		if fixture.lb.connections.Backend(fixture.endpoint.Key()) != fixture.backend ||
+			fixture.lb.connections.Connection(fixture.endpoint.Key()) != state || state.Phase != phase ||
+			state.LastActivity != time.Second || otherPackets != 0 || len(fixture.toBackend) != 3 {
 			t.Fatal("same-key SYN replaced a terminal mapping or changed its pinned backend")
 		}
 	}

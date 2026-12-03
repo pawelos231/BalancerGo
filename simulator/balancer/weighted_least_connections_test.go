@@ -30,7 +30,7 @@ func TestWeightedLeastConnectionsReservesBeforeHandshakeAndPinsRetries(t *testin
 		lb.HandleClientPacket(&model.Packet{Key: &endpointKey, Flag: model.FlagSYN})
 	}
 	for index, want := range []int{1, 3} {
-		if got := len(lb.connTable[backends[index]]); got != want {
+		if got := lb.connections.Count(backends[index]); got != want {
 			t.Fatalf("backend %d has %d mappings, want %d", index, got, want)
 		}
 		if backends[index].ActiveConnections != 0 {

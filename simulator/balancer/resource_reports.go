@@ -7,11 +7,11 @@ import (
 
 // ResourceReport returns the latest delivered values without reading backend resources.
 func (lb *LoadBalancer) ResourceReport(srv *server.Server) (telemetry.Observation, bool) {
-	check := lb.health[srv]
+	check := lb.health.Get(srv)
 	if lb.closed || check == nil {
 		return telemetry.Observation{}, false
 	}
-	return check.resourceReport, true
+	return check.ResourceReport, true
 }
 
 // SetResourceReportObserver receives accepted reports after the cache is consistent.
@@ -22,12 +22,11 @@ func (lb *LoadBalancer) SetResourceReportObserver(observer func(string, telemetr
 
 // HandleResourceReport charges shared CPU even for duplicate or out-of-order delivery.
 func (lb *LoadBalancer) HandleResourceReport(srv *server.Server, report telemetry.Report) {
-	check := lb.health[srv]
+	check := lb.health.Get(srv)
 	if lb.closed || check == nil {
 		return
 	}
-	token := lb.reportWork.Put(reportWorkContext{server: srv, check: check, report: report})
-	if !lb.processor.Submit(lb, balancerResourceReportWork, token) {
-		lb.reportWork.Take(token)
-	}
+	lb.cpu.SubmitReport(balancerResourceReportWork, reportWorkContext{
+		server: srv, check: check, report: report,
+	})
 }

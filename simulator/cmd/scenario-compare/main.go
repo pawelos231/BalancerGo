@@ -1,4 +1,4 @@
-// e7compare executes the fixed E7 acceptance comparisons in fresh serial worker processes.
+// scenario-compare executes fixed scenario comparisons in fresh serial worker processes.
 package main
 
 import (
@@ -71,7 +71,7 @@ func run() error {
 }
 
 func runArguments(arguments []string) error {
-	flags := flag.NewFlagSet("e7compare", flag.ContinueOnError)
+	flags := flag.NewFlagSet("scenario-compare", flag.ContinueOnError)
 	root := flags.String("repo-root", ".", "repository root")
 	output := flags.String("output", "", "new artifact directory; default is a unique path under .repo-backups")
 	filter := flags.String("case", "", "one fixed case, for an excluded pilot")
@@ -213,7 +213,7 @@ func outputDirectory(repoRoot, requested string) (string, error) {
 	if _, err := cryptorand.Read(suffix[:]); err != nil {
 		return "", err
 	}
-	name := "e7compare-" + time.Now().UTC().Format("20060102T150405Z") + "-" + hex.EncodeToString(suffix[:])
+	name := "scenario-compare-" + time.Now().UTC().Format("20060102T150405Z") + "-" + hex.EncodeToString(suffix[:])
 	return filepath.Join(repoRoot, ".repo-backups", name), nil
 }
 
@@ -329,7 +329,7 @@ func provenance(root, executable, environment string) (campaign, error) {
 		return result, err
 	}
 	result.WorkingDiffSHA256 = digest(diff)
-	files, err := filepath.Glob(filepath.Join(root, "simulator", "cmd", "e7compare", "*.go"))
+	files, err := filepath.Glob(filepath.Join(root, "simulator", "cmd", "scenario-compare", "*.go"))
 	if err != nil {
 		return result, err
 	}

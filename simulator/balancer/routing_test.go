@@ -66,7 +66,7 @@ func TestPreparedAlgorithmDoesNotSelectOrChangeRoutes(t *testing.T) {
 		t.Fatal("preparing an algorithm installed it before the commit")
 	}
 	prepared.Apply()
-	if lb.GetAlgorithm() != selection || lb.byKey[first.Key()] != backends[0] {
+	if lb.GetAlgorithm() != selection || lb.connections.Backend(first.Key()) != backends[0] {
 		t.Fatal("applying a prepared algorithm changed an existing route or installed another selector")
 	}
 	if selected, err := lb.Route(routingClient(t, lb, 40001)); err != nil || selected != backends[reference.Intn(len(backends))] {
@@ -142,7 +142,7 @@ func (selection *fixedCandidate) Pick(
 // With the middle backend unhealthy, candidate 1 must identify backend 2.
 func TestRouteResolvesIndexWithinHealthyCandidates(t *testing.T) {
 	lb, backends := routingBackends(t, 1, 2, 3)
-	lb.health[backends[1]].healthy = false
+	lb.health.Get(backends[1]).Healthy = false
 	selection := &fixedCandidate{index: 1}
 	lb.algo = selection
 
@@ -177,7 +177,7 @@ func TestRouteSelectsOnceAndReservesBeforeNextConnection(t *testing.T) {
 	if selected, err := lb.Route(first); err != nil || selected != backends[1] {
 		t.Fatalf("repeated routing changed the backend: %v, %v", selected, err)
 	}
-	if selection.selections != 1 || len(lb.connTable[backends[1]]) != 1 {
+	if selection.selections != 1 || lb.connections.Count(backends[1]) != 1 {
 		t.Fatal("the existing mapping triggered another selection or reservation")
 	}
 
@@ -226,8 +226,8 @@ func TestRouteRejectsUnknownCandidateIndex(t *testing.T) {
 			if _, err := lb.Route(routingClient(t, lb, 40000)); err == nil {
 				t.Fatal("invalid algorithm result was accepted")
 			}
-			if len(lb.byKey) != 0 || len(lb.connections) != 0 ||
-				len(lb.connTable[backends[0]]) != 0 || len(lb.connTable[backends[1]]) != 0 {
+			if lb.connections.RouteCount() != 0 || lb.connections.StateCount() != 0 ||
+				lb.connections.Count(backends[0]) != 0 || lb.connections.Count(backends[1]) != 0 {
 				t.Fatal("invalid selection left a partial mapping")
 			}
 		})

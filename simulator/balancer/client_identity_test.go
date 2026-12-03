@@ -30,7 +30,7 @@ func TestHasClientIndexTracksReplacementAndShutdown(t *testing.T) {
 	if first.Key() != current.Key() || first.KeyRef() == current.KeyRef() {
 		t.Fatal("equal tuples must belong to separate client-owned allocations")
 	}
-	if lb.HasClient(first) || !lb.HasClient(current) || len(lb.clientsByKeyRef) != 1 {
+	if lb.HasClient(first) || !lb.HasClient(current) || lb.connections.ReferenceCount() != 1 {
 		t.Fatal("replacing a client retained its old membership")
 	}
 
@@ -42,7 +42,7 @@ func TestHasClientIndexTracksReplacementAndShutdown(t *testing.T) {
 
 	// Shutdown must release both indexes and reject every pending delivery.
 	lb.Shutdown()
-	if lb.HasClient(current) || len(lb.clients) != 0 || len(lb.clientsByKeyRef) != 0 {
+	if lb.HasClient(current) || lb.connections.ClientCount() != 0 || lb.connections.ReferenceCount() != 0 {
 		t.Fatal("shutdown retained client membership")
 	}
 }
@@ -60,7 +60,7 @@ func TestRejectedClientRegistrationPreservesMembership(t *testing.T) {
 	if err == nil {
 		t.Fatal("an active route must reject a duplicate registration")
 	}
-	if !lb.HasClient(registered) || lb.HasClient(&copyOfClient) || len(lb.clientsByKeyRef) != 1 {
+	if !lb.HasClient(registered) || lb.HasClient(&copyOfClient) || lb.connections.ReferenceCount() != 1 {
 		t.Fatal("a rejected registration changed the instance index")
 	}
 }

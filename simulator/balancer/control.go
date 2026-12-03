@@ -15,12 +15,7 @@ func (lb *LoadBalancer) SubmitControlDecision(
 	if lb.closed {
 		return false
 	}
-	forward := lb.controlWork.Put(controlWorkContext{receiver: receiver, kind: kind, token: token})
-	if !lb.processor.SubmitTask(lb, balancerControlDecisionWork, forward) {
-		lb.controlWork.Take(forward)
-		return false
-	}
-	return true
+	return lb.cpu.SubmitControl(balancerControlDecisionWork, receiver, kind, token)
 }
 
 // VisitControlBackends reads owner-maintained values without querying physical resources.
@@ -33,14 +28,14 @@ func (lb *LoadBalancer) VisitControlBackends(visit func(controlplane.Backend)) {
 
 // ControlBackend reads one registered lifetime without querying physical resources.
 func (lb *LoadBalancer) ControlBackend(backend *server.Server) (controlplane.Backend, bool) {
-	check := lb.health[backend]
+	check := lb.health.Get(backend)
 	if lb.closed || check == nil {
 		return controlplane.Backend{}, false
 	}
 	return controlplane.Backend{
-		ID: backend.ID, NodeLifetime: check.nodeLifetime, BaseRevision: check.baseRevision,
-		BaseWeight: check.weights.base.Value(), ProposedWeight: check.weights.proposed.Value(),
-		AppliedWeight: check.appliedWeight(), Draining: check.draining,
-		Probe: check.observation(), ResourceReport: check.resourceReport,
+		ID: backend.ID, NodeLifetime: check.NodeLifetime, BaseRevision: check.BaseRevision,
+		BaseWeight: check.Weights.Base.Value(), ProposedWeight: check.Weights.Proposed.Value(),
+		AppliedWeight: check.AppliedWeight(), Draining: check.Draining,
+		Probe: check.Observation(), ResourceReport: check.ResourceReport,
 	}, true
 }

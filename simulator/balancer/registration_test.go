@@ -11,44 +11,44 @@ func TestClientRegistrationTracksRouteRemovalAndRemapping(t *testing.T) {
 	lb, backends := routingBackends(t, 0, 0)
 	endpoint := routingClient(t, lb, 40000)
 	key := endpoint.Key()
-	output := lb.clientOutputs[key]
+	output := lb.connections.ClientOutput(key)
 	if _, err := lb.Route(endpoint); err != nil {
 		t.Fatal(err)
 	}
-	first := lb.clientsByKeyRef[endpoint.KeyRef()]
-	if first.client != endpoint || first.server != backends[0] ||
-		first.connection == nil || first.connection != lb.connections[key] || first.output != output {
+	first := lb.connections.Reference(endpoint.KeyRef())
+	if first.Client != endpoint || first.Server != backends[0] ||
+		first.Connection == nil || first.Connection != lb.connections.Connection(key) || first.Output != output {
 		t.Fatal("the registered endpoint did not retain its first route and output")
 	}
 
 	lb.forgetRoute(key)
-	forgotten := lb.clientsByKeyRef[endpoint.KeyRef()]
-	if forgotten.client != endpoint || forgotten.server != nil || forgotten.connection != nil ||
-		forgotten.output != output || !lb.HasClient(endpoint) {
+	forgotten := lb.connections.Reference(endpoint.KeyRef())
+	if forgotten.Client != endpoint || forgotten.Server != nil || forgotten.Connection != nil ||
+		forgotten.Output != output || !lb.HasClient(endpoint) {
 		t.Fatal("forgetting a route removed registration or retained routing state")
 	}
 	if _, err := lb.Route(endpoint); err != nil {
 		t.Fatal(err)
 	}
-	second := lb.clientsByKeyRef[endpoint.KeyRef()]
-	if second.server != backends[1] || second.connection == nil || second.connection == first.connection {
+	second := lb.connections.Reference(endpoint.KeyRef())
+	if second.Server != backends[1] || second.Connection == nil || second.Connection == first.Connection {
 		t.Fatal("remapping reused the previous route or connection lifetime")
 	}
 
 	lb.ClearConnectionTable()
-	cleared := lb.clientsByKeyRef[endpoint.KeyRef()]
-	if cleared.client != endpoint || cleared.server != nil || cleared.connection != nil ||
-		cleared.output != output || !lb.HasClient(endpoint) {
+	cleared := lb.connections.Reference(endpoint.KeyRef())
+	if cleared.Client != endpoint || cleared.Server != nil || cleared.Connection != nil ||
+		cleared.Output != output || !lb.HasClient(endpoint) {
 		t.Fatal("clearing routes removed registration or retained routing state")
 	}
 	forwarded := 0
 	lb.backendOutputs[backends[0]] = testBackendOutput(func(*model.Packet) { forwarded++ })
 	lb.HandleClientPacket(&model.Packet{Key: endpoint.KeyRef(), Flag: model.FlagSYN})
-	if forwarded != 1 || lb.clientsByKeyRef[endpoint.KeyRef()].connection == nil {
+	if forwarded != 1 || lb.connections.Reference(endpoint.KeyRef()).Connection == nil {
 		t.Fatal("clearing routes prevented the canonical key from creating another connection")
 	}
 	lb.Shutdown()
-	if len(lb.clientsByKeyRef) != 0 || lb.HasClient(endpoint) {
+	if lb.connections.ReferenceCount() != 0 || lb.HasClient(endpoint) {
 		t.Fatal("shutdown retained a registered client or its route")
 	}
 }
@@ -75,7 +75,7 @@ func TestRoutePreservesMembershipForUnregisteredAndEqualKeyClients(t *testing.T)
 			}
 			key := alternate.Key()
 			if lb.HasClient(alternate) || lb.GetClient(key) != endpoint ||
-				lb.connections[key] == nil || lb.connTable[selected][0] != alternate {
+				lb.connections.Connection(key) == nil || lb.connections.Snapshot()[selected][0] != alternate {
 				t.Fatal("routing an alternate instance changed membership or lost its mapping")
 			}
 
@@ -87,13 +87,13 @@ func TestRoutePreservesMembershipForUnregisteredAndEqualKeyClients(t *testing.T)
 			if registered {
 				wantForwarded, wantRegistrations = 1, 1
 			}
-			if forwarded != wantForwarded || len(lb.clientsByKeyRef) != wantRegistrations ||
+			if forwarded != wantForwarded || lb.connections.ReferenceCount() != wantRegistrations ||
 				lb.HostStats().PacketJobsOffered != before+1 {
 				t.Fatal("alternate routing changed packet admission, forwarding or registration")
 			}
 			if registered {
-				entry := lb.clientsByKeyRef[endpoint.KeyRef()]
-				if entry.client != endpoint || entry.server != selected || entry.connection != lb.connections[key] {
+				entry := lb.connections.Reference(endpoint.KeyRef())
+				if entry.Client != endpoint || entry.Server != selected || entry.Connection != lb.connections.Connection(key) {
 					t.Fatal("the alternate route was not visible through the registered endpoint")
 				}
 			}

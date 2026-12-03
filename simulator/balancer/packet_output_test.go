@@ -46,8 +46,8 @@ func TestPacketOutputRegistrationRejectsWrongDirection(t *testing.T) {
 	if err := lb.AddServer(backend, testClientOutput(func(*model.Packet) {})); err == nil {
 		t.Fatal("registered a backend with an output directed to a client")
 	}
-	if lb.HasClient(endpoint) || len(lb.clientOrder) != 0 || len(lb.clientOutputs) != 0 ||
-		len(lb.GetServers()) != 0 || len(lb.backendOutputs) != 0 || len(lb.health) != 0 {
+	if lb.HasClient(endpoint) || len(lb.connections.RegisteredClients()) != 0 || lb.connections.OutputCount() != 0 ||
+		len(lb.GetServers()) != 0 || len(lb.backendOutputs) != 0 || lb.health.Size() != 0 {
 		t.Fatal("rejected output registration changed membership or retained an output")
 	}
 }
@@ -93,7 +93,7 @@ func TestBalancerChaosRetainsOriginalPacketOutput(t *testing.T) {
 					packettransport.ImmediatePacketLink{}, receiver, test.direction,
 				)
 				if test.direction == OutputToClient {
-					lb.setClientOutput(fixture.endpoint.Key(), output)
+					lb.connections.SetClientOutput(fixture.endpoint.Key(), output)
 				} else {
 					lb.backendOutputs[fixture.backend] = output
 				}

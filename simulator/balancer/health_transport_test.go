@@ -53,12 +53,12 @@ func TestHealthProbesShareLBCPUWithBothPacketDirections(t *testing.T) {
 				t.Fatalf("request/TCP sent at %s/%s, want %s/%s",
 					requestSentAt, tcpSentAt, example.requestSentAt, example.tcpSentAt)
 			}
-			if lb.health[backend].healthy != example.observedHealthy ||
+			if lb.health.Get(backend).Healthy != example.observedHealthy ||
 				lb.HostStats().ProcessedPackets != 3 || backend.HostStats().ProcessedPackets != 1 {
 				t.Fatal("CPU waiting did not affect probe deadlines or charge every packet")
 			}
 			if backend.NumberOfHandledPackets != 0 || backend.ActiveConnections != 0 ||
-				len(lb.connections) != 1 || lb.byKey[endpoint.Key()] != backend {
+				lb.connections.StateCount() != 1 || lb.connections.Backend(endpoint.Key()) != backend {
 				t.Fatal("control traffic created TCP state or moved the ordinary mapping")
 			}
 		})
@@ -84,7 +84,7 @@ func TestHealthProbeForwardingUsesCommonLossAndDelay(t *testing.T) {
 			lb, backend := healthFixture(t, &config)
 			lb.SetChaosConfig(&example.chaos)
 			runHealthUntil(t, lb, 140*time.Millisecond)
-			if lb.health[backend].healthy || backend.HostStats().ProcessedPackets != example.backendWork ||
+			if lb.health.Get(backend).Healthy || backend.HostStats().ProcessedPackets != example.backendWork ||
 				lb.HostStats().ProcessedPackets != example.loadBalancerWork {
 				t.Fatal("control traffic bypassed common impairment or an expired request lost its work")
 			}
@@ -106,7 +106,7 @@ func TestHealthProbesRequireExplicitTransportAndRespectCPUQueueDrops(t *testing.
 		t.Fatal(err)
 	}
 	runHealthUntil(t, lb, 130*time.Millisecond)
-	if lb.health[backend].healthy || lb.HostStats().ProcessedPackets != 1 || backend.HostStats().OfferedPackets != 0 {
+	if lb.health.Get(backend).Healthy || lb.HostStats().ProcessedPackets != 1 || backend.HostStats().OfferedPackets != 0 {
 		t.Fatal("missing probe transport retained an ideal callback fallback")
 	}
 
@@ -118,8 +118,8 @@ func TestHealthProbesRequireExplicitTransportAndRespectCPUQueueDrops(t *testing.
 	lb.HandleClientPacket(&model.Packet{Key: &model.ClientKey{}})
 	runHealthUntil(t, lb, 225*time.Millisecond)
 	observation, ok := lb.ProbeObservation(backend)
-	if lb.HostStats().QueueDroppedPackets != 1 || lb.health[backend].pendingProbeID != 0 ||
-		lb.health[backend].healthy || backend.HostStats().OfferedPackets != 0 || !ok ||
+	if lb.HostStats().QueueDroppedPackets != 1 || lb.health.Get(backend).PendingProbeID != 0 ||
+		lb.health.Get(backend).Healthy || backend.HostStats().OfferedPackets != 0 || !ok ||
 		observation.AttemptCount != 2 || observation.TimeoutCount != 2 || observation.HasResponse ||
 		observation.LastAttemptAt != 200*time.Millisecond || observation.LastResultAt != 225*time.Millisecond {
 		t.Fatal("a dropped CPU request skipped its timeout or reached the backend")

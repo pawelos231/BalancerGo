@@ -24,11 +24,11 @@ func TestLeastConnectionsReservesOnSYNAndKeepsRetransmissionsPinned(t *testing.T
 	secondKey := second.Key()
 	lb.HandleClientPacket(&model.Packet{Key: &secondKey, Flag: model.FlagSYN})
 
-	if lb.byKey[first.Key()] != backends[0] || lb.byKey[second.Key()] != backends[1] {
+	if lb.connections.Backend(first.Key()) != backends[0] || lb.connections.Backend(second.Key()) != backends[1] {
 		t.Fatal("the next SYN did not see the first half-open reservation")
 	}
 	for _, backend := range backends {
-		if len(lb.connTable[backend]) != 1 || backend.ActiveConnections != 0 {
+		if lb.connections.Count(backend) != 1 || backend.ActiveConnections != 0 {
 			t.Fatal("a retransmission added a reservation or routing read backend TCP counts")
 		}
 	}
@@ -61,12 +61,12 @@ func TestLeastConnectionsUsesCountsReleasedByMappingCleanup(t *testing.T) {
 	secondKey2 := second.Key()
 	lb.HandleClientPacket(&model.Packet{Key: &secondKey2, Flag: model.FlagSYN})
 	lb.HandleClientPacket(&model.Packet{Key: &secondKey2, Flag: model.FlagACK})
-	if lb.byKey[second.Key()] != secondBackend {
+	if lb.connections.Backend(second.Key()) != secondBackend {
 		t.Fatal("the second flow did not choose the empty backend")
 	}
 
 	fixture.runUntil(t, 5*time.Second)
-	if lb.byKey[first.Key()] != nil || lb.byKey[second.Key()] != secondBackend {
+	if lb.connections.Backend(first.Key()) != nil || lb.connections.Backend(second.Key()) != secondBackend {
 		t.Fatal("cleanup did not free only the idle half-open mapping")
 	}
 	third := routingClient(t, lb, 40002)
