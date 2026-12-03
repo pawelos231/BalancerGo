@@ -1,0 +1,154 @@
+{
+  "scenarioVersion": 2,
+  "fixed": {
+    "execution": {
+      "durationNanoseconds": 60000000000,
+      "snapshotIntervalNanoseconds": 100000000,
+      "seed": 1,
+      "speed": 0,
+      "maxEvents": 50000000
+    },
+    "tcp": {
+      "mssBytes": 1024,
+      "receiveBufferBytes": 65535,
+      "sackEnabled": false,
+      "ECNenabled": false,
+      "delayedAck": {
+        "enabled": false,
+        "segmentsPerACK": 2,
+        "maxDelayNanoseconds": 40000000
+      },
+      "rto": {
+        "mode": "adaptive",
+        "exponentialBackoff": true,
+        "initialTimeoutNanoseconds": 1000000000,
+        "minimumTimeoutNanoseconds": 200000000,
+        "maximumTimeoutNanoseconds": 60000000000
+      },
+      "close": {
+        "mslNanoseconds": 30000000000,
+        "finWaitTimeoutNanoseconds": 60000000000,
+        "maxFINRetries": 5
+      },
+      "congestionControl": {
+        "mode": "reno",
+        "fastRetransmit": true,
+        "cubicFastConvergence": true,
+        "initialWindowSegments": 4,
+        "maximumWindowSegments": 0,
+        "initialSlowStartThresholdBytes": 65535
+      },
+      "clientIdleTimeoutNanoseconds": 20000000000,
+      "backendHalfOpenIdleTimeoutNanoseconds": 5000000000,
+      "backendEstablishedIdleTimeoutNanoseconds": 0
+    },
+    "loadBalancer": {
+      "id": "lb"
+    },
+    "network": {
+      "defaults": {
+        "bandwidthBitsPerSecond": 1000000000,
+        "packetTravelTimeNanoseconds": 1000000,
+        "queueCapacity": 1024,
+        "lossRate": 0,
+        "queuePolicy": "",
+        "congestionThresholdPercent": 0,
+        "congestionSignalProbability": 0
+      },
+      "profiles": []
+    },
+    "workload": {
+      "defaults": {
+        "packets": 10000,
+        "bytes": 16384,
+        "packetGapNanoseconds": 0
+      }
+    }
+  },
+  "states": {
+    "0": {
+      "resources": {
+        "loadBalancer": {
+          "algorithm": "roundRobin",
+          "host": {
+            "cores": 1,
+            "packetProcessingTimeNanoseconds": 0,
+            "queueCapacity": 1024
+          },
+          "ingress": {
+            "bandwidthBitsPerSecond": 1000000000,
+            "packetTravelTimeNanoseconds": 0,
+            "queueCapacity": 1024,
+            "lossRate": 0,
+            "queuePolicy": "",
+            "congestionThresholdPercent": 0,
+            "congestionSignalProbability": 0
+          },
+          "forwardingBitsPerSecond": 1000000000,
+          "mappingTimeouts": {
+            "halfOpenIdleTimeoutNanoseconds": 5000000000,
+            "establishedIdleTimeoutNanoseconds": 50000000000,
+            "closingIdleTimeoutNanoseconds": 120000000000,
+            "resetIdleTimeoutNanoseconds": 10000000000
+          }
+        },
+        "backends": [
+          {
+            "id": "backend-1",
+            "name": "Backend 1",
+            "address": "10.0.0.1",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {},
+              "fromLoadBalancer": {}
+            },
+            "host": {
+              "cores": 1,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "backend-2",
+            "name": "Backend 2",
+            "address": "10.0.0.2",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 1000000000,
+                "packetTravelTimeNanoseconds": 1000000
+              },
+              "fromLoadBalancer": {
+                "packetTravelTimeNanoseconds": 1000000
+              }
+            },
+            "host": {
+              "cores": 1,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          }
+        ]
+      },
+      "workload": {
+        "clientGroups": [
+          {
+            "id": "clients",
+            "count": 16,
+            "startAtNanoseconds": 0,
+            "clientGapNanoseconds": 0,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {},
+              "fromLoadBalancer": {}
+            },
+            "stream": {},
+            "overrides": []
+          }
+        ]
+      }
+    }
+  }
+}

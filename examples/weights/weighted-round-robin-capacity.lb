@@ -1,0 +1,45 @@
+language 1
+# CPU-derived weights 1/3 and 1 split twelve new TCP mappings 3:9.
+run 180s {
+    seed 52
+    speed 0
+    snapshots 100ms
+}
+base-weights auto
+defaults {
+    link 100MB
+    travel 1ms
+    queue 1024
+}
+tcp {
+    congestion reno
+    mss 1460B
+}
+balancer lb {
+    algo wrr
+    ingress 1GB
+    egress 1GB
+}
+backend api-0 {
+    name "One CPU core: three mappings"
+    host {
+        cores 1
+        packet-time 100us
+        queue 256
+    }
+}
+backend api-1 {
+    name "Three CPU cores: nine mappings"
+    host {
+        cores 3
+        packet-time 100us
+        queue 256
+    }
+}
+clients regular {
+    count 12
+    every 2s
+    payload 256MB
+    segment-gap 0ns
+    link 2MB
+}

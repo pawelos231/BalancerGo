@@ -16,9 +16,8 @@ logs/
 *.log
 *.local
 
-# Local architecture plan
+# Local notes and performance evidence
 /ARCHITECTURE_PLAN.md
-/plan/ARCHITECTURE_PLAN.md
 question.md
 perf_results.md
 
@@ -46,11 +45,6 @@ perf_results.md
 !/benchmarks/results/
 /benchmarks/results/*
 !/benchmarks/results/README.md
-
-# Local examples, plans and experiment material.
-/examples/
-/example/
-/plan/
 
 # Local backup of the former frontend repository
 /.repo-backups/

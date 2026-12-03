@@ -1,0 +1,57 @@
+# Compare random CPU costs with a fixed baseline in the second state.
+language 1
+
+run 2s {
+    seed 2333
+    speed 0
+    snapshots 100ms
+    max-events 1000000
+}
+
+defaults {
+    link 100MB
+    travel 10us
+    queue 128
+}
+
+distribution cpu-time uniform {
+    min 5us
+    max 15us
+}
+
+distribution backend-time empirical {
+    observations {
+        observation 5us
+        observation 10us
+        observation 30us
+    }
+}
+
+balancer lb {
+    algo rr
+    host {
+        cores 1
+        packet-time use cpu-time
+        queue 128
+    }
+}
+
+backend api-0 {
+    host {
+        cores 1
+        packet-time use backend-time
+        queue 128
+    }
+}
+
+clients regular {
+    count 16
+    every 100ms
+    payload 16KB
+}
+
+# Running packets retain their sampled deadline; waiters use the new fixed cost.
+at 1s {
+    set balancer host { packet-time 10us }
+    set backend api-0 host { packet-time 15us }
+}

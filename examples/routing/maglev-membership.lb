@@ -1,0 +1,59 @@
+language 1
+# New flows use a rebuilt Maglev table; existing routes survive pool changes.
+run 180s {
+    seed 57
+    speed 0
+    snapshots 100ms
+}
+base-weights manual
+defaults {
+    link 1MB
+    travel 1ms
+    queue 1024
+}
+tcp {
+    congestion reno
+    mss 1460B
+    client-idle 180s
+}
+balancer lb {
+    algo maglev
+    maglev-table-size 251
+    ingress 100MB
+    egress 100MB
+    mapping-timeouts {
+        established 180s
+        closing 2s
+    }
+}
+backend api-0 {
+    name "A: drained at 9 s"
+    weight 1
+}
+backend api-1 {
+    name "B: weight 0.25"
+    weight 0.25
+}
+backend api-2 {
+    name "C: weight 1"
+    weight 1
+}
+backend api-3 {
+    name "D: no new mappings"
+    weight 0
+}
+clients users {
+    count 12
+    every 1s
+    payload 1000B
+    hold-open 120s
+}
+at 6s {
+    add backend api-4 {
+        name "E: added at 6 s"
+        weight 1
+    }
+}
+at 9s {
+    drain backend api-0
+}

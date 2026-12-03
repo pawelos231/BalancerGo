@@ -1,0 +1,66 @@
+language 1
+
+# A synthetic CPU bottleneck: one core versus three, with matching manual weights.
+run 4s {
+    seed 2333
+    speed 0
+    snapshots 100ms
+    max-events 5000000
+}
+base-weights manual
+
+defaults {
+    link 100MB
+    travel 1ms
+    queue 4096
+    loss 0%
+    payload 65536B
+    segment-gap 0ns
+    hold-open 10s
+}
+tcp {
+    congestion newreno
+    mss 1024B
+    SACK true
+    ECN false
+    client-idle 10s
+}
+balancer lb {
+    algo wrr
+    ingress 1GB
+    egress 1GB
+    mapping-timeouts {
+        established 10s
+    }
+}
+backend api-0 {
+    name "One core: weight 0.25"
+    weight 0.25
+    host {
+        cores 1
+        packet-time 2ms # An illustrative stress cost, not a hardware calibration.
+        queue 1024
+    }
+}
+backend api-1 {
+    name "Three cores: weight 0.75"
+    weight 0.75
+    host {
+        cores 3
+        packet-time 2ms
+        queue 1024
+    }
+}
+backend api-2 {
+    name "Zero weight: no new mappings"
+    weight 0
+    host {
+        cores 1
+        packet-time 2ms
+        queue 1024
+    }
+}
+clients users {
+    count 96
+    every 2ms
+}

@@ -1,0 +1,743 @@
+{
+  "scenarioVersion": 2,
+  "fixed": {
+    "execution": {
+      "durationNanoseconds": 500000000,
+      "snapshotIntervalNanoseconds": 100000000,
+      "seed": 2333,
+      "speed": 0,
+      "maxEvents": 100000000
+    },
+    "tcp": {
+      "mssBytes": 1460,
+      "receiveBufferBytes": 65535,
+      "sackEnabled": true,
+      "ECNenabled": false,
+      "delayedAck": {
+        "enabled": false,
+        "segmentsPerACK": 2,
+        "maxDelayNanoseconds": 40000000
+      },
+      "rto": {
+        "mode": "adaptive",
+        "exponentialBackoff": true,
+        "initialTimeoutNanoseconds": 1000000000,
+        "minimumTimeoutNanoseconds": 200000000,
+        "maximumTimeoutNanoseconds": 60000000000
+      },
+      "close": {
+        "mslNanoseconds": 30000000000,
+        "finWaitTimeoutNanoseconds": 60000000000,
+        "maxFINRetries": 5
+      },
+      "congestionControl": {
+        "mode": "newReno",
+        "fastRetransmit": true,
+        "cubicFastConvergence": true,
+        "initialWindowSegments": 4,
+        "maximumWindowSegments": 0,
+        "initialSlowStartThresholdBytes": 65535
+      },
+      "clientIdleTimeoutNanoseconds": 0,
+      "backendHalfOpenIdleTimeoutNanoseconds": 0,
+      "backendEstablishedIdleTimeoutNanoseconds": 0
+    },
+    "loadBalancer": {
+      "id": "lb"
+    },
+    "network": {
+      "defaults": {
+        "bandwidthBitsPerSecond": 100000000,
+        "packetTravelTimeNanoseconds": 100000,
+        "queueCapacity": 1024,
+        "lossRate": 0,
+        "queuePolicy": "tailDrop",
+        "congestionThresholdPercent": 0,
+        "congestionSignalProbability": 1
+      },
+      "profiles": []
+    },
+    "workload": {
+      "defaults": {
+        "packets": 10000,
+        "bytes": 1048576,
+        "packetGapNanoseconds": 0
+      }
+    }
+  },
+  "states": {
+    "0": {
+      "resources": {
+        "loadBalancer": {
+          "algorithm": "roundRobin",
+          "host": {
+            "cores": 8,
+            "packetProcessingTimeNanoseconds": 0,
+            "queueCapacity": 1024
+          },
+          "ingress": {
+            "bandwidthBitsPerSecond": 1000000000000,
+            "packetTravelTimeNanoseconds": 0,
+            "queueCapacity": 1024,
+            "lossRate": 0,
+            "queuePolicy": "tailDrop",
+            "congestionThresholdPercent": 0,
+            "congestionSignalProbability": 1
+          },
+          "forwardingBitsPerSecond": 1000000000000,
+          "mappingTimeouts": {
+            "halfOpenIdleTimeoutNanoseconds": 5000000000,
+            "establishedIdleTimeoutNanoseconds": 50000000000,
+            "closingIdleTimeoutNanoseconds": 120000000000,
+            "resetIdleTimeoutNanoseconds": 10000000000
+          }
+        },
+        "backends": [
+          {
+            "id": "grid-0",
+            "name": "",
+            "address": "10.0.0.1",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-1",
+            "name": "",
+            "address": "10.0.0.2",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-2",
+            "name": "",
+            "address": "10.0.0.5",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-3",
+            "name": "",
+            "address": "10.0.0.6",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-4",
+            "name": "",
+            "address": "10.0.0.7",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-5",
+            "name": "",
+            "address": "10.0.0.8",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          }
+        ]
+      },
+      "workload": {
+        "clientGroups": [
+          {
+            "id": "baseline",
+            "count": 1000,
+            "startAtNanoseconds": 0,
+            "clientGapNanoseconds": 0,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {},
+              "fromLoadBalancer": {}
+            },
+            "stream": {},
+            "overrides": []
+          }
+        ]
+      }
+    },
+    "20000000": {
+      "resources": {
+        "loadBalancer": {
+          "algorithm": "roundRobin",
+          "host": {
+            "cores": 8,
+            "packetProcessingTimeNanoseconds": 0,
+            "queueCapacity": 1024
+          },
+          "ingress": {
+            "bandwidthBitsPerSecond": 1000000000000,
+            "packetTravelTimeNanoseconds": 0,
+            "queueCapacity": 1024,
+            "lossRate": 0,
+            "queuePolicy": "tailDrop",
+            "congestionThresholdPercent": 0,
+            "congestionSignalProbability": 1
+          },
+          "forwardingBitsPerSecond": 1000000000000,
+          "mappingTimeouts": {
+            "halfOpenIdleTimeoutNanoseconds": 5000000000,
+            "establishedIdleTimeoutNanoseconds": 50000000000,
+            "closingIdleTimeoutNanoseconds": 120000000000,
+            "resetIdleTimeoutNanoseconds": 10000000000
+          }
+        },
+        "backends": [
+          {
+            "id": "grid-0",
+            "name": "",
+            "address": "10.0.0.1",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-1",
+            "name": "",
+            "address": "10.0.0.2",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-2",
+            "name": "",
+            "address": "10.0.0.5",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-3",
+            "name": "",
+            "address": "10.0.0.6",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-4",
+            "name": "",
+            "address": "10.0.0.7",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-5",
+            "name": "",
+            "address": "10.0.0.8",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          }
+        ]
+      },
+      "workload": {
+        "clientGroups": [
+          {
+            "id": "baseline",
+            "count": 1000,
+            "startAtNanoseconds": 0,
+            "clientGapNanoseconds": 0,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {},
+              "fromLoadBalancer": {}
+            },
+            "stream": {},
+            "overrides": []
+          },
+          {
+            "id": "burst",
+            "count": 1000,
+            "startAtNanoseconds": 20000000,
+            "clientGapNanoseconds": 0,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {},
+              "fromLoadBalancer": {}
+            },
+            "stream": {},
+            "overrides": []
+          },
+          {
+            "id": "arrivals",
+            "count": 3000,
+            "startAtNanoseconds": 20000000,
+            "clientGapNanoseconds": 20000,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {},
+              "fromLoadBalancer": {}
+            },
+            "stream": {},
+            "overrides": []
+          }
+        ]
+      }
+    },
+    "40000000": {
+      "resources": {
+        "loadBalancer": {
+          "algorithm": "roundRobin",
+          "host": {
+            "cores": 8,
+            "packetProcessingTimeNanoseconds": 0,
+            "queueCapacity": 1024
+          },
+          "ingress": {
+            "bandwidthBitsPerSecond": 1000000000000,
+            "packetTravelTimeNanoseconds": 0,
+            "queueCapacity": 1024,
+            "lossRate": 0,
+            "queuePolicy": "tailDrop",
+            "congestionThresholdPercent": 0,
+            "congestionSignalProbability": 1
+          },
+          "forwardingBitsPerSecond": 1000000000000,
+          "mappingTimeouts": {
+            "halfOpenIdleTimeoutNanoseconds": 5000000000,
+            "establishedIdleTimeoutNanoseconds": 50000000000,
+            "closingIdleTimeoutNanoseconds": 120000000000,
+            "resetIdleTimeoutNanoseconds": 10000000000
+          }
+        },
+        "backends": [
+          {
+            "id": "grid-0",
+            "name": "",
+            "address": "10.0.0.1",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-1",
+            "name": "",
+            "address": "10.0.0.2",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-2",
+            "name": "",
+            "address": "10.0.0.5",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-3",
+            "name": "",
+            "address": "10.0.0.6",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-4",
+            "name": "",
+            "address": "10.0.0.7",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-5",
+            "name": "",
+            "address": "10.0.0.8",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-6",
+            "name": "",
+            "address": "10.0.0.9",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-7",
+            "name": "",
+            "address": "10.0.0.10",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-8",
+            "name": "",
+            "address": "10.0.0.11",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-9",
+            "name": "",
+            "address": "10.0.0.12",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-10",
+            "name": "",
+            "address": "10.0.0.3",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          },
+          {
+            "id": "grid-11",
+            "name": "",
+            "address": "10.0.0.4",
+            "port": 80,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              },
+              "fromLoadBalancer": {
+                "bandwidthBitsPerSecond": 10000000000
+              }
+            },
+            "host": {
+              "cores": 8,
+              "packetProcessingTimeNanoseconds": 0,
+              "queueCapacity": 1024
+            }
+          }
+        ]
+      },
+      "workload": {
+        "clientGroups": [
+          {
+            "id": "baseline",
+            "count": 1000,
+            "startAtNanoseconds": 0,
+            "clientGapNanoseconds": 0,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {},
+              "fromLoadBalancer": {}
+            },
+            "stream": {},
+            "overrides": []
+          },
+          {
+            "id": "burst",
+            "count": 1000,
+            "startAtNanoseconds": 20000000,
+            "clientGapNanoseconds": 0,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {},
+              "fromLoadBalancer": {}
+            },
+            "stream": {},
+            "overrides": []
+          },
+          {
+            "id": "arrivals",
+            "count": 3000,
+            "startAtNanoseconds": 20000000,
+            "clientGapNanoseconds": 20000,
+            "network": {
+              "profile": "",
+              "toLoadBalancer": {},
+              "fromLoadBalancer": {}
+            },
+            "stream": {},
+            "overrides": []
+          }
+        ]
+      }
+    }
+  }
+}

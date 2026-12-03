@@ -17,9 +17,11 @@ This repository contains both parts of the project:
 
 Maintained performance tools and their inputs are in the
 [benchmark catalog](benchmarks/README.md). Generated results stay local.
-The root `examples/` and `plan/` directories are local-only and are not included
-in a clone. Links and verification tests that read the example catalog require
-those local files; the application build and maintained benchmarks do not.
+The `every` branch includes the root `examples/` and `plan/` directories together
+with the maintained benchmarks. The `main` branch keeps those two directories
+local-only. Use `every` for the complete example catalog, architecture plan and
+the tests that read them. Generated benchmark outputs and backup archives stay
+local on both branches.
 
 Configure experiments in the frontend using native JSON v2 or the shorter `.lb`
 language. Choose **Language**, import/paste source, then **Compile and apply**

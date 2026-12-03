@@ -1,0 +1,77 @@
+language 1
+# A bounded backlog and an unlimited backlog receive the same mixed arrival workload.
+run 15s {
+    seed 91
+    speed 0
+    snapshots 100ms
+    max-events 5000000
+}
+defaults {
+    link 100MB
+    travel 1ms
+    queue 256
+}
+tcp {
+    congestion reno
+    mss 1460B
+    SACK true
+    client-idle 300s
+}
+balancer lb {
+    algo rr
+    ingress 100MB
+    egress 100MB
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-0 {
+    protection {
+        handshake-limit 20
+    }
+    name "Limit 20, shrinking to 10 at 4 seconds"
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-1 {
+    protection {
+        handshake-limit 0
+    }
+    name "Unlimited pending handshakes"
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+clients regular {
+    count 20
+    every 500ms
+    payload 64KB
+}
+at 2s {
+    add clients attackers {
+        mode syn-only
+        count 4000
+        every 1ms
+    }
+}
+at 3s {
+    stop arrivals attackers
+}
+
+at 4s {
+    set backend api-0 protection {
+        handshake-limit 10
+    }
+}
+at 8s {
+    set backend api-0 protection {
+        handshake-limit 20
+    }
+}

@@ -1,0 +1,57 @@
+# Outside work periodically removes CPU capacity; running packets keep deadlines.
+language 1
+
+run 2s {
+    seed 2333
+    speed 0
+    snapshots 100ms
+    max-events 1000000
+}
+
+defaults {
+    link 100MB
+    travel 500us
+    queue 128
+}
+
+tcp {
+    congestion reno
+    SACK true
+}
+
+distribution available-time uniform {
+    min 5ms
+    max 10ms
+}
+
+balancer lb {
+    host {
+        cores 1
+        packet-time 10us
+        queue 32
+        availability {
+            available-for use available-time
+            limited-for 5ms
+            cores 0
+        }
+    }
+}
+
+backend api-0 {
+    host {
+        cores 2
+        packet-time 10us
+        queue 64
+        availability {
+            available-for 8ms
+            limited-for 4ms
+            cores 1
+        }
+    }
+}
+
+clients regular {
+    count 8
+    payload 128KB
+}
+

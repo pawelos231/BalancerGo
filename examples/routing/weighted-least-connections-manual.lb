@@ -1,0 +1,45 @@
+language 1
+# Each mapping remains present while later clients arrive.
+run 180s {
+    seed 52
+    speed 0
+    snapshots 100ms
+}
+base-weights manual
+defaults {
+    link 1MB
+    travel 1ms
+    queue 1024
+}
+tcp {
+    congestion reno
+    mss 1460B
+    client-idle 180s
+}
+balancer lb {
+    algo wlc
+    ingress 100MB
+    egress 100MB
+    mapping-timeouts {
+        established 180s
+        closing 2s
+    }
+}
+backend api-0 {
+    name "A: weight 0.25"
+    weight 0.25
+}
+backend api-1 {
+    name "B: weight 0.75"
+    weight 0.75
+}
+backend api-2 {
+    name "C: no new mappings"
+    weight 0
+}
+clients users {
+    count 12
+    every 1s
+    payload 1000B
+    hold-open 120s
+}

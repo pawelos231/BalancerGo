@@ -1,0 +1,68 @@
+language 1
+# Static follows base edits; drain masks new mappings without moving earlier flows.
+run 20s {
+    seed 81
+    speed 0
+    snapshots 100ms
+    max-events 5000000
+}
+base-weights manual
+control_plane {
+    policy static
+}
+defaults {
+    link 100MB
+    travel 1ms
+    queue 256
+}
+tcp {
+    congestion reno
+    mss 1460B
+    SACK true
+    client-idle 300s
+}
+balancer lb {
+    algo wrr
+    ingress 100MB
+    egress 100MB
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-0 {
+    name "Edited base weight"
+    weight 0.5
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+backend api-1 {
+    name "Drained from 6 to 12 seconds"
+    weight 1
+    host {
+        cores 1
+        packet-time 5us
+        queue 256
+    }
+}
+clients regular {
+    count 1000
+    every 20ms
+    payload 64KB
+}
+at 6s {
+    drain backend api-1
+}
+at 10s {
+    set backend api-0 weight 0.25
+}
+at 12s {
+    set backend api-1 admin active
+}
+at 16s {
+    set backend api-0 weight 1
+}
