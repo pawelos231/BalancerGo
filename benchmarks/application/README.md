@@ -86,4 +86,4 @@ windows while retaining cumulative virtual counters.
 
 This does not launch a browser or measure React/DOM rendering. It does not
 establish PostgreSQL persistence performance; recording/writer tests have their
-own boundary in [recording verification](../../docs/RECORDING_VERIFICATION.md).
+own boundary in [recording verification](../../docs/recording-verification.md).

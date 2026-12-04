@@ -1,0 +1,1 @@
+Scenario document entry points decode and encode exact JSON, normalize complete timelines, and compile immutable runtime plans. Models, validation, resolution, and compilation live in separate packages below.

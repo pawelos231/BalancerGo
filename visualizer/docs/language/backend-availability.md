@@ -180,7 +180,7 @@ consume these observations directly, without waiting for a UI refresh.
 Resource reports for later resource-based controllers use a separate requested
 path; static runs keep it inactive. Their CPU queue measurements are time-weighted,
 while link queue depth is a point observation. See the
-[resource report semantics](https://github.com/pawelos231/BalancerGo/blob/main/docs/RESOURCE_REPORTS.md)
+[resource report semantics](https://github.com/pawelos231/BalancerGo/blob/main/docs/resource-reports.md)
 for measurement windows, processing costs and missing or stale data.
 
 ## Examples

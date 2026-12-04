@@ -5,10 +5,10 @@ maintained entry points by the flow they measure:
 
 | Scope | Implementation | Guide |
 | --- | --- | --- |
-| One cold DATA + ACK exchange | `internal/simulation/packet_flow_benchmark_windows_test.go` | [Packet flow](../../../benchmarks/packet-flow/README.md#cold-data--ack) |
-| Sustained model throughput and GC | `internal/simulation/packet_runtime_windows_test.go` | [Runtime](../../../benchmarks/packet-flow/README.md#sustained-runtime) |
-| CPU hotspots across the full model | `internal/simulation/packet_cpu_profile_windows_test.go` | [CPU](../../../benchmarks/packet-flow/README.md#cpu-profile) |
-| Event execution and replacement | `engine/tests/performance/event_reuse_test.go` | [Engine](../../../benchmarks/engine/README.md) |
+| One cold DATA + ACK exchange | `internal/experiment/simulation/packet-flow-benchmark_windows_test.go` | [Packet flow](../../../benchmarks/packet-flow/README.md#cold-data--ack) |
+| Sustained model throughput and GC | `internal/experiment/simulation/packet-runtime_windows_test.go` | [Runtime](../../../benchmarks/packet-flow/README.md#sustained-runtime) |
+| CPU hotspots across the full model | `internal/experiment/simulation/packet-cpu-profile_windows_test.go` | [CPU](../../../benchmarks/packet-flow/README.md#cpu-profile) |
+| Event execution and replacement | `engine/tests/performance/event-reuse_test.go` | [Engine](../../../benchmarks/engine/README.md) |
 | CLI and HTTP/WebSocket boundaries | `benchmarks/run-*.mjs` | [Application](../../../benchmarks/application/README.md) |
 
 The simulation tests remain in their model package because they assert private
@@ -26,7 +26,7 @@ $packetProfile = Join-Path '../benchmarks/results' `
   ((Get-Date -Format 'yyyyMMdd-HHmmssfff') + '-cold-memory')
 New-Item -ItemType Directory -Path $packetProfile | Out-Null
 
-go test ./internal/simulation '-run=^$' '-bench=^BenchmarkPacketFlowColdCache$' `
+go test ./internal/experiment/simulation '-run=^$' '-bench=^BenchmarkPacketFlowColdCache$' `
   '-benchtime=128x' '-count=1' -benchmem `
   "-o=$packetProfile/packet.test.exe" `
   "-memprofile=$packetProfile/mem.prof" '-memprofilerate=1'

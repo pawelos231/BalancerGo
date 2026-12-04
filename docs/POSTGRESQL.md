@@ -123,7 +123,7 @@ From `simulator/`, set a PostgreSQL admin URL and run the storage tests:
 
 ```powershell
 $env:LB_TEST_DATABASE_URL = 'postgres://loadbalancer:loadbalancer@127.0.0.1:5433/loadbalancer?sslmode=disable'
-go test ./internal/storage/...
+go test ./internal/results/storage/...
 ```
 
 The integration tests are skipped when `LB_TEST_DATABASE_URL` is unset. Its role

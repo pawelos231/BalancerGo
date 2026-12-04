@@ -43,7 +43,7 @@ overrides or changes to Go defaults do not alter it.
 | [timeline-lb-capacity.json](timeline-lb-capacity.json) | 16 slow + 16 fast / 2 | Shared LB ingress and forwarding: 1 Gbit/s, 100 Mbit/s at 30 s, recovery at 90 s. |
 | [timeline-cpu-scaling.json](timeline-cpu-scaling.json) | 16 slow + 16 fast / 2 | LB CPU: zero cost, one core at 10 µs/packet at 30 s, four cores at 90 s. |
 | [advanced-overrides.json](advanced-overrides.json) | 4 / 2 | Profile, directional settings and one explicit client override. |
-| [Reference matrix](REFERENCE_EXPERIMENTS.md) | 16 / 2 | Eight cases crossing backend 2's travel RTT, return-link bandwidth and stream size. |
+| [Reference matrix](reference-experiments.md) | 16 / 2 | Eight cases crossing backend 2's travel RTT, return-link bandwidth and stream size. |
 
 Host CPU presets use NewReno with SACK to sustain traffic when CPU queues overflow.
 Their processing times are assumed experiment parameters, not measured hardware profiles.
@@ -73,7 +73,7 @@ The **Reference experiments** category adds a fixed 2 x 2 x 2 matrix: backend 2
 has a 4 or 40 ms base travel RTT and a 1 Gbit/s or 64 kbit/s return link;
 every client sends 16 KiB or 1 MiB. Backend 1 stays at 4 ms and 1 Gbit/s.
 All eight cases run for 60 virtual seconds with the same seed and round robin.
-See [the reference guide](REFERENCE_EXPERIMENTS.md) for the files, fixed settings,
+See [the reference guide](reference-experiments.md) for the files, fixed settings,
 RTT calculation and current measurement limits.
 
 All presets run without pacing (`speed 0`); set a positive speed manually for

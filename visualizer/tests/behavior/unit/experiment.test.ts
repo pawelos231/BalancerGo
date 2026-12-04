@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isExperimentContext } from '../../../src/experiment.ts';
 import { parseSnapshot } from '../../../src/telemetry/parse.ts';
-import { experimentFixture } from '../../scenarioFixture.ts';
-import { telemetryFrame } from '../../telemetryFixture.ts';
+import { experimentFixture } from '../../scenario-fixture.ts';
+import { telemetryFrame } from '../../telemetry-fixture.ts';
 
 test('experiment context accepts zero speed, false flags and optional build provenance', () => {
   const context = experimentFixture();

@@ -37,7 +37,7 @@ same modeled processing cost on its chosen clock.
 Static also supports `base-weights auto`: that source estimates capacity from
 configured resources and recomputes on relevant configuration changes. It does
 not adapt to measured load, queue occupancy or probe RTT. The
-[control-plane contract](../../docs/CONTROL_PLANE.md) explains the three stages,
+[control-plane contract](../../docs/control-plane.md) explains the three stages,
 freshness and optional clock settings.
 
 ## Latency threshold

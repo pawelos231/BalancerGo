@@ -11,10 +11,10 @@ import (
 	"syscall"
 	"time"
 
-	"load-balancer/internal/execution"
-	"load-balancer/internal/live"
-	"load-balancer/internal/presentation"
-	"load-balancer/internal/simulation"
+	"load-balancer/http/live"
+	"load-balancer/http/presentation"
+	"load-balancer/internal/experiment/execution"
+	"load-balancer/internal/experiment/simulation"
 )
 
 // Run selects the execution mode from CLI flags and owns process cancellation.

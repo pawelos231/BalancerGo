@@ -17,7 +17,7 @@ import {
   validateHostAvailability, validateLinkRandomness, validateStreamRandomness,
   validateInitialProfileSelection,
   type RandomDefinitions,
-} from './runtimeRandomness.ts';
+} from './runtime-randomness.ts';
 
 // Check virtual run limits separately from real-time playback and UI refreshes.
 export function validateExecution(config: ScenarioExecution, path: string): void {

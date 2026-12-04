@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"load-balancer/internal/testsupport"
-	"load-balancer/model"
-	"load-balancer/scenario"
+	scenariomodels "load-balancer/internal/experiment/scenario/models"
+	"load-balancer/internal/experiment/scenario/resolution"
+	"load-balancer/internal/network/protocols/tcp"
+	"load-balancer/internal/test-support"
 )
 
 func testConfiguration() configuration {
@@ -25,7 +26,7 @@ func testConfiguration() configuration {
 		bandwidth:               1_000_000_000,
 		forwardingBitsPerSecond: 1_000_000_000,
 		queue:                   1024,
-		ingress:                 scenario.DefaultIngressConfig(),
+		ingress:                 resolution.DefaultIngressConfig(),
 		seed:                    1,
 		algorithm:               "roundRobin",
 		maxEvents:               100_000,
@@ -53,8 +54,8 @@ func TestConfigurationKeepsIndependentNetworkLimits(t *testing.T) {
 // Reject impossible counts before allocating backend slices or creating a world.
 func TestScenarioPreparationRejectsCountsBeforeAllocation(t *testing.T) {
 	for _, counts := range [][2]int{
-		{-1, 2}, {scenario.MaxClients + 1, 2}, {2, -1},
-		{2, scenario.MaxBackends + 1}, {2, math.MaxInt},
+		{-1, 2}, {scenariomodels.MaxClients + 1, 2}, {2, -1},
+		{2, scenariomodels.MaxBackends + 1}, {2, math.MaxInt},
 	} {
 		cfg := testConfiguration()
 		cfg.clients, cfg.servers = counts[0], counts[1]
@@ -101,7 +102,7 @@ func TestTCPTimerCLIFlags(t *testing.T) {
 	}
 	rto := cfg.effectiveRTOConfig()
 	clientIdle, halfOpenIdle, establishedIdle := cfg.effectiveIdleTimeouts()
-	if rto.Mode != model.RTOFixed || rto.ExponentialBackoff ||
+	if rto.Mode != tcp.RTOFixed || rto.ExponentialBackoff ||
 		rto.InitialTimeout != 200*time.Millisecond || rto.MinimumTimeout != 100*time.Millisecond ||
 		rto.MaximumTimeout != 2*time.Second || clientIdle != 0 || halfOpenIdle != 0 ||
 		establishedIdle != 40*time.Second {
@@ -141,7 +142,7 @@ func TestReadConfigurationPreparesRawAndResolvedScenario(t *testing.T) {
 		t.Fatal("CLI settings were not prepared")
 	}
 	if defaults.streamBytes != -1 || prepared.definition.Fixed.Workload.Defaults.Bytes != -1 ||
-		prepared.definition.Fixed.Workload.Defaults.Packets != 5 || prepared.plan.Fixed().DefaultStream.Bytes != 5*model.SEGMENT_SIZE {
+		prepared.definition.Fixed.Workload.Defaults.Packets != 5 || prepared.plan.Fixed().DefaultStream.Bytes != 5*tcp.SEGMENT_SIZE {
 		t.Fatal("preparation lost the raw byte sentinel or resolved the wrong packet count")
 	}
 	for _, field := range []struct {
@@ -290,7 +291,7 @@ func TestConfigurationKeepsLogicalTransportLimits(t *testing.T) {
 	// Validate large byte positions without constructing clients or payloads.
 	for _, bytes := range []uint64{
 		uint64(math.MaxUint32) + 1,
-		uint64(math.MaxUint32)*uint64(model.SEGMENT_SIZE) + 1,
+		uint64(math.MaxUint32)*uint64(tcp.SEGMENT_SIZE) + 1,
 	} {
 		cfg.streamBytes = int(bytes)
 		if _, err := cfg.prepareScenario(); err != nil {
@@ -321,7 +322,7 @@ func TestIngressCLIFlagsKeepIndependentDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if defaults.ingress != scenario.DefaultIngressConfig() || defaults.streamBytes != -1 {
+	if defaults.ingress != resolution.DefaultIngressConfig() || defaults.streamBytes != -1 {
 		t.Fatal("CLI lost the common ingress defaults or raw byte sentinel")
 	}
 	cfg, err := readTestConfiguration(t,
@@ -335,7 +336,7 @@ func TestIngressCLIFlagsKeepIndependentDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantIngress := scenario.LinkConfig{
+	wantIngress := scenariomodels.LinkConfig{
 		BandwidthBitsPerSecond:      300_000_000,
 		PacketTravelTime:            13 * time.Nanosecond,
 		QueueCapacity:               9,

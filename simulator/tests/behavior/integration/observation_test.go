@@ -8,29 +8,31 @@ import (
 	"time"
 
 	"load-balancer/engine"
-	"load-balancer/internal/simulation"
-	"load-balancer/internal/testsupport/eventtest"
-	"load-balancer/model"
-	"load-balancer/scenario"
+	"load-balancer/internal/experiment/scenario"
+	scenariomodels "load-balancer/internal/experiment/scenario/models"
+	"load-balancer/internal/experiment/simulation"
+	packetmodel "load-balancer/internal/network/packet"
+	"load-balancer/internal/network/protocols/tcp"
+	"load-balancer/internal/test-support/event-test"
 )
 
-func observationScenario(t *testing.T, clients int) scenario.Scenario {
+func observationScenario(t *testing.T, clients int) scenariomodels.Scenario {
 	t.Helper()
-	link := scenario.LinkConfig{BandwidthBitsPerSecond: 8_000_000, QueueCapacity: 32}
-	return scenario.Scenario{ScenarioVersion: 2,
-		Fixed: scenario.FixedConfig{
-			Execution:    scenario.ExecutionConfig{Duration: time.Second, SnapshotInterval: 100 * time.Millisecond, Seed: 73, MaxEvents: 1_000_000},
-			LoadBalancer: scenario.LoadBalancerIdentity{ID: "router"}, Network: scenario.NetworkConfig{Defaults: link},
-			Workload: scenario.WorkloadDefaultsConfig{Defaults: scenario.StreamConfig{Bytes: 3000, PacketGap: 20 * time.Millisecond}},
+	link := scenariomodels.LinkConfig{BandwidthBitsPerSecond: 8_000_000, QueueCapacity: 32}
+	return scenariomodels.Scenario{ScenarioVersion: 2,
+		Fixed: scenariomodels.FixedConfig{
+			Execution:    scenariomodels.ExecutionConfig{Duration: time.Second, SnapshotInterval: 100 * time.Millisecond, Seed: 73, MaxEvents: 1_000_000},
+			LoadBalancer: scenariomodels.LoadBalancerIdentity{ID: "router"}, Network: scenariomodels.NetworkConfig{Defaults: link},
+			Workload: scenariomodels.WorkloadDefaultsConfig{Defaults: scenariomodels.StreamConfig{Bytes: 3000, PacketGap: 20 * time.Millisecond}},
 		},
-		States: map[string]scenario.StateConfig{"0": {
-			Resources: scenario.StateResourcesConfig{LoadBalancer: scenario.LoadBalancerStateConfig{Algorithm: "random", Ingress: link, ForwardingBitsPerSecond: 8_000_000}, Backends: []scenario.BackendStateConfig{{ID: "second", Address: "10.0.0.2", Port: 80}, {ID: "first", Address: "10.0.0.1", Port: 80}}},
-			Workload:  scenario.StateWorkloadConfig{ClientGroups: []scenario.ClientGroup{{ID: "clients", Count: clients}}},
+		States: map[string]scenariomodels.StateConfig{"0": {
+			Resources: scenariomodels.StateResourcesConfig{LoadBalancer: scenariomodels.LoadBalancerStateConfig{Algorithm: "random", Ingress: link, ForwardingBitsPerSecond: 8_000_000}, Backends: []scenariomodels.BackendStateConfig{{ID: "second", Address: "10.0.0.2", Port: 80}, {ID: "first", Address: "10.0.0.1", Port: 80}}},
+			Workload:  scenariomodels.StateWorkloadConfig{ClientGroups: []scenariomodels.ClientGroup{{ID: "clients", Count: clients}}},
 		}},
 	}
 }
 
-func observationWorld(t *testing.T, input scenario.Scenario) *simulation.World {
+func observationWorld(t *testing.T, input scenariomodels.Scenario) *simulation.World {
 	t.Helper()
 	plan, err := scenario.Compile(input)
 	if err != nil {
@@ -108,9 +110,9 @@ func TestWorldObservationPreservesValuesOrderingAndRandomSequences(t *testing.T)
 	copy := readObservations(inspected)
 	copy.Info.Algorithm = "changed"
 	copy.Clients[0].Config.Stream.Bytes = 1
-	copy.Clients[0].State.Key.SrcIP = model.IPv4FromOctets(192, 0, 2, 99)
+	copy.Clients[0].State.Key.SrcIP = packetmodel.IPv4FromOctets(192, 0, 2, 99)
 	copy.Backends[0].State.ID = "changed"
-	copy.Routes[0].Key.SrcIP = model.IPv4FromOctets(192, 0, 2, 99)
+	copy.Routes[0].Key.SrcIP = packetmodel.IPv4FromOctets(192, 0, 2, 99)
 	copy.Links[0].Config.QueueCapacity = 0
 	copy.Ingress.Inputs[0].Stats.OfferedPackets++
 	if after := readObservations(inspected); !reflect.DeepEqual(after, before) {
@@ -131,7 +133,7 @@ func TestWorldObservationPreservesValuesOrderingAndRandomSequences(t *testing.T)
 	if got, want := readObservations(inspected), readObservations(untouched); !reflect.DeepEqual(got, want) {
 		t.Fatal("observations changed later RNG, protocol or sampling results")
 	}
-	if before.Clients[0].State.Transfer.Status != model.TransferInProgress {
+	if before.Clients[0].State.Transfer.Status != tcp.TransferInProgress {
 		t.Fatal("retained observation changed after advancing the world")
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"load-balancer/algorithms"
-	"load-balancer/model"
+	packetmodel "load-balancer/internal/network/packet"
 )
 
 func TestRandomPreservesSelectionOrderAndRNGSequence(t *testing.T) {
@@ -34,9 +34,9 @@ func TestRandomPreservesSelectionOrderAndRNGSequence(t *testing.T) {
 			}
 			// Different flows still consume exactly the original sequence of RNG draws.
 			context := algorithms.SelectionContext{
-				FlowKey: model.ClientKey{
-					SrcIP: model.MustParseIPv4("192.0.0.1"), SrcPort: uint16(40000 + stepIndex),
-					DstIP: model.MustParseIPv4("198.18.0.1"), DstPort: 80, Protocol: model.TCP,
+				FlowKey: packetmodel.ClientKey{
+					SrcIP: packetmodel.MustParseIPv4("192.0.0.1"), SrcPort: uint16(40000 + stepIndex),
+					DstIP: packetmodel.MustParseIPv4("198.18.0.1"), DstPort: 80, Protocol: packetmodel.TCP,
 				},
 			}
 			got, err := algorithm.Pick(context, step.candidates)

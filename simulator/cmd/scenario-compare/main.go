@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"load-balancer/scenario"
+	"load-balancer/internal/experiment/scenario"
 )
 
 type inputRecord struct {

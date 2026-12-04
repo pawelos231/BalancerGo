@@ -10,6 +10,9 @@ identyfikacja minimalnego modelu który dalej ma dużą dokładność dla takich
 
 # Intelligent load balancer
 
+Multiword file and folder names use `kebab-case`. See the
+[naming conventions](docs/naming-conventions.md) for examples and required tool exceptions.
+
 This repository contains both parts of the project:
 
 - `simulator/` - Go backend, including `main.go`, `go.mod`, and all Go packages.
@@ -41,40 +44,52 @@ execution rate.
 The simulator keeps one owner for the world and reads it synchronously before
 publishing detached data. Packages under `simulator/` divide the work as follows:
 
-| Location                                                     | Responsibility                                                                                  |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `engine/`                                                    | Ordered events, virtual time, cancellation and execution limits.                                |
-| [`cmd/`](simulator/cmd/docs.md)                               | Standalone terminal tools for running and comparing experiments.                               |
-| `network/`, `client/`, `server/`, `balancer/`, `algorithms/` | Links and queues, client workloads, backend hosts, forwarding and backend selection.            |
-| `protocols/tcp/sender/`                                      | Packetization, send windows, ACK handling, RTT/RTO, loss recovery and sender observations.      |
-| `protocols/tcp/receiver/`                                    | Accepted connections, receive ranges, receive windows, ACK policy and receiver observations.    |
-| `model/`                                                     | Native shared packet, connection and measurement types.                                         |
-| `scenario/`                                                  | Scenario documents, exact integer encoding, validation and normalization.                       |
-| `internal/simulation/`                                       | World construction, client arrivals, wiring, RNG, typed operations and virtual-time sampling.   |
-| `internal/presentation/`                                     | Snapshot and CLI report projection, metric descriptions, display units and transfer aggregates. |
-| `internal/contract/`                                         | The existing HTTP, WebSocket and CLI data types and commands.                                   |
-| `internal/app/`                                              | CLI flags, startup, execution-mode selection, scenario files, seed series and report output.    |
-| `internal/live/`                                             | HTTP service wiring, Start/Stop, admission, interactive lifecycle and ordered publication.      |
-| `internal/execution/`                                        | Shared world execution, wall-clock pacing, cancellation and experiment provenance.              |
-| `http/`                                                      | HTTP and WebSocket routing, encoding and delivery of prepared data.                             |
+| Location | Responsibility |
+| --- | --- |
+| `engine/`, `internal/host/` | Virtual-time events and shared modeled CPU resources. |
+| `algorithms/` | Backend-selection algorithms and capacity calculations. |
+| [`cmd/`](simulator/cmd/docs.md) | Standalone terminal tools for experiment comparisons. |
+| `nodes/` | Client workloads, backend hosts and LB forwarding. |
+| `internal/network/packet/` | Wire metadata, IPv4 addresses and immutable flow keys. |
+| `internal/network/links/` | Directed links, ingress/egress queues and transmission. |
+| `internal/network/protocols/tcp/sender/` | Send windows, ACK handling, RTT/RTO and loss recovery. |
+| `internal/network/protocols/tcp/receiver/` | Accepted TCP connections, receive ranges and ACK policy. |
+| `internal/experiment/scenario/` | Input models, strict JSON, validation, resolution and compiled changes. |
+| `internal/experiment/simulation/` | World construction, arrivals, wiring and virtual-time sampling. |
+| `internal/experiment/execution/` | Execution, pacing, cancellation and experiment provenance. |
+| `internal/control-plane/` | Weight decisions over delivered measurements. |
+| `internal/randomness/` | Distribution samplers and per-resource random generators. |
+| `http/` | HTTP/WebSocket routes, live sessions, presentation and external contracts. |
+| `internal/results/` | Metric selection, asynchronous recording and PostgreSQL. |
+| `http/contract/` | Shared HTTP, WebSocket and CLI data formats. |
+| `internal/app/` | CLI configuration, startup and execution-mode selection. |
 
-`internal/contract` describes the current frontend and CLI interfaces. The shared
-control-plane contract and adapters for other balancer implementations remain
-future work.
+Start with the [backend folder guide](simulator/docs.md). Every maintained
+backend directory has a short `docs.md` explaining its role and contents.
+Types live beside their owners: backend snapshots and admission settings in
+`nodes/server`, LB settings in `nodes/balancer`, and shared
+probe values in `internal/control-plane/measurements`.
+
+`http/contract` describes the current frontend and CLI interfaces. CLI reports
+and stored results also reuse `http/presentation`, without starting HTTP.
+`internal/app` and `internal/results` remain shared application and persistence
+code. The shared control-plane contract and adapters for other balancer
+implementations remain future work.
 
 Clients own workload definitions and traffic generation; backend hosts own their
-identity, health and local resource limits. Clients use `protocols/tcp/sender/`;
-backend hosts use `protocols/tcp/receiver/`. The sender receives ACKs and the
+identity, health and local resource limits. Clients use `internal/network/protocols/tcp/sender/`;
+backend hosts use `internal/network/protocols/tcp/receiver/`. The sender receives ACKs and the
 receiver sends them: these names describe payload direction. The two endpoints
-do not import each other. TCP-specific shared helpers can stay at the `tcp/`
-root when needed; shared native types remain in `model/`.
-Congestion algorithms each have a package under `protocols/tcp/congestion_control/`:
-`reno/`, `newreno/`, `tahoe/`, `cubic/` and the disabled baseline `none/`.
+do not import each other. Shared TCP configuration and state live at the `tcp/`
+root, which does not import endpoint implementations. Packet metadata lives in
+`internal/network/packet/`.
+Congestion algorithms each have a package under `internal/network/protocols/tcp/congestion-control/`:
+`reno/`, `new-reno/`, `tahoe/`, `cubic/` and the disabled baseline `none/`.
 The root keeps shared contracts, events and window rules; `factory/` validates
 settings and selects an implementation. Algorithms depend only on that shared
 code, without importing the factory or one another.
-Reusable SACK range tracking lives in `protocols/tcp/sack/`.
-`protocols/udp/` reserves the protocol boundary for future UDP support.
+Reusable SACK range tracking lives in `internal/network/protocols/tcp/sack/`.
+UDP remains outside the current scope; TCP is the implemented transport.
 
 TCP pulls new payload through a small source interface. The client's finite
 stream owns its byte count and workload gap; TCP owns packetization, windows,
@@ -87,16 +102,16 @@ native JSON). Each birth emits one SYN through the same physical paths and
 ignores replies without starting a stream or protocol timers. Source counts
 include these endpoints; ordinary transfer summaries and CLI incomplete-stream
 counts exclude both born and unborn SYN-only sources. See the
-[source model](docs/SYN_ONLY_SOURCES.md) and the
+[source model](docs/syn-only-sources.md) and the
 [mixed ordinary/SYN example](examples/syn-flood/README.md).
 Backends can independently limit global and per-source-IP TCP packet admission
-before CPU work. See [rate-limit settings and counters](docs/RATE_LIMITS.md) and
+before CPU work. See [rate-limit settings and counters](docs/rate-limits.md) and
 the [verified mixed quota example](examples/syn-flood/README.md#rate-limit-example).
-The [pending-handshake limit](docs/HANDSHAKE_LIMITS.md) exposes the existing
+The [pending-handshake limit](docs/handshake-limits.md) exposes the existing
 backend reservation budget, including explicit unlimited capacity and retained
 peak measurements; a [bounded/unlimited example](examples/syn-flood/README.md#handshake-limit-example)
 shows its effect on connection state.
-[SYN cookies on overflow](docs/SYN_COOKIES.md) can recover ordinary connections
+[SYN cookies on overflow](docs/syn-cookies.md) can recover ordinary connections
 without reserving more pending state; the
 [equal-limit cookie example](examples/syn-flood/README.md#syn-cookie-example)
 records challenges separately from drops.
@@ -369,7 +384,7 @@ value to zero without discarding that proposal. Configure the optional
 `control_plane` source block or `fixed.controlPlane` native JSON block for common
 decision cadence and freshness settings. Default static execution adds no
 periodic decisions or resource reports. See the
-[control-plane contract and defaults](docs/CONTROL_PLANE.md).
+[control-plane contract and defaults](docs/control-plane.md).
 The `latency-threshold` controller uses consecutive native probe RTT results to
 reduce and restore relative proposals, while probe health independently controls
 availability. It requires a weight-aware selector throughout the timeline; its
@@ -388,7 +403,7 @@ delivered pressure, then smooths toward that bounded desired value. Its
 [CPU slowdown example](examples/control-plane/README.md#load-feedback) verifies
 gradual correction and recovery while probes stay healthy; target pressure is
 not a guaranteed SLO or a remedy for shared overload.
-The [control diagnostics](docs/CONTROL_DIAGNOSTICS.md) expose a small live summary
+The [control diagnostics](docs/control-diagnostics.md) expose a small live summary
 and up to 256 recent changes on inspection and final results, including source
 age, reasons and the three weight stages. Periodic frames carry no history ring.
 
@@ -458,7 +473,7 @@ published port.
 
 ## Scenario configuration foundation
 
-`simulator/scenario/` defines the current scenario configuration, identified by `scenarioVersion: 2`:
+`simulator/internal/experiment/scenario/` defines the current scenario configuration, identified by `scenarioVersion: 2`:
 
 | Part     | Contents                                                                                     |
 | -------- | -------------------------------------------------------------------------------------------- |
@@ -592,9 +607,9 @@ with their explicit bounds. They are not full raw-history archives. See
 [metrics recording and Results](docs/METRICS.md) for selection and coverage rules.
 
 Recorded CLI series and JSON experiment matrices are described in
-[experiment series](docs/EXPERIMENT_SERIES.md). Results also compares complete
-series across independent seeds; see [reading comparisons](docs/SERIES_RESULTS.md).
-The [recording verification guide](docs/RECORDING_VERIFICATION.md) includes the
+[experiment series](docs/experiment-series.md). Results also compares complete
+series across independent seeds; see [reading comparisons](docs/series-results.md).
+The [recording verification guide](docs/recording-verification.md) includes the
 full-stack check and buffer-sizing measurements.
 
 For example, with Docker Compose running:
@@ -670,7 +685,7 @@ path reduces its share of new mappings, then recovery restores its proposal.
 Ordinary experiments use 180 virtual seconds and 1 GiB per client, except
 deliberately short or empty streams. The active run's exact configuration can be
 expanded below the catalog.
-The [reference matrix](examples/scenarios/REFERENCE_EXPERIMENTS.md) contains eight
+The [reference matrix](examples/scenarios/reference-experiments.md) contains eight
 60-second cases with two backends: backend 2 varies between 4/40 ms base travel
 RTT and a 1 Gbit/s/64 kbit/s return link, with 16 KiB/1 MiB per client.
 Backend 1 stays fixed; all other settings are shared across the matrix.
@@ -706,7 +721,7 @@ case's baseline clients each need over 400 s to send 1 GiB through their 20 Mbit
 access links. These 180-second experiments pin TCP, seed and disabled idle
 timeouts. A group's `count` is its lifetime birth budget, rather than another
 batch at every state. See the [timeline examples](examples/scenarios/CONTRACT.md)
-and the [small measured timeline benchmark](perf_results.md#e116-timeline-presets-and-runtime-cost-2026-11-09).
+and the [small measured timeline benchmark](perf-results.md#e116-timeline-presets-and-runtime-cost-2026-11-09).
 
 The **Simulator throughput** preset measures the simulator's real execution rate:
 50 clients, 5 backends, 10 TB/s client links, 100 TB/s backend links and 1 PB/s
@@ -746,7 +761,7 @@ real-time performance with the same scenario, snapshot interval and machine load
 virtual packet rates describe the model and are a separate measurement.
 
 Measured baselines, exact TCP detail and repeatable CLI/HTTP-WebSocket benchmark
-commands are recorded in [perf_results.md](perf_results.md).
+commands are recorded in [perf-results.md](perf-results.md).
 
 ## Scenario files and effective configuration
 
@@ -836,39 +851,39 @@ measurement excludes framing and compression and does not measure simulation spe
 - `simulator/engine/engine.go` owns one global event queue ordered by virtual
   nanoseconds and increasing event ID. Cancellation removes timers from the heap.
   No model event is scheduled after the experiment's end time.
-- `simulator/network/link.go` models directed links: one transmission at a time,
+- `simulator/internal/network/links/link.go` models directed links: one transmission at a time,
   packet travel time and seeded loss. Incoming links own a finite FIFO. A packet
   consumes bandwidth even when random loss suppresses delivery. Queue capacity
   excludes the active transmission and packets already travelling.
-- `simulator/network/egress.go` owns the LB's outgoing FIFO queues, one per
+- `simulator/internal/network/links/egress.go` owns the LB's outgoing FIFO queues, one per
   destination link. It starts the oldest queued packet among ready outputs;
   busy links do not block other destinations. Managed links have no second
   waiting queue. Readiness follows transmission completion, without waiting for
   the packet to arrive. Reports and topology include the managed queue's counters.
   A packet pacer shares one forwarding budget across all LB outputs. Each link
   also enforces its own rate.
-- `simulator/network/ingress.go` owns separate client and backend input FIFOs.
+- `simulator/internal/network/links/ingress.go` owns separate client and backend input FIFOs.
   One shared link serves the oldest waiting packet across both queues. Each FIFO
   has its own waiting slots; neither side reserves a share of the common rate.
-- `protocols/tcp/` and `balancer/` use short packet handlers and scheduled
+- `internal/network/protocols/tcp/` and `nodes/balancer/` use short packet handlers and scheduled
   callbacks. Connections coexist as state objects. There is no waiting goroutine
   or channel per client, connection or backend.
-- `internal/simulation/world.go` builds the normalized runtime and connects
-  endpoints. `internal/simulation/clients.go` creates clients lazily from
-  compact groups. `internal/execution/runner.go` executes bounded event batches,
+- `internal/experiment/simulation/world.go` builds the normalized runtime and connects
+  endpoints. `internal/experiment/simulation/clients.go` creates clients lazily from
+  compact groups. `internal/experiment/execution/runner.go` executes bounded event batches,
   checks cancellation between batches and publishes at real-time intervals;
-  `internal/presentation` builds snapshots.
+  `http/presentation` builds snapshots.
   Client access links and backend return links reach their respective input
   FIFOs, followed by one shared physical input link into the LB.
   Link IDs and random sources follow resource identities instead of creation
   order. Topology uses separate namespaces for infrastructure and endpoints.
   The optional real clock pacing belongs to this application runner.
-- `controlplane/` contains detached policy inputs and weight proposals. World
+- `control-plane/` contains detached policy inputs and weight proposals. World
   coalesces decision requests, checks freshness from delivered measurements and
   runs each decision on the shared LB CPU. The runner polls optional real-clock
   cadence between batches; it creates no controller goroutine. The default
   static policy needs no measurement-triggered decisions or resource reports.
-- `http/` handles real HTTP/WebSocket I/O. It receives detached JSON snapshots,
+- `http/server/` handles real HTTP/WebSocket I/O. It receives detached JSON snapshots,
   keeps the latest frame for new subscribers and replaces queued UI frames when
   a browser is slow. Model execution does not wait for a WebSocket writer.
 
@@ -958,8 +973,8 @@ HTTP Start carries the native scenario through the bounded Start queue to the
 simulation owner. Configuration is validated before models are created. The
 WebSocket `startSimulation` accepts the same complete native scenario document. Manual `setAlgorithm` and `spawnClient` mutations are rejected; declare changes in scenario states before Start. Stop remains available. Invalid requests are reported in the UI; starting an already running experiment is rejected.
 
-Command names are defined once in `simulator/internal/contract/commands.go` as `CommandType`
-constants. After adding or renaming an action, run `go generate ./http` from
+Command names are defined once in `simulator/http/contract/commands.go` as `CommandType`
+constants. After adding or renaming an action, run `go generate ./http/server` from
 `simulator/` to update the frontend enum in `visualizer/src/commands.ts`.
 The generated file is committed, so frontend and Docker builds need no generator.
 
@@ -1211,14 +1226,14 @@ accounting, RTT/RTO and actual packet emission. The selected policy owns window
 growth, loss response and its observable phase; it cannot inspect remote links
 or schedule engine callbacks directly.
 
-The shared `congestioncontrol` package lives in `simulator/protocols/tcp/congestion_control/`.
+The shared `congestioncontrol` package lives in `simulator/internal/network/protocols/tcp/congestion-control/`.
 Its `Policy` interface accepts scalar ACK, sender and loss observations and
 returns a detached `State`. `factory.New` validates configuration and selects
 an implementation from its algorithm package; concrete policy types stay private.
 ACK responses can request a retry of the oldest fragment and preservation of
 the RTO deadline. Loss responses can suppress a stale fast-retransmit indication.
-The TCP sender package keeps `congestion_adapter.go` for translating transport events and
-`loss_detection.go` for shared duplicate-ACK/retry tracking. Congestion algorithms
+The TCP sender package keeps `congestion-adapter.go` for translating transport events and
+`loss-detection.go` for shared duplicate-ACK/retry tracking. Congestion algorithms
 do not import the client, virtual-time engine, network or presentation layers.
 
 The policy may return an optional absolute virtual deadline for the next new
@@ -1542,11 +1557,11 @@ Run `go test ./...` from `simulator/`. From `visualizer/`, run `npm test`,
 
 Public-API Go unit tests live under each component's `tests/behavior/unit/`.
 Tests that need private state, or share fixtures with those checks, stay beside
-their implementation under `internal/app/`, `internal/live/` and
-`internal/execution/`. Shared native scenarios and subprocess helpers live in
-`internal/testsupport/`; application configuration and controller state stay private.
+their implementation under `internal/app/`, `http/live/` and
+`internal/experiment/execution/`. Shared native scenarios and subprocess helpers live in
+`internal/test-support/`; application configuration and controller state stay private.
 TCP private tests stay beside their sender or receiver implementation. Exchange
-tests under `protocols/tcp/tests/behavior/integration/` use both public endpoint APIs.
+tests under `internal/network/protocols/tcp/tests/behavior/integration/` use both public endpoint APIs.
 Tests of cooperation through public boundaries live under
 `simulator/tests/behavior/integration/`; architecture checks live under
 `simulator/tests/behavior/unit/`. Test helpers move with their suites.
@@ -1557,7 +1572,7 @@ The frontend uses `visualizer/tests/behavior/unit/` and
 
 For Go coverage across the imported production packages, run
 `go test -coverpkg=./... ./...` from `simulator/`. A package-local command such
-as `go test ./client/...` includes the client's nested tests.
+as `go test ./nodes/client/...` includes the client's nested tests.
 
 Tests of performance reporting are behavior tests, not execution benchmarks.
 Each test root includes `behavior/integration/` and `performance/`; empty

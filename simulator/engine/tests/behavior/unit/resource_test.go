@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
-	"load-balancer/internal/testsupport/eventtest"
+	"load-balancer/internal/test-support/event-test"
 )
 
 // A packet registered first still sees the configuration and resource phase

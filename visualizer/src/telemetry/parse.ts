@@ -1,7 +1,7 @@
 import type { SimulationSnapshot } from './types.ts';
 import type { RoutingWeight } from '../topology/types.ts';
 import { isExperimentContext } from '../experiment.ts';
-import { isControlPlaneHistory, isControlPlaneSummary } from './controlPlane.ts';
+import { isControlPlaneHistory, isControlPlaneSummary } from './control-plane.ts';
 import { isAdmissionStats, isHalfOpenGauge } from './admission.ts';
 
 function record(value: unknown): value is Record<string, unknown> {

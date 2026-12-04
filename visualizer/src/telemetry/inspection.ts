@@ -1,7 +1,7 @@
 import type { ClientKey } from '../types';
 import type { SourceMode } from '../scenarios/types';
 import type { TopologyGraph, TopologyLink, TopologyNode } from '../topology/types';
-import { isControlPlaneDiagnostics, type ControlPlaneDiagnostics } from './controlPlane.ts';
+import { isControlPlaneDiagnostics, type ControlPlaneDiagnostics } from './control-plane.ts';
 
 export interface InspectionTarget {
   kind: 'loadBalancer' | 'backend' | 'clientGroup' | 'client' | 'link';

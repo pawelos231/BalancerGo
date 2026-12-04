@@ -56,7 +56,7 @@ that counter alone is not evidence of retransmission or packet loss.
 Sender reads include the unfinished portion of each current interval. Existing
 TCP transitions and passive workload state callbacks close intervals; a known
 future release can split an interval without scheduling a diagnostic event.
-The detached `model.ClientState.SenderWaits` carries these source values to
+The detached `tcp.ClientState.SenderWaits` carries these source values to
 recording. `egressBandwidthBlockedNanoseconds` uses the existing shared LB
 egress `BudgetWait`, counted once for that shared resource.
 

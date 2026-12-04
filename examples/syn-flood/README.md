@@ -28,7 +28,7 @@ delays ordinary handshakes during the burst; eventual completion here is a
 verified result of these finite arrivals and this horizon.
 
 The example configures no additional admission setting. The [source model and
-counting rules](../../docs/SYN_ONLY_SOURCES.md) explain mode changes, inherited
+counting rules](../../docs/syn-only-sources.md) explain mode changes, inherited
 defaults and the difference between stopping arrivals and shutting down sources.
 
 ## Rate-limit example
@@ -56,7 +56,7 @@ admission and CPU savings, rather than a guarantee of spare handshake capacity.
 Only five ordinary transfers have completed at 5 s; the remaining transfers
 finish after the burst and quota removal.
 
-The [rate-limit model](../../docs/RATE_LIMITS.md) defines token refill, independent
+The [rate-limit model](../../docs/rate-limits.md) defines token refill, independent
 scope resets, bounded IP state and counter semantics. A per-IP quota alone grants
 a fresh burst to each of these unique attack IPs and cannot reject their first
 SYN on that basis.
@@ -83,7 +83,7 @@ healthy with seven timely replies and zero timeouts. Existing LB mappings stay
 pinned. The comparison demonstrates a pending-state cap, without promising
 bandwidth protection or fairness for ordinary handshakes during the burst.
 
-The [handshake-limit model](../../docs/HANDSHAKE_LIMITS.md) explains the default,
+The [handshake-limit model](../../docs/handshake-limits.md) explains the default,
 unlimited value, shrink semantics and retained peak/counter observations.
 
 ## SYN-cookie example
@@ -109,6 +109,6 @@ compared with A. Both backends still pay CPU work for incoming packets, and the
 LB retains its normal mappings. This compares bounded pending state and
 ordinary overflow recovery, without claiming protection of bandwidth or CPU.
 
-The [cookie model](../../docs/SYN_COOKIES.md) explains the fixed virtual validity
+The [cookie model](../../docs/syn-cookies.md) explains the fixed virtual validity
 window, mode/reset invalidation, first-data recovery after a lost third ACK,
 authenticated options and the omission of unknown SYN-time backend samples.

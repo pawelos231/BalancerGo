@@ -6,11 +6,13 @@ import (
 	"time"
 
 	"load-balancer/engine"
-	"load-balancer/host"
-	"load-balancer/internal/simulation"
-	"load-balancer/model"
-	"load-balancer/network"
-	"load-balancer/scenario"
+	"load-balancer/internal/host"
+	"load-balancer/internal/experiment/scenario"
+	scenariomodels "load-balancer/internal/experiment/scenario/models"
+	"load-balancer/internal/experiment/simulation"
+	network "load-balancer/internal/network/links"
+	packetmodel "load-balancer/internal/network/packet"
+	"load-balancer/internal/network/protocols/tcp"
 )
 
 type Measurement struct {
@@ -170,7 +172,7 @@ const recordCheckpointEvent engine.EventKind = 1
 type checkpointRecorder struct {
 	samples     []Checkpoint
 	world       *simulation.World
-	seenSources map[model.ClientKey]struct{}
+	seenSources map[packetmodel.ClientKey]struct{}
 	pending     map[engine.EventID]struct{}
 }
 
@@ -192,7 +194,7 @@ func (recorder *checkpointRecorder) DiscardEvent(id engine.EventID, kind engine.
 }
 
 // measureCase times only engine advancement; compilation, endpoint setup and final aggregation stay outside the clock.
-func measureCase(input scenario.Scenario, checkpoints []time.Duration) (Measurement, error) {
+func measureCase(input scenariomodels.Scenario, checkpoints []time.Duration) (Measurement, error) {
 	plan, err := scenario.Compile(input)
 	if err != nil {
 		return Measurement{}, err
@@ -207,7 +209,7 @@ func measureCase(input scenario.Scenario, checkpoints []time.Duration) (Measurem
 		pending: make(map[engine.EventID]struct{}, len(checkpoints)),
 	}
 	if len(checkpoints) > 0 {
-		recorder.seenSources = make(map[model.ClientKey]struct{}, plan.TotalClients())
+		recorder.seenSources = make(map[packetmodel.ClientKey]struct{}, plan.TotalClients())
 	}
 	for index, at := range checkpoints {
 		if at < 0 || at > world.EndTime() || index > 0 && at <= checkpoints[index-1] {
@@ -250,7 +252,7 @@ func collectMetrics(world *simulation.World, samples []Checkpoint) VirtualMetric
 		Checkpoints: samples,
 	}
 	world.VisitClients(func(client simulation.ClientObservation) {
-		if client.Config.SourceMode == scenario.SourceSYNOnly {
+		if client.Config.SourceMode == scenariomodels.SourceSYNOnly {
 			result.Sources.SYNOnlyCreated++
 			return
 		}
@@ -261,11 +263,11 @@ func collectMetrics(world *simulation.World, samples []Checkpoint) VirtualMetric
 			addDurationMeasurement(&result.Transfers.Handshake, transfer.HandshakeDuration)
 		}
 		switch transfer.Status {
-		case model.TransferSucceeded:
+		case tcp.TransferSucceeded:
 			result.Transfers.Succeeded++
 			addDurationMeasurement(&result.Transfers.Payload, transfer.PayloadDuration)
 			addDurationMeasurement(&result.Transfers.Completion, transfer.Elapsed)
-		case model.TransferFailed:
+		case tcp.TransferFailed:
 			result.Transfers.Failed++
 			result.Transfers.Failures[string(transfer.FailureReason)]++
 		default:
@@ -299,7 +301,7 @@ func collectMetrics(world *simulation.World, samples []Checkpoint) VirtualMetric
 }
 
 // Cohorts contain sources first observed at this checkpoint, including any SYN still in flight and not yet mapped.
-func collectCheckpoint(world *simulation.World, seen map[model.ClientKey]struct{}) Checkpoint {
+func collectCheckpoint(world *simulation.World, seen map[packetmodel.ClientKey]struct{}) Checkpoint {
 	info := world.Info()
 	backends, mappings := collectBackends(world)
 	result := Checkpoint{

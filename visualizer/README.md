@@ -1,5 +1,8 @@
 # Load balancer visualizer
 
+Multiword file and folder names use `kebab-case`, following the repository's
+[naming conventions](../docs/naming-conventions.md).
+
 React, TypeScript and Vite frontend for the Go simulator. Use Node.js 24 and npm.
 Start the backend with `go run .` from `simulator/`, then run from this directory:
 
@@ -60,7 +63,7 @@ The Markdown ships with the frontend; reading it does not require the backend.
   The sidebar groups can be collapsed; navigation stays on the left on desktop
   and above the document on small screens.
 
-`src/hooks/useSimulation.ts` owns the WebSocket, snapshots and lifecycle actions.
+`src/hooks/use-simulation.ts` owns the WebSocket, snapshots and lifecycle actions.
 It starts scenarios and retrieves the current run's configuration through HTTP.
 `src/App.tsx` shares that hook across pages. The scenario editor stays
 mounted after its first visit when switching pages, preserving its draft.
@@ -118,7 +121,7 @@ workload deliberately includes short or empty streams.
 **Reference experiments** contains eight 60-second cases crossing backend 2's
 4/40 ms base travel RTT, 1 Gbit/s/64 kbit/s return link and 16 KiB/1 MiB payload
 per client. Backend 1 and the remaining settings stay fixed. See the
-[reference guide](../examples/scenarios/REFERENCE_EXPERIMENTS.md) for the matrix
+[reference guide](../examples/scenarios/reference-experiments.md) for the matrix
 and the distinction between base travel RTT and measured RTT.
 
 The additions cover asymmetric client links, mixed latency, a slow backend ACK
@@ -152,7 +155,7 @@ stream remains unfinished when the benchmark reaches its time horizon.
 The snapshot interval controls real time between UI updates at any playback
 speed. The final state is published immediately when a run ends.
 
-`SimulationPerformance.tsx` appears on both pages when the backend supplies
+`simulation-performance.tsx` appears on both pages when the backend supplies
 `simulation.performance`. It shows cumulative LB packets and DES events per real
 second, wall time and work totals. The backend includes setup, snapshot work and
 any waiting requested by a positive playback speed in the measurement, and
@@ -161,7 +164,7 @@ it. These rates measure simulator execution, independently of virtual-time TX/RX
 With the throughput preset, transmission durations reach the model's 1 ns floor;
 the large configured bitrates do not represent literal unlimited bandwidth.
 
-`ExperimentSetup.tsx` owns one applied native scenario. The configuration panel
+`experiment-setup.tsx` owns one applied native scenario. The configuration panel
 has **Language** and **JSON** formats, each with a retained text buffer. Language
 appears first and is selected by default.
 The **Scenario JSON document** editor shows the complete applied draft, including
@@ -184,13 +187,13 @@ applied draft blocks Start until compiled and applied again or JSON is selected.
 Apply or discard pending edits before switching formats. No reverse translation
 from JSON or extra configuration accordions are needed.
 
-`ScenarioLibrary.tsx` validates and applies a preset directly from its card's
+`scenario-library.tsx` validates and applies a preset directly from its card's
 **Load preset** button. Successful validation replaces source, the complete applied
 document and planned topology together; failure preserves the previous source,
 document and format. Pending edits
 block loading, and validation blocks editing and Start until it completes. `api.ts` wraps
-the defaults, validate, Start and current-run endpoints; `runtimeApi.ts` selects
-the backend address. `ScenarioRunDetails.tsx` displays the exact initial run
+the defaults, validate, Start and current-run endpoints; `runtime-api.ts` selects
+the backend address. `scenario-run-details.tsx` displays the exact initial run
 document. Client-generator and routing changes are declared in the scenario
 states before Start.
 
@@ -300,19 +303,19 @@ finished or failed runs retain their final snapshot.
   IDs/endpoints; metric and capacity updates reuse the existing layout. A single
   LB with known endpoint kinds uses three columns and separate RX/TX ports.
   Unknown or more complex graphs fall back to Dagre.
-- `TopologyLimits.tsx` separates incoming access links, the common receiver and
+- `topology-limits.tsx` separates incoming access links, the common receiver and
   outgoing LB links with their shared forwarding budget. Counters refer to
   physical hops; delivery totals across these scopes must not be interpreted as
   unique application packets. Configured bitrates are limits, not measured rates.
   `telemetry.ts` classifies links using endpoint kinds and counts each link once.
-- `TopologyIngressDetails.tsx` shows the common receiver once and each input
+- `topology-ingress-details.tsx` shows the common receiver once and each input
   FIFO's occupancy and drops. Its details are shared by the summaries and LB inspector.
-- `TopologyNodeView.tsx` and `TopologyLinkView.tsx` render nodes and arrows;
-  `TopologyCanvas.tsx` handles graph interaction. The inspector shows physical
+- `topology-node-view.tsx` and `topology-link-view.tsx` render nodes and arrows;
+  `topology-canvas.tsx` handles graph interaction. The inspector shows physical
   links or bounded member lists for groups and bundles, with separate queue and
-  random-loss counters. The page and `useTopologyView.ts` coordinate grouping,
-  search and selection. Search UI lives in `TopologySearch.tsx`.
-- `TopologyTrafficRates.tsx` displays each node's optional `traffic` measurement
+  random-loss counters. The page and `use-topology-view.ts` coordinate grouping,
+  search and selection. Search UI lives in `topology-search.tsx`.
+- `topology-traffic-rates.tsx` displays each node's optional `traffic` measurement
   in B/s with an explanation of the virtual-time window. TX is completed wire
   transmission and RX is delivered bytes, including headers, ACKs and retries.
   `grouping.ts` sums only represented members with matching windows; missing

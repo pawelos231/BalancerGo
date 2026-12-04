@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"load-balancer/model"
-	"load-balancer/scenario"
+	"load-balancer/internal/experiment/scenario"
+	scenariomodels "load-balancer/internal/experiment/scenario/models"
+	"load-balancer/internal/network/protocols/tcp"
 )
 
 type comparisonCase struct {
@@ -59,7 +60,7 @@ func caseByName(name string) (comparisonCase, error) {
 func caseValue[T any](value T) *T { return &value }
 
 // Inputs derive from current canonical documents; only the comparison's selected settings change.
-func buildCase(root string, entry comparisonCase, cpuQueue int) (scenario.Scenario, error) {
+func buildCase(root string, entry comparisonCase, cpuQueue int) (scenariomodels.Scenario, error) {
 	path := "examples/scenarios/simulator-throughput.json"
 	switch entry.Family {
 	case "cpu":
@@ -71,11 +72,11 @@ func buildCase(root string, entry comparisonCase, cpuQueue int) (scenario.Scenar
 	}
 	document, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
 	if err != nil {
-		return scenario.Scenario{}, err
+		return scenariomodels.Scenario{}, err
 	}
 	input, err := scenario.DecodeDocument(document)
 	if err != nil {
-		return scenario.Scenario{}, err
+		return scenariomodels.Scenario{}, err
 	}
 	input.Fixed.Execution.Speed = 0
 	switch entry.Family {
@@ -100,14 +101,14 @@ func buildCase(root string, entry comparisonCase, cpuQueue int) (scenario.Scenar
 	return input, nil
 }
 
-func selectedPolicy(name string) *scenario.ControlPlaneConfig {
-	config := &scenario.ControlPlaneConfig{
+func selectedPolicy(name string) *scenariomodels.ControlPlaneConfig {
+	config := &scenariomodels.ControlPlaneConfig{
 		Policy:         caseValue(name),
 		ReportInterval: caseValue(500 * time.Millisecond),
 	}
 	switch name {
 	case "latency-threshold":
-		config.LatencyThreshold = &scenario.LatencyThresholdConfig{
+		config.LatencyThreshold = &scenariomodels.LatencyThresholdConfig{
 			High:          caseValue(20 * time.Millisecond),
 			Low:           caseValue(10 * time.Millisecond),
 			HighSamples:   caseValue(3),
@@ -115,7 +116,7 @@ func selectedPolicy(name string) *scenario.ControlPlaneConfig {
 			ReducedFactor: caseValue(0.25),
 		}
 	case "load-threshold":
-		config.LoadThreshold = &scenario.LoadThresholdConfig{
+		config.LoadThreshold = &scenariomodels.LoadThresholdConfig{
 			High:          caseValue(0.8),
 			Low:           caseValue(0.2),
 			HighSamples:   caseValue(3),
@@ -123,13 +124,13 @@ func selectedPolicy(name string) *scenario.ControlPlaneConfig {
 			ReducedFactor: caseValue(0.25),
 		}
 	case "latency-feedback":
-		config.LatencyFeedback = &scenario.LatencyFeedbackConfig{
+		config.LatencyFeedback = &scenariomodels.LatencyFeedbackConfig{
 			Reference:     caseValue(10 * time.Millisecond),
 			Smoothing:     caseValue(0.2),
 			MinimumFactor: caseValue(0.1),
 		}
 	case "load-feedback":
-		config.LoadFeedback = &scenario.LoadFeedbackConfig{
+		config.LoadFeedback = &scenariomodels.LoadFeedbackConfig{
 			TargetPressure: caseValue(0.7),
 			Smoothing:      caseValue(0.2),
 			MinimumFactor:  caseValue(0.1),
@@ -138,19 +139,19 @@ func selectedPolicy(name string) *scenario.ControlPlaneConfig {
 	return config
 }
 
-func selectedDefense(name string) *scenario.ProtectionConfig {
+func selectedDefense(name string) *scenariomodels.ProtectionConfig {
 	switch name {
 	case "finite":
-		return &scenario.ProtectionConfig{HandshakeLimit: caseValue(uint32(20))}
+		return &scenariomodels.ProtectionConfig{HandshakeLimit: caseValue(uint32(20))}
 	case "cookies":
-		return &scenario.ProtectionConfig{
+		return &scenariomodels.ProtectionConfig{
 			HandshakeLimit: caseValue(uint32(20)),
-			SYNCookies:     caseValue(model.SYNCookiesOnOverflow),
+			SYNCookies:     caseValue(tcp.SYNCookiesOnOverflow),
 		}
 	case "rate":
-		return &scenario.ProtectionConfig{RateLimits: &scenario.RateLimitsConfig{
-			Global: &scenario.RateLimitConfig{PacketsPerSecond: caseValue(uint32(100)), BurstPackets: caseValue(uint32(64))},
-			IP:     &scenario.RateLimitConfig{PacketsPerSecond: caseValue(uint32(1000)), BurstPackets: caseValue(uint32(64))},
+		return &scenariomodels.ProtectionConfig{RateLimits: &scenariomodels.RateLimitsConfig{
+			Global: &scenariomodels.RateLimitConfig{PacketsPerSecond: caseValue(uint32(100)), BurstPackets: caseValue(uint32(64))},
+			IP:     &scenariomodels.RateLimitConfig{PacketsPerSecond: caseValue(uint32(1000)), BurstPackets: caseValue(uint32(64))},
 		}}
 	default:
 		return nil

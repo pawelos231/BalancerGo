@@ -1,11 +1,13 @@
 package algorithms
 
-import "load-balancer/model"
+import (
+	packetmodel "load-balancer/internal/network/packet"
+)
 
 // SelectionContext identifies the new client -> LB flow being assigned.
 // A source-based algorithm can use FlowKey.SrcIP; flow hashing can use all five fields.
 type SelectionContext struct {
-	FlowKey model.ClientKey
+	FlowKey packetmodel.ClientKey
 }
 
 // Candidate contains settings and mapping counts known to the load balancer.

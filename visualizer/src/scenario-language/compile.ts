@@ -13,7 +13,7 @@ import type { Declaration, Program, Property } from './syntax.ts';
 import { choice, countValue, timeValue } from './values.ts';
 import { compileClientGroup, compileClientOverrides } from './workload.ts';
 import { TimelineBuilder } from './timeline.ts';
-import { applyTimelineCommands } from './timelineCommands.ts';
+import { applyTimelineCommands } from './timeline-commands.ts';
 import { compileRandomProfiles } from './distributions.ts';
 
 // Compile once before Start; the engine and Go CLI receive the same native JSON v2 document.

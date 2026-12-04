@@ -1,6 +1,6 @@
 import { PublicationTracker } from './publications.ts';
 import type { PublicationObservation } from './publications.ts';
-import type { FinalSample, ParsedSimulationEnded } from './lifecycleParse.ts';
+import type { FinalSample, ParsedSimulationEnded } from './lifecycle-parse.ts';
 import type { SimulationEnded } from './types.ts';
 import type { SimulationMetadata } from '../types.ts';
 

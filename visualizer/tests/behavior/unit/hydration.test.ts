@@ -4,7 +4,7 @@ import type { SimulationTransferResults } from '../../../src/types.ts';
 import { hydrateSnapshot, idleSnapshot } from '../../../src/telemetry/hydrate.ts';
 import { parseSnapshot } from '../../../src/telemetry/parse.ts';
 import { groupTopology } from '../../../src/topology/grouping.ts';
-import { telemetryFrame, topologyDefinition, idleFrame } from '../../telemetryFixture.ts';
+import { telemetryFrame, topologyDefinition, idleFrame } from '../../telemetry-fixture.ts';
 
 function transferResults(): SimulationTransferResults {
   return {

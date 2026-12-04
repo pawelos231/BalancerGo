@@ -1,7 +1,7 @@
 import type { LoadBalancerState } from '../types';
 import { hydrateSnapshot, idleSnapshot } from './hydrate.ts';
 import type { SimulationSnapshot, TopologyDefinition } from './types.ts';
-import type { FinalSample } from './lifecycleParse.ts';
+import type { FinalSample } from './lifecycle-parse.ts';
 
 export interface TelemetryView {
   data: LoadBalancerState | null;
