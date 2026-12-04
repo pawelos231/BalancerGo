@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strconv"
 
-	"load-balancer/model"
+	packetmodel "load-balancer/internal/network/packet"
 )
 
 // hashStrings uses FNV-1a 64 with a little-endian length before each string.
@@ -67,7 +67,7 @@ func pickHashedBackend(hash uint64, candidates []Candidate) (int, error) {
 
 // flowHash hashes flow-v1 and all five fields with length-prefixed FNV plus a 64-bit mix.
 // IPv4 addresses use dotted decimal text; ports are decimal and protocols use their names.
-func flowHash(key model.ClientKey) (uint64, error) {
+func flowHash(key packetmodel.ClientKey) (uint64, error) {
 	if key.SrcIP.IsUnspecified() || key.DstIP.IsUnspecified() {
 		return 0, errors.New("flow hashing requires specified source and destination IPv4 addresses")
 	}

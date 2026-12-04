@@ -4,10 +4,10 @@ import type { RunResult } from './types.ts';
 import {
   inspectXlsxExport, resultXlsxRows, XlsxExportError, XLSX_HEADERS, XLSX_TABLES,
   type XlsxExportPlan, type XlsxLimits, type XlsxTable,
-} from './xlsxRows.ts';
+} from './xlsx-rows.ts';
 
-export { inspectXlsxExport, XlsxExportError, DEFAULT_XLSX_LIMITS } from './xlsxRows.ts';
-export type { XlsxExportPlan, XlsxLimits } from './xlsxRows.ts';
+export { inspectXlsxExport, XlsxExportError, DEFAULT_XLSX_LIMITS } from './xlsx-rows.ts';
+export type { XlsxExportPlan, XlsxLimits } from './xlsx-rows.ts';
 
 export interface XlsxExportOptions {
   readonly limits?: Partial<XlsxLimits>;

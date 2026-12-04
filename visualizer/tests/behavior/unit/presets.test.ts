@@ -4,7 +4,7 @@ import test from 'node:test';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
 import { presetCategories, scenarioPresets } from '../../../src/scenarios/presets.ts';
-import { scenarioSourceFixture, scenarioSourceFixtures } from '../../scenarioSources.ts';
+import { scenarioSourceFixture, scenarioSourceFixtures } from '../../scenario-sources.ts';
 import type { ScenarioEndpointNetwork } from '../../../src/scenarios/types.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 

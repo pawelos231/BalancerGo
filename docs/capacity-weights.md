@@ -12,7 +12,7 @@ robin and random still treat all positive weights alike.
 and replaces every manual weight, including an explicit zero. The declarations
 remain available for inspection and still undergo normal validation.
 This is a configured capacity estimate. The
-[control plane](CONTROL_PLANE.md) keeps its base separate from proposed and applied values.
+[control plane](control-plane.md) keeps its base separate from proposed and applied values.
 
 ## One reference transfer
 
@@ -156,15 +156,15 @@ computed values to IPVS.
 
 The local model assumptions come from:
 
-- [Packet wire sizes](../simulator/model/packet.go): payload plus 40 bytes and any
+- [Packet wire sizes](../simulator/internal/network/packet/packet.go): payload plus 40 bytes and any
   modeled TCP options.
-- [Backend receive processing](../simulator/server/tcp.go): received packets
+- [Backend receive processing](../simulator/nodes/server/tcp.go): received packets
   enter the host CPU; outbound ACK generation has no separate CPU submission.
-- [Host limits](../simulator/host/types.go): positive configured cores and the
+- [Host limits](../simulator/internal/host/types.go): positive configured cores and the
   zero-cost bypass.
-- [Integer samplers](../simulator/randomness/samplers/samplers.go): exact discrete
+- [Integer samplers](../simulator/internal/randomness/samplers/samplers.go): exact discrete
   outcomes or one floor operation for continuous samples.
-- [Network processes](../simulator/scenario/network_random_types.go): a sampled
+- [Network processes](../simulator/internal/experiment/scenario/models/network-random-types.go): a sampled
   bandwidth stays in effect for a virtual period; active transmissions retain
   their captured rate.
 

@@ -2,7 +2,7 @@ import type { CommandType } from './commands';
 import type { ExperimentContext } from './experiment';
 import type { TopologyGraph } from './topology/types';
 import type { SimulationSnapshot, TopologyDefinition } from './telemetry/types';
-import type { ControlPlaneHistory, ControlPlaneSummary } from './telemetry/controlPlane';
+import type { ControlPlaneHistory, ControlPlaneSummary } from './telemetry/control-plane';
 import type { SourceMode } from './scenarios/types';
 import type { AdmissionStats } from './telemetry/admission';
 

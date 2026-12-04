@@ -19,24 +19,24 @@ import {
   Routes,
   useLocation,
 } from 'react-router';
-import AppHeader from './components/AppHeader';
-import ControlPanel from './components/ControlPanel';
-import DocumentationLink from './components/DocumentationLink';
-import ExperimentSetup from './components/ExperimentSetup';
-import SimulationPerformance from './components/SimulationPerformance';
-import useSimulation from './hooks/useSimulation';
-import SimulationPage from './pages/SimulationPage';
+import AppHeader from './components/app-header';
+import ControlPanel from './components/control-panel';
+import DocumentationLink from './components/documentation-link';
+import ExperimentSetup from './components/experiment-setup';
+import SimulationPerformance from './components/simulation-performance';
+import useSimulation from './hooks/use-simulation';
+import SimulationPage from './pages/simulation-page';
 import type { LoadBalancerState } from './types';
 import type { ScenarioPreview } from './scenarios/types';
-import useDatabaseResults from './database-results/useDatabaseResults';
-import type { RecordingSaveState } from './components/ControlPanel';
+import useDatabaseResults from './database-results/use-database-results';
+import type { RecordingSaveState } from './components/control-panel';
 import { languagePages } from './docs/language';
-import { realScenarioPages } from './docs/realScenarios';
+import { realScenarioPages } from './docs/real-scenarios';
 
-const TopologyPage = lazy(() => import('./pages/TopologyPage'));
-const PlannedTopologyPage = lazy(() => import('./pages/PlannedTopologyPage'));
-const ResultsPage = lazy(() => import('./pages/ResultsPage'));
-const DocsPage = lazy(() => import('./pages/DocsPage'));
+const TopologyPage = lazy(() => import('./pages/topology-page'));
+const PlannedTopologyPage = lazy(() => import('./pages/planned-topology-page'));
+const ResultsPage = lazy(() => import('./pages/results-page'));
+const DocsPage = lazy(() => import('./pages/docs-page'));
 
 function readDarkMode(): boolean {
   if (typeof window === 'undefined') return false;

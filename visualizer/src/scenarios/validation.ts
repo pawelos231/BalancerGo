@@ -1,7 +1,7 @@
 import type { Scenario } from './types.ts';
 import { decodeScenario } from './document.ts';
 import { parseExactJSON } from './json.ts';
-import { checkScenario } from './timelineValidation.ts';
+import { checkScenario } from './timeline-validation.ts';
 
 // Validate raw JSON before any browser rounding or duplicate-key replacement can occur.
 export function parseScenario(document: string): Scenario {

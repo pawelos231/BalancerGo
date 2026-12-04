@@ -1,7 +1,7 @@
 import { freezeTree } from './immutable.ts';
 import { COLLECTION_VERSION, RUN_RESULT_VERSION, type RunResult } from './types.ts';
 import { capacityError } from '../scenarios/capacity.ts';
-import { isControlPlaneHistory, isControlPlaneSummary } from '../telemetry/controlPlane.ts';
+import { isControlPlaneHistory, isControlPlaneSummary } from '../telemetry/control-plane.ts';
 import { isAdmissionStats, isHalfOpenGauge } from '../telemetry/admission.ts';
 
 export const RESULT_RECORD_BYTE_LIMIT = 64 * 1024 * 1024;

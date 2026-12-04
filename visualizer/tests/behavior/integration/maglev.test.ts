@@ -7,13 +7,13 @@ import { createResultJSONExport } from '../../../src/results/export.ts';
 import { resultListEntry } from '../../../src/results/presentation.ts';
 import { parseRunResultJSON } from '../../../src/results/validation.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
-import { projectPlannedTopology } from '../../../src/scenarios/plannedTopology.ts';
-import { scenarioSourceFixture } from '../../scenarioSources.ts';
+import { projectPlannedTopology } from '../../../src/scenarios/planned-topology.ts';
+import { scenarioSourceFixture } from '../../scenario-sources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
 import { hydrateSnapshot } from '../../../src/telemetry/hydrate.ts';
 import { parseSnapshot } from '../../../src/telemetry/parse.ts';
-import { resultFixture } from '../../resultFixture.ts';
-import { idleFrame, telemetryFrame, topologyDefinition } from '../../telemetryFixture.ts';
+import { resultFixture } from '../../result-fixture.ts';
+import { idleFrame, telemetryFrame, topologyDefinition } from '../../telemetry-fixture.ts';
 
 const base = `run 10s
 balancer lb {

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"load-balancer/engine"
-	"load-balancer/internal/testsupport/eventtest"
+	"load-balancer/internal/test-support/event-test"
 )
 
 // Configuration registered after packets still runs first, without advancing virtual time.

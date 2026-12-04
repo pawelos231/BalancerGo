@@ -32,7 +32,7 @@ New-Item -ItemType Directory -Path $directory | Out-Null
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $binary = Join-Path $directory 'packet.test.exe'
-$buildArguments = @('test', '-c', '-o', $binary, './internal/simulation')
+$buildArguments = @('test', '-c', '-o', $binary, './internal/experiment/simulation')
 $testArguments = @('-test.count=1', '-test.timeout=120s')
 switch ($Mode) {
     'runtime' { $testArguments += @('-test.run=^TestPacketRuntime$', '-test.v') }

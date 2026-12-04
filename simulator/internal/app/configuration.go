@@ -8,14 +8,16 @@ import (
 	"time"
 
 	"load-balancer/engine"
-	"load-balancer/model"
-	"load-balancer/scenario"
+	"load-balancer/internal/experiment/scenario"
+	scenariomodels "load-balancer/internal/experiment/scenario/models"
+	"load-balancer/internal/experiment/scenario/resolution"
+	"load-balancer/internal/network/protocols/tcp"
 )
 
 type configuration struct {
-	ingress                       scenario.LinkConfig
-	rto                           model.RTOConfig
-	congestion                    model.CongestionConfig
+	ingress                       scenariomodels.LinkConfig
+	rto                           tcp.RTOConfig
+	congestion                    tcp.CongestionConfig
 	queuePolicy                   string
 	algorithm                     string
 	tracePath                     string
@@ -31,8 +33,8 @@ type configuration struct {
 	streamBytes                   int
 	mssBytes                      int
 	receiveBufferBytes            int
-	delayedACKConfig              *model.DelayedACKConfig
-	closeConfig                   *model.CloseConfig
+	delayedACKConfig              *tcp.DelayedACKConfig
+	closeConfig                   *tcp.CloseConfig
 	clientIdleTimeout             *time.Duration
 	backendHalfOpenIdleTimeout    *time.Duration
 	backendEstablishedIdleTimeout *time.Duration
@@ -40,8 +42,8 @@ type configuration struct {
 	lbEstablishedIdleTimeout      *time.Duration
 	lbClosingIdleTimeout          *time.Duration
 	lbResetIdleTimeout            *time.Duration
-	lbHost                        *scenario.HostConfig
-	backendHost                   *scenario.HostConfig
+	lbHost                        *scenariomodels.HostConfig
+	backendHost                   *scenariomodels.HostConfig
 
 	clientGap        time.Duration
 	packetGap        time.Duration
@@ -68,7 +70,7 @@ type configuration struct {
 
 func readConfiguration() (configuration, *loadedScenario, error) {
 	var c configuration
-	ingressDefaults := scenario.DefaultIngressConfig()
+	ingressDefaults := resolution.DefaultIngressConfig()
 	c.registerTCPFlags()
 	c.registerHostFlags()
 	flag.IntVar(&c.clients, "clients", 200, "number of simulated clients")
@@ -78,7 +80,7 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 	flag.IntVar(
 		&c.receiveBufferBytes,
 		"tcp-receive-buffer",
-		model.DefaultReceiveBufferBytes,
+		tcp.DefaultReceiveBufferBytes,
 		"TCP receive-buffer capacity per connection in bytes (1..65535)",
 	)
 	flag.DurationVar(&c.clientGap, "client-gap", 0, "virtual interval between new clients")
@@ -197,7 +199,7 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 		return c, nil, errors.New("tcp.receiveBufferBytes: must be in 1..65535")
 	}
 	if c.mssBytes == 0 {
-		return c, nil, fmt.Errorf("tcp.mssBytes: must be in 1..%d", model.MaxMSSBytes)
+		return c, nil, fmt.Errorf("tcp.mssBytes: must be in 1..%d", tcp.MaxMSSBytes)
 	}
 	// Keep raw defaults for the form and retain the prepared CLI scenario.
 	// A later frontend request prepares its own settings independently.
@@ -210,11 +212,11 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 
 // prepareScenario compiles the CLI scenario document before creating a world.
 func (c configuration) prepareScenario() (loadedScenario, error) {
-	if c.clients < 0 || c.clients > scenario.MaxClients || c.servers < 0 {
+	if c.clients < 0 || c.clients > scenariomodels.MaxClients || c.servers < 0 {
 		return loadedScenario{}, errors.New("invalid client or server count")
 	}
-	if c.servers > scenario.MaxBackends {
-		return loadedScenario{}, fmt.Errorf("server count must not exceed %d", scenario.MaxBackends)
+	if c.servers > scenariomodels.MaxBackends {
+		return loadedScenario{}, fmt.Errorf("server count must not exceed %d", scenariomodels.MaxBackends)
 	}
 	definition := c.scenarioDefinition()
 	plan, err := scenario.Compile(definition)

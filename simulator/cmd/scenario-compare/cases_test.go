@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"load-balancer/scenario"
+	"load-balancer/internal/experiment/scenario"
 )
 
 // Matched comparisons keep every workload, network, host and protocol input except the selected feature unchanged.

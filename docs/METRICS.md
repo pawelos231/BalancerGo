@@ -3,7 +3,7 @@
 Metrics configuration is separate from the scenario and the live WebSocket
 snapshot. It selects endpoint history before data is copied or queued. The
 configuration is versioned and retained with the run. The contract is defined in
-`simulator/internal/metrics`; PostgreSQL setup is described in
+`simulator/internal/results/metrics`; PostgreSQL setup is described in
 [POSTGRESQL.md](POSTGRESQL.md).
 
 The backend samples selected history and writes detached records asynchronously

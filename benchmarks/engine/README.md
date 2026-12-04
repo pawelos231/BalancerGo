@@ -1,6 +1,6 @@
 # Event engine
 
-Source: [BenchmarkReceiverEventReuse](../../simulator/engine/tests/performance/event_reuse_test.go).
+Source: [BenchmarkReceiverEventReuse](../../simulator/engine/tests/performance/event-reuse_test.go).
 
 This isolates the recurring lifecycle of an event:
 

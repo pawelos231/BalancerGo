@@ -1,4 +1,4 @@
-import type { StopIntent } from '../hooks/stopCommands.ts';
+import type { StopIntent } from '../hooks/stop-commands.ts';
 import type { SimulationEnded } from '../telemetry/types.ts';
 import type { StopCommandResult } from '../types.ts';
 import { assembleRunResult } from './assembly.ts';

@@ -1,5 +1,5 @@
-// Code generated from simulator/http/commands.go; DO NOT EDIT.
-// Regenerate: cd simulator && go generate ./http
+// Code generated from simulator/http/contract/commands.go; DO NOT EDIT.
+// Regenerate: cd simulator && go generate ./http/server
 
 export enum CommandType {
   StartSimulation = "startSimulation",

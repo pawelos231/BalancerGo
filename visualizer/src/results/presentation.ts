@@ -3,7 +3,7 @@ import type { ResultsHistoryState } from './history.ts';
 import type { CollectedSample, PublicationRange, ResultCoverage, RunResult, SampleReference } from './types.ts';
 import type { ExactTelemetry } from '../telemetry/exact.ts';
 import type { NodeDefinition } from '../telemetry/types.ts';
-import { isControlPlaneHistory, isControlPlaneSummary, type ControlPlaneView } from '../telemetry/controlPlane.ts';
+import { isControlPlaneHistory, isControlPlaneSummary, type ControlPlaneView } from '../telemetry/control-plane.ts';
 
 export type DisplayValue = number | string | boolean | null | undefined;
 export type FinishedResultSaveState = 'unavailable' | 'preparing' | 'ready' | 'saved';

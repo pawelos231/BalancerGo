@@ -1,4 +1,4 @@
-import { decimalText, readBound, type Bound } from './distributionValues.ts';
+import { decimalText, readBound, type Bound } from './distribution-values.ts';
 import { validateRandomProfile } from '../scenarios/randomness.ts';
 import type { RandomProfile, RandomUnit } from '../scenarios/randomness.ts';
 import { prefixName } from './identity.ts';
@@ -7,7 +7,7 @@ import { LanguageError } from './source.ts';
 import type { DistributionExpression, Program, Property } from './syntax.ts';
 import type { SourceRange } from './source.ts';
 import { familyBySource } from '../scenarios/randomness/registry.ts';
-import { compileFamilyDefinition, requireFamilyCompilation } from './distributionFamilies.ts';
+import { compileFamilyDefinition, requireFamilyCompilation } from './distribution-families.ts';
 
 
 // Check the declared [min, max) range, for example 500us <= x < 1ms.

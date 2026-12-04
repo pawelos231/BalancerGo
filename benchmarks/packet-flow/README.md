@@ -1,7 +1,7 @@
 # Packet flow
 
 This is the main regression benchmark for packet-processing optimizations.
-The reusable Go sources live in `simulator/internal/simulation`, where they can
+The reusable Go sources live in `simulator/internal/experiment/simulation`, where they can
 inspect native model counters without adding measurement APIs to production.
 The runner builds those current sources; it never imports a dated campaign.
 
@@ -20,7 +20,7 @@ Go runtime and GC remain part of the measured process.
 
 ## Cold DATA + ACK
 
-Source: [BenchmarkPacketFlowColdCache](../../simulator/internal/simulation/packet_flow_benchmark_windows_test.go).
+Source: [BenchmarkPacketFlowColdCache](../../simulator/internal/experiment/simulation/packet-flow-benchmark_windows_test.go).
 
 ```powershell
 .\benchmarks\packet-flow\run.ps1 -Mode cold -FixedIterations 128 -GOMAXPROCS 32
@@ -44,7 +44,7 @@ sweeps and can select an impractically large amount of eviction work.
 
 ## Sustained runtime
 
-Source: [TestPacketRuntime](../../simulator/internal/simulation/packet_runtime_windows_test.go).
+Source: [TestPacketRuntime](../../simulator/internal/experiment/simulation/packet-runtime_windows_test.go).
 Input: [scenario.json](scenario.json).
 
 ```powershell
@@ -85,7 +85,7 @@ as a different workload; the runner saves the actual input used.
 
 ## CPU profile
 
-Source: [TestPacketCPUProfile](../../simulator/internal/simulation/packet_cpu_profile_windows_test.go).
+Source: [TestPacketCPUProfile](../../simulator/internal/experiment/simulation/packet-cpu-profile_windows_test.go).
 
 ```powershell
 .\benchmarks\packet-flow\run.ps1 -Mode cpu -GOMAXPROCS 32

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseSnapshot } from '../../../src/telemetry/parse.ts';
 import { PublicationTracker } from '../../../src/telemetry/publications.ts';
-import { idleFrame, telemetryFrame } from '../../telemetryFixture.ts';
+import { idleFrame, telemetryFrame } from '../../telemetry-fixture.ts';
 
 function publication(sequence: string, runId = 'run-1') {
   return telemetryFrame('1', runId, 1, sequence).simulation;

@@ -35,11 +35,11 @@ function captureSources() {
   const sources = path.join(directory, 'sources');
   fs.mkdirSync(sources);
   const files = [
-    'simulator/internal/simulation/packet_flow_benchmark_windows_test.go',
-    'simulator/internal/simulation/packet_runtime_windows_test.go',
-    'simulator/internal/simulation/packet_cpu_profile_windows_test.go',
-    'simulator/internal/simulation/fixtures_test.go',
-    'simulator/internal/simulation/scenario_runtime_test.go',
+    'simulator/internal/experiment/simulation/packet-flow-benchmark_windows_test.go',
+    'simulator/internal/experiment/simulation/packet-runtime_windows_test.go',
+    'simulator/internal/experiment/simulation/packet-cpu-profile_windows_test.go',
+    'simulator/internal/experiment/simulation/fixtures_test.go',
+    'simulator/internal/experiment/simulation/scenario-runtime_test.go',
     'benchmarks/packet-flow/run.ps1',
     'benchmarks/packet-flow/summarize.mjs',
   ];

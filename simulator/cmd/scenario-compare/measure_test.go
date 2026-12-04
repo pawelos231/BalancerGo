@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"load-balancer/internal/testsupport"
-	"load-balancer/scenario"
+	scenariomodels "load-balancer/internal/experiment/scenario/models"
+	"load-balancer/internal/test-support"
 )
 
 // Checkpoints observe exact virtual instants and unique ACK bytes, while legitimate summaries exclude attack sources.
@@ -14,9 +14,9 @@ func TestMeasureCaseCheckpointsOrdinaryTransfersAndDeterminism(t *testing.T) {
 	input := testsupport.RuntimeScenario()
 	input.Fixed.Execution.Duration = 100 * time.Millisecond
 	input.Fixed.Workload.Defaults.Bytes = 64
-	mode := scenario.SourceSYNOnly
+	mode := scenariomodels.SourceSYNOnly
 	initial := input.States["0"]
-	initial.Workload.ClientGroups = []scenario.ClientGroup{
+	initial.Workload.ClientGroups = []scenariomodels.ClientGroup{
 		{ID: "regular", Count: 2, ClientGap: 20 * time.Millisecond},
 		{ID: "attack", SourceMode: &mode, Count: 5, ClientGap: 40 * time.Millisecond},
 	}
@@ -65,15 +65,15 @@ func TestMeasureCaseCheckpointsOrdinaryTransfersAndDeterminism(t *testing.T) {
 func TestMeasureCaseCPUAdmissionAndPhysicalHopAccounting(t *testing.T) {
 	input := testsupport.RuntimeScenario()
 	input.Fixed.Execution.Duration = time.Millisecond
-	mode, rate, burst := scenario.SourceSYNOnly, uint32(1), uint32(1)
+	mode, rate, burst := scenariomodels.SourceSYNOnly, uint32(1), uint32(1)
 	initial := input.States["0"]
 	initial.Resources.Backends = initial.Resources.Backends[:1]
 	initial.Resources.Backends[0].Host.PacketProcessingTime = testsupport.Pointer(10 * time.Microsecond)
-	initial.Resources.Backends[0].Protection = &scenario.ProtectionConfig{RateLimits: &scenario.RateLimitsConfig{
-		Global: &scenario.RateLimitConfig{PacketsPerSecond: &rate, BurstPackets: &burst},
+	initial.Resources.Backends[0].Protection = &scenariomodels.ProtectionConfig{RateLimits: &scenariomodels.RateLimitsConfig{
+		Global: &scenariomodels.RateLimitConfig{PacketsPerSecond: &rate, BurstPackets: &burst},
 	}}
 	initial.Resources.LoadBalancer.Host.PacketProcessingTime = testsupport.Pointer(10 * time.Microsecond)
-	initial.Workload.ClientGroups = []scenario.ClientGroup{{ID: "attack", SourceMode: &mode, Count: 3}}
+	initial.Workload.ClientGroups = []scenariomodels.ClientGroup{{ID: "attack", SourceMode: &mode, Count: 3}}
 	input.States["0"] = initial
 	measurement, err := measureCase(input, []time.Duration{time.Millisecond})
 	if err != nil {

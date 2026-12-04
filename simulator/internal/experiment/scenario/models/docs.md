@@ -1,0 +1,1 @@
+Input and normalized configuration values share one model package. Type methods and the strict JSON codec live beside their types. Prepared initial network profile choices remain private and immutable.

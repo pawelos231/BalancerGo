@@ -6,16 +6,16 @@ import (
 	"testing"
 
 	"load-balancer/algorithms"
-	"load-balancer/model"
+	packetmodel "load-balancer/internal/network/packet"
 )
 
 func maglevFlowKey(port int) algorithms.SelectionContext {
-	return algorithms.SelectionContext{FlowKey: model.ClientKey{
-		SrcIP:    model.MustParseIPv4("192.0.2.1"),
+	return algorithms.SelectionContext{FlowKey: packetmodel.ClientKey{
+		SrcIP:    packetmodel.MustParseIPv4("192.0.2.1"),
 		SrcPort:  uint16(port),
-		DstIP:    model.MustParseIPv4("198.18.0.1"),
+		DstIP:    packetmodel.MustParseIPv4("198.18.0.1"),
 		DstPort:  80,
-		Protocol: model.TCP,
+		Protocol: packetmodel.TCP,
 	}}
 }
 

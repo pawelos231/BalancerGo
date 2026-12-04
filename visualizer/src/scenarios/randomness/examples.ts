@@ -1,17 +1,17 @@
-import type { ScenarioSourceExample } from '../sourceExamples.ts';
-import normal from './families/normalExamples.ts';
-import exponential from './families/exponentialExamples.ts';
-import gamma from './families/gammaExamples.ts';
-import studentT from './families/student-tExamples.ts';
-import beta from './families/betaExamples.ts';
-import lognormal from './families/lognormalExamples.ts';
-import pareto from './families/paretoExamples.ts';
-import weibull from './families/weibullExamples.ts';
-import triangular from './families/triangularExamples.ts';
-import bernoulli from './families/bernoulliExamples.ts';
-import poisson from './families/poissonExamples.ts';
-import discreteWeighted from './families/weightedExamples.ts';
-import empirical from './families/empiricalExamples.ts';
+import type { ScenarioSourceExample } from '../source-examples.ts';
+import normal from './families/normal-examples.ts';
+import exponential from './families/exponential-examples.ts';
+import gamma from './families/gamma-examples.ts';
+import studentT from './families/student-t-examples.ts';
+import beta from './families/beta-examples.ts';
+import lognormal from './families/lognormal-examples.ts';
+import pareto from './families/pareto-examples.ts';
+import weibull from './families/weibull-examples.ts';
+import triangular from './families/triangular-examples.ts';
+import bernoulli from './families/bernoulli-examples.ts';
+import poisson from './families/poisson-examples.ts';
+import discreteWeighted from './families/weighted-examples.ts';
+import empirical from './families/empirical-examples.ts';
 
 export const randomFamilyExamples: readonly ScenarioSourceExample[] = [
   ...normal,

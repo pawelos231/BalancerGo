@@ -3,9 +3,9 @@ import test from 'node:test';
 
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { serializeScenario } from '../../../src/scenarios/files.ts';
-import { scenarioSourceFixtures } from '../../scenarioSources.ts';
+import { scenarioSourceFixtures } from '../../scenario-sources.ts';
 import { parseScenario, validateScenario } from '../../../src/scenarios/validation.ts';
-import { scenarioFixture } from '../../scenarioFixture.ts';
+import { scenarioFixture } from '../../scenario-fixture.ts';
 
 test('ECN JSON preserves omission, native spelling and congestion-control dependencies', () => {
   const scenario = scenarioFixture();

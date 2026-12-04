@@ -28,10 +28,10 @@ import synOnlyMixedSource from './presets/syn-flood/syn-only-mixed.lb?raw';
 import rateLimitMixedSource from './presets/syn-flood/rate-limit-mixed.lb?raw';
 import handshakeLimitMixedSource from './presets/syn-flood/handshake-limit-mixed.lb?raw';
 import synCookiesMixedSource from './presets/syn-flood/syn-cookies-mixed.lb?raw';
-import type { ScenarioPreset } from './scenarioPresetTypes.ts';
+import type { ScenarioPreset } from './scenario-preset-types.ts';
 
-export { presetCategories } from './scenarioPresetTypes.ts';
-export type { ScenarioPreset } from './scenarioPresetTypes.ts';
+export { presetCategories } from './scenario-preset-types.ts';
+export type { ScenarioPreset } from './scenario-preset-types.ts';
 
 // Runnable presets cover network, CPU, routing, health checks and experiments inspired by real systems.
 export const scenarioPresets: readonly ScenarioPreset[] = [
