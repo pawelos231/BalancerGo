@@ -22,35 +22,12 @@ logs/
 question.md
 perf-results.md
 
-# Maintained benchmark tools; generated results remain local.
-/benchmarks/*
-!/benchmarks/README.md
-!/benchmarks/run-performance.mjs
-!/benchmarks/run-telemetry-performance.mjs
-!/benchmarks/packet-flow/
-/benchmarks/packet-flow/*
-!/benchmarks/packet-flow/README.md
-!/benchmarks/packet-flow/run.ps1
-!/benchmarks/packet-flow/summarize.mjs
-!/benchmarks/packet-flow/scenario.json
-!/benchmarks/engine/
-/benchmarks/engine/*
-!/benchmarks/engine/README.md
-!/benchmarks/application/
-/benchmarks/application/*
-!/benchmarks/application/README.md
-!/benchmarks/application/fixtures/
-/benchmarks/application/fixtures/*
-!/benchmarks/application/fixtures/baseline.json
-!/benchmarks/application/fixtures/limits.json
-!/benchmarks/results/
-/benchmarks/results/*
-!/benchmarks/results/README.md
-
-# Local examples, plans and experiment material.
+# Local-only tooling and experiment material; tracked on every.
 /examples/
 /example/
 /plan/
+/scripts/
+/benchmarks/
 
 # Local backup of the former frontend repository
 /.repo-backups/

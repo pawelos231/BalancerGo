@@ -1,7 +1,10 @@
 # Performance tests
 
-Start with the [benchmark catalog](../../../benchmarks/README.md). It groups the
-maintained entry points by the flow they measure:
+Start with the [benchmark catalog on `every`](https://github.com/pawelos231/BalancerGo/tree/every/benchmarks).
+Root benchmark runners, fixtures and guides are tracked only on `every`, or can
+be retained as local files on `main`. Go benchmark sources inside `simulator/`
+remain shared. The guides below are relative to the complete `every` checkout.
+They group maintained entry points by the flow they measure:
 
 | Scope | Implementation | Guide |
 | --- | --- | --- |

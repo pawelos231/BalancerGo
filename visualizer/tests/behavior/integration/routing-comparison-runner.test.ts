@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -13,11 +14,13 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const runner = fileURLToPath(new URL('../../../../scripts/compare-routing.mjs', import.meta.url));
+// Every tracks this optional root tool; a clean main checkout intentionally omits it.
+const runnerOptions = { skip: !existsSync(runner) && 'Root scripts are tracked only on every.' };
 const run = (...args: string[]) => spawnSync(process.execPath, [runner, ...args], {
   encoding: 'utf8',
 });
 
-test('routing comparison documents its standalone CLI without requiring a build', () => {
+test('routing comparison documents its standalone CLI without requiring a build', runnerOptions, () => {
   const result = run('--help');
 
   assert.equal(result.status, 0, result.stderr);
@@ -30,7 +33,7 @@ test('routing comparison documents its standalone CLI without requiring a build'
   assert.match(result.stdout, /knapsacklb-noisy-neighbor/);
 });
 
-test('routing comparison refuses an existing result directory, including valid int64 boundary seeds', t => {
+test('routing comparison refuses an existing result directory, including valid int64 boundary seeds', runnerOptions, t => {
   const directory = mkdtempSync(join(tmpdir(), 'routing-comparison-existing-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
 
@@ -49,7 +52,7 @@ test('routing comparison refuses an existing result directory, including valid i
   assert.deepEqual(readdirSync(directory), ['previous-experiment.txt']);
 });
 
-test('routing comparison rejects malformed and overflowing seeds before writing artifacts', t => {
+test('routing comparison rejects malformed and overflowing seeds before writing artifacts', runnerOptions, t => {
   const directory = mkdtempSync(join(tmpdir(), 'routing-comparison-invalid-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
 
@@ -67,7 +70,7 @@ test('routing comparison rejects malformed and overflowing seeds before writing 
   assert.deepEqual(readdirSync(directory), []);
 });
 
-test('routing comparison rejects an unknown case before writing artifacts', t => {
+test('routing comparison rejects an unknown case before writing artifacts', runnerOptions, t => {
   const directory = mkdtempSync(join(tmpdir(), 'routing-comparison-case-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
 
@@ -82,7 +85,7 @@ test('routing comparison rejects an unknown case before writing artifacts', t =>
   assert.deepEqual(readdirSync(directory), []);
 });
 
-test('routing comparison preserves partial artifacts and a failed summary when the executable rejects CLI arguments', t => {
+test('routing comparison preserves partial artifacts and a failed summary when the executable rejects CLI arguments', runnerOptions, t => {
   const directory = mkdtempSync(join(tmpdir(), 'routing-comparison-failure-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const output = join(directory, 'results');

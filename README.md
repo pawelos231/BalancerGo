@@ -19,12 +19,13 @@ This repository contains both parts of the project:
 - `visualizer/` - React, TypeScript, and Vite frontend.
 
 Maintained performance tools and their inputs are in the
-[benchmark catalog](benchmarks/README.md). Generated results stay local.
-The `every` branch includes the root `examples/` and `plan/` directories together
-with the maintained benchmarks. The `main` branch keeps those two directories
-local-only. Use `every` for the complete example catalog, architecture plan and
-the tests that read them. Generated benchmark outputs and backup archives stay
-local on both branches.
+[benchmark catalog on `every`](https://github.com/pawelos231/BalancerGo/tree/every/benchmarks).
+The `every` branch tracks the root `examples/`, `plan/`, `scripts/` and
+`benchmarks/` directories. They remain local-only on `main`; its ignore rules
+prevent adding them again. Use `every` for the complete example catalog,
+architecture plan, standalone scripts and benchmark runners. Go benchmark
+sources inside `simulator/` remain shared. Generated outputs and backup archives
+stay local on both branches.
 
 Configure experiments in the frontend using native JSON v2 or the shorter `.lb`
 language. Choose **Language**, import/paste source, then **Compile and apply**
