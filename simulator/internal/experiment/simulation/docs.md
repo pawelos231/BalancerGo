@@ -21,3 +21,10 @@ serialization without replacing queues. `RecordingTotals` counts canonical NIC
 queue ledgers and physical access hops once; graph branch counters remain scoped
 views. [interfaces_test.go](interfaces_test.go) verifies exact mode timing,
 full-duplex independence, single-drop denominators and atomic timeline edits.
+
+[transport-composition_test.go](transport-composition_test.go) checks 36 supported
+combinations of transport, forwarding mode, NIC profile and TX policy. Eight
+queued transfers must confirm the same payload with CPU processing, scaled receive
+windows, SACK, delayed ACK and sojourn signaling enabled. Reno uses PRR/ECN;
+BBRv1 uses classic loss recovery without ECN. Its Not-ECT drops need a longer
+virtual horizon for retransmissions. This is an integration check, not calibration.

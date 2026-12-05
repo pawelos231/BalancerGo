@@ -9,8 +9,9 @@ guaranteed throughput or per-client allocations.
 
 Live and Planned Topology show client-side and backend-side aggregation junctions.
 These are illustrative: they add no simulated hop, queue, delay or capacity.
-The dashed RX/TX paths meet at the existing LB resources; shared limits are shown
-once on the LB card. Selecting an endpoint arrow still inspects its real link.
+The dashed paths explain the selected LB resources and direct TCP return. Limits
+are shown once on the LB card. Selecting an endpoint arrow inspects its real link;
+selecting a junction opens the existing LB inspector.
 
 ## On this page
 
@@ -57,8 +58,16 @@ Network waiting slots and threshold signaling follow the
 It is not a per-client or per-group allocation. The output links retain their own
 [endpoint settings](/docs/language/endpoint-links), so an endpoint rate and the
 shared forwarding budget can both constrain a transfer.
-Use `egress { link 50MB policy drr }` to select DRR flow scheduling. The
-shorthand keeps FIFO. See [TX scheduling](/docs/language/tx-scheduling) for
+Use an egress block to select DRR flow scheduling:
+
+```lb-fragment context=balancer
+egress {
+    link 50MB
+    policy drr
+}
+```
+
+The shorthand keeps FIFO. See [TX scheduling](/docs/language/tx-scheduling) for
 flow identity, defaults and the fairness scope.
 [How forwarding works](concept:egress).
 
@@ -70,11 +79,16 @@ Choose the packet path once in the `balancer` declaration:
 forwarding-mode dsr
 ```
 
-Native JSON stores it in `fixed.loadBalancer.forwardingMode`; for example,
-`"loadBalancer": { "id": "lb", "forwardingMode": "tunnel" }` inside `fixed`.
+Native JSON stores it in `fixed.loadBalancer.forwardingMode`. Set that field to
+`"tunnel"` for IPIP, keeping the existing load-balancer ID.
 
 Omission selects `nat` and preserves the existing resource path. Explicit `nat`
 has the same behavior. The mode cannot change in an `at` block.
+
+The table describes the default `shared` interface profile. Under `separate`,
+each LB arrival uses the receiver for its side, and each LB transmission crosses
+that side's physical TX serializer before the endpoint access link. Direct TCP
+returns bypass both LB profiles' return resources.
 
 | Mode | Client request | Backend TCP reply |
 | --- | --- | --- |
@@ -139,12 +153,24 @@ serializer. These are two physical stages with no extra CPU job.
 interface-profile separate
 interfaces {
     client {
-        rx { rate 100MB queue 256 }
-        tx { rate 80MB queue 128 }
+        rx {
+            rate 100MB
+            queue 256
+        }
+        tx {
+            rate 80MB
+            queue 128
+        }
     }
     backend {
-        rx { rate 200MB queue 512 }
-        tx { rate 160MB queue 256 }
+        rx {
+            rate 200MB
+            queue 512
+        }
+        tx {
+            rate 160MB
+            queue 256
+        }
     }
 }
 ```
@@ -195,11 +221,6 @@ cannot admit a different active transmission during NIC serialization. Retiring
 that endpoint rejects its pending handoff while the NIC completes its already
 started work; other branches and interfaces continue independently.
 
-Live, planned and result inspectors expose the four resources instead of a
-shared-ingress physical view. Their waiting integrals count packet-nanoseconds;
-the aggregate TX integral and branch integrals describe the same waiting storage
-at different scopes. They must not be added as independent physical buffers.
-
 Native JSON stores the fixed choice in `fixed.loadBalancer.interfaceProfile`.
 Mutable overrides live under each full state's
 `resources.loadBalancer.interfaces.client.rx`, `.client.tx`, `.backend.rx`, and
@@ -211,14 +232,23 @@ Live, Planned and Results inspectors show the four resources separately. Interfa
 statistics include completed serialization bytes and the aggregate virtual queue
 waiting integral in packet·ns; an overflow flag identifies a saturated integral.
 Results retain exact counter digits and count NIC queue drops once, even when
-the corresponding branch view also reports that queue event.
+the corresponding branch view also reports that queue event. Aggregate TX and
+branch waiting integrals describe the same storage at different scopes; adding
+them would count that buffer twice. The separate profile omits a shared-ingress
+physical view.
+
+These are serialized resource models with packet buffers. They do not model NIC
+drivers, RSS/NAPI, interrupts or hardware offloads. A second interface changes
+the available physical resources and scheduling scope; it does not guarantee
+better throughput or a different ranking of backend selection algorithms.
+Comparison with ns-3 or a measured Linux/IPVS system remains deferred.
 
 ## Rate and ingress defaults
 
 Global [network defaults](/docs/language/defaults) supply the initial LB ingress
 and forwarding **rates**, and the waiting capacity of each ingress FIFO.
 For example, `defaults queue 256` gives both input FIFOs 256 waiting slots;
-`ingress { queue 0 }` overrides this and permits no waiting packets.
+an explicit `queue 0` inside `ingress` overrides this and permits no waiting packets.
 Omitting both queue settings selects 1024. Other ingress properties have separate defaults,
 including zero ingress travel. For example, `defaults travel 2ms` does not change
 ingress travel from `0ns`. The

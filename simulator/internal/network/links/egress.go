@@ -64,13 +64,13 @@ type Output struct {
 	queueWait   queueWaitCounter
 	egress      *Egress
 	link        *Link
-	direction   TXDirection
+	interfaceTX *TXInterface
 	flowQueued  int
 	queueHead   int // Index of the first waiting packet.
 	readyIndex  int
+	direction   TXDirection
 	retired     bool
 	reserved    bool // A NIC transmission owns this branch until its handoff starts.
-	interfaceTX *TXInterface
 }
 
 // NewEgress creates a dispatcher with a positive shared limit and no idle events.
