@@ -51,8 +51,8 @@ function SimulationPage({ data }: SimulationPageProps) {
           action={(
             <HelpTooltip label="Network topology">
               Clients and backends connect to opposite sides of the load balancer.
-              Their separate input queues share one input bandwidth limit.
-              Outgoing links keep their own queues and share one forwarding budget.
+              The interface profile selects shared RX or separate client/backend RX and TX.
+              LB-forwarded traffic shares one forwarding budget; direct TCP replies bypass the LB.
             </HelpTooltip>
           )}
         />

@@ -7,17 +7,18 @@ import WidgetsOutlinedIcon from '@mui/icons-material/WidgetsOutlined';
 import { Handle, Position } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { memo } from 'react';
-import { formatMetric, formatNumber, kindLabel } from './format';
+import { formatBandwidth, formatMetric, formatNumber, kindLabel } from './format';
 import { routingWeightSummary } from './routing-weights';
 import { nodeHeight, NODE_WIDTH } from './layout';
 import TopologyTrafficRates from './topology-traffic-rates';
-import type { DiagramMode, TopologyIngress, TopologyNode } from './types';
-import { nodeHostState, showHostCPUWork } from './telemetry';
+import type { DiagramGraph, DiagramMode, TopologyIngress, TopologyNode } from './types';
+import { availableLinkBandwidth, nodeHostState, showHostCPUWork } from './telemetry';
 
 export type FlowTopologyNode = Node<{
   node: TopologyNode;
   mode?: DiagramMode;
   ingress?: TopologyIngress;
+  interfaces?: DiagramGraph['interfaces'];
   domainLayout?: boolean;
 }, 'topologyNode'>;
 
@@ -25,6 +26,25 @@ const inputSides = [
   { side: 'clients', label: 'Frontside · clients' },
   { side: 'backends', label: 'Backside · backends' },
 ] as const;
+
+// Separate NICs have independent receive and transmit rates on each side.
+function LoadBalancerInterfaces({ interfaces }: { interfaces: NonNullable<DiagramGraph['interfaces']> }) {
+  const rate = (resource: typeof interfaces.client.rx) => formatBandwidth(resource.stats
+    ? availableLinkBandwidth(resource.config, resource.stats)
+    : resource.config.bandwidthBitsPerSecond);
+
+  return (
+    <Stack spacing={0.5} sx={{ mt: 1.5, pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
+      <Typography variant="caption" fontWeight={600}>Physical interfaces · full duplex</Typography>
+      {(['client', 'backend'] as const).map((side) => (
+        <Typography key={side} variant="caption" color="text.secondary">
+          {side === 'client' ? 'Clients' : 'Backends'}: RX {rate(interfaces[side].rx)}
+          {' · '}TX {rate(interfaces[side].tx)}
+        </Typography>
+      ))}
+    </Stack>
+  );
+}
 
 // Two waiting queues use one shared receiver; their slots stay independent.
 function LoadBalancerInputs({ ingress }: { ingress: TopologyIngress }) {
@@ -127,6 +147,7 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
 
   return (
     <Box
+      title={isGuide ? 'Illustrative junction: no simulated switch. Click for LB limits.' : undefined}
       sx={{
         width: NODE_WIDTH,
         height: nodeHeight(node.kind),
@@ -259,15 +280,16 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
       )}
       {isGuide && (
         <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-          View only: no extra hop, queue, delay or capacity. Both sides use the
-          shared limits shown on the LB.
+          View only: no extra hop, queue, delay or capacity. Interface limits and
+          the forwarding budget are shown on the LB. Click to inspect them.
         </Typography>
       )}
+      {isLoadBalancer && data.interfaces && <LoadBalancerInterfaces interfaces={data.interfaces} />}
       {!planned && !isGuide && (
         <>
           <TopologyTrafficRates traffic={node.traffic} grouped={node.kind === 'clientGroup'} />
           <HostProcessing node={node} />
-          {isLoadBalancer && data.ingress && <LoadBalancerInputs ingress={data.ingress} />}
+          {isLoadBalancer && data.ingress && !data.interfaces && <LoadBalancerInputs ingress={data.ingress} />}
         </>
       )}
     </Box>
