@@ -7,3 +7,14 @@ They model serialization, travel, loss, duplication and congestion marking.
 Typed deliveries retain the canonical packet pointer and original endpoint owner.
 Callback adapters remain convenience APIs. Randomness and timers keep their
 existing virtual-time order.
+
+- [link.go](link.go), [ingress.go](ingress.go) and [egress.go](egress.go) own the
+  standalone, shared-input and forwarding-output queues.
+- [queue-policy.go](queue-policy.go) validates congestion settings and selects
+  admission or dequeue signals. [sojourn-threshold_test.go](sojourn-threshold_test.go)
+  checks the same behavior across all three queue owners.
+- [packet-delivery.go](packet-delivery.go) retains immutable packets, endpoint
+  owners and each physical copy's ECN metadata.
+
+Configuration, timing and counter semantics are documented in
+[Network queues](../../../../visualizer/docs/language/queues.md).

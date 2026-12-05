@@ -266,6 +266,7 @@ func topologyConfig(config scenariomodels.LinkConfig) contract.TopologyLinkConfi
 		PacketTravelTimeMs:     float64(config.PacketTravelTime) / float64(time.Millisecond),
 		QueueCapacity:          config.QueueCapacity, LossRate: config.LossRate,
 		QueuePolicy:                 config.QueuePolicy,
+		CongestionSojournThreshold:  config.CongestionSojournThreshold,
 		CongestionThresholdPercent:  config.CongestionThresholdPercent,
 		CongestionSignalProbability: config.CongestionSignalProbability,
 	}

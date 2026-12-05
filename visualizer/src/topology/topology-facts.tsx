@@ -1,6 +1,6 @@
 import { Stack, Typography } from '@mui/material';
-import { formatBytes, formatNumber } from './format';
-import type { TopologyLinkConfig, TopologyLinkStats } from './types';
+import { formatBytes, formatNumber, queuePolicyFacts, type QueuePolicyConfig } from './format';
+import type { TopologyLinkStats } from './types';
 
 // FactProps names one value in a description list.
 export interface FactProps {
@@ -36,22 +36,10 @@ export function Fact({ label, value }: FactProps) {
   );
 }
 
-// Older snapshots omit the policy and retain tail-drop behavior.
-type QueuePolicyConfig = Pick<
-  TopologyLinkConfig,
-  'queuePolicy' | 'congestionThresholdPercent' | 'congestionSignalProbability'
->;
-
 export function QueuePolicyFacts({ config }: { config: QueuePolicyConfig }) {
   return (
     <>
-      <Fact label="Queue policy" value={config.queuePolicy === 'threshold' ? 'Threshold signaling' : 'Tail drop'} />
-      {config.queuePolicy === 'threshold' && (
-        <>
-          <Fact label="Waiting occupancy threshold" value={`${formatNumber(config.congestionThresholdPercent ?? 0, 4)}%`} />
-          <Fact label="Signal probability at threshold" value={`${formatNumber((config.congestionSignalProbability ?? 0) * 100, 4)}%`} />
-        </>
-      )}
+      {queuePolicyFacts(config).map(fact => <Fact key={fact.label} {...fact} />)}
     </>
   );
 }

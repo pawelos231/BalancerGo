@@ -172,7 +172,8 @@ function linkConfig(value: unknown, path: string, native = false, patch = false)
       check(config[key], `${path}.${key}`);
     }
   }
-  if (config.queuePolicy !== undefined && config.queuePolicy !== null) oneOf(config.queuePolicy, `${path}.queuePolicy`, ['', 'tailDrop', 'threshold']);
+  if (config.queuePolicy !== undefined && config.queuePolicy !== null) oneOf(config.queuePolicy, `${path}.queuePolicy`, ['', 'tailDrop', 'threshold', 'sojournThreshold']);
+  if (config.congestionSojournThresholdNanoseconds != null) counter(config.congestionSojournThresholdNanoseconds, `${path}.congestionSojournThresholdNanoseconds`);
   for (const key of ['congestionThresholdPercent', 'congestionSignalProbability']) {
     if (config[key] !== undefined && config[key] !== null) nonnegative(config[key], `${path}.${key}`);
   }

@@ -266,6 +266,7 @@ export function groupTopology(
       config.queueCapacity,
       config.lossRate,
       config.queuePolicy || 'tailDrop',
+      config.congestionSojournThresholdNanoseconds ?? 0,
       config.congestionThresholdPercent ?? 0,
       config.congestionSignalProbability ?? 0,
       config.packetTravelTimeProfile ?? '',

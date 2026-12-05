@@ -1,0 +1,43 @@
+language 1
+
+# A fixed per-packet waiting threshold, distinct from CoDel.
+# Only the backend output congests; the ACK return path stays fast.
+run 10s {
+    seed 1
+    speed 0
+    max-events 1000000
+}
+
+defaults {
+    link 125MB
+    travel 1ms
+    queue 64
+    payload 32768B
+}
+
+tcp {
+    congestion reno
+    ECN true
+}
+
+balancer lb {
+    ingress {
+        link 125MB
+        queue 1024
+    }
+    egress 125MB
+}
+
+backend backend-1 {
+    address "10.0.0.1"
+    from-lb {
+        link 125KB
+        queue-policy sojourn-threshold
+        ecn-sojourn-threshold 1ms
+        signal-probability 100%
+    }
+}
+
+clients clients {
+    count 4
+}

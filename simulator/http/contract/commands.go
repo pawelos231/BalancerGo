@@ -95,6 +95,7 @@ type SimulationConfig struct {
 	LinkQueue                       int     `json:"linkQueue"`
 	Loss                            float64 `json:"loss"`
 	QueuePolicy                     string  `json:"queuePolicy"`
+	CongestionSojournThreshold      int64   `json:"congestionSojournThresholdNanoseconds,omitempty"`
 	CongestionThresholdPercent      float64 `json:"congestionThresholdPercent"`
 	CongestionSignalProbability     float64 `json:"congestionSignalProbability"`
 
@@ -103,6 +104,7 @@ type SimulationConfig struct {
 	IngressQueueCapacity               int     `json:"ingressQueueCapacity"`
 	IngressLoss                        float64 `json:"ingressLoss"`
 	IngressQueuePolicy                 string  `json:"ingressQueuePolicy"`
+	IngressCongestionSojournThreshold  int64   `json:"ingressCongestionSojournThreshold,omitempty"`
 	IngressCongestionThresholdPercent  float64 `json:"ingressCongestionThresholdPercent"`
 	IngressCongestionSignalProbability float64 `json:"ingressCongestionSignalProbability"`
 

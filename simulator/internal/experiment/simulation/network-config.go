@@ -34,6 +34,7 @@ func configuredLink(config scenariomodels.LinkConfig, plan *compilation.Compiled
 		QueueCapacity:               config.QueueCapacity,
 		LossRate:                    config.LossRate,
 		QueuePolicy:                 configuredQueuePolicy(config.QueuePolicy),
+		CongestionSojournThreshold:  config.CongestionSojournThreshold,
 		CongestionThresholdPercent:  config.CongestionThresholdPercent,
 		CongestionSignalProbability: config.CongestionSignalProbability,
 	}
@@ -68,6 +69,7 @@ func (s *World) observedLinkConfig(config network.Config) scenariomodels.LinkCon
 		QueueCapacity:               config.QueueCapacity,
 		LossRate:                    config.LossRate,
 		QueuePolicy:                 config.QueuePolicy.String(),
+		CongestionSojournThreshold:  config.CongestionSojournThreshold,
 		CongestionThresholdPercent:  config.CongestionThresholdPercent,
 		CongestionSignalProbability: config.CongestionSignalProbability,
 	}
@@ -81,6 +83,8 @@ func configuredQueuePolicy(name string) network.QueuePolicy {
 		return network.QueueTailDrop
 	case "threshold":
 		return network.QueueThreshold
+	case "sojournThreshold":
+		return network.QueueSojournThreshold
 	default:
 		panic("simulation: queue policy was not validated before Start")
 	}

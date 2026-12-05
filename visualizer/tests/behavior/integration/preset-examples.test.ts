@@ -87,7 +87,7 @@ test('a source-backed library load validates exact native JSON through the share
   assert.equal(serializeLanguageSource(preset.source), sourceBefore);
 });
 
-test('all 40 runnable examples use the strict native timeline contract', () => {
+test('all 41 runnable examples use the strict native timeline contract', () => {
   let count = 0;
   const base = new URL('../../../../examples/scenarios/', import.meta.url);
   for (const name of readdirSync(base).filter((entry) => entry.endsWith('.json'))) {
@@ -97,5 +97,5 @@ test('all 40 runnable examples use the strict native timeline contract', () => {
     assert.ok(document.states['0'], name);
     count += 1;
   }
-  assert.equal(count, 40);
+  assert.equal(count, 41);
 });

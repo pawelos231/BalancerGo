@@ -249,6 +249,27 @@ func TestPacketDeliveryDuplicateUsesOriginalECNState(t *testing.T) {
 	}
 }
 
+func TestSojournMarkPreservesTypedDeliveryPacketAndOwner(t *testing.T) {
+	for _, kind := range []string{"link", "input", "output"} {
+		t.Run(kind, func(t *testing.T) {
+			e := engine.New(20 * time.Millisecond)
+			link := NewLink(e, Config{BandwidthBitsPerSecond: 8_000, QueueCapacity: 1,
+				QueuePolicy: QueueSojournThreshold, CongestionSojournThreshold: time.Millisecond, CongestionSignalProbability: 1}, nil)
+			queue, _, _ := makeDeliveryQueue(e, link, kind)
+			queue.TransmitECN(3, NotCapable, func(bool) {})
+			owner := &deliveryTestOwner{}
+			packet := &packetmodel.Packet{Seq: 11, ECN: packetmodel.ECN{Codepoint: packetmodel.ECT1}}
+			receiver := &deliveryTestReceiver{engine: e, queue: queue}
+			queue.TransmitDelivery(1, Capable, PacketDelivery{Packet: packet, Receiver: receiver, Owner: owner})
+			runLinkUntil(t, e, e.EndTime())
+			if len(receiver.receipts) != 1 || !receiver.receipts[0].Marked || receiver.packetPointers[0] != packet ||
+				receiver.receipts[0].Owner != owner || packet.ECN.Codepoint != packetmodel.ECT1 {
+				t.Fatalf("dequeue mark changed typed delivery identity or packet: %+v", receiver.receipts)
+			}
+		})
+	}
+}
+
 func TestPacketDeliverySurvivesQueueCompactionAndReuse(t *testing.T) {
 	const initialPackets = 2050
 	for _, kind := range []string{"link", "input", "output"} {

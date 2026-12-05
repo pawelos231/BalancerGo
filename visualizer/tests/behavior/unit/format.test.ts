@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  closeOutcomeLabel, formatBandwidth, formatBytesPerSecond, plannedLinkProcesses,
+  closeOutcomeLabel, formatBandwidth, formatBytesPerSecond, plannedLinkProcesses, queuePolicyFacts,
   tcpPhaseLabel, tcpStateLabel,
 } from '../../../src/topology/format.ts';
 import { defaultLink } from '../../../src/scenario-language/defaults.ts';
@@ -20,6 +20,25 @@ test('missing or invalid measured rates stay unknown rather than becoming zero',
   for (const value of [undefined, NaN, Infinity, -1]) {
     assert.equal(formatBytesPerSecond(value), '—');
   }
+});
+
+test('queue inspectors distinguish sojourn signaling and retain exact waiting thresholds', () => {
+  assert.deepEqual(queuePolicyFacts({}), [{ label: 'Queue policy', value: 'Tail drop' }]);
+  assert.deepEqual(queuePolicyFacts({
+    queuePolicy: 'threshold', congestionThresholdPercent: 80, congestionSignalProbability: 0.5,
+  }), [
+    { label: 'Queue policy', value: 'Threshold signaling' },
+    { label: 'Waiting occupancy threshold', value: '80%' },
+    { label: 'Signal probability at threshold', value: '50%' },
+  ]);
+  assert.deepEqual(queuePolicyFacts({
+    queuePolicy: 'sojournThreshold', congestionSojournThresholdNanoseconds: '9007199254740993',
+    congestionSignalProbability: 0.75,
+  }), [
+    { label: 'Queue policy', value: 'Sojourn threshold signaling' },
+    { label: 'Waiting time threshold', value: '9,007,199,254,740,993 ns' },
+    { label: 'Signal probability at threshold', value: '75%' },
+  ]);
 });
 
 // A decoded {} contains zero fields, so object presence alone does not mean enabled.

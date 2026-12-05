@@ -65,6 +65,32 @@ func TestECNTransferThroughWorldQueues(t *testing.T) {
 	}
 }
 
+// NotECT control packets can drop at dequeue; TCP retries still complete the transfer.
+func TestSojournECNFeedbackThroughWorldQueues(t *testing.T) {
+	input := ecnScenario()
+	input.Fixed.Workload.Defaults.PacketGap = 0
+	editInitialState(&input, func(state *scenariomodels.StateConfig) {
+		patch := &state.Resources.Backends[0].Network.FromLoadBalancer
+		patch.QueuePolicy = scenarioRuntimeValue("sojournThreshold")
+		patch.CongestionSojournThreshold = scenarioRuntimeValue(time.Millisecond)
+		patch.CongestionSignalProbability = scenarioRuntimeValue(0.75)
+	})
+	world := newTimelineWorld(t, input)
+	if err := world.Advance(context.Background(), world.EndTime()); err != nil {
+		t.Fatal(err)
+	}
+	var marks, drops, responses uint64
+	world.VisitLinks(func(link LinkObservation) {
+		marks += link.Stats.ECNMarkedPackets
+		drops += link.Stats.CongestionDroppedPackets
+	})
+	world.VisitClients(func(client ClientObservation) { responses += client.State.ECN.ECNResponseCount })
+	info := world.Info()
+	if marks == 0 || responses == 0 || drops == 0 || info.CompletedStreams != 4 || info.Payload.AcknowledgedBytes != 4*32*1024 {
+		t.Fatalf("sojourn ECN feedback marks=%d responses=%d drops=%d completed=%d payload=%+v", marks, responses, drops, info.CompletedStreams, info.Payload)
+	}
+}
+
 // A mark belongs to the packet copy crossing the queue, not the sender's original.
 // A later marked hop preserves CE without counting a second local transition.
 func TestECNMetadataSurvivesHops(t *testing.T) {

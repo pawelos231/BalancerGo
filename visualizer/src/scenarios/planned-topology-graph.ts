@@ -39,12 +39,15 @@ function hostMetrics(host: PlannedHost): TopologyMetric[] {
 
 // Only diagram labels use Number; inspector settings retain their exact source integers.
 function diagramLinkConfig(config: ScenarioLinkConfig): TopologyLinkConfig {
-  const { packetTravelTimeNanoseconds, ...settings } = config;
+  const { packetTravelTimeNanoseconds, congestionSojournThresholdNanoseconds, ...settings } = config;
   return {
     ...settings,
     bandwidthBitsPerSecond: Number(config.bandwidthBitsPerSecond),
     packetTravelTimeMs: Number(packetTravelTimeNanoseconds) / 1_000_000,
     queueCapacity: Number(config.queueCapacity),
+    ...(congestionSojournThresholdNanoseconds == null ? {} : {
+      congestionSojournThresholdNanoseconds: Number(congestionSojournThresholdNanoseconds),
+    }),
   };
 }
 

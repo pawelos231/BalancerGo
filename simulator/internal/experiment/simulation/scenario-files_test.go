@@ -20,8 +20,8 @@ func TestScenarioFilesRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(paths) != 40 {
-		t.Fatalf("found %d runnable scenario examples, want 40", len(paths))
+	if len(paths) != 41 {
+		t.Fatalf("found %d runnable scenario examples, want 41", len(paths))
 	}
 
 	for _, path := range paths {

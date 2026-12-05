@@ -97,8 +97,12 @@ func ValidateLink(config models.LinkConfig, path string) error {
 		return fmt.Errorf("%s.lossRate: must be finite and in 0..1", path)
 	}
 
-	if config.QueuePolicy != "" && config.QueuePolicy != "tailDrop" && config.QueuePolicy != "threshold" {
-		return fmt.Errorf("%s.queuePolicy: must be tailDrop or threshold", path)
+	if config.QueuePolicy != "" && config.QueuePolicy != "tailDrop" && config.QueuePolicy != "threshold" && config.QueuePolicy != "sojournThreshold" {
+		return fmt.Errorf("%s.queuePolicy: must be tailDrop, threshold or sojournThreshold", path)
+	}
+	if config.CongestionSojournThreshold < 0 ||
+		(config.QueuePolicy == "sojournThreshold" && config.CongestionSojournThreshold == 0) {
+		return fmt.Errorf("%s.congestionSojournThresholdNanoseconds: must be nonnegative and positive for sojournThreshold", path)
 	}
 	if math.IsNaN(config.CongestionThresholdPercent) || math.IsInf(config.CongestionThresholdPercent, 0) ||
 		config.CongestionThresholdPercent < 0 || config.CongestionThresholdPercent > 100 {

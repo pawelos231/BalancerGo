@@ -51,7 +51,8 @@ export interface TopologyLinkConfig {
   packetTravelTimeMs: number;
   queueCapacity: number;
   lossRate: number;
-  queuePolicy?: '' | 'tailDrop' | 'threshold';
+  queuePolicy?: '' | 'tailDrop' | 'threshold' | 'sojournThreshold';
+  congestionSojournThresholdNanoseconds?: number;
   congestionThresholdPercent?: number;
   congestionSignalProbability?: number;
   packetTravelTimeProfile?: string;

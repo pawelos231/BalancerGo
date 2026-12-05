@@ -105,7 +105,8 @@ export const linkFields: FieldRules = {
   travel: sampledTime('packetTravelTimeNanoseconds', 'packetTravelTimeProfile'),
   queue: { path: 'queueCapacity', read: token => countValue(token) },
   loss: { path: 'lossRate', read: probability },
-  'queue-policy': { path: 'queuePolicy', read: token => choice(token, { default: '', 'tail-drop': 'tailDrop', threshold: 'threshold' }) },
+  'queue-policy': { path: 'queuePolicy', read: token => choice(token, { default: '', 'tail-drop': 'tailDrop', threshold: 'threshold', 'sojourn-threshold': 'sojournThreshold' }) },
+  'ecn-sojourn-threshold': { path: 'congestionSojournThresholdNanoseconds', read: token => timeValue(token) },
   'ecn-threshold': { path: 'congestionThresholdPercent', read: percentage },
   'signal-probability': { path: 'congestionSignalProbability', read: probability },
   'bandwidth-process': {

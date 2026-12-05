@@ -39,6 +39,26 @@ export function formatNumber(value: number, maximumFractionDigits = 2): string {
   return value.toLocaleString('en-US', { maximumFractionDigits });
 }
 
+export type QueuePolicyConfig = Pick<
+  ScenarioLinkConfig,
+  'queuePolicy' | 'congestionSojournThresholdNanoseconds' | 'congestionThresholdPercent' | 'congestionSignalProbability'
+>;
+
+// Planned and live inspectors share policy labels; native durations keep their exact integers.
+export function queuePolicyFacts(config: QueuePolicyConfig): { label: string; value: string }[] {
+  const sojourn = config.queuePolicy === 'sojournThreshold';
+  if (!sojourn && config.queuePolicy !== 'threshold') {
+    return [{ label: 'Queue policy', value: 'Tail drop' }];
+  }
+  return [
+    { label: 'Queue policy', value: sojourn ? 'Sojourn threshold signaling' : 'Threshold signaling' },
+    sojourn
+      ? { label: 'Waiting time threshold', value: `${BigInt(config.congestionSojournThresholdNanoseconds ?? 0).toLocaleString('en-US')} ns` }
+      : { label: 'Waiting occupancy threshold', value: `${formatNumber(config.congestionThresholdPercent ?? 0, 4)}%` },
+    { label: 'Signal probability at threshold', value: `${formatNumber((config.congestionSignalProbability ?? 0) * 100, 4)}%` },
+  ];
+}
+
 // Empty native process blocks disable sampling and keep the physical scalar limit visible.
 export function plannedLinkProcesses(link: ScenarioLinkConfig) {
   const bandwidth = link.bandwidthProcess?.valueProfile ? link.bandwidthProcess : undefined;

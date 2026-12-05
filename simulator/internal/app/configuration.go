@@ -55,6 +55,7 @@ type configuration struct {
 	forwardingBitsPerSecond     int64
 	queue                       int
 	loss                        float64
+	congestionSojournThreshold  time.Duration
 	congestionThresholdPercent  float64
 	congestionSignalProbability float64
 
@@ -107,10 +108,12 @@ func readConfiguration() (configuration, *loadedScenario, error) {
 	)
 	flag.IntVar(&c.queue, "link-queue", 1024, "waiting packets per link, excluding its active transmission")
 	flag.Float64Var(&c.loss, "loss", 0, "independent packet loss probability on each link")
-	flag.StringVar(&c.queuePolicy, "queue-policy", "tailDrop", "queue policy: tailDrop or threshold")
+	flag.StringVar(&c.queuePolicy, "queue-policy", "tailDrop", "queue policy: tailDrop, threshold or sojournThreshold")
+	flag.DurationVar(&c.congestionSojournThreshold, "queue-sojourn-threshold", 0, "virtual waiting threshold; must be positive for sojournThreshold")
+	flag.DurationVar(&c.ingress.CongestionSojournThreshold, "lb-ingress-queue-sojourn-threshold", 0, "shared ingress virtual waiting threshold; must be positive for sojournThreshold")
 	flag.Float64Var(&c.congestionThresholdPercent, "queue-threshold-percent", 80, "waiting queue occupancy percent above which threshold signaling applies (0..100)")
 	flag.Float64Var(&c.congestionSignalProbability, "queue-signal-probability", 1, "probability of marking an ECN-capable packet or dropping a non-ECN packet above threshold (0..1)")
-	flag.StringVar(&c.ingress.QueuePolicy, "lb-ingress-queue-policy", ingressDefaults.QueuePolicy, "shared ingress queue policy: tailDrop or threshold")
+	flag.StringVar(&c.ingress.QueuePolicy, "lb-ingress-queue-policy", ingressDefaults.QueuePolicy, "shared ingress queue policy: tailDrop, threshold or sojournThreshold")
 	flag.Float64Var(&c.ingress.CongestionThresholdPercent, "lb-ingress-queue-threshold-percent", ingressDefaults.CongestionThresholdPercent, "shared ingress waiting occupancy threshold percent (0..100)")
 	flag.Float64Var(&c.ingress.CongestionSignalProbability, "lb-ingress-queue-signal-probability", ingressDefaults.CongestionSignalProbability, "shared ingress congestion signal probability above threshold (0..1)")
 	flag.Int64Var(
