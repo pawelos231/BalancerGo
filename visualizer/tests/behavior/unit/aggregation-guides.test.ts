@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { aggregationGuides, isAggregationGuide } from '../../../src/topology/aggregation-guides.ts';
-import { layoutTopology, structureKey } from '../../../src/topology/layout.ts';
+import { LOAD_BALANCER_HEIGHT, layoutTopology, structureKey } from '../../../src/topology/layout.ts';
 import type { DiagramGraph, DiagramLink } from '../../../src/topology/types.ts';
 
 function fixture(): DiagramGraph {
@@ -65,4 +65,24 @@ test('aggregation placement is unchanged by metric snapshots and can be disabled
   assert.equal(disabled.links, graph.links);
   assert.equal(disabled.layout, layout);
   assert.equal(disabled.connectors.length, 0);
+});
+
+// Direct TCP returns use the access links, while probe/report replies still reach LB.
+test('DSR and tunnel draw a view-only return below the LB without duplicating limits', () => {
+  for (const forwardingMode of ['dsr', 'tunnel'] as const) {
+    const graph = { ...fixture(), forwardingMode };
+    const shown = aggregationGuides(graph, layoutTopology(structureKey(graph)), true);
+    const front = shown.nodes.find((node) => node.label === 'Client aggregation')!;
+    const back = shown.nodes.find((node) => node.label === 'Backend aggregation')!;
+    const bypass = shown.connectors.find((link) => link.bypassY !== undefined)!;
+    assert.equal(bypass.source, back.id);
+    assert.equal(bypass.target, front.id);
+    assert.ok(bypass.bypassY! > shown.layout.positions.get('lb')!.y + LOAD_BALANCER_HEIGHT);
+    assert.ok(!shown.connectors.some((link) => link.source === 'lb' && link.target === front.id));
+    assert.ok(shown.connectors.some((link) => (
+      link.source === back.id && link.target === 'lb' && link.label === 'Health/report RX'
+    )));
+    assert.equal(shown.links.length, graph.links.length);
+    assert.ok(shown.connectors.every((link) => !('stats' in link) && !('config' in link)));
+  }
 });

@@ -187,7 +187,8 @@ function PlannedTimeline({ preview }: { preview: ScenarioPreview }) {
           </Typography>
           <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
             Client groups stay compact. Each represented slot has independent directional links;
-            all paths share the LB ingress limit and forwarding budget.
+            the selected LB profile defines which RX/TX limits are shared.
+            LB-forwarded traffic uses the forwarding budget. DSR/tunnel TCP replies bypass the LB.
           </Typography>
         </Grid>
         <Grid size={{ xs: 12, lg: 4 }}>

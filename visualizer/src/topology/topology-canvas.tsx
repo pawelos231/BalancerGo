@@ -1,6 +1,6 @@
 import { Box, useTheme } from '@mui/material';
-import { Background, Controls, MarkerType, ReactFlow } from '@xyflow/react';
-import type { Edge, EdgeChange, NodeChange, ReactFlowInstance } from '@xyflow/react';
+import { Background, BaseEdge, Controls, EdgeLabelRenderer, MarkerType, ReactFlow } from '@xyflow/react';
+import type { Edge, EdgeChange, EdgeProps, NodeChange, ReactFlowInstance } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '@xyflow/react/dist/style.css';
 import { layoutTopology, nodeHeight, NODE_HEIGHT, NODE_WIDTH, structureKey } from './layout';
@@ -14,7 +14,30 @@ import type { DiagramGraph, DiagramLink, DiagramMode, TopologySelection } from '
 import { aggregationGuides, isAggregationGuide } from './aggregation-guides';
 
 const nodeTypes = { topologyNode: TopologyNodeView };
-const edgeTypes = { topologyLink: TopologyLinkView };
+const edgeTypes = { topologyLink: TopologyLinkView, aggregationBypass: AggregationBypass };
+
+// The dashed return avoids the LB card and represents no extra simulated link.
+function AggregationBypass({
+  id, sourceX, sourceY, targetX, targetY, markerEnd, style, data, label,
+}: EdgeProps<Edge<{ bypassY: number }>>) {
+  const bottom = data?.bypassY ?? Math.max(sourceY, targetY) + 240;
+  const path = `M ${sourceX},${sourceY} H ${sourceX - 36} V ${bottom}`
+    + ` H ${targetX + 36} V ${targetY} H ${targetX}`;
+  return (
+    <>
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
+      <EdgeLabelRenderer>
+        <Box sx={{
+          position: 'absolute', pointerEvents: 'none', fontSize: 11, px: 0.5,
+          color: 'text.secondary', bgcolor: 'background.paper', borderRadius: 0.5,
+          transform: `translate(-50%, -50%) translate(${(sourceX + targetX) / 2}px, ${bottom}px)`,
+        }}>
+          {label}
+        </Box>
+      </EdgeLabelRenderer>
+    </>
+  );
+}
 
 type FlowInstance = ReactFlowInstance<FlowTopologyNode, Edge>;
 type NodeChanges = NodeChange<FlowTopologyNode>[];
@@ -80,6 +103,9 @@ function TopologyCanvas({
     [graph, physicalLayout, staticView],
   );
   const layout = diagram.layout;
+  // Endpoint-only culling cannot see the return path below both guide cards.
+  // The graph is already capped, so keep that schematic path mounted while panning.
+  const hasBypass = diagram.connectors.some((link) => link.bypassY !== undefined);
   const singleLoadBalancer = graph.nodes.filter((node) => node.kind === 'loadBalancer').length === 1;
 
   const selectLink = useCallback(
@@ -103,6 +129,7 @@ function TopologyCanvas({
           node,
           mode,
           ingress: node.kind === 'loadBalancer' && singleLoadBalancer ? graph.ingress : undefined,
+          interfaces: node.kind === 'loadBalancer' && singleLoadBalancer ? graph.interfaces : undefined,
           domainLayout: layout.domainLayout,
         },
         selected: !staticView && selection?.kind === 'node' && selection.id === node.id,
@@ -115,7 +142,8 @@ function TopologyCanvas({
           ? '' : ' Press Enter to inspect.'}`,
         style: { width: NODE_WIDTH, height: nodeHeight(node.kind) },
       })),
-    [diagram.nodes, graph.ingress, mode, staticView, layout, selection, measurements, singleLoadBalancer]
+    [diagram.nodes, graph.ingress, graph.interfaces, mode, staticView, layout, selection,
+      measurements, singleLoadBalancer]
   );
 
   const edges = useMemo<Edge[]>(
@@ -157,7 +185,8 @@ function TopologyCanvas({
         };
       }), ...diagram.connectors.map((connector): Edge => ({
         ...connector,
-        type: 'smoothstep',
+        type: connector.bypassY === undefined ? 'smoothstep' : 'aggregationBypass',
+        data: { bypassY: connector.bypassY },
         selectable: false,
         focusable: false,
         deletable: false,
@@ -291,7 +320,10 @@ function TopologyCanvas({
           instance.current = flow;
         }}
         onNodeClick={staticView ? undefined : (_, node) => {
-          if (!isAggregationGuide(node.id)) onSelect({ kind: 'node', id: node.id });
+          const resource = isAggregationGuide(node.id)
+            ? graph.nodes.find((entry) => entry.kind === 'loadBalancer')?.id
+            : node.id;
+          if (resource) onSelect({ kind: 'node', id: resource });
         }}
         onEdgeClick={staticView ? undefined : (_, edge) => selectLink(edge.id)}
         onPaneClick={staticView ? undefined : () => onSelect(null)}
@@ -319,7 +351,7 @@ function TopologyCanvas({
         panActivationKeyCode={staticView ? null : undefined}
         zoomActivationKeyCode={staticView ? null : undefined}
         deleteKeyCode={null}
-        onlyRenderVisibleElements={!staticView}
+        onlyRenderVisibleElements={!staticView && !hasBypass}
         colorMode={theme.palette.mode}
         aria-label={staticView ? undefined : 'Read-only network topology. Select a node or directed link to inspect it.'}
       >

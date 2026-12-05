@@ -7,7 +7,11 @@ const backID = '__view/aggregation/back';
 
 // These junctions explain the collapsed network. They own no links, queues or counters.
 // For example, ten client arrows meet here before the existing shared LB input.
-export function aggregationGuides(graph: DiagramGraph, layout: TopologyLayout, enabled: boolean) {
+export function aggregationGuides(
+  graph: DiagramGraph,
+  layout: TopologyLayout,
+  enabled: boolean,
+) {
   const balancers = graph.nodes.filter((node) => node.kind === 'loadBalancer');
   const supported = enabled && layout.domainLayout && balancers.length === 1;
   if (!supported || graph.nodes.some((node) => node.id === frontID || node.id === backID)) {
@@ -38,16 +42,27 @@ export function aggregationGuides(graph: DiagramGraph, layout: TopologyLayout, e
     };
   });
 
+  const direct = graph.forwardingMode === 'dsr' || graph.forwardingMode === 'tunnel';
+  const connectors = [
+    connector(frontID, lb.id, true, 'RX path'),
+    connector(lb.id, backID, true, 'TX path'),
+    connector(backID, lb.id, false, direct ? 'Health/report RX' : 'RX path'),
+  ];
+  if (direct) {
+    // User TCP replies bypass LB; health and reporting still return through it.
+    connectors.push({
+      ...connector(backID, frontID, false, 'TCP return bypasses LB'),
+      bypassY: center.y + LOAD_BALANCER_HEIGHT + 48,
+    });
+  } else {
+    connectors.push(connector(lb.id, frontID, false, 'TX path'));
+  }
+
   return {
     nodes: [...graph.nodes, guide(frontID, 'Client aggregation'), guide(backID, 'Backend aggregation')],
     links,
     layout: { ...layout, positions },
-    connectors: [
-      connector(frontID, lb.id, true, 'RX path'),
-      connector(lb.id, frontID, false, 'TX path'),
-      connector(lb.id, backID, true, 'TX path'),
-      connector(backID, lb.id, false, 'RX path'),
-    ],
+    connectors,
   };
 }
 
@@ -58,6 +73,7 @@ interface GuideConnector {
   sourceHandle: string;
   targetHandle: string;
   label: string;
+  bypassY?: number;
 }
 
 function connector(source: string, target: string, rightward: boolean, label: string): GuideConnector {
