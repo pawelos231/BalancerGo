@@ -20,7 +20,10 @@ tcp {
 }
 balancer lb {
     algo rr
-    ingress 100MB
+    ingress {
+        link 100MB
+        queue 1024
+    }
     egress 100MB
     host {
         cores 1

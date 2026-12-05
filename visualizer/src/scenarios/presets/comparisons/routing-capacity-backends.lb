@@ -27,7 +27,10 @@ tcp {
 }
 balancer lb {
     algo wrr
-    ingress 1GB
+    ingress {
+        link 1GB
+        queue 1024
+    }
     egress 1GB
     mapping-timeouts {
         established 10s

@@ -33,7 +33,10 @@ tcp {
 
 balancer lb {
     algo rr
-    ingress 1.25GB # 10 Gbit/s shared ingress and egress.
+    ingress {
+        link 1.25GB
+        queue 1024
+    } # 10 Gbit/s shared ingress and egress.
     egress 1.25GB
     host {
         cores 1

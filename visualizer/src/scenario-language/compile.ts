@@ -88,8 +88,9 @@ export function compileScenario(source: string): Scenario {
   writer.locations.set('states["0"].resources.loadBalancer', balancer.range);
   const state = scenario.states['0'];
   const lb = state.resources.loadBalancer;
-  // Global endpoint defaults supply initial LB rates, while its physical ingress stays separate.
+  // Network queues share defaults; ingress keeps separate travel and loss settings.
   lb.ingress.bandwidthBitsPerSecond = scenario.fixed.network.defaults.bandwidthBitsPerSecond;
+  lb.ingress.queueCapacity = scenario.fixed.network.defaults.queueCapacity;
   lb.forwardingBitsPerSecond = scenario.fixed.network.defaults.bandwidthBitsPerSecond;
   if (balancer.profile) {
     throw new LanguageError('The balancer cannot select an endpoint profile.', balancer.profile.range);

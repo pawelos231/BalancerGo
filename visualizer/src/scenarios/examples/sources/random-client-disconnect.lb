@@ -24,7 +24,10 @@ distribution lifetime uniform {
     max 60ms
 }
 
-balancer lb {}
+balancer lb {
+    ingress {
+        queue 1024
+    }}
 backend api-0 {}
 
 clients regular {
