@@ -2,6 +2,7 @@ import dagre from '@dagrejs/dagre';
 import type { TopologySelection } from './types';
 
 export const NODE_WIDTH = 240;
+export const COLUMN_STEP = NODE_WIDTH + 220;
 export const NODE_HEIGHT = 200;
 export const LOAD_BALANCER_HEIGHT = 424;
 export const MAX_VISIBLE_NODES = 200;
@@ -252,7 +253,7 @@ function placeEndpointStar(structure: Structure, balancer: StructuralNode): Map<
   );
   const centerY = 28 + totalHeight / 2;
   const positions = new Map<string, NodePosition>();
-  const columnStep = NODE_WIDTH + 220;
+  const columnStep = COLUMN_STEP;
 
   for (const [column, nodes] of [[0, clients], [2, backends]] as const) {
     let top = centerY - columnHeight(nodes) / 2;

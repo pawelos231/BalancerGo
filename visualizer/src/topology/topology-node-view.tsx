@@ -87,6 +87,7 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
   const weightSummary = node.routingWeight ? routingWeightSummary(node.routingWeight) : undefined;
   const planned = data.mode === 'planned';
   const isLoadBalancer = node.kind === 'loadBalancer';
+  const isGuide = node.kind === 'aggregationGuide';
   let color = theme.palette.primary.main;
   let Icon = WidgetsOutlinedIcon;
 
@@ -256,7 +257,13 @@ function TopologyNodeView({ data, selected }: NodeProps<FlowTopologyNode>) {
           CPU profile: {node.packetProcessingTimeProfile}
         </Typography>
       )}
-      {!planned && (
+      {isGuide && (
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+          View only: no extra hop, queue, delay or capacity. Both sides use the
+          shared limits shown on the LB.
+        </Typography>
+      )}
+      {!planned && !isGuide && (
         <>
           <TopologyTrafficRates traffic={node.traffic} grouped={node.kind === 'clientGroup'} />
           <HostProcessing node={node} />
