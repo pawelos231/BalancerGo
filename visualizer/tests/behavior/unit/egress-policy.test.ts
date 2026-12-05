@@ -31,7 +31,7 @@ test('egress block preserves shorthand defaults and separates the run-wide selec
 });
 
 test('egress policies round trip native JSON and resolve the default alias', () => {
-  for (const policy of ['fifo', 'drr', 'default']) {
+  for (const policy of ['fifo', 'drr', 'wfq', 'default']) {
     const scenario = compileScenario(source(`egress { policy ${policy} }`));
     assert.equal(scenario.fixed.loadBalancer.egressPolicy, policy === 'default' ? 'fifo' : policy);
     const decoded = decodeScenario(parseExactJSON(serializeScenario(scenario)));
@@ -39,7 +39,7 @@ test('egress policies round trip native JSON and resolve the default alias', () 
     checkScenario(decoded);
   }
   const invalid = compileScenario(source(''));
-  invalid.fixed.loadBalancer.egressPolicy = 'wfq';
+  invalid.fixed.loadBalancer.egressPolicy = 'WFQ';
   assert.throws(() => checkScenario(invalid), /fixed.loadBalancer.egressPolicy/);
 });
 
@@ -49,7 +49,7 @@ test('egress validates duplicate, unknown and timeline policy declarations', () 
     'egress { policy drr } egress 1GB',
     'egress { policy drr policy fifo }',
     'egress { link 1GB link 2GB }',
-    'egress { policy wfq }',
+    'egress { policy WFQ }',
     'egress { policy DRR }',
     'egress { queue 10 }',
   ]) assert.throws(() => compileScenario(source(settings)));
@@ -62,7 +62,7 @@ at 1s { set balancer { egress { link 1MB } } }`);
 });
 
 test('planned and live topology retain the effective TX policy', () => {
-  for (const policy of ['fifo', 'drr', 'default']) {
+  for (const policy of ['fifo', 'drr', 'wfq', 'default']) {
     const scenario = compileScenario(source(`egress { policy ${policy} }`));
     const planned = projectPlannedTopology(scenario, 0n);
     const expected = policy === 'default' ? 'fifo' : policy;

@@ -39,8 +39,8 @@ export function checkScenario(input: Scenario): void {
   const duration = BigInt(fixed.execution.durationNanoseconds);
   validateID(fixed.loadBalancer.id, 'fixed.loadBalancer.id');
   const policy = fixed.loadBalancer.egressPolicy ?? '';
-  if (!['', 'default', 'fifo', 'drr'].includes(policy)) {
-    throw new Error('fixed.loadBalancer.egressPolicy: must be fifo, drr or default');
+  if (!['', 'default', 'fifo', 'drr', 'wfq'].includes(policy)) {
+    throw new Error('fixed.loadBalancer.egressPolicy: must be fifo, drr, wfq or default');
   }
   if (fixed.baseWeights != null && fixed.baseWeights.policy !== 'manual' && fixed.baseWeights.policy !== 'auto') {
     throw new Error('fixed.baseWeights.policy: must be manual or auto');

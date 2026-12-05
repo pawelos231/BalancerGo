@@ -1,36 +1,12 @@
 package links
 
-import (
-	"container/list"
-
-	packetmodel "load-balancer/internal/network/packet"
-)
-
-// TXDirection separates the two directions of a TCP connection.
-type TXDirection uint8
-
-const (
-	TXToBackend TXDirection = iota
-	TXToClient
-)
+import "container/list"
 
 const drrQuantumBytes uint64 = 1500
 
-type txFlowKey struct {
-	client    packetmodel.ClientKey
-	direction TXDirection
-	control   *Output
-}
-
-type flowPacket struct {
-	packet egressPacket
-	output *Output
-}
-
 type txFlow struct {
+	flowFIFO[flowPacket]
 	key     txFlowKey
-	queue   []flowPacket
-	head    int
 	deficit uint64
 	// One visit can send several packets; add its quantum only once.
 	visitOpen bool
@@ -44,17 +20,6 @@ type drrScheduler struct {
 	active   list.List
 	cursor   *list.Element
 	selected *txFlow // selectHead holds this flow until removeSelected releases its head.
-}
-
-func flowKey(output *Output, packet egressPacket) txFlowKey {
-	key := txFlowKey{direction: output.direction}
-	if packet.arrival.packet != nil && packet.arrival.packet.Key != nil {
-		key.client = *packet.arrival.packet.Key
-	} else {
-		// Keyless probes and callback traffic share one stable class per output.
-		key.control = output
-	}
-	return key
 }
 
 func (s *drrScheduler) allowsImmediate(output *Output, arrival packetArrival) bool {
@@ -75,7 +40,7 @@ func (s *drrScheduler) enqueue(output *Output, packet egressPacket) {
 			s.cursor = flow.element
 		}
 	}
-	flow.queue = append(flow.queue, flowPacket{packet: packet, output: output})
+	flow.push(flowPacket{packet: packet, output: output})
 	output.flowQueued++
 }
 
@@ -146,16 +111,10 @@ func (s *drrScheduler) removeSelected(output *Output, forwarded bool) {
 	if forwarded {
 		flow.deficit -= uint64(flow.queue[flow.head].packet.sizeBytes)
 	}
-	flow.queue[flow.head] = flowPacket{}
-	flow.head++
+	flow.pop()
 	output.flowQueued--
-	if flow.head == len(flow.queue) {
+	if flow.empty() {
 		s.removeFlow(flow)
-	} else if flow.head >= 1024 && flow.head >= len(flow.queue)-flow.head {
-		remaining := copy(flow.queue, flow.queue[flow.head:])
-		clear(flow.queue[remaining:])
-		flow.queue = flow.queue[:remaining]
-		flow.head = 0
 	}
 	s.selected = nil
 }
@@ -173,17 +132,8 @@ func (s *drrScheduler) removeFlow(flow *txFlow) {
 
 func (s *drrScheduler) discard(output *Output) {
 	for _, flow := range s.flows {
-		waiting := flow.queue[flow.head:]
-		kept := waiting[:0]
-		for _, packet := range waiting {
-			if packet.output != output {
-				kept = append(kept, packet)
-			}
-		}
-		clear(waiting[len(kept):])
-		flow.queue = kept
-		flow.head = 0
-		if len(kept) == 0 {
+		flow.retain(func(packet flowPacket) bool { return packet.output != output })
+		if flow.empty() {
 			s.removeFlow(flow)
 		}
 	}

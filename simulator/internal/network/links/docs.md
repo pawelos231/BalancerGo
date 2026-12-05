@@ -20,6 +20,8 @@ Configuration, timing and counter semantics are documented in
 [Network queues](../../../../visualizer/docs/language/queues.md).
 
 `egress.go` owns admission, output waiting capacities and the shared forwarding
-budget. `tx-policy.go` retains the historical FIFO selector; `tx-drr.go` chooses
-eligible per-connection, per-direction queues using byte deficits. Physical
-links serialize the selected packet without a second waiting queue.
+budget. `tx-policy.go` retains the historical FIFO selector; DRR and WFQ use
+the FIFO storage and flow identity in `tx-flow.go`. `tx-drr.go` chooses byte
+deficits; `tx-wfq.go` orders virtual finishes against a GPS reference clock.
+`tx-wfq-ready.go` keeps flow-head heaps per output and one heap of ready outputs.
+Physical links serialize the selected packet without a second waiting queue.

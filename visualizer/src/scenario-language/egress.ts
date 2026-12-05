@@ -33,7 +33,7 @@ export function lowerEgress(
         writer.apply([child], {
           policy: {
             path: 'egressPolicy',
-            read: token => choice(token, { fifo: 'fifo', drr: 'drr', default: 'fifo' }),
+            read: token => choice(token, { fifo: 'fifo', drr: 'drr', wfq: 'wfq', default: 'fifo' }),
           },
         }, fixed, 'fixed.loadBalancer');
       } else {

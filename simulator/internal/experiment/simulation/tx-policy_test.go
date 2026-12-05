@@ -27,14 +27,23 @@ func TestFIFOSelectionAliasesPreserveCompleteRun(t *testing.T) {
 }
 
 func TestDRRCompletesTCPTransfersThroughBothDirections(t *testing.T) {
+	checkTXTransfers(t, network.TXDRR)
+}
+
+func TestWFQCompletesTCPTransfersThroughBothDirections(t *testing.T) {
+	checkTXTransfers(t, network.TXWFQ)
+}
+
+func checkTXTransfers(t *testing.T, policy network.TXPolicy) {
+	t.Helper()
 	definition := baseScenario()
-	definition.Fixed.LoadBalancer.EgressPolicy = "drr"
+	definition.Fixed.LoadBalancer.EgressPolicy = string(policy)
 	world := newTimelineWorld(t, definition)
 	if err := runWorld(context.Background(), world); err != nil {
 		t.Fatal(err)
 	}
 	info := world.Info()
-	if info.CompletedStreams != 2 || info.Forwarding.Policy != network.TXDRR || info.Forwarding.QueuedPackets != 0 {
-		t.Fatalf("DRR run = %+v", info)
+	if info.CompletedStreams != 2 || info.Forwarding.Policy != policy || info.Forwarding.QueuedPackets != 0 {
+		t.Fatalf("%s run = %+v", policy, info)
 	}
 }

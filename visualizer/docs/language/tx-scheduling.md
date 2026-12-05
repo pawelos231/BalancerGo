@@ -2,7 +2,7 @@
 
 ## Summary
 
-The LB chooses outgoing packets with `fifo` or `drr`. Configure the selector
+The LB chooses outgoing packets with `fifo`, `drr` or `wfq`. Configure the selector
 inside `egress`; it applies to traffic toward both clients and backends for the
 whole run. Ingress keeps its existing FIFO queues.
 
@@ -11,6 +11,8 @@ whole run. Ingress keeps its existing FIFO queues.
 - [Choose a policy](#choose-a-policy)
 - [Defaults](#defaults)
 - [Flow queues and byte service](#flow-queues-and-byte-service)
+- [WFQ reference service](#wfq-reference-service)
+- [Compare the policies](#compare-the-policies)
 - [Capacity and compatibility](#capacity-and-compatibility)
 
 ## Choose a policy
@@ -32,8 +34,9 @@ egress {
 | TX flow weight | 1 | Independent of backend routing weights |
 
 `default` is an alias for `fifo`. The report and topology inspector show the
-effective name. Unknown names fail validation. WFQ is reserved for the next
-implementation stage and is currently rejected.
+effective name. Unknown names fail validation. All WFQ flow weights are fixed at 1 in this
+version; unequal TX weights have no declaration yet. Backend routing weights
+remain independent.
 
 These declarations preserve the existing FIFO behavior:
 
@@ -52,18 +55,18 @@ policy remains fixed.
 
 Native JSON stores the run-wide selector in
 `fixed.loadBalancer.egressPolicy`. Omission and `"default"` normalize to
-`"fifo"`; `"drr"` enables DRR. Each state's existing
+`"fifo"`; `"drr"` or `"wfq"` enables its corresponding selector. Each state's existing
 `resources.loadBalancer.forwardingBitsPerSecond` stores the shared rate.
 
 ## Flow queues and byte service
 
-DRR groups packets by the TCP `ClientKey` tuple and direction: toward a backend
+DRR and WFQ group packets by the TCP `ClientKey` tuple and direction: toward a backend
 or toward a client. Each flow keeps packet admission order. Multiple connections
 to the same backend have separate flow queues. Keyless probes and callback
 messages share one stable control traffic class per directed output, including
-duplicates; they receive the same quantum as a TCP flow.
+duplicates; they receive the same TX weight as a TCP flow.
 
-A visit adds 1500 bytes to the flow's deficit. Each transmitted packet consumes
+For DRR, a visit adds 1500 bytes to the flow's deficit. Each transmitted packet consumes
 its wire size from that credit. A flow can send more than one packet during a
 visit, or carry unused credit to a later round when its next packet is larger.
 Empty flows lose their credit. A busy output makes its flows temporarily
@@ -81,9 +84,61 @@ per-flow packet ordering still constrain service. It does not guarantee equal
 end-to-end throughput across unequal physical paths. A flow whose next packet
 targets a busy output keeps its FIFO order while unrelated flows proceed.
 
+## WFQ reference service
+
+Select WFQ with the same egress block:
+
+```lb-fragment context=balancer
+egress { link 1GB policy wfq }
+```
+
+This is nonpreemptive finish-number scheduling with no extra latency bias,
+following [Demers, Keshav and Shenker, section 2.2](https://people.eecs.berkeley.edu/~sylvia/cs268-2016/papers/FQ1989.pdf).
+For packet length L, its finish label is
+`F = max(previous flow finish, V(arrival)) + L / w`, with every TX weight
+`w = 1`. The reference clock V advances at the shared byte rate divided by
+the number of reference-active flows. It stops while that reference is idle.
+
+Reference backlog is separate from the physical packet FIFO: a packet sent by
+the dispatcher can still await its reference finish. Reentry before that finish
+retains the prior label; reentry after the reference drained starts from current
+V. Clock updates split at reference flow completions and rate edits, using the
+old rate up to the edit. Labels retain exact whole-byte quantities plus 64
+fractional bits; each clock division rounds down by less than 2^-64 byte rounds.
+
+The dispatcher chooses the smallest finish among physically ready flow heads.
+Admission sequence breaks equal-label ties. Busy outputs retain their tags;
+the reference clock progresses independently of physical eligibility. Returning
+traffic can therefore catch up after an output becomes free. Assigned labels on
+surviving packets are retained after a queue drop or output retirement; neither
+a dequeue drop nor retirement spends a forwarding grant. Retiring a waiting tail
+preserves reference service still owed by earlier forwarded packets.
+
+The usual single-server GPS packetization bound does not apply to this
+adaptation across independently blocked physical outputs. Its guarantee is
+finish-label order among currently eligible heads, with FIFO inside each flow.
+Labels add no transmission delay or extra physical resource.
+
+## Compare the policies
+
+With persistent eligible backlog, enqueue flow A's burst first (1000 bytes per
+packet), then flow B's burst (500 bytes per packet). At 1 MB/s of shared grants,
+the first 6000 bytes after a one-byte setup grant are:
+
+| Policy | First packet order | A bytes | B bytes |
+| --- | --- | --- | --- |
+| FIFO | A A A A A A | 6000 | 0 |
+| DRR | A B B B A A B B B | 3000 | 3000 |
+| WFQ, weights 1:1 | B A B B A B B A B | 3000 | 3000 |
+
+The deterministic link tests check these service orders with both flows sharing
+one output and using separate unconstrained outputs. The example compares
+packet selection under backlog; TCP windows and unequal physical paths also
+influence complete-transfer measurements.
+
 ## Capacity and compatibility
 
-| Mechanism | FIFO | DRR |
+| Mechanism | FIFO | DRR / WFQ |
 | --- | --- | --- |
 | Backend selection and routing weights | Independent | Independent |
 | TCP congestion control and ECN | Supported | Supported |

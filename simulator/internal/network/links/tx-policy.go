@@ -8,6 +8,7 @@ type TXPolicy string
 const (
 	TXFIFO TXPolicy = "fifo"
 	TXDRR  TXPolicy = "drr"
+	TXWFQ  TXPolicy = "wfq"
 )
 
 type txScheduler interface {

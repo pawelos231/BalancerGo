@@ -122,6 +122,7 @@ export function projectPlannedTopology(
 
   const state = scenario.states[selectedAt];
   const fixed = scenario.fixed;
+  const egressPolicy = fixed.loadBalancer.egressPolicy;
   const profiles = new Map(fixed.network.profiles.map(profile => [profile.id, profile.config]));
   const defaults: ResolvedLinks = {
     toLoadBalancer: fixed.network.defaults,
@@ -143,7 +144,7 @@ export function projectPlannedTopology(
       ...(loadBalancer.hashVirtualNodes !== undefined ? { hashVirtualNodes: loadBalancer.hashVirtualNodes } : {}),
       ...(loadBalancer.maglevTableSize !== undefined ? { maglevTableSize: loadBalancer.maglevTableSize } : {}),
       weightPolicy: policy,
-      egressPolicy: fixed.loadBalancer.egressPolicy === 'drr' ? 'drr' : 'fifo',
+      egressPolicy: egressPolicy === 'drr' || egressPolicy === 'wfq' ? egressPolicy : 'fifo',
       controlPlane: resolveControlPlane(fixed.controlPlane),
       host: resolveHost(loadBalancer.host),
       ingress: { ...loadBalancer.ingress },

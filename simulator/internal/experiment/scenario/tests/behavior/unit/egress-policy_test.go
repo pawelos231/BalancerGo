@@ -8,7 +8,7 @@ import (
 )
 
 func TestEgressPolicyResolvesRunWideDefaults(t *testing.T) {
-	for _, policy := range []string{"", "default", "fifo", "drr"} {
+	for _, policy := range []string{"", "default", "fifo", "drr", "wfq"} {
 		t.Run(policy, func(t *testing.T) {
 			input := exampleScenario()
 			input.Fixed.LoadBalancer.EgressPolicy = policy
@@ -33,7 +33,7 @@ func TestEgressPolicyResolvesRunWideDefaults(t *testing.T) {
 			}
 		})
 	}
-	for _, policy := range []string{"wfq", "DRR", "invalid"} {
+	for _, policy := range []string{"WFQ", "DRR", "invalid"} {
 		input := exampleScenario()
 		input.Fixed.LoadBalancer.EgressPolicy = policy
 		if _, err := scenario.Normalize(input); err == nil || !strings.Contains(err.Error(), "fixed.loadBalancer.egressPolicy") {

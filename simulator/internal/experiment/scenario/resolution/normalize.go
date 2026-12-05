@@ -107,9 +107,9 @@ func normalizeFixed(input models.FixedConfig) (models.NormalizedFixedConfig, map
 	switch input.LoadBalancer.EgressPolicy {
 	case "", "default":
 		input.LoadBalancer.EgressPolicy = "fifo"
-	case "fifo", "drr":
+	case "fifo", "drr", "wfq":
 	default:
-		return models.NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.loadBalancer.egressPolicy: must be fifo, drr or default")
+		return models.NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.loadBalancer.egressPolicy: must be fifo, drr, wfq or default")
 	}
 	if err := validators.ValidateRandomProfiles(input.RandomProfiles); err != nil {
 		return models.NormalizedFixedConfig{}, nil, err

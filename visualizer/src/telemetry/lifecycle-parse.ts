@@ -105,7 +105,7 @@ export function parseTopologyDefinition(value: unknown): TopologyDefinition {
       && ['resourceId', 'groupId', 'description', 'address'].every((key) => optionalText(node[key]))
       && (node.sourceMode === undefined || node.sourceMode === 'tcp' || node.sourceMode === 'syn-only')
       && (node.weightPolicy === undefined || node.weightPolicy === 'manual' || node.weightPolicy === 'auto')
-      && (node.egressPolicy === undefined || node.egressPolicy === 'fifo' || node.egressPolicy === 'drr')
+      && (node.egressPolicy === undefined || node.egressPolicy === 'fifo' || node.egressPolicy === 'drr' || node.egressPolicy === 'wfq')
       && (node.routingWeight === undefined || routingWeight(node.routingWeight))
       && Array.isArray(node.metrics) && node.metrics.every((metric: unknown) => (
         record(metric) && text(metric.key) && typeof metric.label === 'string'
