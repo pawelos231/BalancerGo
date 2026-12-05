@@ -8,6 +8,7 @@ import (
 )
 
 // Existing callers use the client API; protocol state stays inside its TCP sender.
+func (c *Client) SetRecoveryMode(mode tcp.RecoveryMode)   { c.transport.SetRecoveryMode(mode) }
 func (c *Client) EstablishConnection()                    { c.transport.EstablishConnection() }
 func (c *Client) HandlePacket(packet packetmodel.Packet)  { c.transport.HandlePacket(packet) }
 func (c *Client) SetSender(send func(packetmodel.Packet)) { c.transport.SetSender(send) }

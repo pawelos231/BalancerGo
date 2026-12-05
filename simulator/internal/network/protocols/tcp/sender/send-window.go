@@ -39,7 +39,7 @@ func (c *Sender) payloadSizeWithCongestionSpace(congestionSpace uint64) int {
 
 func (c *Sender) payloadSizeWithinWindows(availableBytes, congestionSpace uint64) int {
 	// RFC 6675 recovery waits for one MSS of cwnd space before choosing another send.
-	if c.sack.active && congestionSpace < uint64(c.mssBytes) {
+	if c.sack.active && !c.prr.state.Active && congestionSpace < uint64(c.mssBytes) {
 		return 0
 	}
 	// Custom source reads may do work, so only skip explicitly read-only queries.

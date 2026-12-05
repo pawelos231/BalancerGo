@@ -1043,6 +1043,30 @@ provided the receiver also has enough window credit. Retrying already-sent bytes
 does not add another copy to this unique byte count. SYN/FIN positions are excluded;
 closing or terminated clients report zero pending payload after abandoning their queue.
 
+### Loss recovery
+
+Optional `fixed.tcp.recovery: "prr"` selects RFC 9937 recovery byte
+accounting. In the language, use `recovery prr` in the existing `tcp` block with
+`SACK true`. Reno, NewReno, and CUBIC with fast retransmit are supported; Tahoe,
+none, or disabled SACK/fast retransmit are rejected. Omission selects `classic`,
+retaining the selected CC's existing behavior. If a peer does not negotiate SACK,
+PRR falls back to that CC's classic procedure and reports the reason.
+
+PRR accounts for unique bytes delivered by cumulative ACKs and SACK reports.
+The congestion algorithm chooses the reduced target window, SACK chooses repairs,
+and PRR shares one send budget between repairs and new payload. RFC 9937's fixed
+recovery-flight estimate excludes earlier SACK reports and includes the entering
+ACK's new delivery. Below the target, only safe cumulative progress permits an
+extra MSS. This profile rejects unresolved scoreboard losses and possible tail
+rescues when deciding safety, without invoking workload callbacks. It forces one
+initial MSS only for a zero calculated allowance; positive partial-byte credit is
+retained. Repeated reports add no credit. A full old-flight ACK ends recovery
+without contributing to PRR counters; RTO clears credit.
+Explicit selections appear in `TCP.recovery` and per-client `clientRecovery`
+reports, including requested/effective mode, `prr-rfc9937`, fallback reason, and
+the most recent flight's counters. See [language recovery settings](visualizer/docs/language/tcp.md#recovery)
+for the compatibility matrix and pinned references.
+
 ### Selective acknowledgments
 
 `fixed.tcp.sackEnabled` enables the optional SACK profile; its default is `false`.

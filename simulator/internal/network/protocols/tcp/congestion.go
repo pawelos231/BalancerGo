@@ -22,7 +22,6 @@ func (mode CongestionMode) Valid() bool {
 }
 
 // MaxCongestionWindowBytes keeps configuration and byte arithmetic within int64.
-// Larger windows add no useful capacity to this model's unscaled receive window.
 const MaxCongestionWindowBytes uint64 = 1<<63 - 1
 
 // CongestionConfig controls the sender's initial window and slow-start threshold.

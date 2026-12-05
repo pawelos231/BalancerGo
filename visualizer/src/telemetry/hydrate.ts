@@ -118,6 +118,7 @@ export function hydrateSnapshot(
         AcknowledgedPayloadBytes: client.acknowledgedPayloadBytes,
         Transfer: client.transfer,
         Connection: client.connection,
+        ...(client.recovery === undefined ? {} : { recovery: client.recovery }),
       })),
     };
   });

@@ -55,6 +55,19 @@ func clientState(state tcp.ClientState) contract.ClientState {
 		Transfer:                 transferState(state.Transfer),
 		Connection:               closeState(state.Connection),
 		ECN:                      ecnState(state.ECN),
+		Recovery:                 recoveryState(state.Recovery),
+	}
+}
+
+func recoveryState(state tcp.RecoveryState) *contract.RecoveryState {
+	if state.Requested == "" {
+		return nil
+	}
+	return &contract.RecoveryState{
+		Requested: string(state.Requested), Mode: string(state.Mode), Variant: state.Variant,
+		FallbackReason: state.FallbackReason, Active: state.Active, RecoveryCount: state.RecoveryCount,
+		RecoverFlightBytes: state.RecoverFlightBytes, DeliveredBytes: state.DeliveredBytes,
+		SentBytes: state.SentBytes, BudgetBytes: state.BudgetBytes,
 	}
 }
 
@@ -313,6 +326,7 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 			MSSBytes:           info.MSSBytes,
 			SACKEnabled:        info.SACKEnabled,
 			WindowScaling:      info.WindowScaling,
+			Recovery:           info.Recovery,
 			ECNEnabled:         info.ECNEnabled,
 			DelayedACK: contract.DelayedACKConfig{
 				Enabled:        info.DelayedACK.Enabled,
@@ -414,6 +428,9 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 		}
 		if state := ecnState(client.State.ECN); state != nil {
 			result.ClientECN = append(result.ClientECN, contract.ClientECN{ClientID: client.ID, State: *state})
+		}
+		if state := recoveryState(client.State.Recovery); state != nil {
+			result.ClientRecovery = append(result.ClientRecovery, contract.ClientRecovery{ClientID: client.ID, State: *state})
 		}
 		addTransfer(&result.Transfers, client.State.Transfer)
 

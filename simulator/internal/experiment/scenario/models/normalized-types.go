@@ -6,10 +6,12 @@ import (
 
 // NormalizedTCPConfig holds the effective transport settings after validation.
 // Optional input settings have already been replaced by concrete defaults.
+// Recovery retains an omitted classic choice's legacy JSON encoding.
 type NormalizedTCPConfig struct {
 	MSSBytes                      int                        `json:"mssBytes"`
 	ReceiveBufferBytes            int                        `json:"receiveBufferBytes"`
 	WindowScaling                 bool                       `json:"windowScaling,omitempty"`
+	Recovery                      string                     `json:"recovery,omitempty"` // Empty retains the implicit classic default and legacy reports.
 	SACKEnabled                   bool                       `json:"sackEnabled"`
 	ECNEnabled                    bool                       `json:"ECNenabled"`
 	DelayedACK                    NormalizedDelayedACKConfig `json:"delayedAck"`

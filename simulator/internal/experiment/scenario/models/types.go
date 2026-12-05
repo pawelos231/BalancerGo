@@ -15,6 +15,7 @@ type TCPConfig struct {
 	MSSBytes                      *int             `json:"mssBytes,omitempty"` // Maximum payload per data segment; no handshake negotiation.
 	ReceiveBufferBytes            *int             `json:"receiveBufferBytes,omitempty"`
 	WindowScaling                 *bool            `json:"windowScaling,omitempty"`
+	Recovery                      *string          `json:"recovery,omitempty"`
 	SACKEnabled                   *bool            `json:"sackEnabled,omitempty"`
 	ECNEnabled                    *bool            `json:"ECNenabled,omitempty"`
 	DelayedACK                    DelayedACKConfig `json:"delayedAck"`

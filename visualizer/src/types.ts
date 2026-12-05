@@ -22,6 +22,20 @@ export interface ClientState {
   AcknowledgedPayloadBytes?: number;
   Transfer?: ClientTransfer;
   Connection?: ClientConnection;
+  recovery?: ClientRecovery;
+}
+
+export interface ClientRecovery {
+  requested: 'classic' | 'prr';
+  mode: 'classic' | 'prr';
+  variant?: 'prr-rfc9937';
+  fallbackReason?: string;
+  active: boolean;
+  recoveryCount: number;
+  recoverFlightBytes: number;
+  deliveredBytes: number;
+  sentBytes: number;
+  budgetBytes: number;
 }
 
 export type TCPState =

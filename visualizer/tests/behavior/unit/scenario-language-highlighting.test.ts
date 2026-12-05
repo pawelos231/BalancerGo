@@ -27,6 +27,15 @@ function highlighted(source: string, language: Extension = scenarioLanguage) {
   return tokens;
 }
 
+// The setting names use keyword colors; prr remains a selected value.
+test('TCP recovery and scaling settings use keywords without recoloring selected modes', () => {
+  assert.deepEqual(highlighted('tcp { recovery prr window-scaling true }'), [
+    { text: 'tcp', style: 'keyword' },
+    { text: 'recovery', style: 'keyword' }, { text: 'prr', style: 'name' },
+    { text: 'window-scaling', style: 'keyword' }, { text: 'true', style: 'bool' },
+  ]);
+});
+
 // Controller fields remain keywords while selected modes use value colors.
 test('client source mode uses a keyword for mode and a distinct value color for syn-only', () => {
   assert.deepEqual(highlighted('clients flood { mode syn-only count 10 }'), [

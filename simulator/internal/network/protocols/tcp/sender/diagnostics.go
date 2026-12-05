@@ -53,7 +53,7 @@ func (c *Sender) updateWaits() {
 	}
 	waits.readyAt, waits.withinRun = c.source.NextSendAt()
 	space := c.availableCongestionWindowBytes()
-	waits.cwndBlocked = space == 0 || (c.sack.active && space < uint64(c.mssBytes))
+	waits.cwndBlocked = space == 0 || (c.sack.active && !c.prr.state.Active && space < uint64(c.mssBytes))
 	waits.rwndBlocked = c.peerWindowEnd <= c.nextSendSeq
 }
 

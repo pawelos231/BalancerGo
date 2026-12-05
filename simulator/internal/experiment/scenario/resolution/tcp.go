@@ -65,6 +65,17 @@ func normalizeTCP(config models.TCPConfig) (models.NormalizedTCPConfig, error) {
 		}
 	}
 
+	recovery := ""
+	if config.Recovery != nil {
+		recovery = *config.Recovery
+		if !tcp.RecoveryMode(recovery).Valid() {
+			return models.NormalizedTCPConfig{}, fmt.Errorf("tcp.recovery: must be classic or prr")
+		}
+		if recovery == string(tcp.RecoveryPRR) && (!sackEnabled || !congestion.FastRetransmit) {
+			return models.NormalizedTCPConfig{}, fmt.Errorf("tcp.recovery: prr requires Reno, NewReno or CUBIC with SACK and fast retransmit enabled")
+		}
+	}
+
 	closeConfig, err := normalizeClose(config.Close)
 	if err != nil {
 		return models.NormalizedTCPConfig{}, err
@@ -100,6 +111,7 @@ func normalizeTCP(config models.TCPConfig) (models.NormalizedTCPConfig, error) {
 		MSSBytes:                      mssBytes,
 		ReceiveBufferBytes:            capacity,
 		WindowScaling:                 windowScaling,
+		Recovery:                      recovery,
 		SACKEnabled:                   sackEnabled,
 		ECNEnabled:                    ecnEnabled,
 		DelayedACK:                    delayedACK,

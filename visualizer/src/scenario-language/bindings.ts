@@ -222,6 +222,7 @@ export const tcpFields: FieldRules = {
   },
   'receive-buffer': { path: 'receiveBufferBytes', read: token => dataBytes(token, 1n, 1_073_725_440n), nullable: true },
   'window-scaling': { path: 'windowScaling', read: booleanValue, nullable: true },
+  recovery: { path: 'recovery', read: token => choice(token, { classic: 'classic', prr: 'prr' }), nullable: true },
   SACK: { path: 'sackEnabled', read: booleanValue, nullable: true },
   ECN: { path: 'ECNenabled', read: booleanValue, nullable: true },
   'client-idle': { path: 'clientIdleTimeoutNanoseconds', read: token => timeValue(token), nullable: true },

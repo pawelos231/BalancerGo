@@ -147,7 +147,26 @@ type ClientState struct {
 	AcknowledgedPayloadBytes uint64
 	Transfer                 TransferState
 	Connection               CloseState
-	ECN                      *ECNState `json:",omitempty"`
+	ECN                      *ECNState      `json:",omitempty"`
+	Recovery                 *RecoveryState `json:"recovery,omitempty"`
+}
+
+type RecoveryState struct {
+	Requested          string `json:"requested"`
+	Mode               string `json:"mode"`
+	Variant            string `json:"variant,omitempty"`
+	FallbackReason     string `json:"fallbackReason,omitempty"`
+	Active             bool   `json:"active"`
+	RecoveryCount      uint64 `json:"recoveryCount"`
+	RecoverFlightBytes uint64 `json:"recoverFlightBytes"`
+	DeliveredBytes     uint64 `json:"deliveredBytes"`
+	SentBytes          uint64 `json:"sentBytes"`
+	BudgetBytes        uint64 `json:"budgetBytes"`
+}
+
+type ClientRecovery struct {
+	ClientID string        `json:"clientId"`
+	State    RecoveryState `json:"state"`
 }
 
 // ECNState separates queue feedback and sender reactions from packet-loss counters.
@@ -254,6 +273,7 @@ type TCPConfig struct {
 	ReceiveBufferBytes                   int
 	SACKEnabled                          bool
 	WindowScaling                        bool             `json:"windowScaling,omitempty"`
+	Recovery                             string           `json:"recovery,omitempty"`
 	ECNEnabled                           bool             `json:"ECNenabled,omitempty"`
 	DelayedACK                           DelayedACKConfig `json:"delayedAck"`
 	CongestionControl                    CongestionConfig
@@ -285,6 +305,7 @@ type SimulationResult struct {
 	ClientTimings    []ClientTiming
 	ClientCongestion []ClientCongestion
 	ClientECN        []ClientECN        `json:",omitempty"`
+	ClientRecovery   []ClientRecovery   `json:"clientRecovery,omitempty"`
 	EffectiveClose   CloseConfig        `json:"effectiveClose"`
 	ClientConnection []ClientConnection `json:"clientConnection"`
 
