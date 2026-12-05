@@ -317,6 +317,7 @@ func BuildTopology(world *simulation.World) contract.Topology {
 		graph.Nodes = append(graph.Nodes, contract.TopologyNode{
 			SourceMode:   definition.SourceMode,
 			WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
+			EgressPolicy:                definition.EgressPolicy,
 			PacketProcessingTimeProfile: definition.PacketProcessingTimeProfile,
 			ID:                          definition.ID, Kind: definition.Kind, Label: definition.Label, ResourceID: definition.ResourceID,
 			GroupID: definition.GroupID, Description: definition.Description, Address: definition.Address,

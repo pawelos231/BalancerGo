@@ -264,7 +264,7 @@ export interface Scenario {
   fixed: {
     execution: ScenarioExecution;
     tcp: ScenarioTCPConfig;
-    loadBalancer: { id: string };
+    loadBalancer: { id: string; egressPolicy?: string };
     baseWeights?: ScenarioBaseWeightConfig | null;
     controlPlane?: ScenarioControlPlaneConfig | null;
     healthChecks?: ScenarioHealthCheckConfig | null;
@@ -430,7 +430,7 @@ export interface ResolvedScenario {
   fixed: {
     execution: ScenarioExecution;
     tcp: Record<string, unknown>;
-    loadBalancer: { id: string };
+    loadBalancer: { id: string; egressPolicy?: string };
     baseWeights?: ScenarioBaseWeightConfig;
     controlPlane: ResolvedControlPlaneConfig;
     healthChecks?: ResolvedHealthCheckConfig;

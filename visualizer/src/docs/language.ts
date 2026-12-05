@@ -48,6 +48,10 @@ export const languagePages = [
     loadMarkdown: () => import('../../docs/language/queues.md?raw').then(module => module.default),
   },
   {
+    id: 'tx-scheduling', title: 'TX scheduling', path: '/docs/language/tx-scheduling',
+    loadMarkdown: () => import('../../docs/language/tx-scheduling.md?raw').then(module => module.default),
+  },
+  {
     id: 'random-network-conditions', title: 'Random network conditions', path: '/docs/language/random-network-conditions',
     loadMarkdown: () => import('../../docs/language/random-network-conditions.md?raw').then(module => module.default),
   },
@@ -239,6 +243,7 @@ const topologySections = [
       navigationPage('endpoint-links'),
       navigationPage('shared-lb-limits'),
       navigationPage('queues'),
+      navigationPage('tx-scheduling'),
       navigationPage('random-network-conditions'),
       navigationPage('initial-endpoint-classes'),
     ],

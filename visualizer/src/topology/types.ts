@@ -30,6 +30,7 @@ export interface TopologyNode {
   address?: string;
   packetProcessingTimeProfile?: string;
   weightPolicy?: string;
+  egressPolicy?: string;
   routingWeight?: RoutingWeight;
   active?: boolean;
   tcpPhase?: string;

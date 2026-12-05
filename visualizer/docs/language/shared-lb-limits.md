@@ -54,6 +54,9 @@ Network waiting slots and threshold signaling follow the
 It is not a per-client or per-group allocation. The output links retain their own
 [endpoint settings](/docs/language/endpoint-links), so an endpoint rate and the
 shared forwarding budget can both constrain a transfer.
+Use `egress { link 50MB policy drr }` to select DRR flow scheduling. The
+shorthand keeps FIFO. See [TX scheduling](/docs/language/tx-scheduling) for
+flow identity, defaults and the fairness scope.
 [How forwarding works](concept:egress).
 
 ## Rate and ingress defaults

@@ -77,6 +77,7 @@ func BuildAggregateSnapshot(
 	appendAggregateNode(&frame, document, contract.TopologyNodeDefinition{
 		ID: simulation.LoadBalancerNodeID, Kind: contract.TopologyNodeLoadBalancer,
 		Label: "Load balancer", ResourceID: info.LoadBalancerID, WeightPolicy: info.WeightPolicy,
+		EgressPolicy: string(info.Forwarding.Policy),
 	}, nil, nodeTraffic(world, simulation.LoadBalancerNodeID), append([]nodeMetric{
 		{"createdClients", "Created sources", "sources", integerMetric(info.CreatedClients), false},
 		{"scheduledClients", "Scheduled sources", "sources", integerMetric(info.ScheduledClients), false},

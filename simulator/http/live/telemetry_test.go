@@ -82,6 +82,7 @@ func restoreTelemetryTopology(t *testing.T, document *contract.TopologyDocument,
 		graph.Nodes = append(graph.Nodes, contract.TopologyNode{
 			SourceMode:   definition.SourceMode,
 			WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
+			EgressPolicy: definition.EgressPolicy,
 			ID:           definition.ID,
 			Kind:         definition.Kind,
 			Label:        definition.Label,

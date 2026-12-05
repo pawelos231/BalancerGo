@@ -282,6 +282,7 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 		ensureLinks(len(topology.Links))
 		document.Nodes[0] = contract.TopologyNodeDefinition{
 			WeightPolicy:                info.WeightPolicy,
+			EgressPolicy:                string(info.Forwarding.Policy),
 			PacketProcessingTimeProfile: info.LoadBalancerHost.PacketProcessingTimeProfile,
 			ID:                          simulation.LoadBalancerNodeID, Kind: contract.TopologyNodeLoadBalancer,
 			Label: "Load balancer", ResourceID: info.LoadBalancerID,

@@ -223,7 +223,7 @@ func (s *World) startClient(
 		"link/"+config.ID+"/from-lb",
 		LoadBalancerNodeID,
 		config.ID,
-		config.Network.FromLoadBalancer,
+		config.Network.FromLoadBalancer, network.TXToClient,
 	)
 
 	clientIngressDelivery := &deliveryTarget{

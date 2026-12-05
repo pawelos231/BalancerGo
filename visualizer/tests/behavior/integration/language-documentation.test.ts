@@ -70,7 +70,7 @@ test('language navigation lists every chapter once within its topic group', () =
   assert.deepEqual(topology.pages.map(page => [page.id, page.title]), [['topology', 'Overview']]);
   assert.deepEqual(topology.sections.map(section => [section.title, section.pages.map(page => page.id)]), [
     ['Backends', ['backends', 'backend-availability', 'manual-weights', 'capacity-weights']],
-    ['Network', ['endpoint-links', 'shared-lb-limits', 'queues', 'random-network-conditions', 'initial-endpoint-classes']],
+    ['Network', ['endpoint-links', 'shared-lb-limits', 'queues', 'tx-scheduling', 'random-network-conditions', 'initial-endpoint-classes']],
     ['CPU', ['cpu', 'outside-cpu-work']],
   ]);
 
@@ -146,7 +146,7 @@ function assertDestination(destination: string, source: string) {
 test('moved topology sections resolve to their new chapters', () => {
   const topology = languageNavigation.find(item => item.id === 'topology-capacity')!;
   const chapters = topology.sections.flatMap(section => section.pages);
-  assert.equal(movedTopologySections.size, 11);
+  assert.equal(movedTopologySections.size, 12);
   for (const page of chapters) {
     assert.equal(movedTopologySections.get(page.id), page.path, page.id);
     assertDestination(page.path, `moved section ${page.id}`);
@@ -158,7 +158,7 @@ test('all authored language pages expose a summary and a working table of conten
   const ids = [
     'start', 'syntax', 'uniform', ...distributionPages.map(page => page.id),
     'topology', 'backends', 'backend-availability', 'manual-weights', 'capacity-weights',
-    'endpoint-links', 'shared-lb-limits', 'queues', 'random-network-conditions', 'initial-endpoint-classes',
+    'endpoint-links', 'shared-lb-limits', 'queues', 'tx-scheduling', 'random-network-conditions', 'initial-endpoint-classes',
     'cpu', 'outside-cpu-work', 'algorithms', 'round-robin', 'weighted-round-robin', 'random-routing',
     'least-connections', 'weighted-least-connections', 'power-of-two-choices', 'source-hashing', 'flow-hashing',
     'consistent-hashing', 'maglev', 'shortest-expected-delay', 'never-queue', 'routing-comparisons', 'control-plane', 'static-controller',

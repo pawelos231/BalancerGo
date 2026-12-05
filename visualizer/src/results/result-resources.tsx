@@ -75,6 +75,9 @@ function ResourceMetrics({ row, kind, definition, samples }: {
   if (settings?.weightPolicy) {
     fields.push({ key: 'weightPolicy', label: 'Base weights', value: settings.weightPolicy });
   }
+  if (settings?.egressPolicy) {
+    fields.push({ key: 'egressPolicy', label: 'TX scheduling', value: settings.egressPolicy });
+  }
   if (settings?.routingWeight) {
     fields.push(...routingWeightFacts(resourceRoutingWeight(settings, row.observation, samples)!));
   }

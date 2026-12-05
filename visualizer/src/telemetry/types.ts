@@ -29,6 +29,7 @@ export interface NodeDefinition {
   address?: string;
   packetProcessingTimeProfile?: string;
   weightPolicy?: string;
+  egressPolicy?: string;
   routingWeight?: RoutingWeight;
   metrics: MetricDefinition[];
   clientKey?: ClientKey;

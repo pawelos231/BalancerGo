@@ -198,7 +198,7 @@ const scenario = object({
       maxEvents: uint64,
     }),
     tcp,
-    loadBalancer: object({ id: text }),
+    loadBalancer: object({ id: text, egressPolicy: optional(text) }),
     baseWeights: pointer(object({ policy: text })),
     controlPlane: pointer(object({
       policy: pointer(text),

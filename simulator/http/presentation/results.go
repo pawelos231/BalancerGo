@@ -305,6 +305,7 @@ func reportStats(stats network.Stats) contract.LinkStats {
 
 func reportForwarding(stats network.ForwardingStats) contract.ForwardingStats {
 	return contract.ForwardingStats{
+		Policy:                   string(stats.Policy),
 		ForwardingBitsPerSecond:  stats.ForwardingBitsPerSecond,
 		ForwardedPackets:         stats.ForwardedPackets,
 		ForwardedBytes:           stats.ForwardedBytes,

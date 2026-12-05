@@ -74,6 +74,7 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         <Fact label="Algorithm for new mappings" value={lb.algorithm} />
         <Fact label="Base weights" value={lb.weightPolicy} />
+        <Fact label="TX scheduling" value={lb.egressPolicy} />
         <Fact label="Controller" value={lb.controlPlane.policy} />
         <Fact label="Decision clock" value={lb.controlPlane.decisionClock} />
         <Fact label="Decision interval" value={BigInt(lb.controlPlane.decisionIntervalNanoseconds) === 0n

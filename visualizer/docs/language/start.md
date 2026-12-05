@@ -152,3 +152,5 @@ For a larger editing area, use the editor's fullscreen button or **F7**. The
 source and **Compile and apply** sit beside the applied JSON preview. **Esc**
 leaves fullscreen. See [errors and limits](/docs/language/errors) if the source
 does not apply.
+
+Choose outgoing packet order in [TX scheduling](/docs/language/tx-scheduling).

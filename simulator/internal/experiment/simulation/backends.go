@@ -93,7 +93,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 		server:                 srv,
 		output: s.addOutput(
 			"link/"+endpointID+"/from-lb", LoadBalancerNodeID, endpointID,
-			config.Network.FromLoadBalancer,
+			config.Network.FromLoadBalancer, network.TXToBackend,
 		),
 		returnLink: s.addLink(
 			"link/"+endpointID+"/to-lb", endpointID, LoadBalancerNodeID,

@@ -73,6 +73,7 @@ export interface PlannedTopology {
     hashVirtualNodes?: ExactInteger | null;
     maglevTableSize?: ExactInteger | null;
     weightPolicy: string;
+    egressPolicy: string;
     controlPlane: ResolvedControlPlaneConfig;
     host: PlannedHost;
     ingress: ScenarioLinkConfig;
@@ -142,6 +143,7 @@ export function projectPlannedTopology(
       ...(loadBalancer.hashVirtualNodes !== undefined ? { hashVirtualNodes: loadBalancer.hashVirtualNodes } : {}),
       ...(loadBalancer.maglevTableSize !== undefined ? { maglevTableSize: loadBalancer.maglevTableSize } : {}),
       weightPolicy: policy,
+      egressPolicy: fixed.loadBalancer.egressPolicy === 'drr' ? 'drr' : 'fifo',
       controlPlane: resolveControlPlane(fixed.controlPlane),
       host: resolveHost(loadBalancer.host),
       ingress: { ...loadBalancer.ingress },
