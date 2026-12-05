@@ -288,11 +288,15 @@ async function runSample(entry, phase, repetition, sequence, virtualSignatures) 
     sample.synRetransmissions = result.Transfers.synRetransmissions;
     sample.dataRetransmissions = result.Transfers.dataRetransmissions;
 
-    // Output FIFO drops already appear in Links; do not add Forwarding again.
-    sample.ingressQueueDrops = result.Ingress.QueueDroppedPackets;
+    // Branch reports already include NIC TX queue drops. Add RX once;
+    // summing both the TX aggregate and branches would count the same drops twice.
+    const receivers = result.Ingress
+      ? [result.Ingress]
+      : [result.interfaces.client.rx, result.interfaces.backend.rx];
+    sample.ingressQueueDrops = sum(receivers.map((receiver) => receiver.QueueDroppedPackets));
     sample.endpointQueueDrops = sum(result.Links.map((link) => link.QueueDroppedPackets));
     sample.queueDrops = sample.ingressQueueDrops + sample.endpointQueueDrops;
-    sample.randomLosses = result.Ingress.LostPackets
+    sample.randomLosses = sum(receivers.map((receiver) => receiver.LostPackets))
       + sum(result.Links.map((link) => link.LostPackets));
 
     const virtualResult = { ...result };
@@ -426,7 +430,8 @@ async function campaignMetadata(cases) {
       numerator: 'result.Forwarding.ForwardedPackets: LB output transmissions, including data, ACK, controls and retries.',
       execution: 'Sequential processes, no pacing, no browser, HTTP, WebSocket, trace or profiler.',
       seeds: 'Seed 1 repeated to measure timing variation, not independent random-network experiments.',
-      drops: 'Ingress queue drops plus endpoint Link queue drops; output drops are not added again from Forwarding.',
+      drops: 'Shared ingress or separate RX drops plus endpoint/branch Link drops;'
+        + ' mirrored NIC TX and Forwarding drops are not added again.',
     },
   };
 }

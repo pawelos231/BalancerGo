@@ -47,13 +47,22 @@ egress 1GB
 ```
 
 ```lb-fragment context=balancer
-egress { link 1GB }
+egress {
+    link 1GB
+}
 ```
 
 Leaving out `egress` also selects FIFO, using the default rate. A policy-only
-block, `egress { policy drr }`, uses that same default rate. Declare either the
-shorthand or the block once. Timeline commands may change `egress.link`; the
-policy remains fixed.
+block uses that same default rate:
+
+```lb-fragment context=balancer
+egress {
+    policy drr
+}
+```
+
+Declare either the shorthand or the block once. Timeline commands may change
+`egress.link`; the policy remains fixed.
 
 Native JSON stores the run-wide selector in
 `fixed.loadBalancer.egressPolicy`. Omission and `"default"` normalize to
@@ -80,8 +89,11 @@ For example, with persistent eligible backlog, 1000-byte packets in flow A and
 `A B B B A A B B B`: each flow sends 3000 bytes. FIFO retains admission order,
 so an earlier burst from A can precede every packet from B.
 
-Fairness applies to byte grants across currently eligible flow heads in the
-shared dispatcher. Physical output rates, periods when an output is busy, and
+Fairness applies to byte service across currently eligible flow heads in the
+selected scheduling domain. The shared profile has one global domain; the
+separate profile has one per physical TX interface and alternates global-grant
+opportunities between eligible interfaces. It does not promise byte fairness
+between those two interfaces. Physical output rates, busy NICs or outputs, and
 per-flow packet ordering still constrain service. It does not guarantee equal
 end-to-end throughput across unequal physical paths. A flow whose next packet
 targets a busy output keeps its FIFO order while unrelated flows proceed.
@@ -91,15 +103,21 @@ targets a busy output keeps its FIFO order while unrelated flows proceed.
 Select WFQ with the same egress block:
 
 ```lb-fragment context=balancer
-egress { link 1GB policy wfq }
+egress {
+    link 1GB
+    policy wfq
+}
 ```
 
 This is nonpreemptive finish-number scheduling with no extra latency bias,
 following [Demers, Keshav and Shenker, section 2.2](https://people.eecs.berkeley.edu/~sylvia/cs268-2016/papers/FQ1989.pdf).
 For packet length L, its finish label is
 `F = max(previous flow finish, V(arrival)) + L / w`, with every TX weight
-`w = 1`. The reference clock V advances at the shared byte rate divided by
-the number of reference-active flows. It stops while that reference is idle.
+`w = 1`. In the shared profile, the reference clock V advances at the global
+grant byte rate divided by the number of reference-active flows. In the separate
+profile, each reference server instead uses its physical TX interface's byte
+rate; the global grant constrains actual starts independently. Each reference
+clock stops while its reference server is idle.
 
 Reference backlog is separate from the physical packet FIFO: a packet sent by
 the dispatcher can still await its reference finish. Reentry before that finish
@@ -125,7 +143,8 @@ Labels add no transmission delay or extra physical resource.
 
 With persistent eligible backlog, enqueue flow A's burst first (1000 bytes per
 packet), then flow B's burst (500 bytes per packet). At 1 MB/s of shared grants,
-the first 6000 bytes after a one-byte setup grant are:
+using the default shared profile, the first 6000 bytes after a one-byte setup
+grant are:
 
 | Policy | First packet order | A bytes | B bytes |
 | --- | --- | --- | --- |
@@ -150,11 +169,17 @@ influence complete-transfer measurements.
 | Shared ingress FIFO and CPU queues | Unchanged | Unchanged |
 
 All flow queues on one output share its existing waiting-packet capacity; they
-do not add another buffer. A packet transmitting or traveling uses no waiting
-slot. `queue 0` admits only an immediate start when the physical output and the
-shared budget are available. Hard overflow drops packets even when ECN is
+do not add another buffer. Under `separate`, those queues also share their NIC's
+aggregate capacity, with output capacity acting as a branch quota on the same
+storage. A packet transmitting or traveling uses no waiting slot. `queue 0`
+admits only an immediate start when the physical output, selected NIC if present,
+and shared budget are available. Hard overflow drops packets even when ECN is
 enabled. See [network queues](/docs/language/queues) for signaling and
 [shared LB limits](/docs/language/shared-lb-limits) for rate accounting.
 
-The egress block configures the existing shared start-rate budget. It creates
-no additional physical link, serialization delay, or queue.
+The egress policy block configures the existing shared start-rate budget. It
+adds no physical resource. The separate interface profile explicitly adds its
+NIC serializers and aggregate buffer limits before endpoint access links.
+Equal weights, a fixed DRR quantum and eligible-head finish order are the
+implemented guarantees. Unequal TX weights, client-level priorities and full
+FQ-CoDel remain outside this profile; external validation is deferred.

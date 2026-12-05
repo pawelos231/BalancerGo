@@ -74,10 +74,9 @@ Dawne numery 48–50 zachowujemy wyłącznie jako historię odłożonego bloku P
 E9 następuje po E8 i zastępuje wcześniejsze odłożenie optymalizacji do czasu
 walidacji istniejącego modelu (42 i 44). Testy poprawności i porównanie z referencyjnym DES
 pozostają warunkiem wdrożenia zmian; porównania z ns-3/IPVS są osobnym etapem.
-BBR (35) i polityka kolejki oparta na czasie (36) pozostają późniejszymi
-rozszerzeniami przed ns-3; nie są warunkiem rozpoczęcia E6 ani E7.
-Ta kolejność zastępuje wcześniejsze
-ustalenia umieszczające ochronę dopiero po BBR i polityce kolejki.
+Historycznie BBR (35) i politykę kolejki (36) wydzielono po E6/E7.
+Oba rozszerzenia są już wdrożone; ich aktualny status podaje blok poniżej.
+Porównania z ns-3 i Linux/IPVS pozostają odłożoną walidacją naukową.
 
 **Rozszerzenie uzgodnione — 2026-12-03:** do bieżącego zakresu przed walidacją
 z ns-3 (42) dodajemy TCP Window Scaling, opcjonalne PRR oraz jawne profile
@@ -88,43 +87,102 @@ od wyboru NAT/DSR/tunelowania.
 BBR (35), polityka kolejki oparta na czasie (36) i TX per przepływ z DRR pozostają
 w uzgodnionym zakresie; aktualizacja 2026-12-05 dodaje osobny commit WFQ po DRR.
 Nowe pozycje mają identyfikatory TCP-WS, TCP-PRR i LB-NIC,
-żeby nie zmieniać historycznych numerów. Nie są jeszcze zaimplementowane.
+żeby nie zmieniać historycznych numerów. Wdrożono je w bloku 2026-12-05.
 
-**Obowiązująca kolejność najbliższego bloku — aktualizacja 2026-12-05:**
-po refaktorze struktury i nazewnictwa najpierw ujednolicamy dziedziczenie `queue`.
-WFQ dodajemy jako osobny commit po DRR; dalsze etapy przesuwają się o jedną
-pozycję. Historyczne identyfikatory zakresów, takie jak 35, 36, 42 i 44,
-pozostają bez zmian.
+**Implementation status — 2026-12-05:** stages 1–8 are integrated through
+`f6c4470`. Stage 9's agent reviews, regression checks and documentation audit
+cover the implemented mechanisms; the user's final manual code review is still
+pending. Historical scope IDs 35, 36, 42 and 44 remain unchanged.
 
-1. **Dziedziczenie pojemności kolejek sieciowych** — `defaults.queue` obejmuje
-   również ingress LB; jawne `ingress.queue` nadpisuje tę wartość, a przy braku
-   ustawień pozostaje domyślne `1024`. Szczegółowy zakres opisano poniżej.
-2. **TCP Window Scaling (TCP-WS)** — większe reklamowane okno odbiorcze
-   i negocjacja skali podczas handshake.
-3. **Opcjonalne PRR (TCP-PRR)** — osobny wybór procedury recovery
-   z udokumentowanym fallbackiem do obecnego profilu.
-4. **BBR (35)** — wybrana wersja algorytmu, estymacja dostarczenia i pacing.
-5. **Polityka kolejki oparta na czasie oczekiwania (36)** — sygnalizacja
-   przeciążenia na podstawie wirtualnego czasu pakietu w kolejce.
-6. **TX per przepływ i DRR** — opcjonalna polityka wyboru następnego pakietu;
-   FIFO pozostaje domyślnym punktem odniesienia.
-7. **WFQ jako osobna polityka TX** — osobny commit po DRR; wybór następnego
-   pakietu według wirtualnych znaczników zakończenia i wag przepływów.
-   Korzystać ze wspólnych kolejek, pojemności i limitów przygotowanych dla DRR.
-8. **Tryby forwardingu i profile interfejsów LB (LB-NIC)** — NAT, DSR,
-   tunelowanie oraz jawne zasady współdzielenia przepustowości i kolejek RX/TX.
-9. **Review autora, niezależny audyt i uzupełnienie testów** — końcowe
-   sprawdzenie modelu i granic odpowiedzialności przed porównaniami.
+| Stage | Implemented scope | Integrated commit |
+| --- | --- | --- |
+| 1 | Network queue inheritance, explicit-zero handling and default 1024 | `956f42e` |
+| 2 | Optional RFC 7323 Window Scaling, default off and peer-decline fallback | `cc6a3cd` |
+| 3 | Optional RFC 9937 PRR, with classic recovery retained | `ad17406` |
+| 4 | BBRv1 model pinned to Linux v4.19, delivery estimates and virtual pacing | `7e4956f` |
+| 5 | Sojourn-threshold AQM using actual virtual queue wait | `cbc6a72` |
+| 6 | Per-flow/direction TX queues and fixed-quantum DRR; FIFO remains default | `ffda603` |
+| 7 | Equal-weight WFQ with reference-service accounting | `daf3043` |
+| 8a | NAT, DSR and IPIP tunnel paths with actual return bypass | `c8d9eaa` |
+| 8b | Shared/default or separate full-duplex client/backend NIC resources | `f6c4470` |
+| 9 | Agent correctness/quality/final reviews, combined regression tests and documentation audit; user review pending | Completed in the final integration commit |
+
+Every mechanism has native JSON and language configuration, validation,
+reporting, documentation and focused tests. Omitted settings retain the existing
+NAT/shared/FIFO/classic-recovery profile with Window Scaling off. Default-run
+comparisons retain all 42 frozen cases and 37,721,259 events; build metadata and
+wall time are excluded, and the added effective FIFO policy metadata is asserted
+separately. These checks establish regression parity, not fidelity to a real stack.
+
+**Final engineering checks — 2026-12-05:** complete Go tests, `go vet`, generated
+command-contract synchronization, TypeScript, all 1099 frontend tests, ESLint and
+the production build passed. The PostgreSQL-dependent integration path was not
+exercised because no database was available. Browser checks covered Planned and
+Live DSR with separate NICs and WFQ, the direct-return path, interface rates and
+guide clicks opening the real LB inspector. The illustrative view adds no model
+resources or counters (`66032f3`, `4567667`).
+
+The 36-case native composition test combines Reno/PRR/ECN or BBRv1/classic,
+scaled windows, SACK, delayed ACK, CPU processing and sojourn queues with all
+three forwarding modes, both NIC profiles and all three TX policies. Each case
+confirms eight 32 KiB transfers. The BBR cases allow 120 virtual seconds because
+Not-ECT AQM drops require loss recovery; client and established-mapping idle
+cleanup are disabled for this acceptance check. A separate 18-case CLI matrix
+also completed all eight transfers per case. These short CLI cases can be below
+the wall-clock resolution and are correctness checks, not packet-rate benchmarks.
+The final field-layout audit reduces `Output` from 296 to 288 B on amd64;
+`Packet` remains 48 B. The benchmark reader now supports separate RX ledgers
+without adding mirrored NIC TX/branch drops twice.
+
+**Short default-profile performance check — 2026-12-05:** Windows 10 Home,
+AMD Ryzen 9 9950X3D (32 logical CPUs), Go 1.23.2, `GOAMD64=v1`, `GOGC=100`.
+Each binary ran sequentially with one warmup and three measured repetitions per
+case. Rates below are total LB forwarding starts divided by total model wall
+time, including data, ACK, control and retry packets. They are packets per real
+second; input parsing, world setup and JSON output are outside this model clock.
+No browser, recorder, database, profiler or modeled CPU service ran here.
+
+| GOMAXPROCS | Workload | Before packets/s | After packets/s | Change |
+| --- | --- | ---: | ---: | ---: |
+| 2 | 50 clients / 5 backends, throughput fixture | 1,664,215 | 1,647,391 | −1.0% |
+| 2 | 500 clients / 50 backends, same fast links | 1,761,037 | 1,649,731 | −6.3% |
+| 2 | 500 clients / 50 backends, realistic links, 1% access loss | 640,282 | 650,727 | +1.6% |
+| 32 | 50 clients / 5 backends, throughput fixture | 1,813,255 | 1,657,703 | −8.6% |
+| 32 | 500 clients / 50 backends, same fast links | 1,815,993 | 1,679,288 | −7.5% |
+| 32 | 500 clients / 50 backends, realistic links, 1% access loss | 670,714 | 652,703 | −2.7% |
+
+The before binary includes stage 1's queue-default fix, which cannot change these
+explicitly configured queues. Both versions use NAT/shared/FIFO, classic Reno,
+unscaled 65535-byte receive windows and adaptive RTO; new optional mechanisms
+are disabled. This measures the default-path cost of the extension, not the
+relative benefit of enabled BBR, PRR or fair queuing. Every measured case is
+deterministic and its complete virtual result matches before/after after removing
+wall time and separately asserting the new effective FIFO metadata. Three
+repetitions do not establish statistical significance; retain the observed
+slowdowns as regression evidence rather than claiming a performance improvement.
+
+Raw inputs, reports, binary/build identities and all measurements remain in the
+ignored local [execution archive](../.repo-backups/transport-queue-block-2026-12-05/).
+`perf-before-p2`, `perf-before-p32`, `perf-reviewed-p2`, `perf-reviewed-p32` and
+`final-performance-summary.json` are the final comparison. Earlier `perf-after-*`
+directories precede the last layout cleanup and are retained as intermediate
+evidence. The final default parity report is `invariant-reviewed/summary.json`.
+
+Current references: [TCP profiles](../visualizer/docs/language/tcp.md),
+[network queues](../visualizer/docs/language/queues.md),
+[TX scheduling](../visualizer/docs/language/tx-scheduling.md), and
+[forwarding/interface profiles](../visualizer/docs/language/shared-lb-limits.md).
 
 **Etap 10 odłożony — decyzja wykonawcza 2026-12-05:** walidacja TCP z ns-3
 (42) i kalibracja Linux/IPVS (44) przechodzą do późniejszej pracy naukowej.
 Nie należą do obecnego wykonania etapów 1–9 i nie blokują domknięcia tego bloku.
 Testy poprawności oraz lokalne przebiegi porównawcze nadal są obowiązkowe.
 
-**Dodatkowe zadanie wizualne — 2026-12-05:** dodać poglądowe punkty agregacji
-po stronie klientów i backendów w Live oraz Planned topology. Wydzielić zmianę
-do osobnego commita UI, bez przebudowy modelu i bez zmiany numeracji etapów 1–9.
-Zakres i ograniczenia opisuje sekcja o uproszczeniu topologii poniżej.
+**Illustrative topology task — implemented 2026-12-05:** Live and Planned
+aggregation guides add no modeled resources. The base is `66032f3`; final UI
+integration supports direct TCP return and separate NIC summaries. Browser checks
+cover Planned/Live DSR, separate interfaces and WFQ; guide selection opens the
+real LB. This adds no stage number or change to packet delivery.
 
 Ta numeracja określa bieżącą kolejność etapów, a nie numery historycznych
 commitów. PDES, RL przez IPC, adaptery oraz modele Low/Medium pozostają
@@ -137,10 +195,11 @@ z przepustowością w bloku `egress` wewnątrz `balancer`, bez osobnego bloku `t
 Pole przepustowości nazywamy `link`, tak jak w istniejącym bloku `ingress`.
 W pierwszej wersji wybór recovery i schedulera pozostaje stały podczas runu;
 przepustowość egress nadal może zmieniać się na osi czasu.
-Proponowana składnia, jeszcze nieobsługiwana przez kompilator:
+Implemented syntax:
 
 ```text
 tcp {
+    SACK true
     recovery prr
 }
 
@@ -160,7 +219,7 @@ balancer lb {
   wyjścia LB i wybór najstarszego gotowego heada przez wspólny dispatcher.
   To zachowanie nie jest ścisłym globalnym FIFO wszystkich oczekujących pakietów.
 - `egress.policy` ma wartości `fifo`, `drr`, `wfq`; `default` jest aliasem FIFO.
-  Nazwy polityk zapisujemy małymi literami. WFQ otrzymuje osobny commit po DRR.
+  Nazwy polityk zapisujemy małymi literami. WFQ wdrożono osobno po DRR.
   Raport zapisuje rozstrzygniętą politykę, np. `fifo`, zamiast samego aliasu.
 - Zachować skrót `egress 1GB`: ustawia przepustowość z domyślną polityką FIFO.
   Blok `egress { link 1GB }` ma to samo znaczenie. Skrótu i bloku nie wolno
@@ -179,10 +238,12 @@ balancer lb {
   macierzą zgodności oraz nazwą rzeczywiście użytej polityki w raporcie.
   Normalizacja natywnego JSON i kompilacja języka mają dawać te same defaults.
 
-Dokładny wariant PRR, parametry DRR, wariant WFQ i poziom podziału wspólnego budżetu
-doprecyzować przed implementacją. DRR lub WFQ tylko wewnątrz jednego wyjścia nie daje
-automatycznie globalnej sprawiedliwości między przepływami różnych wyjść;
-dokumentacja i testy muszą jasno określać badaną gwarancję.
+The implemented PRR profile is `prr-rfc9937`. DRR grants 1500-byte quanta;
+WFQ uses nonpreemptive finish labels with every TX weight fixed at 1. The shared
+profile has one scheduling domain. Separate NICs have one domain each, with
+round-robin opportunities for the single global grant. This is not a promise of
+equal end-to-end throughput or byte fairness between NICs. Unequal TX weights,
+client priorities and full FQ-CoDel remain outside the implemented profile.
 
 **Dokumentacja katalogów backendu — wymaganie refaktoru, 2026-12-03:**
 każdy utrzymywany katalog backendu w `simulator/` ma otrzymać krótkie `docs.md`
@@ -481,61 +542,48 @@ Pozostałe mechanizmy TCP i kolejek:
     Porównanie 42 istniejących przebiegów (37 721 259 zdarzeń) nie wykazało zmian
     wyników poza wyłączonymi z porównania metadanymi build i czasem rzeczywistym.
 
-- [ ] **TCP-WS. Window Scaling** — większe reklamowane okno odbiorcze zgodnie
-  z RFC 7323, z negocjacją skali podczas handshake i zachowaniem profilu bez
-  skalowania. Rozszerzyć wewnętrzne wartości okna, konfigurację JSON/języka,
-  walidację, dokumentację i raportowanie. Sprawdzić negocjację, fallback,
-  granice i przepływy o dużym iloczynie przepustowości oraz RTT; szczegóły w 1.6.
-- [ ] **TCP-PRR. Opcjonalne Proportional Rate Reduction** — regulowanie liczby
-  wysyłanych bajtów podczas recovery, osobno od wyboru algorytmu CC i wykrywania
-  strat. Zachować obecne recovery jako punkt odniesienia; jawnie określić
-  wspierane kombinacje, wariant PRR i wersję referencji. Dodać konfigurację,
-  dokumentację oraz testy pojedynczych i wielu strat; szczegóły w 1.6.
-
-- [ ] **35. BBR** — ustalona wersja algorytmu, estymacja tempa dostarczenia
-  i RTT oraz pacing w czasie wirtualnym; uwzględnienie dostępnych już
-  mechanizmów TCP zgodnie z wybraną wersją i jej wspieranymi kombinacjami.
-
-- [ ] **36. Polityka kolejki oparta na czasie oczekiwania** — alternatywa
-  dla progu zapełnienia, przed walidacją z ns-3 (42).
-  Decyzja o sygnalizacji przeciążenia jest oparta na wirtualnym czasie spędzonym
-  przez pakiet w kolejce. Dokładny algorytm i parametry ustalić przed wdrożeniem;
-  nie zakładać automatycznie pełnej implementacji CoDel/FQ-CoDel.
-  Współdzielić istniejącą obsługę CE/ECE/CWR i reakcji TCP. Twardy limit
-  kolejki nadal odrzuca pakiety niezależnie od wybranej polityki i ECN.
-
-- [ ] **Etap 6. TX per przepływ i DRR** — przygotować wspólną granicę polityk
-  TX, kolejki per przepływ/kierunek i rozliczanie bajtów. Wybierać wyłącznie
-  gotowe przepływy przy wspólnym budżecie egress i dostępności docelowego łącza.
-  Zachować dotychczasowe FIFO jako domyślną politykę i wspólne limity buforów.
-  Dodać blok `egress` z `link` i `policy`, zachować skrót `egress 1GB`,
-  konfigurację JSON, dokumentację i testy opisane w sekcji TX.
-- [ ] **Etap 7. WFQ — osobny commit po DRR** — dodać alternatywną politykę
-  `wfq` za tym samym interfejsem, z zachowaniem FIFO wewnątrz przepływu.
-  - Przed implementacją ustalić wariant WFQ i referencję, sposób aktualizacji
-    wirtualnego czasu oraz znaczników zakończenia i deterministyczne remisy.
-    Rozliczać rozmiar pakietu w bajtach; wirtualne znaczniki WFQ nie są dodatkowymi
-    opóźnieniami transmisji ani czasem rzeczywistym.
-  - Ustalić wspólną z DRR jednostkę przepływu/kierunku. Wagi TX są osobne od
-    wag wyboru backendu; bez jawnego ustawienia każdy przepływ otrzymuje wagę 1.
-    Sposób deklarowania innych wag doprecyzować przed implementacją.
-  - Zachować wspólne pojemności i admission. Podział na przepływy nie może
-    automatycznie zwiększyć całkowitego bufora. Respektować zajęte wyjścia;
-    jawnie opisać zakres fairness przy współdzielonym budżecie i wielu łączach.
-  - Rozszerzyć wybór `fifo` / `drr` / `wfq` w JSON i języku, dokumentację
-    defaults oraz raport użytej polityki. Ingress zachowuje obecne FIFO;
-    punkty agregacji na rysunku pozostają poglądowe, bez własnego schedulera.
-  - Testy: różne rozmiary pakietów, FIFO wewnątrz przepływu, wagi 1:1 i nierówne
-    przy stałym backlogu, puste kolejki i powrót przepływu, zajęte wyjścia,
-    deterministyczne remisy oraz niezmieniony domyślny profil FIFO.
-    Dodać krótki porównawczy przykład FIFO/DRR/WFQ i opisać wyniki w dokumentacji.
-
-- [ ] **LB-NIC. Jawne profile interfejsów i zasobów LB** — porównywalny wybór
-  obecnych wspólnych limitów lub osobnych interfejsów klientów/backendów
-  z niezależnym RX/TX. Oddzielić ich przepustowości i kolejki od CPU oraz
-  abstrakcyjnego budżetu forwardingu. Uzupełnić kontrakt, język, podgląd
-  topologii i metryki; badać wpływ współdzielenia na ranking algorytmów LB.
-  Szczegóły architektury i wartości badawczej opisuje 1.8.2a.
+- [x] **TCP-WS. Window Scaling** — optional SYN-only negotiation, separate
+  directional shifts 0–14 and unscaled SYN windows. Both peers must offer it;
+  otherwise the connection uses an unscaled window. Internal buffers support up
+  to 1,073,725,440 bytes without storing payload contents. SYN cookies retain
+  the negotiated options. Scaling defaults off; persist probes and an application
+  that stops reading remain outside the profile.
+- [x] **TCP-PRR. Proportional Rate Reduction** — optional RFC 9937 sections
+  6.1–6.4, with a conservative SafeACK check. Reno/NewReno/CUBIC require SACK
+  and fast retransmit; BBR/Tahoe/none reject PRR. Peer-declined SACK falls back
+  to the selected CC's classic cumulative-ACK recovery, recorded in reports.
+  PRR does not replace SACK loss selection or CC's congestion target.
+- [x] **35. BBR** — BBRv1 pinned to Linux v4.19, with unique delivery sampling,
+  min RTT, startup/drain/probeBW/probeRTT and actual virtual pacing for data and
+  retries. ECN and PRR combinations are rejected. Kernel TSO/GSO and long-term
+  policer detection are omitted. This is a declared model, not BBRv2/v3 or a
+  scientifically validated Linux implementation.
+- [x] **36. Time-based queue signaling** — deterministic per-packet
+  `sojournThreshold`, using original enqueue time at dequeue. It shares the
+  existing CE/ECE/CWR path; Not-ECT selection drops before consuming service.
+  Tail drop and occupancy threshold remain available, and every policy retains
+  hard overflow. No CoDel interval or adaptive drop controller is implemented.
+- [x] **Stage 6. Per-flow TX and DRR** — shared scheduler boundary and queues
+  keyed by TCP tuple plus direction; keyless control traffic has one class per
+  directed output. Equal 1500-byte quanta, fixed run-wide policy, existing
+  branch capacities and default FIFO are preserved. Busy branches freeze credit.
+- [x] **Stage 7. WFQ** — nonpreemptive finish-label selection with an equal-weight
+  reference server, exact whole-byte labels with 64-bit fractional clock precision
+  and deterministic sequence
+  ties. Reference debt survives physical departure and relevant retirement.
+  FIFO remains inside each flow. Tests cover unequal packet sizes with weights
+  1:1, not configurable unequal weights. Independently blocked outputs do not
+  have the usual single-server GPS packetization guarantee.
+- [x] **LB-NIC. Forwarding and interface profiles** — fixed `nat`/`dsr`/`tunnel`
+  and independent fixed `shared`/`separate` resource selection. NAT/shared is the
+  baseline. Direct TCP replies bypass LB RX/TX/CPU/grants while probes/reports
+  retain their LB paths. IPIP adds 20 wire bytes and decapsulates before backend
+  CPU. Separate RX/TX resources have explicit rate/queue timeline edits; TX
+  scheduling precedes NIC serialization and reserved access-link handoff.
+  Aggregate interface buffers and branch quotas share packet storage and one
+  canonical queue-drop ledger. SNAT, NIC drivers/RSS/NAPI and IP fragmentation
+  remain unsupported. These profiles enable controlled comparisons; they do not
+  establish hardware accuracy or a ranking of LB algorithms.
 
 Scenariusze ataków i opcjonalna ochrona — zakresy 37–41 w E7:
 
@@ -567,17 +615,16 @@ wirtualnym, bez aplikacji. Szczegółowy zakres i podział na mniejsze commity
 ustalimy przed tym blokiem; nie wdrażamy ochrony przy modernizacji konfiguracji.
 Semantykę ataku i ochrony opisuje sekcja 1.13.
 
-Obowiązkowe przygotowanie do walidacji — po zakresach 37–41 i rozszerzeniach
-TCP, kolejek oraz profili LB (w tym TCP-WS, TCP-PRR, DRR/WFQ i LB-NIC), przed commitem 42,
-bez osobnych numerów dla poniższych audytów:
+**Stage 9 audit status — 2026-12-05:** the implemented transport/network changes
+received agent correctness, code-quality and final reviews, focused regression
+tests and complete suite checks. The user's manual review below is still pending.
+The older ten-agent scan remains a separate pre-validation task; per-stage agent
+reviews do not establish that it has been run. External stage 10 is deferred.
 
-- [ ] **Audyt pozostałych granic klienta i TCP** — podział na generator,
-  host backendu i `protocols/tcp` wykonano już po commicie 17. Po kolejnych
-  mechanizmach sprawdzić, czy transport nadal sam zarządza stanami, SEQ/ACK,
-  buforami, oknami, timerami, retransmisjami, recovery i pacingiem protokołu,
-  a klient zachowuje tożsamość i definicję obciążenia. Poprawić powiązania
-  powstałe w dalszych pracach, jeśli wystąpią. Zachować mały interfejs źródła
-  danych i transportu; nie dodawać modelu aplikacji ani abstrakcji bez potrzeby.
+- [x] **Agent audit of the implemented client/TCP/network boundaries** — TCP
+  retains protocol states, byte ranges, windows, timers, recovery and pacing;
+  clients retain identity and workload. Network resources retain their own
+  admission, serialization and drop ledgers. This does not add an application model.
 - [ ] **Dokładne review autora po refaktorze** — przegląd całego codebase,
   granic odpowiedzialności, semantyki, nazw, komentarzy, testów i czytelności.
 - [ ] **Powtórny niezależny przegląd backendu przed ns-3** — po dalszej
@@ -590,7 +637,10 @@ bez osobnych numerów dla poniższych audytów:
   `f1c7f8b` zachowuje wejściowy i znormalizowany scenariusz przez cały start;
   `15d527a` zastępuje atrapy serwerów rekordami kandydatów i wyborem indeksu.
   Nie zakładać, że wszystkie dawne uwagi nadal obowiązują.
-- [ ] **Poprawki i testy po review** — rozpatrzyć uwagi autora, następnie
+- [x] **Agent review fixes and regression tests** — implemented per stage,
+  including virtual timing, optional-feature fallback, resource charging,
+  lifetime checks and unchanged default-run comparisons.
+- [ ] **Poprawki i testy po ręcznym review użytkownika** — rozpatrzyć uwagi autora, następnie
   uzupełnić lub przebudować testy jednostkowe TCP i generatora oraz integracyjne
   przebiegi transportu. Dopiero po tym rozpocząć porównanie z ns-3. To końcowy
   etap porządkowania i rozbudowy testów; bieżące zmiany nadal sprawdzamy
@@ -611,6 +661,8 @@ Uwagi z przeglądu backendu 2026-11-04 odłożone do powyższego etapu:
 - P5: świadoma decyzja o skrajnej walidacji całkowitego czasu pacingu.
 
 To lista do ponownej weryfikacji, nie zgoda na automatyczne usuwanie zabezpieczeń.
+The old suggestion to remove egress `queuedAt` is obsolete: sojourn AQM now
+requires that original virtual enqueue timestamp.
 Zachować właściciela DES, kolejność zdarzeń, odrębność cykli życia endpointów/LB,
 kontrole tożsamości callbacków oraz semantykę nil/zero i dokładnych liczb.
 
@@ -655,8 +707,9 @@ zmiany. Zakres zapisano też w TODO na końcu dokumentu, bez osobnego numeru com
 Kontrakt konfiguracji czasowej z zakresu 23 dotyczy zmian naszego scenariusza;
 jest osobny od przyszłego kontraktu różnych balancerów i od obecnych DTO
 frontendu/CLI w `http/contract`. Walidacja z ns-3 (42) i pomiary Linux/IPVS
-(44) pozostają w aktualnym planie; nie wymagają implementacji własnego
-rzeczywistego balancera ani wspólnego adaptera IPVS.
+(44) remain deferred external-validation work; they do not require a separate
+implementation of a real balancer or a common IPVS adapter. The older statement
+that they are the next active implementation steps is superseded.
 
 SYN flood i opisane mechanizmy obronne z 1.13 mają numery 37–41.
 Pozostałe wymagania L4 z 1.13 pozostają w zakresie projektu;
@@ -3584,64 +3637,27 @@ i pomiary skalowania są poza E9, w Future Work.
 [WPR/WPA i ETW](https://learn.microsoft.com/en-us/windows-hardware/test/wpt/windows-performance-recorder),
 [liczniki PMU w Windows](https://learn.microsoft.com/en-us/windows-hardware/test/wpt/recording-pmu-events).
 
-## Aktualny konsensus — aktualizacja 2026-11-19
+## Aktualny konsensus — aktualizacja 2026-12-05
 
-Wdrożono wszystkie dziewięć etapów historycznej przebudowy topologii,
-zakresy 1–22 aktualnej listy i dodatkowy refaktor odpowiedzialności.
-Zakres sieci opisuje 1.8.1, wdrożony model hosta 1.8.3, a dalszy profil TCP 1.6.
-Stan pierwszej migracji opisuje historyczna sekcja 1.11.
+The packet simulator includes byte-oriented TCP, windows, RTT/RTO, classic
+congestion algorithms, SACK/ECN/delayed ACK, host CPU resources, temporal
+configuration, control-plane/health traffic and result recording. The transport
+and network stages 1–8 above add optional Window Scaling, PRR, BBRv1, sojourn AQM,
+DRR/WFQ and explicit forwarding/interface profiles. Stage 9 records agent reviews,
+tests and documentation; the user's final manual code review remains pending.
 
-Kolejność dalszych prac określa [aktualny plan commitów](#aktualny-plan-commitów--obowiązujący-2026-10-31).
-Runnery pojedynczego scenariusza i serii, bajtowe SEQ/ACK, bufor odbiorczy
-i okno nadawcze, adaptacyjne RTO oraz Reno z fast retransmit/recovery są wdrożone.
-Wspólny interfejs CC i Tahoe (12), CUBIC (13), NewReno (14) i zamykanie TCP (15)
-są gotowe, podobnie jak niezależny lifecycle (16), SACK (17) i ECN (18).
-Delayed ACK (19), ręczne MSS oraz zasoby hostów (20–22) są wdrożone.
-Epiki E1–E4 domknęły konfigurację czasową, UI, Results i język konfiguracji.
-E5 jest zakończony poza odłożonym E5.28. E6.1–E6.12 są wdrożone, a porównania
-E6.13 domknięto 2026-11-23 w commicie `0e5d7be`; następnie planujemy health checks,
-automatyczne sterowanie, ataki i ochronę w E7, p95/p99, wykresy, diagnostykę,
-porównywanie serii oraz zapis wyników w PostgreSQL w E8,
-a benchmarki, profilowanie i optymalizacje sekwencyjne w E9.
-PDES i pozostałą równoległość przeniesiono do Future Work 2026-12-01.
-Podział klienta i TCP wykonano
-po SACK (17). BBR (35) i polityka kolejki (36) pozostają dalszymi rozszerzeniami
-przed walidacją; nie blokują realizacji E6/E7.
-Po tych rozszerzeniach sprawdzamy aktualność podziału; autor wykonuje dokładne review,
-rozpatrujemy uwagi i uzupełniamy testy przed walidacją z ns-3 (42).
-Koszt CPU domyślnie wynosi 0. Włączenie zasobu hosta dodaje wirtualne
-oczekiwanie, zajęcie rdzenia i dropy jego FIFO przed handlerem LB lub TCP backendu.
-Szczegółowy RSS/NAPI odkładamy; polityka TX per przepływ jest osobnym rozszerzeniem.
+Default behavior stays NAT/shared/FIFO with classic recovery, scaling off and
+zero CPU cost unless configured. Shared RX and the abstract forwarding grant
+remain different resources. Separate full-duplex NICs explicitly add physical
+TX serialization before access links and per-interface qdiscs, without adding
+CPU work. Mode and profile define which resources a packet actually uses.
 
-**Limit forwardingu nie zastępuje fizycznego ograniczenia wejścia.** Przed
-handlerami LB działa wspólne łącze wejściowe, do którego zbiegają się łącza
-klientów i backendów. Dwa osobne FIFO reprezentują bufory przed ostatnim
-odcinkiem sieciowym do LB; nie są jeszcze kolejkami RX kernela.
-
-Wyjścia LB nadal mają osobne FIFO i jeden wspólny budżet obejmujący ruch do
-klientów i backendów. Ten budżet i fizyczne łącze wejściowe są różnymi zasobami.
-Pierwszy wariant opisuje jeden wspólny ingress; profile wielu interfejsów oraz
-niezależnego RX/TX należą do zaakceptowanego zakresu LB-NIC (1.8.2a).
-Pełny model fizycznego TX/NIC i sterowników nadal pozostaje poza tym zakresem.
-
-Szczegóły pierwszej wersji i budżetu określają sekcje 1.8.1–1.8.2, modelu hosta
-sekcja 1.8.3, konfiguracji i UI sekcje 1.8.4–1.8.5, a modelu TCP sekcja 1.6.
-Obowiązująca lista commitów i jej status są na początku dokumentu;
-stary plan dziewięciu commitów topologii zachowano jako historię.
-
-Wdrożona podstawa konfiguracji: pakiet `simulator/scenario` zawiera wersję
-formatu, profile i nadpisania oraz normalizację. CLI korzysta z adaptera jednego
-scenariusza, a frontend edytuje pełny dokument JSON. Load preset na każdej karcie
-waliduje i od razu podmienia zastosowany dokument oraz podgląd topologii, bez Start.
-Błąd zachowuje poprzedni dokument, a niezastosowane zmiany JSON blokują wczytanie.
-Jeden Start simulation wysyła ten scenariusz przez HTTP. Runtime ma osobne łącza klientów
-i backendów oraz dwa FIFO wejść
-z jednym wspólnym odbiornikiem. Wspólny budżet forwardingu ogranicza sumę
-wyjść LB niezależnie od przepustowości łączy. Wdrożone są grupowanie i układ
-stron LB, osobna telemetria dostępu/RX/wyjść, API scenariuszy, dokładny dokument
-uruchomienia, biblioteka presetów, wspólny draft, definicja topologii HTTP,
-kompaktowe próbki WS oraz import/eksport JSON. To zakończony zakres
-historycznego planu topologii, niezależny od aktualnej listy zakresów.
+The language references document effective defaults, supported combinations and
+fallbacks. They do not establish equivalence to Linux TCP/IPVS. Stage 10's ns-3
+comparison and external calibration are deferred. RSS/NAPI, drivers, offloads,
+PDES, alternate fidelity models and adapters remain outside the current block.
+Historical descriptions below retain the behavior of their original commits;
+the current stage table and implemented profile sections take precedence.
 
 ### Rozdzielenie odpowiedzialności — wdrożone 2026-10-25
 
@@ -4671,30 +4687,21 @@ Proponowany ograniczony model bazowy:
   np. w TIME-WAIT.
 - Osobne limity i timeouty połączeń półotwartych, ustanowionych i zamykanych.
 
-**Window Scaling — zaakceptowany zakres TCP-WS, 2026-12-03:**
+**Window Scaling — implemented 2026-12-05, `cc6a3cd`:**
 
-- Obecne maksimum `rwnd` wynosi 65535 B. Rozszerzenie zachowuje 16-bitowe
-  pole okna w pakiecie, ale interpretuje je jako `pole << skala`. Skala 0–14
-  daje maksymalnie `65535 << 14`, czyli 1 073 725 440 B, nieco poniżej 1 GiB.
-  Wewnętrzna pojemność bufora i obliczenia rzeczywistego okna muszą używać
-  szerszego typu; nie oznacza to alokowania całego payloadu w pamięci.
-- Każdy kierunek ma własną skalę ustaloną w SYN/SYN-ACK, niezmienną przez życie
-  połączenia. Obie strony muszą zaoferować rozszerzenie; inaczej zachowujemy
-  okno bez skalowania. Pola okna w SYN i SYN-ACK nigdy nie są skalowane.
-- Odróżnić pojemność odbiornika, rzeczywiście dostępne miejsce i reklamowaną
-  wartość po kodowaniu. Uwzględnić rozdzielczość skalowanego pola oraz zmianę
-  prawej krawędzi okna. Samo poszerzenie typu `ReceiveWindowBytes` nie odtwarza
-  negocjacji ani kodowania z RFC. `cwnd` nadal ogranicza dane niezależnie.
-- Konfiguracja, kompilator języka, walidacja i dokumentacja mają wskazywać
-  pojemność w bajtach oraz stan negocjacji; dokładną składnię ustalić przed
-  implementacją. Bez włączenia rozszerzenia zachować dotychczasowe zachowanie.
-- Testy obejmują obustronną i jednostronną ofertę, powtórzony handshake,
-  graniczne skale i zaokrąglenia oraz respektowanie `min(rwnd, cwnd)`.
-  Scenariusz dużego RTT i szybkiego łącza ma odróżniać limit okna od limitu LB.
+Optional `tcp.window-scaling` / native `fixed.tcp.windowScaling` retains the
+16-bit wire window and negotiates separate SYN-only exponents from 0 to 14.
+Both peers must offer scaling; omission by either peer retains an unscaled
+window capped at 65,535 bytes. SYN/SYN-ACK windows remain unscaled.
 
-Referencja: [RFC 7323, sekcja 2](https://www.rfc-editor.org/rfc/rfc7323.html#section-2).
-Historyczne opisy commitów 7–8 zachowują ówczesny limit 65535 B; nie są docelowym
-ograniczeniem zaakceptowanego rozszerzenia.
+The larger modeled receive buffer supports up to `65535 << 14`, or
+1,073,725,440 bytes. Encoding rounds down; the sender still obeys both `rwnd`
+and `cwnd`. SYN cookies authenticate the negotiated options. Scaling defaults
+off, contiguous data is consumed immediately, and zero-window updates reopen
+new-data transmission. Application read stalls and persist probes are omitted.
+
+See the [implemented profile and examples](../visualizer/docs/language/tcp.md#receive-window).
+Historical descriptions of commits 7–8 retain their original unscaled limit.
 
 Można najpierw uruchomić stałe okno jako jawne uproszczenie i zweryfikować
 niezawodność transportu. Przed badaniem zachowania TCP przy przeciążeniu sieci
@@ -4720,13 +4727,13 @@ Reno oparty na RFC 5681. Nie nazywamy dowolnego AIMD zgodnym z Linux TCP.
 - ACK potwierdza przyjęcie bajtów przez transport. W symulatorze nie oznacza
   wykonania operacji aplikacyjnej ani utrwalenia danych.
 - SYN, dane, ACK, FIN i retransmisje przechodzą przez odpowiednie zasoby sieci.
-  W obecnym profilu ACK wraca przez LB i zużywa jego wspólny budżet. Planowane
-  profile interfejsów i forwardingu jawnie określą ścieżkę oraz zasoby powrotu.
+  NAT returns use the LB resources and grant. Implemented DSR/tunnel TCP returns
+  instead cross backend/client access links without LB RX/TX/CPU/grants.
 - ECN jest opcjonalnym mechanizmem wybieranym w profilu. Informacja o przeciążeniu
   przechodzi przez pakiety i ACK; szczegóły opisano poniżej.
 - Delayed ACK realizujemy w commicie 19, na końcu mechanizmów TCP
   poprzedzających model hosta. Do tego czasu profil bazowy wysyła ACK od razu.
-  BBR dołączamy później, w commicie 35.
+  BBRv1 was added separately in stage 4 (`7e4956f`).
 
 Rozróżniamy przyjęcie pakietu przez lokalną kolejkę, rozpoczęcie transmisji,
 dostarczenie z łącza oraz obsłużenie przez transport. Lokalne przyjęcie nie
@@ -4771,34 +4778,28 @@ walidacją konfiguracji lub poprawnie obsłużyć, zamiast pomijać je bez ślad
 - CUBIC wymaga określenia epok, wzrostu okna, regionu Reno-friendly,
   redukcji po przeciążeniu i zachowania po timeoutach według RFC 9438.
   HyStart/HyStart++ określamy osobno w profilu.
-- BBR wymaga estymacji tempa dostarczenia i minimalnego RTT, modelu danych
-  w locie, stanów algorytmu i pacingu przez zdarzenia wirtualnego czasu.
-  Korzysta z obserwacji nadawcy; nie odczytuje znanej silnikowi przepustowości
-  zdalnego wąskiego gardła. Przed implementacją wybieramy konkretną wersję
-  i referencję. BBRv1, v2 i v3 nie są zamiennymi nazwami jednego profilu.
-- Reakcję na ECN określamy dla każdej wspieranej pary algorytm–profil ECN.
-  BBRv3 z draftu `draft-ietf-ccwg-bbr-06` nie definiuje konkretnej reakcji;
-  taka kombinacja wymaga dopasowanej implementacji odniesienia albo jawnego
-  odrzucenia przez walidator. Nie przejmujemy automatycznie redukcji Reno.
+- BBR is implemented as the Linux-v4.19-pinned BBRv1 model (`7e4956f`). It
+  estimates unique delivery rate and min RTT from sender observations, with
+  startup/drain/probeBW/probeRTT and virtual pacing for new data and retries.
+  It does not read the engine's known bottleneck rate. ECN and PRR combinations
+  are rejected; TSO/GSO and long-term policer detection are omitted. This is not
+  BBRv2/v3 or a claim of scientific agreement with Linux TCP. See
+  [the pinned profile and limits](../visualizer/docs/language/tcp.md#bbrv1).
 
-**PRR — zaakceptowany zakres TCP-PRR, 2026-12-03:**
+**PRR — implemented 2026-12-05, `ad17406`:**
 
-- PRR określa, ile bajtów wolno nadać po kolejnych ACK podczas recovery,
-  aby dane w locie zbliżały się do progu wyznaczonego przez algorytm CC.
-  Nie jest kolejnym Reno/CUBIC, nie zastępuje scoreboardu SACK ani samodzielnie
-  nie wybiera brakujących segmentów do retransmisji.
-- Pozostawić dotychczasowy profil recovery. PRR jest osobnym, opcjonalnym
-  wyborem z jawną macierzą zgodności CC/SACK/recovery; nie włączać go
-  automatycznie dla historycznych profili ani przyszłego BBR/Tahoe/none.
-- Przed implementacją ustalić konkretny wariant i referencję, w tym regułę
-  limitu wysyłania przy małej liczbie danych w locie. Punktem odniesienia jest
-  [RFC 6937](https://www.rfc-editor.org/rfc/rfc6937.html) oraz przypięta wersja
-  [modelu recovery ns-3](https://www2.nsnam.org/docs/release/3.44/models/html/tcp.html#loss-recovery-algorithms).
-  Nie utożsamiać wszystkich implementacji PRR ani domyślnych ustawień ns-3.
-- Sprawdzić budżet nowych danych i retransmisji, częściowe i duplikowane ACK,
-  kilka strat w jednym oknie, wyjście z recovery i przejście do RTO.
-  Konfigurację i rzeczywisty wariant zapisać w dokumentacji i wyniku runu.
-  Porównania przy stałym CC pokażą wpływ samej procedury recovery.
+Optional `tcp.recovery prr` implements RFC 9937 sections 6.1–6.4 with a
+conservative SafeACK check. `classic` remains the default. PRR meters new data
+and retransmissions toward the selected CC target; SACK still chooses missing
+ranges. Reno/NewReno/CUBIC require enabled SACK and fast retransmit. BBR,
+Tahoe and none reject PRR rather than silently switching algorithms.
+
+If the peer declines SACK, the actual connection uses classic cumulative-ACK
+recovery. Reports distinguish requested/actual recovery, `prr-rfc9937`, fallback
+reason and episode counters. RTO clears PRR credit. No-SACK PRR estimation and
+Limited Transmit are omitted. RFC 9937 supersedes the older RFC 6937 proposal;
+using ns-3 documentation as a reference is not a scientific comparison run.
+See [recovery defaults and limits](../visualizer/docs/language/tcp.md#recovery).
 
 **SACK — commit 17:** negocjacja SACK-permitted w handshake, ograniczona
 liczba bloków odebranych zakresów oraz ewidencja tych zakresów u nadawcy
@@ -4891,7 +4892,12 @@ Wykonano code review, poprawki, code quality review, poprawki i końcowe review.
 
 Podstawa profilu: [RFC 3168, §5–6.1.5](https://www.rfc-editor.org/rfc/rfc3168.html)
 oraz [RFC 9438, §4.6](https://www.rfc-editor.org/rfc/rfc9438.html#section-4.6).
-To uproszczona polityka progu zajętości, a nie RED/CoDel ani model pełnego IP.
+The occupancy-threshold policy above remains available. Stage 5 (`cbc6a72`)
+also implements fixed per-packet sojourn-threshold signaling at dequeue,
+excluding serialization and travel. CE-capable packets are marked; selected
+Not-ECT packets drop before service. Original enqueue timestamps and hard
+overflow are retained across queue owners. Neither profile is RED/CoDel or a
+full IP model. See [AQM behavior and counters](../visualizer/docs/language/queues.md).
 
 W porównaniu ECN on/off utrzymujemy tę samą politykę AQM i progi; zmienia
 się oznaczanie zamiast odrzucania pakietów zdolnych do ECN. Osobno porównujemy
@@ -5015,9 +5021,11 @@ Podstawa specyfikacji do przypięcia w profilach:
   [SACK recovery](https://www.rfc-editor.org/rfc/rfc6675.html).
 - [Klasyczne ECN](https://www.rfc-editor.org/rfc/rfc3168.html).
 - [CUBIC](https://www.rfc-editor.org/rfc/rfc9438.html).
-- [BBRv3, draft -06](https://datatracker.ietf.org/doc/html/draft-ietf-ccwg-bbr-06)
-  jest konkretną referencją roboczą do oceny; docelową wersję BBR wybieramy
-  przed implementacją i zapisujemy jej identyfikator.
+- [Linux v4.19 BBRv1](https://github.com/torvalds/linux/blob/v4.19/net/ipv4/tcp_bbr.c)
+  and [delivery sampling](https://github.com/torvalds/linux/blob/v4.19/net/ipv4/tcp_rate.c)
+  pin the implemented model. BBRv2/v3 remain separate, unsupported profiles.
+- [RFC 7323](https://www.rfc-editor.org/rfc/rfc7323.html#section-2) pins Window Scaling;
+  [RFC 9937](https://www.rfc-editor.org/rfc/rfc9937.html#section-6) pins PRR.
 
 ### 1.7. Odłożone rozszerzenie: UDP
 
@@ -5112,35 +5120,18 @@ sieci korzystają z tego samego przeciążonego łącza między switchami. Samo
 ustawienie ich bitrate nie odtworzy tej zależności. To istotne uproszczenie
 topologii, którego wpływ na wyniki trzeba sprawdzić dla pytania badawczego.
 
-**Zaplanowana wizualizacja agregacji — 2026-12-05, osobny commit UI:**
+**Illustrative aggregation — implemented in `66032f3`, UI integration 2026-12-05:**
 
-```text
-klienci ↔ agregacja (poglądowa) ↔ LB ↔ agregacja (poglądowa) ↔ backendy
-```
+Client/backend branches meet at view-only guides. These add no simulated switch,
+hop, queue, delay, capacity or counters. Real access-link IDs and counters stay
+unchanged; guide selection opens the existing LB inspector instead of inventing
+an inspection target. The diagram shows the selected sharing profile once at LB.
 
-- W Live topology i Planned topology gałęzie każdej strony zbiegają się
-  w punkcie agregacji, połączonym jednym odcinkiem graficznym z LB.
-  Zachować widoczność obu kierunków ruchu, w tym odpowiedzi backendów i ACK.
-- Wyraźne oznaczenie i tooltip: „Widok poglądowy agregacji ruchu. Switch nie jest
-  osobnym zasobem symulacji”. Diagram objaśnia obecną abstrakcję, bez dodawania
-  hopów, kolejek, kosztu CPU, serializacji, czasu podróży ani strat.
-- Obie strony wejściowe nadal współdzielą jeden odbiornik RX LB; wszystkie
-  wyjścia współdzielą jeden budżet forwardingu. Pokazać wspólne limity przy LB,
-  bez sugerowania oddzielnej puli przepustowości dla każdego punktu agregacji.
-  Budżetu egress nie przedstawiać jako dodatkowego fizycznego łącza z własną
-  serializacją. Późniejsze profile LB-NIC mają wyświetlać faktycznie wybrany model.
-- Elementy są częścią projekcji widoku. Zachować rzeczywiste ID zasobów,
-  liczbę modelowanych łączy, liczniki i kontrakt telemetrii. Nie sumować ponownie
-  wspólnych metryk przez dodanie odcinków poglądowych.
-- Kliknięcie elementu poglądowego pokazuje wyjaśnienie lub prowadzi do istniejących
-  szczegółów LB/łączy; nie wysyła żądania inspekcji nieistniejącego węzła.
-  Klasyfikację ról połączeń i layout dostosować jawnie do projekcji.
-- Obecny rodzaj `networkAggregator` jest pozostałością kompatybilności,
-  niewytwarzaną przez aktualne projektory. Jego samo użycie nie wystarcza do
-  zachowania poprawnych ról łączy, inspekcji ani układu grafu.
-- Sprawdzić zgodność widoków Live/Planned, oba kierunki ruchu, zmiany osi czasu,
-  brak podwójnego liczenia metryk oraz dotychczasowe grupowanie dużych populacji.
-  Dodać zwięzłe wyjaśnienie do dokumentacji topologii.
+The implemented mode-aware UI draws direct TCP return around LB for DSR/tunnel while
+retaining backend-to-LB health/report paths. Separate resources expose their
+actual RX/TX limits; the abstract grant remains one shared budget. These UI
+adaptations passed Planned/Live browser checks for DSR/separate/WFQ, including
+selection of the real LB through a guide, and do not modify packet delivery.
 
 **Wybór backendu i wybór trasy to dwie decyzje.** Nasz LB przypisuje połączenie
 do endpointu TCP. Algorytmy równoważenia tras wybierają drogę do tego samego
@@ -5212,8 +5203,9 @@ Przy 100 klientach i 10 backendach istnieje 100 FIFO dostępów klientów,
 10 FIFO powrotów backendów, dwa FIFO przed wspólnym RX oraz 110 FIFO wyjść LB.
 To bufory modelu sieci; nie są kolejkami RSS/NAPI kernela. Przed handlerem LB
 działa opcjonalny zasób CPU z 1.8.3, domyślnie z kosztem 0.
-Osobne interfejsy i niezależny RX/TX są zaakceptowanym rozszerzeniem LB-NIC
-(1.8.2a); pełny model TX/NIC i sterowników nie jest jego celem.
+This paragraph describes the default shared/FIFO profile. Separate full-duplex
+resources are implemented in LB-NIC (1.8.2a); drivers and kernel internals remain
+outside that profile.
 
 **Przeciążenie:** 10 Gbit/s rzeczywistego dopływu klientów do RX 1 Gbit/s
 zapełnia ich FIFO i powoduje Tail Drop. Nie przepuszczamy mechanicznie co
@@ -5302,47 +5294,43 @@ Limity per gałąź i ochrona całkowitego rozmiaru eksperymentu mają odrębne
 znaczenie. Przekroczenie ochronnego limitu zasobów procesu nie powinno udawać
 modelowanej straty sieciowej; musi mieć jawny wynik uruchomienia.
 
-#### 1.8.2a. Jawne profile interfejsów LB — plan 2026-12-03
+#### 1.8.2a. Jawne profile interfejsów LB — implemented 2026-12-05
 
-**Zaakceptowane, niewdrożone rozszerzenie LB-NIC.** Zachować opisany wyżej
-profil bazowy: wspólny RX dla obu stron i wspólny budżet wyjść. Dodać wariant
-z osobnym interfejsem po stronie klientów i osobnym po stronie backendów.
-Każdy z tych interfejsów ma niezależne zasoby RX/TX, np. 1 Gbit/s odbioru
-i jednocześnie 1 Gbit/s nadawania w profilu full duplex.
+`interface-profile shared` is the omitted/default baseline: one shared RX
+receiver and one global TX scheduling domain. `separate` adds independent
+client/backend RX/TX resources. Profile and forwarding mode are fixed for the
+run; interface rates and waiting capacities may change atomically on the timeline.
 
-- Konfiguracja ma jawnie określać bitrate, kolejki i przypisanie ruchu do
-  zasobów obu interfejsów. Osobne łącza endpointów nadal ograniczają swoje
-  gałęzie; nie zastępują wspólnego zasobu interfejsu danej strony LB.
-- Fizyczne limity interfejsów, koszt CPU i abstrakcyjny budżet forwardingu
-  pozostają różnymi pojęciami. Ustalić ich składanie i rozliczanie przed
-  implementacją, bez ukrytego podwójnego naliczania serializacji lub kosztu CPU.
-  Nowy profil nie może po cichu zmienić semantyki obecnego pacera Egress.
-- Profil zasobów jest niezależny od trybu forwardingu. NAT/DSR/tunelowanie
-  określają ścieżkę pakietu; ta ścieżka dopiero wskazuje zużywane interfejsy
-  i zasoby. Bezpośrednia odpowiedź w DSR nie może obciążać powrotnego RX/TX LB.
-  Sam wybór profilu interfejsów nie implementuje translacji ani DSR.
-- Kontrakt JSON i język mają wyrażać profil jednoznacznie. Planned/live topology
-  oraz raporty pokazują rzeczywiste granice współdzielenia, bitrate, kolejki
-  i liczniki per zasób; manifest zapisuje wybrany profil. Dokładne nazwy pól
-  i reguły zmian w czasie ustalić przed wdrożeniem.
-- Testy sprawdzą wspólne limity obu stron, niezależność RX od TX w full duplex,
-  dropy właściwej kolejki i rozliczenie każdego przejścia. Obecny profil
-  pozostaje punktem odniesienia z niezmienionymi wynikami.
+RX inherits that state's ingress settings, with per-interface rate/queue
+overrides. TX inherits network-default rate, capacity and AQM, with no added
+travel, loss, duplication or bandwidth process. The selected qdisc chooses a
+packet before shared physical NIC serialization; completion hands it to a
+reserved endpoint access serializer. These are explicit separate stages.
+The abstract forwarding grant is charged once at NIC start, with no extra CPU job.
 
-**Wartość badawcza:** sprawdzić, czy sposób współdzielenia przepustowości
-zmienia miejsce wąskiego gardła i ranking algorytmów wyboru backendu.
-Przykładowo dane klientów i powrotne ACK konkurują dziś o ten sam RX;
-oddzielenie interfejsów może zmienić RTT, retransmisje i czas życia połączeń,
-a przez to decyzje algorytmów opartych na liczbie aktywnych połączeń.
-To hipoteza do sprawdzenia, nie założony wynik ani samodzielny dowód nowości.
+The existing flow queues supply each NIC's aggregate buffer; output capacities
+are branch quotas over the same waiting packets. Aggregate AQM uses aggregate
+occupancy or original virtual queue wait, then branch AQM if no signal was
+selected. Hard overflow wins first. Interface counters own each queue drop;
+branch/global views mirror it, and network totals do not add those mirrors again.
 
-Porównania utrzymują ten sam zadany ruch, zasoby backendów, profil TCP,
-politykę kolejek i koszty CPU. Jawnie zapisać łączną oraz kierunkową pojemność
-interfejsów i sumę buforów: dwa interfejsy po 1 Gbit/s nie są automatycznie
-uczciwym odpowiednikiem jednego wspólnego 1 Gbit/s. Oddzielić eksperyment
-o współdzieleniu przy uzgodnionym równoważnym budżecie od eksperymentu
-o rozbudowie zasobów. Najpierw porównać profile w dopasowanej topologii ns-3,
-potem ocenić zgodność dla wybranego środowiska IPVS zgodnie z 1.15.
+FIFO/DRR/WFQ runs per interface under `separate`. At most two eligible interfaces
+alternate opportunities for the shared grant. WFQ reference clocks use their
+own NIC TX rates, independently of global-grant availability. NIC wakeups retain
+ready heaps and DRR cached head counts; they do not reinsert every client output.
+Active serialization keeps its captured duration after rate edits, and capacity
+shrinks affect new admissions. DSR/tunnel TCP returns bypass the LB interfaces;
+health/report traffic still uses the backend NIC and LB resources.
+
+Live/Planned/Results inspectors, native reports and manifests expose the selected
+profile and effective resources. No physical junction is added to the DTO.
+Drivers, RSS/NAPI, interrupts and offloads remain outside this serialized model.
+See [configuration, resource ownership and limits](../visualizer/docs/language/shared-lb-limits.md#interface-profiles).
+
+A change in sharing may affect bottlenecks and LB decisions; this remains a
+hypothesis. A comparison must record total/directional rates and buffer budgets:
+two 1 Gbit/s interfaces do not provide the same resources as one shared 1 Gbit/s
+receiver. Scientific ns-3/Linux/IPVS comparison is deferred to stage 10.
 
 #### 1.8.3. Uproszczony model hosta i polityki TX
 
@@ -5438,33 +5426,27 @@ dla konkretnego pytania badawczego i dostępnych danych. Nie próbujemy teraz
 odtwarzać przerwań, sterowników ani całego stosu kernela. Idealna pula rdzeni
 również jest uproszczeniem; jej skalowanie sprawdzamy pomiarami.
 
-**Przyszły TX i fairness:**
+**Implemented TX policies — 2026-12-05:**
 
-- Zachowujemy bazowe FIFO jako domyślny punkt odniesienia; opcjonalny profil
-  DRR wprowadza kolejki per przepływ i kierunek, a osobny commit WFQ dodaje
-  alternatywną politykę nad tymi samymi kolejkami i limitami. Wybór deklarujemy
-  w `balancer.egress.policy`, zgodnie z zasadami defaults opisanymi na początku dokumentu.
-  Scheduler wybiera spośród gotowych, aktywnych przepływów; nie generuje danych
-  wbrew ograniczeniom TCP i nie zatrzymuje innych przez niedostępną gałąź.
-- Domyślną jednostką sprawiedliwego podziału jest przepływ TCP, zgodnie
-  z kierunkiem FQ/FQ-CoDel, a nie klient. Kilka przepływów jednego klienta może
-  uzyskać większy łączny udział niż jeden przepływ innego klienta.
-- Ideal fairness określa referencyjny cel równego podziału pasma. Proponowany
-  DRR z równymi quantum jest konkretną realizacją przybliżonego podziału
-  bajtowego. Różne quantum umożliwiają wagi. Puste kolejki nie rezerwują pasma.
-- WFQ jest osobną polityką wyboru pakietu według wirtualnych znaczników
-  zakończenia i wag przepływów. Domyślne wagi wynoszą 1 i są niezależne od wag
-  backendów. Wybrany wariant, reguły gotowości oraz poziom fairness wymagają
-  jawnej specyfikacji i testów; nazwa WFQ sama nie daje gwarancji idealnego GPS
-  przy wielu docelowych łączach i wspólnym budżecie LB.
-- Przed wdrożeniem profilu TX doprecyzujemy, czy kierunki tego samego połączenia
-  mają osobne deficyty DRR, czy współdzielą jeden. Osobne kolejki kierunkowe
-  oraz wspólny budżet LB nie rozstrzygają same tej kwestii.
-- Priorytety lub hierarchiczny podział per klient pozostają osobną opcją.
-- FQ-CoDel jest dalszym, osobnym profilem: zawiera zmodyfikowany DRR oraz CoDel
-  AQM. Uproszczonego DRR bez AQM nie nazywamy pełną implementacją FQ-CoDel.
-- Bufory TX/RX, ich pojemności i przyczyny odrzucenia są jawne. Kolejki pakietów,
-  tablica przepływów oraz backlog połączeń TCP są odrębnymi zasobami.
+- FIFO is the default: one FIFO per output, oldest eligible head first.
+- DRR uses a TCP tuple plus direction as a flow key, a fixed 1500-byte quantum
+  and separate directional credit. Keyless traffic has one class per directed
+  output. Busy branches freeze credit; empty flows release it.
+- WFQ uses the same flow identity and capacities, equal TX weights fixed at 1,
+  virtual reference service and deterministic admission-sequence ties.
+  It promises finish-label order among eligible flow heads, not an ideal GPS
+  bound across independently blocked physical outputs.
+- Shared resources use one global scheduling domain. Separate resources use
+  one qdisc per physical TX interface, with round-robin opportunities for the
+  single global grant. WFQ references use global rate in shared and NIC TX
+  rate in separate. Neither profile promises equal end-to-end throughput.
+- Flow queues share output capacities; separate NICs also impose aggregate
+  interface capacity over the same storage. Queue drops spend no grant or
+  actual DRR/WFQ service. CPU, TCP connection backlog and packet buffers remain
+  different resources.
+- Unequal TX weights, client priorities and full FQ-CoDel are not implemented.
+  The fixed sojourn AQM is not CoDel, and combining it with DRR does not make
+  FQ-CoDel. See [policy examples and comparison](../visualizer/docs/language/tx-scheduling.md).
 
 **Granica z transportem:** istniejące `SetSender(Packet)` oraz
 `HandlePacket(Packet)` mogą pozostać fasadą. Warstwę hosta wstawiamy pomiędzy
@@ -5983,12 +5965,14 @@ których wartości nie wolno zaokrąglić przed eksportem.
 
 ### 1.9. Balancer, zdrowie i decyzje kontrolera
 
-Ustalony model symulatora: forwarding L4 z jednym połączeniem TCP klient ↔ backend.
-LB przekazuje pakiety i utrzymuje przypisania; nie kończy obu nóg transportu
-jako TCP proxy. Odpowiedzi backendów wracają przez LB. Odłożony do Future
-wariant socketowego proxy będzie wymagał uwzględnienia różnic w porównaniach;
-przyszły DSR będzie osobnym profilem ścieżki powrotnej i rozliczania zasobów.
-Nie oznaczamy modelu jako NAT/SNAT/DSR bez realizacji odpowiednich zachowań.
+The model forwards one TCP connection between client and backend; LB does not
+terminate two transport legs as a TCP proxy. Fixed NAT mode returns through LB.
+DSR and IPIP tunnel modes return TCP directly through backend/client access,
+while health/report traffic retains its LB path. NAT exposes computed DNAT and
+reverse-VIP wire tuples; DSR/tunnel preserve the inner VIP tuple, and tunnel
+adds 20 outer wire bytes. The canonical TCP key remains immutable. SNAT is not
+implemented. Future socket-proxy comparisons must account for their different
+connection and resource semantics. See [forwarding profiles](../visualizer/docs/language/shared-lb-limits.md#forwarding-modes).
 
 **Algorytmy wyboru backendu — aktualizacja 2026-11-22:**
 
@@ -6449,6 +6433,11 @@ rzeczywistego, zachowując przeciążenie i współbieżność badanego świata.
 - Przykład rozbudowanych modeli i walidacji TCP: https://www.nsnam.org/docs/models/html/tcp.html
 
 ### 1.15. Plan kalibracji i walidacji względem prawdziwego systemu
+
+**Deferred stage 10 — 2026-12-05:** this section is a method for later scientific
+work. The current stages 1–9 do not install or run ns-3, calibrate Linux/IPVS,
+or establish real-system accuracy. The user's manual final review is still
+pending; local regression parity and agent reviews are separate evidence.
 
 **Ustalenie — 2026-10-25.** Spójność wewnętrzna, powtarzalność i benchmark
 szybkości silnika nie potwierdzają dokładności modelu. Przed przypisaniem
@@ -7294,7 +7283,7 @@ Dalszą kolejność i następny niewykonany punkt odczytujemy z
 Ta sekcja nie utrzymuje drugiej listy priorytetów.
 
 Przy realizacji zachować zakres L4 z TCP bez aplikacji, wymagania ataków,
-odłożenie RSS/NAPI oraz różnicę między FIFO wyjść a przyszłym DRR per przepływ.
+odłożenie RSS/NAPI oraz różnicę między domyślnym FIFO a wdrożonym DRR/WFQ per przepływ.
 Szczegóły osi czasu i chaosu są w 1.8.6, a reguły kalibracji i walidacji w 1.15.
 Po rozszerzeniach TCP-WS, TCP-PRR i LB-NIC, BBR, polityce kolejki (36)
 oraz bloku SYN flood i ochrony (37–41),
@@ -7446,24 +7435,27 @@ symulacji ani jej publicznego API.
 
 ## TODO: audyt granic klienta i TCP, review autora oraz testy przed ns-3
 
-Kolejność obowiązkowa po rozszerzeniach TCP-WS, TCP-PRR i LB-NIC, BBR (35),
-polityce kolejki (36) oraz scenariuszach SYN flood i ochronie
-(37–41), przed walidacją TCP z ns-3 (42):
+**Status — 2026-12-05:** the agent work for stages 1–9 has implemented and reviewed
+the mechanisms, added focused tests, checked default-run parity and updated the
+current profile documentation. This does not complete the user's manual review
+or the deferred scientific-validation stage.
 
-- [ ] Sprawdzić granice generatora, hosta backendu i transportu po dalszych
-  rozszerzeniach. Podział na `client`, `server` i `protocols/tcp` wykonano już
-  po commicie 17; poprawić ewentualne nowe powiązania zamiast ponownie planować
-  całe wydzielenie TCP.
-- [ ] Następnie autor projektu przeprowadzi bardzo dokładny, ręczny przegląd
-  całego codebase. Sprawdzić granice odpowiedzialności, logikę i semantykę,
-  nazewnictwo, poprawność i intuicyjność komentarzy, jakość i zakres testów
-  oraz czytelność kodu: formatowanie, odstępy, puste linie i podział na bloki.
-- [ ] Wprowadzić uzgodnione poprawki po review i uzupełnić lub przebudować testy
-  dla rozdzielonego TCP, generatora klientów i ich integracji. Po ich przejściu
-  rozpocząć walidację względem ns-3. Zachować bieżące testy regresji w czasie
-  wcześniejszych prac i samego refaktoru.
-- [ ] Przed późniejszymi pomiarami IPVS, testami innych balancerów i tworzeniem
-  adapterów potwierdzić aktualność review oraz sprawdzić zmiany wykonane później.
+- [x] Agent correctness/quality/final reviews of transport, queue scheduling,
+  forwarding and resource ownership, with regression fixes and test coverage.
+- [x] Defaults/fallback audit: scaling off, classic recovery, NAT/shared/FIFO;
+  peer-declined WS/SACK handling; rejected unsupported PRR/BBR combinations;
+  fixed sojourn AQM, equal TX weights and per-interface fairness scope.
+- [ ] The user performs the final detailed manual review of the codebase:
+  responsibility boundaries, semantics, names, comments, test coverage,
+  formatting and readability. Agent reviews do not replace this step.
+- [ ] Apply any agreed fixes from that user review and rerun relevant checks.
+- [ ] Before deferred stage 10, perform the separately specified ten-agent backend
+  scan, recheck changes since review, and pin the external TCP/qdisc/topology
+  reference profiles. No ns-3 installation, comparison or Linux/IPVS calibration
+  has been carried out by the current implementation block.
+- [ ] Before later IPVS measurements or adapter work, confirm that review still
+  covers the code being measured. No scientific accuracy claim follows from
+  passing local tests or unchanged default reports.
 
 ### Zamknięcie wykonania Epic 1 (2026-11-09)
 
