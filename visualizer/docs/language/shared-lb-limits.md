@@ -6,6 +6,11 @@ The load balancer has one shared ingress receiver and one shared forwarding
 budget. They constrain traffic across endpoints; configured rates are ceilings,
 not guaranteed throughput or per-client allocations.
 
+Live and Planned Topology show client-side and backend-side aggregation junctions.
+These are illustrative: they add no simulated hop, queue, delay or capacity.
+The dashed RX/TX paths meet at the existing LB resources; shared limits are shown
+once on the LB card. Selecting an endpoint arrow still inspects its real link.
+
 ## On this page
 
 - [Configure shared limits](#configure-shared-limits)

@@ -1,6 +1,6 @@
 import { Box, useTheme } from '@mui/material';
 import { Background, Controls, MarkerType, ReactFlow } from '@xyflow/react';
-import type { EdgeChange, NodeChange, ReactFlowInstance } from '@xyflow/react';
+import type { Edge, EdgeChange, NodeChange, ReactFlowInstance } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '@xyflow/react/dist/style.css';
 import { layoutTopology, nodeHeight, NODE_HEIGHT, NODE_WIDTH, structureKey } from './layout';
@@ -11,11 +11,12 @@ import type { FlowTopologyLink } from './topology-link-view';
 import { formatBandwidth, kindLabel, linkIsBusy } from './format';
 import { availableLinkBandwidth } from './telemetry';
 import type { DiagramGraph, DiagramLink, DiagramMode, TopologySelection } from './types';
+import { aggregationGuides, isAggregationGuide } from './aggregation-guides';
 
 const nodeTypes = { topologyNode: TopologyNodeView };
 const edgeTypes = { topologyLink: TopologyLinkView };
 
-type FlowInstance = ReactFlowInstance<FlowTopologyNode, FlowTopologyLink>;
+type FlowInstance = ReactFlowInstance<FlowTopologyNode, Edge>;
 type NodeChanges = NodeChange<FlowTopologyNode>[];
 type Measurements = Map<string, { width: number; height: number }>;
 
@@ -73,21 +74,26 @@ function TopologyCanvas({
   const instance = useRef<FlowInstance | null>(null);
   const [measurements, setMeasurements] = useState<Measurements>(() => new Map());
   const key = structureKey(graph);
-  const layout = useMemo(() => layoutTopology(key), [key]);
+  const physicalLayout = useMemo(() => layoutTopology(key), [key]);
+  const diagram = useMemo(
+    () => aggregationGuides(graph, physicalLayout, !staticView),
+    [graph, physicalLayout, staticView],
+  );
+  const layout = diagram.layout;
   const singleLoadBalancer = graph.nodes.filter((node) => node.kind === 'loadBalancer').length === 1;
 
   const selectLink = useCallback(
     (id: string) => {
-      if (!staticView) {
+      if (!staticView && graph.links.some((link) => link.id === id)) {
         onSelect({ kind: 'link', id });
       }
     },
-    [onSelect, staticView]
+    [onSelect, staticView, graph.links]
   );
 
   const nodes = useMemo<FlowTopologyNode[]>(
     () =>
-      graph.nodes.map((node) => ({
+      diagram.nodes.map((node) => ({
         id: node.id,
         type: 'topologyNode',
         position: layout.positions.get(node.id)!,
@@ -103,15 +109,18 @@ function TopologyCanvas({
         draggable: false,
         connectable: false,
         deletable: false,
-        ariaLabel: `${node.label}, ${kindLabel(node.kind)}.${staticView ? '' : ' Press Enter to inspect.'}`,
+        selectable: !isAggregationGuide(node.id),
+        focusable: !isAggregationGuide(node.id),
+        ariaLabel: `${node.label}, ${kindLabel(node.kind)}.${staticView || isAggregationGuide(node.id)
+          ? '' : ' Press Enter to inspect.'}`,
         style: { width: NODE_WIDTH, height: nodeHeight(node.kind) },
       })),
-    [graph.nodes, graph.ingress, mode, staticView, layout, selection, measurements, singleLoadBalancer]
+    [diagram.nodes, graph.ingress, mode, staticView, layout, selection, measurements, singleLoadBalancer]
   );
 
-  const edges = useMemo<FlowTopologyLink[]>(
+  const edges = useMemo<Edge[]>(
     () =>
-      graph.links.map((link) => {
+      [...diagram.links.map((link): FlowTopologyLink => {
         const route = layout.routes.get(link.id)!;
         const perLinkBandwidth = formatBandwidth(link.stats
           ? availableLinkBandwidth(link.config, link.stats) : link.config.bandwidthBitsPerSecond);
@@ -146,13 +155,27 @@ function TopologyCanvas({
             height: 16,
           },
         };
-      }),
-    [graph.links, graph.nodes.length, mode, staticView, layout, selection, selectLink, theme.palette.text.secondary]
+      }), ...diagram.connectors.map((connector): Edge => ({
+        ...connector,
+        type: 'smoothstep',
+        selectable: false,
+        focusable: false,
+        deletable: false,
+        style: { stroke: theme.palette.text.secondary, strokeDasharray: '6 4' },
+        labelStyle: { fill: theme.palette.text.secondary, fontSize: 11 },
+        labelBgStyle: { fill: theme.palette.background.paper },
+        markerEnd: { type: MarkerType.ArrowClosed, color: theme.palette.text.secondary },
+      }))],
+    [diagram.links, diagram.connectors, graph.nodes.length, mode, staticView, layout, selection,
+      selectLink, theme.palette.text.secondary, theme.palette.background.paper]
   );
 
   const focusedNodeId = findFocusedNodeId(selection, graph.links);
   const focusedNode = graph.nodes.find((node) => node.id === focusedNodeId);
   const focusedHeight = focusedNode ? nodeHeight(focusedNode.kind) : NODE_HEIGHT;
+  const focusedPosition = focusedNodeId ? layout.positions.get(focusedNodeId) : undefined;
+  const focusedX = focusedPosition?.x;
+  const focusedY = focusedPosition?.y;
 
   // Fit after an explicit expand/collapse; ordinary metric updates keep the view.
   useEffect(() => {
@@ -198,17 +221,16 @@ function TopologyCanvas({
       return;
     }
 
-    const position = layout.positions.get(focusedNodeId);
-    if (!position) {
+    if (focusedX === undefined || focusedY === undefined) {
       return;
     }
 
-    const centerX = position.x + NODE_WIDTH / 2;
-    const centerY = position.y + focusedHeight / 2;
+    const centerX = focusedX + NODE_WIDTH / 2;
+    const centerY = focusedY + focusedHeight / 2;
     const zoom = Math.max(flow.getZoom(), 0.65);
 
     void flow.setCenter(centerX, centerY, { zoom, duration: 180 });
-  }, [staticView, focusedNodeId, focusedHeight, layout]);
+  }, [staticView, focusedNodeId, focusedHeight, focusedX, focusedY]);
 
   function handleNodesChange(changes: NodeChanges) {
     const hasMeasurements = changes.some((change) => change.type === 'dimensions' && change.dimensions);
@@ -218,12 +240,12 @@ function TopologyCanvas({
     }
 
     const picked = changes.find((change) => change.type === 'select' && change.selected);
-    if (!staticView && picked?.type === 'select') {
+    if (!staticView && picked?.type === 'select' && !isAggregationGuide(picked.id)) {
       onSelect({ kind: 'node', id: picked.id });
     }
   }
 
-  function handleEdgesChange(changes: EdgeChange<FlowTopologyLink>[]) {
+  function handleEdgesChange(changes: EdgeChange<Edge>[]) {
     const picked = changes.find((change) => change.type === 'select' && change.selected);
     if (picked?.type === 'select') {
       selectLink(picked.id);
@@ -259,7 +281,7 @@ function TopologyCanvas({
         },
       }}
     >
-      <ReactFlow<FlowTopologyNode, FlowTopologyLink>
+      <ReactFlow<FlowTopologyNode, Edge>
         inert={staticView || undefined}
         nodes={nodes}
         edges={edges}
@@ -268,7 +290,9 @@ function TopologyCanvas({
         onInit={(flow) => {
           instance.current = flow;
         }}
-        onNodeClick={staticView ? undefined : (_, node) => onSelect({ kind: 'node', id: node.id })}
+        onNodeClick={staticView ? undefined : (_, node) => {
+          if (!isAggregationGuide(node.id)) onSelect({ kind: 'node', id: node.id });
+        }}
         onEdgeClick={staticView ? undefined : (_, edge) => selectLink(edge.id)}
         onPaneClick={staticView ? undefined : () => onSelect(null)}
         onNodesChange={handleNodesChange}

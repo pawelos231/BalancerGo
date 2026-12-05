@@ -22,6 +22,7 @@ const kindLabels: Record<string, string> = {
   clientGroup: 'Client group',
   loadBalancer: 'Load balancer',
   networkAggregator: 'Upstream aggregation',
+  aggregationGuide: 'Illustrative junction',
   backend: 'Backend',
 };
 
