@@ -453,7 +453,7 @@ Round Robin i Random zachowujemy jako wdrożone punkty odniesienia.
 
 Pozostałe mechanizmy TCP i kolejek:
 
-- [ ] **Etap 1. Dziedziczenie `defaults.queue` przez ingress LB** — ujednolicić
+- [x] **Etap 1. Dziedziczenie `defaults.queue` przez ingress LB** — ujednolicić
   pojemność oczekujących kolejek sieciowych: każda kierunkowa kolejka endpointu
   oraz każda FIFO wejściowa LB korzysta z `defaults.queue`, jeśli nie ma własnego
   jawnego ustawienia. W ingress LB oznacza to tę samą odziedziczoną pojemność
@@ -474,6 +474,12 @@ Pozostałe mechanizmy TCP i kolejek:
     i kolejki CPU mają właściwy zakres. Dostosować istniejące testy wymuszające
     niezależny default pojemności ingress, zachowując testy odrębności pozostałych
     pól. Sprawdzić zgodność język → JSON → backend i bezpośredniego JSON/CLI.
+  - Wdrożono 2026-12-05. Dekoder zachowuje obecność pola przed normalizacją;
+    jawne zero pozostaje zerem. Przykłady z jawnym wcześniejszym limitem mają
+    teraz ten sam limit również w źródle języka. Trzy niezależne przeglądy
+    bez uwag; pełne testy Go, 1071 testów frontendu, TypeScript i vet przechodzą.
+    Porównanie 42 istniejących przebiegów (37 721 259 zdarzeń) nie wykazało zmian
+    wyników poza wyłączonymi z porównania metadanymi build i czasem rzeczywistym.
 
 - [ ] **TCP-WS. Window Scaling** — większe reklamowane okno odbiorcze zgodnie
   z RFC 7323, z negocjacją skali podczas handshake i zachowaniem profilu bez

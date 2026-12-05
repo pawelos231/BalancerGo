@@ -30,7 +30,12 @@ defaults {
 
 Endpoint links inherit 20,000,000 bytes/s, 2ms of travel and 128 waiting packet slots. Client streams inherit 10,000 payload bytes and 1ms spacing between original segments. `defaults` may contain the network fields below plus `payload`, `packets` and `segment-gap`.
 
-The bandwidth also supplies the initial LB `ingress` and `egress` rates unless explicitly set. Other ingress fields keep their separate built-in defaults: for example, `defaults travel 2ms` does not change ingress travel from 0ns.
+The bandwidth also supplies the initial LB `ingress` and `egress` rates unless explicitly set.
+`defaults queue 128` supplies each of the two LB ingress FIFOs with 128 waiting
+slots, too. An explicit `ingress { queue 256 }` overrides that value for both
+input FIFOs. With neither setting, the default is 1024. Explicit zero means no
+waiting slots. Other ingress fields keep their separate defaults: for example,
+`defaults travel 2ms` does not change ingress travel from 0ns.
 
 | Network field | Meaning |
 | --- | --- |
@@ -190,6 +195,7 @@ These version-1 values are independent of server CLI flags:
 | Queue policy / ECN threshold / signal probability | tail drop / 0% / 100% |
 | LB ingress travel / algorithm | 0ns / `rr` |
 | LB ingress / egress rates | Network default rate |
+| LB ingress waiting slots, per input FIFO | Network default queue, unless overridden |
 | Host cores / packet time / queue | 1 / 0ns bypass / 1024 |
 | Workload payload / packets / segment gap | `-1` / 10000 / 0ns |
 | Client count / start / birth gap | 1 / 0ns / 0ns |

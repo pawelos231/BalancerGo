@@ -18,6 +18,10 @@ A packet currently being transmitted or traveling does not occupy a waiting slot
 A full queue drops an arrival; `queue 0` leaves no waiting slots. An idle link can
 still begin transmission immediately when capacity is free.
 
+`defaults queue 1024` applies to endpoint links and each LB ingress FIFO.
+A local directional queue or `ingress.queue` overrides that default, including
+an explicit zero. CPU waiting slots remain configured separately with `host.queue`.
+
 This valid fragment configures the shared ingress queue inside `balancer lb`:
 
 ```lb-fragment context=balancer

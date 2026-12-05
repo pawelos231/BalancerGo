@@ -24,7 +24,10 @@ distribution up-time uniform {
     max 40ms
 }
 
-balancer lb {}
+balancer lb {
+    ingress {
+        queue 1024
+    }}
 
 backends api {
     count 2

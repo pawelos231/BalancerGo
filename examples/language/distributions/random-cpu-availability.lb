@@ -25,6 +25,9 @@ distribution available-time uniform {
 }
 
 balancer lb {
+    ingress {
+        queue 1024
+    }
     host {
         cores 1
         packet-time 10us

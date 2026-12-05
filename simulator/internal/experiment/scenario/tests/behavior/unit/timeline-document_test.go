@@ -24,8 +24,10 @@ func TestDocumentEmptyShape(t *testing.T) {
 	}
 
 	omitted, err := scenario.DecodeDocument([]byte(`{"scenarioVersion":2}`))
-	if err != nil || !reflect.DeepEqual(omitted, models.Scenario{ScenarioVersion: models.CurrentScenarioVersion}) {
-		t.Fatalf("ordinary missing fields should retain zero values: %+v, %v", omitted, err)
+	wantOmitted := models.Scenario{ScenarioVersion: models.CurrentScenarioVersion}
+	wantOmitted.Fixed.Network.Defaults.QueueCapacity = models.DefaultNetworkQueueCapacity
+	if err != nil || !reflect.DeepEqual(omitted, wantOmitted) {
+		t.Fatalf("only a missing network queue should receive its default: %+v, %v", omitted, err)
 	}
 	encoded, err := scenario.EncodeDocument(omitted)
 	if err != nil {

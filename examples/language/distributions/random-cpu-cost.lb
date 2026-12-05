@@ -28,6 +28,9 @@ distribution backend-time empirical {
 }
 
 balancer lb {
+    ingress {
+        queue 1024
+    }
     algo rr
     host {
         cores 1

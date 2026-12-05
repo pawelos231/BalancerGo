@@ -54,7 +54,10 @@ shared forwarding budget can both constrain a transfer.
 ## Rate and ingress defaults
 
 Global [network defaults](/docs/language/defaults) supply the initial LB ingress
-and forwarding **rates**. Other ingress properties have separate defaults,
+and forwarding **rates**, and the waiting capacity of each ingress FIFO.
+For example, `defaults queue 256` gives both input FIFOs 256 waiting slots;
+`ingress { queue 0 }` overrides this and permits no waiting packets.
+Omitting both queue settings selects 1024. Other ingress properties have separate defaults,
 including zero ingress travel. For example, `defaults travel 2ms` does not change
 ingress travel from `0ns`. The
 [built-in defaults table](/docs/language/defaults#built-in-defaults) lists the

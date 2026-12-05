@@ -62,7 +62,7 @@ const activity = object({
 const linkFields = {
   bandwidthBitsPerSecond: int64,
   packetTravelTimeNanoseconds: int64,
-  queueCapacity: int64,
+  queueCapacity: optional(int64),
   lossRate: float,
   queuePolicy: text,
   congestionThresholdPercent: float,
@@ -243,7 +243,15 @@ const scenario = object({
 
 // Decode into a detached DTO before checking semantic rules; no casts of unchecked JSON escape.
 export function decodeScenario(input: unknown): Scenario {
-  return decode(scenario, input, 'scenario') as Scenario;
+  const result = decode(scenario, input, 'scenario') as Scenario;
+
+  // Resolve only absent fields. A deliberately empty queue (zero) stays empty.
+  const defaults = result.fixed.network.defaults;
+  defaults.queueCapacity ??= 1024;
+  for (const state of Object.values(result.states)) {
+    state.resources.loadBalancer.ingress.queueCapacity ??= defaults.queueCapacity;
+  }
+  return result;
 }
 
 function invalid(path: string, message: string): never {

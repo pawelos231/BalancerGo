@@ -369,8 +369,10 @@ func TestDocumentZeroAndNilPatches(t *testing.T) {
 	if _, err := scenario.DecodeDocument(empty); err != nil {
 		t.Fatalf("canonical empty collections must decode: %v", err)
 	}
-	if omitted, err := scenario.DecodeDocument([]byte("{\"scenarioVersion\":2} \n\t")); err != nil || !reflect.DeepEqual(omitted, models.Scenario{ScenarioVersion: 2}) {
-		t.Fatal("omitted values must retain the existing zero-value behavior")
+	wantOmitted := models.Scenario{ScenarioVersion: 2}
+	wantOmitted.Fixed.Network.Defaults.QueueCapacity = models.DefaultNetworkQueueCapacity
+	if omitted, err := scenario.DecodeDocument([]byte("{\"scenarioVersion\":2} \n\t")); err != nil || !reflect.DeepEqual(omitted, wantOmitted) {
+		t.Fatal("only an omitted network queue receives its built-in default")
 	}
 }
 

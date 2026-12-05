@@ -30,10 +30,13 @@ func EncodeNormalizedDocument(input Normalized) ([]byte, error) {
 }
 
 // DecodeDocument reads a strict scenario document without resolving its timeline.
-// Ordinary missing fields retain their Go zero values for later validation.
+// Missing network queue capacities inherit their defaults; other omissions keep Go zero values.
 func DecodeDocument(data []byte) (Scenario, error) {
 	var input Scenario
 	if err := decodeDocument(data, reflect.ValueOf(&input).Elem(), "scenario"); err != nil {
+		return Scenario{}, err
+	}
+	if err := resolveDocumentQueues(data, &input); err != nil {
 		return Scenario{}, err
 	}
 	if err := CheckDocument(input); err != nil {
