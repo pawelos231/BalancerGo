@@ -29,6 +29,7 @@ export interface TopologyNode {
   description?: string;
   address?: string;
   packetProcessingTimeProfile?: string;
+  forwardingMode?: 'nat' | 'dsr' | 'tunnel';
   weightPolicy?: string;
   egressPolicy?: string;
   routingWeight?: RoutingWeight;
@@ -99,6 +100,7 @@ export interface TopologyLink {
 }
 
 export interface TopologyGraph {
+  forwardingMode?: 'nat' | 'dsr' | 'tunnel';
   nodes: TopologyNode[];
   links: TopologyLink[];
   ingress?: TopologyIngress;
@@ -108,6 +110,7 @@ export interface TopologyGraph {
 export type DiagramLink = Omit<TopologyLink, 'stats'> & { stats?: TopologyLinkStats };
 
 export interface DiagramGraph {
+  forwardingMode?: 'nat' | 'dsr' | 'tunnel';
   nodes: TopologyNode[];
   links: DiagramLink[];
   ingress?: TopologyIngress;

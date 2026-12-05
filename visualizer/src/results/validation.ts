@@ -480,11 +480,13 @@ function definition(value: unknown, path: string, runId: unknown): void {
   const entry = object(value, path);
   if (entry.runId !== runId) invalid(`${path}.runId`);
   revision(entry.revision, `${path}.revision`);
+  optional(entry.forwardingMode, `${path}.forwardingMode`, (value, path) => oneOf(value, path, ['nat', 'dsr', 'tunnel']));
   list(entry.nodes, `${path}.nodes`, (value, where) => {
     const node = object(value, where);
     fields(node, ['id', 'kind', 'label'], text, where);
     if (node.sourceMode !== undefined) oneOf(node.sourceMode, `${where}.sourceMode`, ['tcp', 'syn-only']);
     for (const key of ['resourceId', 'groupId', 'description', 'address', 'packetProcessingTimeProfile']) optional(node[key], `${where}.${key}`, text);
+    optional(node.forwardingMode, `${where}.forwardingMode`, (value, path) => oneOf(value, path, ['nat', 'dsr', 'tunnel']));
     optional(node.weightPolicy, `${where}.weightPolicy`, (value, path) => oneOf(value, path, ['manual', 'auto', 'capacity']));
     optional(node.egressPolicy, `${where}.egressPolicy`, (value, path) => oneOf(value, path, ['fifo', 'drr', 'wfq']));
     optional(node.routingWeight, `${where}.routingWeight`, routingWeight);

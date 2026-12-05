@@ -434,6 +434,11 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 	world.VisitClients(func(client simulation.ClientObservation) {
 		if slot, routed := slots[client.State.Key]; routed {
 			value := clientState(client.State)
+			if world.ForwardingMode() != "nat" {
+				if path, exists := world.ClientForwardingPath(client.State.Key); exists {
+					value.ForwardingPath = forwardingPath(path)
+				}
+			}
 			value.SourceMode = sourceMode(client)
 			result.State.Servers[slot.server].Clients[slot.client] = value
 		}

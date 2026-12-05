@@ -242,6 +242,11 @@ func (s *World) startClient(
 		kind:   deliveryClientOutput,
 	}
 
+	if s.directReturn() {
+		clientOutputDelivery.kind = deliveryDirectClientOutput
+		s.directClients[cl.KeyRef()] = &directReturnPath{client: cl, output: toClient, target: clientOutputDelivery}
+	}
+
 	// Every SYN, data packet and retry crosses both access and shared ingress.
 	cl.SetSender(func(pkt packetmodel.Packet) {
 		// Each emission owns a stable snapshot, separate from TCP's retry buffer.

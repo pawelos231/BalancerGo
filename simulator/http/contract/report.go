@@ -142,7 +142,8 @@ type HostState struct {
 }
 
 type ClientState struct {
-	SourceMode               string `json:"sourceMode,omitempty"`
+	ForwardingPath           *ForwardingPath `json:"forwardingPath,omitempty"`
+	SourceMode               string          `json:"sourceMode,omitempty"`
 	Key                      ClientKey
 	RetrySyn                 uint8
 	RetryData                uint8

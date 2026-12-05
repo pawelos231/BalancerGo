@@ -26,9 +26,9 @@ type ClientKey struct {
 type LBMode string
 
 const (
-	LBModeNAT  LBMode = "NAT"
-	LBModeSNAT LBMode = "SNAT"
-	LBModeDSR  LBMode = "DSR"
+	LBModeNAT    LBMode = "NAT"
+	LBModeDSR    LBMode = "DSR"
+	LBModeTunnel LBMode = "TUNNEL"
 )
 
 // PayloadProgress counts unique payload bytes, excluding headers and repeats.
@@ -105,9 +105,10 @@ type SimulationSnapshot struct {
 // Topology is a detached view of the nodes and directed links actually wired
 // into a simulation. Empty slices represent the absence of a current model.
 type Topology struct {
-	Nodes   []TopologyNode   `json:"nodes"`
-	Links   []TopologyLink   `json:"links"`
-	Ingress *TopologyIngress `json:"ingress,omitempty"`
+	ForwardingMode string           `json:"forwardingMode,omitempty"`
+	Nodes          []TopologyNode   `json:"nodes"`
+	Links          []TopologyLink   `json:"links"`
+	Ingress        *TopologyIngress `json:"ingress,omitempty"`
 }
 
 // TopologyIngress shows one shared receiver and the queues feeding it.
@@ -139,20 +140,21 @@ const (
 // Kind remains an open string so additional node types can use the same graph
 // contract. Metrics describe each node without requiring a fixed stats schema.
 type TopologyNode struct {
-	SourceMode   string           `json:"sourceMode,omitempty"`
-	ID           string           `json:"id"`
-	Kind         string           `json:"kind"`
-	Label        string           `json:"label"`
-	ResourceID   string           `json:"resourceId,omitempty"`
-	GroupID      string           `json:"groupId,omitempty"`
-	Description  string           `json:"description,omitempty"`
-	Address      string           `json:"address,omitempty"`
-	Active       *bool            `json:"active,omitempty"`
-	Metrics      []TopologyMetric `json:"metrics"`
-	Traffic      *TopologyTraffic `json:"traffic,omitempty"`
-	TCPPhase     string           `json:"tcpPhase,omitempty"`
-	TCPState     string           `json:"tcpState,omitempty"`
-	CloseOutcome string           `json:"closeOutcome,omitempty"`
+	ForwardingMode string           `json:"forwardingMode,omitempty"`
+	SourceMode     string           `json:"sourceMode,omitempty"`
+	ID             string           `json:"id"`
+	Kind           string           `json:"kind"`
+	Label          string           `json:"label"`
+	ResourceID     string           `json:"resourceId,omitempty"`
+	GroupID        string           `json:"groupId,omitempty"`
+	Description    string           `json:"description,omitempty"`
+	Address        string           `json:"address,omitempty"`
+	Active         *bool            `json:"active,omitempty"`
+	Metrics        []TopologyMetric `json:"metrics"`
+	Traffic        *TopologyTraffic `json:"traffic,omitempty"`
+	TCPPhase       string           `json:"tcpPhase,omitempty"`
+	TCPState       string           `json:"tcpState,omitempty"`
+	CloseOutcome   string           `json:"closeOutcome,omitempty"`
 
 	EgressPolicy  string         `json:"egressPolicy,omitempty"`
 	WeightPolicy  string         `json:"weightPolicy,omitempty"` // Base-weight source: manual or auto.
@@ -231,27 +233,29 @@ type TopologyLinkStats struct {
 // TopologyDocument defines the resources used by one run and topology revision.
 // Its contents stay unchanged until a new revision is published.
 type TopologyDocument struct {
-	RunID    string                     `json:"runId"`
-	Revision string                     `json:"revision"`
-	Nodes    []TopologyNodeDefinition   `json:"nodes"`
-	Links    []TopologyLinkDefinition   `json:"links"`
-	Ingress  *TopologyIngressDefinition `json:"ingress,omitempty"`
-	Servers  []ServerDefinition         `json:"servers"`
+	ForwardingMode string                     `json:"forwardingMode,omitempty"`
+	RunID          string                     `json:"runId"`
+	Revision       string                     `json:"revision"`
+	Nodes          []TopologyNodeDefinition   `json:"nodes"`
+	Links          []TopologyLinkDefinition   `json:"links"`
+	Ingress        *TopologyIngressDefinition `json:"ingress,omitempty"`
+	Servers        []ServerDefinition         `json:"servers"`
 }
 
 // TopologyNodeDefinition keeps identity, display metadata and metric definitions.
 // ClientKey lets the browser restore routed-client details from compact IDs.
 type TopologyNodeDefinition struct {
-	SourceMode  string                     `json:"sourceMode,omitempty"`
-	ID          string                     `json:"id"`
-	Kind        string                     `json:"kind"`
-	Label       string                     `json:"label"`
-	ResourceID  string                     `json:"resourceId,omitempty"`
-	GroupID     string                     `json:"groupId,omitempty"`
-	Description string                     `json:"description,omitempty"`
-	Address     string                     `json:"address,omitempty"`
-	Metrics     []TopologyMetricDefinition `json:"metrics"`
-	ClientKey   *ClientKey                 `json:"clientKey,omitempty"`
+	ForwardingMode string                     `json:"forwardingMode,omitempty"`
+	SourceMode     string                     `json:"sourceMode,omitempty"`
+	ID             string                     `json:"id"`
+	Kind           string                     `json:"kind"`
+	Label          string                     `json:"label"`
+	ResourceID     string                     `json:"resourceId,omitempty"`
+	GroupID        string                     `json:"groupId,omitempty"`
+	Description    string                     `json:"description,omitempty"`
+	Address        string                     `json:"address,omitempty"`
+	Metrics        []TopologyMetricDefinition `json:"metrics"`
+	ClientKey      *ClientKey                 `json:"clientKey,omitempty"`
 
 	EgressPolicy  string         `json:"egressPolicy,omitempty"`
 	WeightPolicy  string         `json:"weightPolicy,omitempty"` // Base-weight source: manual or auto.

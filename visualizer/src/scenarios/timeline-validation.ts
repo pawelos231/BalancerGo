@@ -42,6 +42,10 @@ export function checkScenario(input: Scenario): void {
   if (!['', 'default', 'fifo', 'drr', 'wfq'].includes(policy)) {
     throw new Error('fixed.loadBalancer.egressPolicy: must be fifo, drr, wfq or default');
   }
+  const forwardingMode = fixed.loadBalancer.forwardingMode || 'nat';
+  if (!['nat', 'dsr', 'tunnel'].includes(forwardingMode)) {
+    throw new Error('fixed.loadBalancer.forwardingMode: must be nat, dsr or tunnel');
+  }
   if (fixed.baseWeights != null && fixed.baseWeights.policy !== 'manual' && fixed.baseWeights.policy !== 'auto') {
     throw new Error('fixed.baseWeights.policy: must be manual or auto');
   }
@@ -189,6 +193,15 @@ function validateState(
   // An empty backend list is legal, for example during a complete outage.
   for (const [index, backend] of state.resources.backends.entries()) {
     const backendPath = `${path}.resources.backends[${index}]`;
+    if (fixed.loadBalancer.forwardingMode === 'tunnel') {
+      const octets = backend.address.split('.');
+      const validIPv4 = octets.length === 4 && octets.every(octet => (
+        /^(0|[1-9][0-9]*)$/.test(octet) && Number(octet) <= 255
+      ));
+      if (!validIPv4) {
+        throw new Error(`${backendPath}.address: tunnel forwarding requires an IPv4 backend address`);
+      }
+    }
     if (backend.weight != null && (backend.weight < 0 || backend.weight > 1)) {
       throw new Error(`${backendPath}.weight: must be finite and between 0 and 1`);
     }

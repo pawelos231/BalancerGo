@@ -57,6 +57,7 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
   const nodeResources = new Map<string, PlannedNodeResource>();
   const linkDetails = new Map<string, PlannedGraphLinkDetails>();
   const balancer = plan.loadBalancer;
+  if (balancer.forwardingMode) graph.forwardingMode = balancer.forwardingMode;
   const balancerId = nodeId('load-balancer', balancer.id);
 
   graph.nodes.push({
@@ -64,6 +65,7 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
     kind: 'loadBalancer',
     label: balancer.id,
     resourceId: balancer.id,
+    ...(balancer.forwardingMode ? { forwardingMode: balancer.forwardingMode } : {}),
     weightPolicy: balancer.weightPolicy,
     egressPolicy: balancer.egressPolicy,
     packetProcessingTimeProfile: balancer.host.packetProcessingTimeProfile,
@@ -97,6 +99,7 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
     endpointLabel: string,
     network: ResolvedLinks,
     memberCount: bigint,
+    backendSide = false,
   ) {
     // Empty generators and reserved slots do not assert any physical client paths.
     if (memberCount === 0n) return;
@@ -104,7 +107,11 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
     for (const direction of ['toLoadBalancer', 'fromLoadBalancer'] as const) {
       const towardBalancer = direction === 'toLoadBalancer';
       const id = `${endpointId}:link:${direction}`;
-      const label = towardBalancer
+      const direct = balancer.forwardingMode === 'dsr' || balancer.forwardingMode === 'tunnel';
+      const label = direct && backendSide && towardBalancer
+        ? `${endpointLabel} TX: direct TCP return; health/reports still LB`
+        : direct && !backendSide && !towardBalancer ? `${endpointLabel} RX: direct TCP return`
+        : towardBalancer
         ? `${endpointLabel} → ${balancer.id}`
         : `${balancer.id} → ${endpointLabel}`;
       const config = network[direction];
@@ -205,7 +212,7 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
       metrics: hostMetrics(backend.host),
     });
     nodeResources.set(id, resource);
-    addEndpointLinks(id, backend.name || backend.id, backend.network, 1n);
+    addEndpointLinks(id, backend.name || backend.id, backend.network, 1n, true);
   }
 
   return { graph, nodeResources, linkDetails };

@@ -1,6 +1,7 @@
 package simulation
 
 import (
+	"strings"
 	"time"
 
 	"load-balancer/algorithms"
@@ -94,6 +95,7 @@ type RouteObservation struct {
 }
 
 type LinkObservation struct {
+	DirectReturn       bool
 	Config             scenariomodels.LinkConfig
 	Stats              network.Stats
 	ID, Source, Target string
@@ -195,6 +197,8 @@ func (s *World) VisitLinks(visit func(LinkObservation)) {
 	for _, link := range s.links {
 		visit(LinkObservation{
 			ID: link.ID, Source: link.Source, Target: link.Target,
+			DirectReturn: s.directReturn() && ((link.Source == LoadBalancerNodeID && strings.HasPrefix(link.Target, "client/")) ||
+				(link.Target == LoadBalancerNodeID && strings.HasPrefix(link.Source, "backend/"))),
 			Config: s.observedLinkConfig(link.Link.Config()), Stats: link.Stats(),
 		})
 	}

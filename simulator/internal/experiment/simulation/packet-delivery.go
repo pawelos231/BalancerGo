@@ -15,6 +15,7 @@ const (
 	deliveryBackendReturn
 	deliveryBackendIngress
 	deliveryBackendOutput
+	deliveryDirectClientOutput
 )
 
 // A target belongs to one endpoint and hop for that endpoint's entire lifetime.
@@ -32,6 +33,16 @@ type deliveryTarget struct {
 // The target is shared by that backend; only the packet's owner changes per call.
 func (target *deliveryTarget) AllowsDelivery(owner packetmodel.PacketOwner) bool {
 	originalClient, _ := owner.(*client.Client)
+	if target.world.directReturn() {
+		if originalClient == nil {
+			return false
+		}
+		path := target.world.directClients[originalClient.KeyRef()]
+		if !target.backend.present || path == nil || path.client != originalClient {
+			return false
+		}
+		return !originalClient.IsTerminated()
+	}
 	return target.backend.present && target.world.lb.HasClient(originalClient)
 }
 
@@ -58,8 +69,14 @@ func (target *deliveryTarget) DeliverPacket(
 		if s.lb.HasClient(target.client) {
 			target.client.HandlePacket(*packet)
 		}
+	case deliveryDirectClientOutput:
+		if !target.client.IsTerminated() {
+			target.client.HandlePacket(*packet)
+		}
 	case deliveryBackendReturn:
-		if target.backend.present {
+		if target.backend.present && s.directReturn() {
+			s.sendDirectReturn(packet)
+		} else if target.backend.present {
 			network.TransmitPacket(s.backendIngress, packet, target.next, owner)
 		}
 	case deliveryBackendIngress:

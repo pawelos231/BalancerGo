@@ -98,6 +98,15 @@ func (lb *LoadBalancer) BackendForClient(key packetmodel.ClientKey) string {
 	return ""
 }
 
+// BackendEndpointForClient reads the pinned instance, including a retired backend.
+// A replacement with the same ID must not change an existing route's wire headers.
+func (lb *LoadBalancer) BackendEndpointForClient(key packetmodel.ClientKey) (address string, port uint16, found bool) {
+	if backend := lb.connections.Backend(key); backend != nil {
+		return backend.Address, backend.Port, true
+	}
+	return "", 0, false
+}
+
 // SetRouteObserver reports a newly pinned route without changing packet handling.
 func (lb *LoadBalancer) SetRouteObserver(observe func(packetmodel.ClientKey, string)) {
 	lb.routeObserver = observe

@@ -37,7 +37,9 @@ func BuildInspection(world *simulation.World, target contract.InspectionTarget) 
 		data.Node = inspectionNode(contract.TopologyNodeDefinition{
 			ID: simulation.LoadBalancerNodeID, Kind: contract.TopologyNodeLoadBalancer,
 			Label: "Load balancer", ResourceID: info.LoadBalancerID, WeightPolicy: info.WeightPolicy,
-			EgressPolicy: string(info.Forwarding.Policy),
+			EgressPolicy:   string(info.Forwarding.Policy),
+			ForwardingMode: forwardingMetadata(world.ForwardingMode()),
+			Description:    directForwardingDescription(world.ForwardingMode()),
 		}, nil, nodeTraffic(world, simulation.LoadBalancerNodeID), metrics)
 		data.Ingress = inspectionIngress(world)
 		data.ControlPlane = BuildControlDiagnostics(world.ControlDiagnostics(), world.Now())
@@ -138,6 +140,7 @@ func inspectionNode(definition contract.TopologyNodeDefinition, active *bool,
 		Description: definition.Description, Address: definition.Address,
 		WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
 		EgressPolicy:                definition.EgressPolicy,
+		ForwardingMode:              definition.ForwardingMode,
 		PacketProcessingTimeProfile: definition.PacketProcessingTimeProfile,
 		Active:                      active, Metrics: values, Traffic: traffic,
 	}

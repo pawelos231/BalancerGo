@@ -1517,9 +1517,15 @@ contains the actual model nodes, directed links and per-link configuration and
 counters. It is empty before a run starts and after **Stop and clear**.
 `LatencyP95Milli` still
 measures SYN-to-FIN connection lifetime over the last 100 finished connections;
-`CpuUsage` remains the legacy packet-count proxy, not CPU utilization. NAT/SNAT/DSR
-remain mode labels rather than implemented translation paths. These fields are
-not validation of the model against a real network stack.
+`CpuUsage` remains the legacy packet-count proxy, not CPU utilization.
+`fixed.loadBalancer.forwardingMode` selects `nat` (default), `dsr` or `tunnel`.
+DSR and IPIP tunnel TCP replies bypass LB RX, CPU and forwarding while retaining
+backend outgoing and client incoming access costs. Tunnel requests pay a 20-byte
+outer IPv4 header before backend decapsulation. The canonical TCP key remains
+unchanged; directional wire tuples are available as computed route metadata.
+See [forwarding modes](visualizer/docs/language/shared-lb-limits.md#forwarding-modes).
+SNAT is not a scenario mode.
+These profiles are not validation against a real network stack.
 
 ## Run the visualizer
 

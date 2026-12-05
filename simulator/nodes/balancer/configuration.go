@@ -2,13 +2,13 @@ package balancer
 
 import "time"
 
-// LBMode labels the configured forwarding mode; the label alone does not implement a path.
+// LBMode identifies a fixed forwarding profile; World installs its packet paths.
 type LBMode string
 
 const (
-	LBModeNAT  LBMode = "NAT"
-	LBModeSNAT LBMode = "SNAT"
-	LBModeDSR  LBMode = "DSR"
+	LBModeNAT    LBMode = "NAT"
+	LBModeDSR    LBMode = "DSR"
+	LBModeTunnel LBMode = "TUNNEL"
 )
 
 // LB idle limits are separate from transport retransmission timers.
