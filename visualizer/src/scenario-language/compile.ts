@@ -96,7 +96,15 @@ export function compileScenario(source: string): Scenario {
   if (balancer.profile) {
     throw new LanguageError('The balancer cannot select an endpoint profile.', balancer.profile.range);
   }
-  const balancerProperties = lowerEgress(balancer.properties, writer, scenario.fixed.loadBalancer);
+  const fixedFields = balancer.properties.filter(property => property.key.text === 'forwarding-mode');
+  writer.apply(fixedFields, {
+    'forwarding-mode': {
+      path: 'forwardingMode',
+      read: token => choice(token, { nat: 'nat', dsr: 'dsr', tunnel: 'tunnel' }),
+    },
+  }, scenario.fixed.loadBalancer, 'fixed.loadBalancer');
+  const mutableFields = balancer.properties.filter(property => property.key.text !== 'forwarding-mode');
+  const balancerProperties = lowerEgress(mutableFields, writer, scenario.fixed.loadBalancer);
   writer.apply(balancerProperties, balancerFields, lb, 'states["0"].resources.loadBalancer');
 
   const backendPlan = planBackends(program);

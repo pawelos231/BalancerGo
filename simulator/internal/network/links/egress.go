@@ -25,6 +25,7 @@ type Egress struct {
 	dispatching         bool
 	grantBeyondEnd      bool
 	budgetWaiting       bool
+	accessOnly          bool // Physical access outputs have no LB forwarding grant.
 }
 
 const egressWakeEvent engine.EventKind = 1
@@ -110,6 +111,16 @@ func NewEgressWithPolicy(e *engine.Engine, forwardingBitsPerSecond int64, policy
 	return dispatcher
 }
 
+// NewAccessEgress owns physical output FIFOs without an abstract forwarding pacer.
+// Direct server returns still serialize on each client access link; they consume
+// no LB grant and cannot contribute to another dispatcher's forwarding counters.
+func NewAccessEgress(e *engine.Engine) *Egress {
+	output := NewEgress(e, 1)
+	output.accessOnly = true
+	output.stats.ForwardingBitsPerSecond = 0
+	return output
+}
+
 // PreparedForwardingConfig holds a checked shared-limit edit.
 type PreparedForwardingConfig struct {
 	egress                  *Egress
@@ -118,6 +129,9 @@ type PreparedForwardingConfig struct {
 
 // PrepareForwardingConfig checks a future limit without changing existing grants.
 func (e *Egress) PrepareForwardingConfig(bitsPerSecond int64) PreparedForwardingConfig {
+	if e.accessOnly {
+		panic("network: access dispatcher has no forwarding budget")
+	}
 	if bitsPerSecond <= 0 {
 		panic("network: forwarding bandwidth must be positive bits per second")
 	}
@@ -228,7 +242,9 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival *packetArr
 		return false
 	}
 	validateSerializationDuration(sizeBytes, output.link.config.BandwidthBitsPerSecond)
-	validateSerializationDuration(sizeBytes, output.egress.forwardingBitsPerSecond)
+	if !output.egress.accessOnly {
+		validateSerializationDuration(sizeBytes, output.egress.forwardingBitsPerSecond)
+	}
 
 	// An immediate transmission does not consume a waiting slot, even at zero.
 	linkFree := output.link.Ready() && output.queued() == 0
@@ -445,6 +461,9 @@ func (e *Egress) dispatch() {
 
 // budgetUnavailable includes grants whose waiting time extends past the horizon.
 func (e *Egress) budgetUnavailable() bool {
+	if e.accessOnly {
+		return false
+	}
 	return e.grantBeyondEnd || e.engine.Now() < e.nextGrantAt
 }
 
@@ -455,6 +474,9 @@ func (e *Egress) budgetBlocked() bool {
 
 // reserveBudget runs alongside link serialization and never accumulates idle credit.
 func (e *Egress) reserveBudget(sizeBytes int) {
+	if e.accessOnly {
+		return
+	}
 	now := e.engine.Now()
 	remaining := e.engine.EndTime() - now
 	cost, representable := trySerializationDuration(sizeBytes, e.forwardingBitsPerSecond)

@@ -39,7 +39,34 @@ func decimalMetric(value float64) json.Number {
 	return json.Number(strconv.FormatFloat(value, 'g', -1, 64))
 }
 
+func forwardingMetadata(mode string) string {
+	if mode == "nat" {
+		return ""
+	}
+	return mode
+}
+
+func directForwardingDescription(mode string) string {
+	if mode == "nat" {
+		return ""
+	}
+	return forwardingDescription(mode)
+}
+
+func forwardingDescription(mode string) string {
+	if mode == "nat" {
+		return "Client and backend input queues share one receiver. All outputs share one forwarding budget."
+	}
+	return "TCP replies return directly through backend TX and client RX access; only requests, health checks and reports use LB resources."
+}
+
 func linkLabel(link simulation.LinkObservation) string {
+	if link.DirectReturn {
+		if link.Source == simulation.LoadBalancerNodeID {
+			return "Client RX: direct TCP return"
+		}
+		return "Backend TX: direct TCP return; health/reports still LB"
+	}
 	if link.Source == simulation.LoadBalancerNodeID {
 		return "LB -> " + strings.TrimPrefix(link.Target, "backend/")
 	}

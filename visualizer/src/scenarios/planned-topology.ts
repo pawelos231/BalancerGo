@@ -69,6 +69,7 @@ export interface PlannedTopology {
   durationNanoseconds: string;
   loadBalancer: {
     id: string;
+    forwardingMode?: 'nat' | 'dsr' | 'tunnel';
     algorithm: string;
     hashVirtualNodes?: ExactInteger | null;
     maglevTableSize?: ExactInteger | null;
@@ -140,6 +141,8 @@ export function projectPlannedTopology(
     durationNanoseconds: duration.toString(),
     loadBalancer: {
       id: fixed.loadBalancer.id,
+      ...(fixed.loadBalancer.forwardingMode && fixed.loadBalancer.forwardingMode !== 'nat'
+        ? { forwardingMode: fixed.loadBalancer.forwardingMode } : {}),
       algorithm: loadBalancer.algorithm,
       ...(loadBalancer.hashVirtualNodes !== undefined ? { hashVirtualNodes: loadBalancer.hashVirtualNodes } : {}),
       ...(loadBalancer.maglevTableSize !== undefined ? { maglevTableSize: loadBalancer.maglevTableSize } : {}),

@@ -128,7 +128,7 @@ export function hydrateSnapshot(
     algorithm: frame.algorithm,
     simulation: frame.simulation,
     servers,
-    topology: { nodes, links, ingress },
+    topology: { nodes, links, ingress, ...(definition.forwardingMode ? { forwardingMode: definition.forwardingMode } : {}) },
   };
 }
 

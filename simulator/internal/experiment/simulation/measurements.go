@@ -1,6 +1,9 @@
 package simulation
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // PayloadProgress counts unique payload bytes independently of connection state.
 type PayloadProgress struct {
@@ -77,7 +80,10 @@ func (s *World) SampleTraffic() {
 	for _, link := range s.links {
 		stats := link.Stats()
 		source := counters[link.Source]
-		source.transmitted += stats.TransmittedBytes
+		// Direct client access is outside the LB, despite the stable legacy link ID.
+		if !(s.directReturn() && link.Source == LoadBalancerNodeID && strings.HasPrefix(link.Target, "client/")) {
+			source.transmitted += stats.TransmittedBytes
+		}
 		counters[link.Source] = source
 
 		if link.Target != LoadBalancerNodeID {

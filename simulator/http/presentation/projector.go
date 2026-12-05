@@ -145,9 +145,10 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 			return
 		}
 		document = &contract.TopologyDocument{
-			RunID:   projector.runID,
-			Nodes:   make([]contract.TopologyNodeDefinition, 1, 1+len(backends)+info.CreatedClients),
-			Servers: make([]contract.ServerDefinition, 0, len(backends)),
+			RunID:          projector.runID,
+			ForwardingMode: forwardingMetadata(world.ForwardingMode()),
+			Nodes:          make([]contract.TopologyNodeDefinition, 1, 1+len(backends)+info.CreatedClients),
+			Servers:        make([]contract.ServerDefinition, 0, len(backends)),
 		}
 		nodeIndex = make(map[string]int, 1+len(backends)+info.CreatedClients)
 		for index, node := range topology.Nodes {
@@ -281,12 +282,13 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 		}
 		ensureLinks(len(topology.Links))
 		document.Nodes[0] = contract.TopologyNodeDefinition{
+			ForwardingMode:              forwardingMetadata(world.ForwardingMode()),
 			WeightPolicy:                info.WeightPolicy,
 			EgressPolicy:                string(info.Forwarding.Policy),
 			PacketProcessingTimeProfile: info.LoadBalancerHost.PacketProcessingTimeProfile,
 			ID:                          simulation.LoadBalancerNodeID, Kind: contract.TopologyNodeLoadBalancer,
 			Label: "Load balancer", ResourceID: info.LoadBalancerID,
-			Description: "Client and backend input queues share one receiver. All outputs share one forwarding budget.",
+			Description: forwardingDescription(world.ForwardingMode()),
 			Metrics:     metricDefinitions(metrics),
 		}
 		document.Ingress = &contract.TopologyIngressDefinition{

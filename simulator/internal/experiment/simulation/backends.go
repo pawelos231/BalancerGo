@@ -126,14 +126,24 @@ func (s *World) addBackend(prepared preparedBackend) {
 		if !backend.present {
 			return
 		}
+		if s.directReturn() {
+			network.TransmitPacket(backend.returnLink, &pkt, backendReturnDelivery, nil)
+			return
+		}
 		originalClient := s.lb.GetClientByKeyRef(pkt.Key)
 		// ACKs and retries each own their snapshot for the complete return path.
 		network.TransmitPacket(backend.returnLink, &pkt, backendReturnDelivery, originalClient)
 	})
 
 	// Old mappings keep this physical output; retirement rejects later admissions.
+	var backendTransmitter network.PacketTransmitter = backend.output
+	if s.lb.Mode == balancer.LBModeTunnel {
+		backendTransmitter = &tunnelOutput{
+			output: backend.output, receiver: backendOutputDelivery,
+		}
+	}
 	output := balancer.NewPacketOutput(
-		backend.output,
+		backendTransmitter,
 		backendOutputDelivery,
 		balancer.OutputToBackend,
 	)

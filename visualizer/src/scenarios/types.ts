@@ -264,7 +264,11 @@ export interface Scenario {
   fixed: {
     execution: ScenarioExecution;
     tcp: ScenarioTCPConfig;
-    loadBalancer: { id: string; egressPolicy?: string };
+    loadBalancer: {
+      id: string;
+      egressPolicy?: string;
+      forwardingMode?: '' | 'nat' | 'dsr' | 'tunnel';
+    };
     baseWeights?: ScenarioBaseWeightConfig | null;
     controlPlane?: ScenarioControlPlaneConfig | null;
     healthChecks?: ScenarioHealthCheckConfig | null;
@@ -430,7 +434,11 @@ export interface ResolvedScenario {
   fixed: {
     execution: ScenarioExecution;
     tcp: Record<string, unknown>;
-    loadBalancer: { id: string; egressPolicy?: string };
+    loadBalancer: {
+      id: string;
+      egressPolicy?: string;
+      forwardingMode?: '' | 'nat' | 'dsr' | 'tunnel';
+    };
     baseWeights?: ScenarioBaseWeightConfig;
     controlPlane: ResolvedControlPlaneConfig;
     healthChecks?: ResolvedHealthCheckConfig;

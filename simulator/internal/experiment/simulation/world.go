@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"strings"
 	"time"
 
 	"load-balancer/algorithms"
@@ -14,6 +15,7 @@ import (
 	scenariomodels "load-balancer/internal/experiment/scenario/models"
 	"load-balancer/internal/host"
 	network "load-balancer/internal/network/links"
+	packetmodel "load-balancer/internal/network/packet"
 	"load-balancer/internal/network/protocols/tcp"
 	"load-balancer/internal/randomness"
 	"load-balancer/nodes/balancer"
@@ -42,6 +44,8 @@ type World struct {
 	algorithmRNG      *rand.Rand
 
 	egress            *network.Egress
+	returnEgress      *network.Egress
+	directClients     map[*packetmodel.ClientKey]*directReturnPath
 	ingress           *network.Ingress
 	clientIngress     *network.Input
 	backendIngress    *network.Input
@@ -109,7 +113,7 @@ func newWorld(
 
 	s.lb = balancer.NewLoadBalancer(
 		e,
-		balancer.LBModeNAT,
+		configuredForwardingMode(fixed.LoadBalancer.ForwardingMode),
 		s.newRoutingAlgorithm(initial.LoadBalancer),
 		s.randomGenerators.Stream("balancer", randomness.PacketLoss),
 	)
@@ -122,6 +126,10 @@ func newWorld(
 	s.lb.SetMappingTimeouts(configuredMappingTimeouts(initial.LoadBalancer))
 	s.lb.SetHostConfig(s.cpuHostConfig(s.loadBalancerCPUID(), configuredHost(initial.LoadBalancer.Host)))
 	s.egress = network.NewEgressWithPolicy(e, initial.LoadBalancer.ForwardingBitsPerSecond, network.TXPolicy(fixed.LoadBalancer.EgressPolicy))
+	if s.lb.Mode != balancer.LBModeNAT {
+		s.returnEgress = network.NewAccessEgress(e)
+		s.directClients = make(map[*packetmodel.ClientKey]*directReturnPath)
+	}
 
 	// Two input queues share one physical receiver before LB processing.
 	s.connectIngress(initial.LoadBalancer.Ingress)
@@ -300,7 +308,11 @@ func (s *World) addOutput(
 	direction network.TXDirection,
 ) *network.Output {
 	link := s.addLink(id, source, target, config)
-	output := s.egress.AddDirectedOutput(link, direction)
+	dispatcher := s.egress
+	if s.directReturn() && strings.HasPrefix(target, "client/") {
+		dispatcher = s.returnEgress
+	}
+	output := dispatcher.AddDirectedOutput(link, direction)
 	s.links[len(s.links)-1].Output = output
 	return output
 }
@@ -406,4 +418,7 @@ func (s *World) Stop() {
 	}
 	s.ingress.DiscardPending()
 	s.egress.DiscardPending()
+	if s.returnEgress != nil {
+		s.returnEgress.DiscardPending()
+	}
 }

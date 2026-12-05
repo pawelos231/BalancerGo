@@ -9,6 +9,7 @@ import (
 	"load-balancer/algorithms"
 	"load-balancer/internal/experiment/scenario/models"
 	"load-balancer/internal/experiment/scenario/validators"
+	packetmodel "load-balancer/internal/network/packet"
 	"load-balancer/internal/randomness/source"
 	"load-balancer/internal/randomness/summary"
 )
@@ -100,6 +101,9 @@ func normalizeFixed(input models.FixedConfig) (models.NormalizedFixedConfig, map
 	}
 	if input.Execution.Duration == 0 {
 		return models.NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.execution.durationNanoseconds: must be positive")
+	}
+	if mode := input.LoadBalancer.ForwardingMode; mode != "" && mode != "nat" && mode != "dsr" && mode != "tunnel" {
+		return models.NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.loadBalancer.forwardingMode: must be nat, dsr or tunnel")
 	}
 	if err := validators.ValidateID(input.LoadBalancer.ID, "fixed.loadBalancer.id"); err != nil {
 		return models.NormalizedFixedConfig{}, nil, err
@@ -222,6 +226,11 @@ func normalizeState(
 	// Empty backend lists are legal, for example during a complete outage.
 	for index, backend := range input.Resources.Backends {
 		backendPath := fmt.Sprintf("%s.resources.backends[%d]", path, index)
+		if fixed.LoadBalancer.ForwardingMode == "tunnel" {
+			if _, err := packetmodel.ParseIPv4(backend.Address); err != nil {
+				return models.NormalizedState{}, fmt.Errorf("%s.address: tunnel forwarding requires an IPv4 backend address", backendPath)
+			}
+		}
 		if fixed.BaseWeights != nil && fixed.BaseWeights.Policy == "auto" && backend.Network.InitialProfileSelection != nil {
 			return models.NormalizedState{}, fmt.Errorf("%s.network.initialProfileSelection: is not supported with capacity weights", backendPath)
 		}

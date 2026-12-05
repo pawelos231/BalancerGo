@@ -188,6 +188,7 @@ func scenarioSummary(plan *compilation.Compiled) contract.SimulationConfig {
 		PacketGapMs:                        float64(stream.PacketGap) / float64(time.Millisecond),
 		BandwidthBitsPerSecond:             links.BandwidthBitsPerSecond,
 		ForwardingBitsPerSecond:            initial.LoadBalancer.ForwardingBitsPerSecond,
+		ForwardingMode:                     fixed.LoadBalancer.ForwardingMode,
 		PacketTravelTimeMs:                 float64(links.PacketTravelTime) / float64(time.Millisecond),
 		LinkQueue:                          links.QueueCapacity,
 		Loss:                               links.LossRate,

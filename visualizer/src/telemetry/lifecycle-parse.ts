@@ -99,11 +99,13 @@ function validFinalMetadata(value: unknown): boolean {
 
 export function parseTopologyDefinition(value: unknown): TopologyDefinition {
   const valid = record(value) && text(value.runId) && text(value.revision)
+    && (value.forwardingMode === undefined || typeof value.forwardingMode === 'string' && ['nat', 'dsr', 'tunnel'].includes(value.forwardingMode))
     && /^[1-9]\d*$/.test(value.revision) && !/\D/.test(value.revision)
     && Array.isArray(value.nodes) && value.nodes.every((node: unknown) => (
       record(node) && text(node.id) && text(node.kind) && typeof node.label === 'string'
       && ['resourceId', 'groupId', 'description', 'address'].every((key) => optionalText(node[key]))
       && (node.sourceMode === undefined || node.sourceMode === 'tcp' || node.sourceMode === 'syn-only')
+      && (node.forwardingMode === undefined || typeof node.forwardingMode === 'string' && ['nat', 'dsr', 'tunnel'].includes(node.forwardingMode))
       && (node.weightPolicy === undefined || node.weightPolicy === 'manual' || node.weightPolicy === 'auto')
       && (node.egressPolicy === undefined || node.egressPolicy === 'fifo' || node.egressPolicy === 'drr' || node.egressPolicy === 'wfq')
       && (node.routingWeight === undefined || routingWeight(node.routingWeight))

@@ -99,6 +99,7 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
           value={node.sourceMode === 'syn-only' ? 'SYN-only' : 'TCP transfer'}
         />}
         {node.address && <Fact label="Address" value={node.address} />}
+        {node.forwardingMode && <Fact label="Forwarding mode" value={node.forwardingMode} />}
         {node.weightPolicy && <Fact label="Base weights" value={node.weightPolicy} />}
         {node.egressPolicy && <Fact label="TX scheduling" value={node.egressPolicy} />}
         {node.routingWeight && routingWeightFacts(node.routingWeight).map(field => (

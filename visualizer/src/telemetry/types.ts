@@ -28,6 +28,7 @@ export interface NodeDefinition {
   description?: string;
   address?: string;
   packetProcessingTimeProfile?: string;
+  forwardingMode?: 'nat' | 'dsr' | 'tunnel';
   weightPolicy?: string;
   egressPolicy?: string;
   routingWeight?: RoutingWeight;
@@ -61,6 +62,7 @@ export interface ServerDefinition {
 }
 
 export interface TopologyDefinition {
+  forwardingMode?: 'nat' | 'dsr' | 'tunnel';
   runId: string;
   revision: string;
   nodes: NodeDefinition[];

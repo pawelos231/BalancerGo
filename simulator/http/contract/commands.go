@@ -45,6 +45,7 @@ type SpawnClientMsg struct {
 // SimulationConfig is a read-only summary in telemetry. Native scenario documents
 // are the only accepted configuration for starting a run.
 type SimulationConfig struct {
+	ForwardingMode                  string  `json:"forwardingMode,omitempty"`
 	Clients                         int     `json:"clients"`
 	Servers                         int     `json:"servers"`
 	Packets                         int     `json:"packets"`
