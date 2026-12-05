@@ -130,6 +130,10 @@ func (c *Sender) armDataTimer() {
 // For an initial 1 s RTO, losses cause retransmissions at 1 s, 3 s and 7 s.
 func (c *Sender) retransmitData() {
 	defer c.updateWaits()
+	if c.bbr != nil {
+		c.retransmitBBRData()
+		return
+	}
 	c.dataTimer = 0
 	retryingRetransmission := c.oldestSegmentRetransmissions != 0 || c.wasECNRetransmitted(c.oldestUnackedSeq)
 	packet, retry := c.prepareDataRetry()
@@ -148,6 +152,9 @@ func (c *Sender) retransmitData() {
 // fastRetransmitOldest repairs the same pending fragment before RTO expires.
 // A duplicate-ACK retry restarts RTO; a NewReno partial ACK already chose its deadline.
 func (c *Sender) fastRetransmitOldest(restartTimer bool) {
+	if c.deferBBRRetry(bbrFastRetry, restartTimer) {
+		return
+	}
 	packet, retry := c.prepareDataRetry()
 	if !retry {
 		return
@@ -180,6 +187,7 @@ func (c *Sender) prepareDataRetry() (packetmodel.Packet, bool) {
 	c.transfer.dataRetransmissions++
 	c.invalidateRTTProbe()
 	c.congestion.recordDataSent(c.engine.Now(), packet.Size)
+	c.recordDeliverySend(packet.Seq, packet.Size, true)
 	return packet, true
 }
 

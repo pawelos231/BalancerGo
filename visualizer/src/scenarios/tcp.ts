@@ -15,16 +15,19 @@ export function validateTCP(config: ScenarioTCPConfig, path = 'fixed.tcp'): void
   if (config.ECNenabled && congestion.mode === 'none') {
     throw new Error(`${path}.ECNenabled: requires congestion control`);
   }
-  const supportsSACK = ['reno', 'newReno', 'cubic'].includes(congestion.mode);
+  if (config.ECNenabled && congestion.mode === 'bbr') {
+    throw new Error(`${path}.ECNenabled: BBRv1 does not support ECN`);
+  }
+  const supportsSACK = ['reno', 'newReno', 'cubic', 'bbr'].includes(congestion.mode);
   if (config.sackEnabled && (!supportsSACK || !congestion.fastRetransmit)) {
-    throw new Error(`${path}.sackEnabled: requires Reno, NewReno or CUBIC with fastRetransmit enabled`);
+    throw new Error(`${path}.sackEnabled: requires Reno, NewReno, CUBIC or BBR with fastRetransmit enabled`);
   }
 
   const recovery = config.recovery ?? 'classic';
   if (!['classic', 'prr'].includes(recovery)) {
     throw new Error(`${path}.recovery: must be classic or prr`);
   }
-  if (recovery === 'prr' && (!config.sackEnabled || !supportsSACK || !congestion.fastRetransmit)) {
+  if (recovery === 'prr' && (!config.sackEnabled || !supportsSACK || !congestion.fastRetransmit || congestion.mode === 'bbr')) {
     throw new Error(`${path}.recovery: prr requires Reno, NewReno or CUBIC with SACK and fast retransmit enabled`);
   }
 
@@ -47,13 +50,13 @@ function validateCongestion(
   path: string,
 ): { mode: string; fastRetransmit: boolean } {
   const mode = config?.mode ?? 'reno';
-  if (!['none', 'reno', 'newReno', 'tahoe', 'cubic'].includes(mode)) {
-    throw new Error(`${path}.mode: must be none, reno, newReno, tahoe or cubic`);
+  if (!['none', 'reno', 'newReno', 'tahoe', 'cubic', 'bbr'].includes(mode)) {
+    throw new Error(`${path}.mode: must be none, reno, newReno, tahoe, cubic or bbr`);
   }
 
   const fastRetransmit = config?.fastRetransmit ?? mode !== 'none';
   if (fastRetransmit && mode === 'none') {
-    throw new Error(`${path}.fastRetransmit: requires Reno, NewReno, Tahoe or CUBIC congestion control`);
+    throw new Error(`${path}.fastRetransmit: requires Reno, NewReno, Tahoe, CUBIC or BBR congestion control`);
   }
 
   const maximumSegments = INT64_MAX / mss;

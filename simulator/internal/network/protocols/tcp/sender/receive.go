@@ -110,6 +110,11 @@ func (c *Sender) handleSynAck(pkt packetmodel.Packet, end uint64) (waitsUpdated 
 		c.ecn.state.Negotiated = c.ecn.state.Enabled && pkt.Flag&packetmodel.FlagECE != 0 && pkt.Flag&packetmodel.FlagCWR == 0
 		c.congestion.ecnNegotiated = c.ecn.state.Negotiated
 		c.handshakeCompleted = true
+		if c.bbr != nil {
+			c.bbr.observer.OnRateSample(congestioncontrol.RateSample{
+				At: c.engine.Now(), RTT: c.rto.state.LatestRTT,
+			})
+		}
 		if c.source != nil {
 			c.source.Start(c.engine.Now())
 		}
@@ -137,6 +142,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 		if c.sack.negotiated {
 			newSACKInformation, delivered = c.recordSACKReports(c.oldestUnackedSeq, blocks)
 		}
+		c.observeDelivery(c.oldestUnackedSeq, blocks...)
 		return
 	}
 	c.armReadTimer()
@@ -151,6 +157,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 	if c.sack.negotiated {
 		newSACKInformation, delivered = c.recordSACKReports(pkt.Ack, blocks)
 	}
+	c.observeDelivery(pkt.Ack, blocks...)
 	// ACK has not advanced: ACK=1 still asks for data starting at Seq=1.
 	if pkt.Ack == c.oldestUnackedSeq {
 		if c.sack.negotiated {

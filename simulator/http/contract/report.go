@@ -232,14 +232,28 @@ type ClientTiming struct {
 
 // CongestionState reports the sender's window separately from link queue sizes.
 // In none mode the window/threshold are zero; BytesInFlight remains meaningful.
+// BBR retains the configured threshold here; its active target is bbr.modelTargetBytes.
 type CongestionState struct {
 	Mode                    string
 	CongestionWindowBytes   uint64
 	SlowStartThresholdBytes uint64
 	BytesInFlight           uint64
 	Phase                   string
-	DuplicateACKs           uint64 // Current run of duplicate ACKs; resets on progress or timeout.
-	FastRetransmissions     uint64 // Cumulative retries triggered before the retransmission timeout.
+	DuplicateACKs           uint64    // Current run of duplicate ACKs; resets on progress or timeout.
+	FastRetransmissions     uint64    // Cumulative retries triggered before the retransmission timeout.
+	BBR                     *BBRState `json:"bbr,omitempty"`
+}
+
+type BBRState struct {
+	Version                  string        `json:"version"`
+	BandwidthBytesPerSecond  float64       `json:"bandwidthBytesPerSecond"`
+	PacingRateBytesPerSecond float64       `json:"pacingRateBytesPerSecond"`
+	MinRTTNanoseconds        time.Duration `json:"minRTTNanoseconds"`
+	PacingGain               float64       `json:"pacingGain"`
+	RoundCount               uint64        `json:"roundCount"`
+	DeliveredBytes           uint64        `json:"deliveredBytes"`
+	ModelTargetBytes         uint64        `json:"modelTargetBytes"`
+	ApplicationLimited       bool          `json:"applicationLimited"`
 }
 
 // ClientCongestion retains the last sender state after completion or cleanup.

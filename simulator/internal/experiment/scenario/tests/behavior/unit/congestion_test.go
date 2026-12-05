@@ -149,12 +149,12 @@ func TestRecoveryModeCongestionSettingsRoundTrip(t *testing.T) {
 
 func TestCongestionValidation(t *testing.T) {
 	// Zero is invalid even in mode none, so enabling Reno later cannot reveal bad settings.
-	for _, mode := range []string{"none", "reno", "newReno", "tahoe", "cubic", "", "bbr"} {
+	for _, mode := range []string{"none", "reno", "newReno", "tahoe", "cubic", "bbr", "", "bbr-v2"} {
 		input := exampleScenario()
 		input.Fixed.TCP.CongestionControl.Mode = pointer(mode)
 		_, err := scenario.Normalize(input)
 		valid := mode == "none" || mode == "reno" || mode == "newReno" ||
-			mode == "tahoe" || mode == "cubic"
+			mode == "tahoe" || mode == "cubic" || mode == "bbr"
 		if (err == nil) != valid {
 			t.Fatalf("mode %q: error %v", mode, err)
 		}

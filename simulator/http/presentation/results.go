@@ -119,6 +119,17 @@ func rtoState(state tcp.RTOState) contract.RTOState {
 
 // congestionState copies transport counters without exposing the mutable sender.
 func congestionState(state tcp.CongestionState) contract.CongestionState {
+	var bbr *contract.BBRState
+	if state.BBR != nil {
+		model := state.BBR
+		bbr = &contract.BBRState{
+			Version: model.Version, BandwidthBytesPerSecond: model.BandwidthBytesPerSecond,
+			PacingRateBytesPerSecond: model.PacingRateBytesPerSecond, MinRTTNanoseconds: model.MinRTT,
+			PacingGain: model.PacingGain, RoundCount: model.RoundCount,
+			DeliveredBytes: model.DeliveredBytes, ApplicationLimited: model.ApplicationLimited,
+			ModelTargetBytes: model.ModelTargetBytes,
+		}
+	}
 	return contract.CongestionState{
 		Mode:                    string(state.Mode),
 		CongestionWindowBytes:   state.CongestionWindowBytes,
@@ -127,6 +138,7 @@ func congestionState(state tcp.CongestionState) contract.CongestionState {
 		Phase:                   state.Phase,
 		DuplicateACKs:           state.DuplicateACKs,
 		FastRetransmissions:     state.FastRetransmissions,
+		BBR:                     bbr,
 	}
 }
 

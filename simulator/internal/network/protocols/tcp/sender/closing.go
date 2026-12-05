@@ -84,6 +84,7 @@ func (c *Sender) startFINWhenDrained() {
 	}
 
 	// Reserve one sequence number for FIN; retries reuse it.
+	c.cancelPacedRetry()
 	close.finSent = true
 	close.finSeq = c.nextSendSeq
 	c.nextSendSeq++

@@ -35,7 +35,7 @@ func normalizeCongestion(config models.CongestionConfig, mssBytes int) (models.N
 
 	if !tcp.CongestionMode(resolved.Mode).Valid() {
 		return models.NormalizedCongestionConfig{}, fmt.Errorf(
-			"tcp.congestionControl.mode: must be none, reno, newReno, tahoe or cubic",
+			"tcp.congestionControl.mode: must be none, reno, newReno, tahoe, cubic or bbr",
 		)
 	}
 
@@ -47,7 +47,7 @@ func normalizeCongestion(config models.CongestionConfig, mssBytes int) (models.N
 	if resolved.FastRetransmit && resolved.Mode == string(tcp.CongestionNone) {
 		return models.NormalizedCongestionConfig{}, fmt.Errorf(
 			"tcp.congestionControl.fastRetransmit: " +
-				"requires Reno, NewReno, Tahoe or CUBIC congestion control",
+				"requires Reno, NewReno, Tahoe, CUBIC or BBR congestion control",
 		)
 	}
 

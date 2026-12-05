@@ -76,7 +76,7 @@ export interface ScenarioBackendAvailability {
   downForProfile?: string;
 }
 
-export type CongestionMode = 'reno' | 'newReno' | 'tahoe' | 'cubic' | 'none';
+export type CongestionMode = 'reno' | 'newReno' | 'tahoe' | 'cubic' | 'bbr' | 'none';
 
 // The initial window counts segments; the slow-start threshold counts payload bytes.
 export interface ScenarioCongestionConfig {

@@ -18,3 +18,15 @@ PRR credit. SafeACK requires cumulative progress without known scoreboard loss
 or possible tail rescue; it never invokes source callbacks. The initial forced
 retry applies only to a zero allowance. The ACK completing recovery is excluded
 from PRR credit and counters. Omitted recovery preserves legacy behavior and report fields.
+
+`delivery-rate.go` allocates metadata only for BBRv1. It counts unique delivered
+bytes using a persistent SACK interval union independent of timeout loss evidence.
+For example, two disjoint half-segment SACKs across RTO still deliver one segment.
+It bounds ACK compression using the longer send/ACK interval and retains
+application/rwnd-limited history. The optional `bbrSenderState` groups this history
+and the sender's pending paced repair; ordinary senders allocate neither.
+`paced-retries.go` adds typed virtual pacing wakeups only for BBR. RTO changes
+congestion state at expiry, replaces obsolete pacing work, and schedules actual
+retry accounting at transmission. Moving a pacing deadline preserves the original
+repair boundary, so an ACK cannot retarget it. Closing or shutdown cancels queued pacing work.
+The shared Packet and ordinary pendingSegment layouts remain 48 and 24 bytes.

@@ -2,7 +2,10 @@
 // TCP keeps ownership of packets, buffers, timers and actual retransmissions.
 package congestioncontrol
 
-import "time"
+import (
+	"load-balancer/internal/network/protocols/tcp"
+	"time"
+)
 
 // Policy receives transport facts, never a Client or an engine.
 // It controls the send window and an optional virtual deadline for new data.
@@ -28,7 +31,7 @@ type Policy interface {
 	OnECN(ECN)
 
 	// Data is about to be sent or retried; use its virtual send time and size if needed.
-	// Example: Reno does nothing; a future BBR policy could plan its next send time.
+	// Example: Reno does nothing; BBR plans its next paced send time.
 	OnSent(now time.Duration, payloadBytes int)
 
 	// Sending resumes after more than one RTO without any data transmissions.
@@ -45,13 +48,34 @@ type Policy interface {
 }
 
 // State is read by the sender and the public state projector.
-// NextSendAt=0 adds no pacing; retries retain their immediate transport path.
+// NextSendAt=0 adds no pacing; BBR also applies its deadline to data retries.
 type State struct {
 	Phase          string
 	WindowBytes    uint64
 	ThresholdBytes uint64
 	NextSendAt     time.Duration
 	LimitsNewData  bool
+	BBR            *tcp.BBRState
+}
+
+// DeliveryRateObserver is optional: classic policies need no send-side snapshots.
+type DeliveryRateObserver interface {
+	OnRateSample(RateSample)
+}
+
+// RateSample uses unique delivery accounting and the longer send/ACK interval.
+// RTT is zero when retransmission made that packet's timing ambiguous.
+type RateSample struct {
+	At                 time.Duration
+	Interval           time.Duration
+	RTT                time.Duration
+	NewlyDelivered     uint64
+	Delivered          uint64
+	PriorDelivered     uint64
+	TotalDelivered     uint64
+	FlightBytes        uint64
+	PriorFlightBytes   uint64
+	ApplicationLimited bool
 }
 
 // SendState reads the same three sending fields as State, without diagnostic details.

@@ -19,6 +19,7 @@ type Sender struct {
 	transfer transferMetrics
 	sack     sackSender
 	prr      prrSender
+	bbr      *bbrSenderState
 	waits    senderWaitDiagnostics
 	rttProbe roundTripProbe
 
@@ -269,6 +270,11 @@ func (c *Sender) ShutdownWithReason(reason tcp.TransferFailureReason) {
 	c.cancelEvent(&c.sendEvent)
 	c.cancelEvent(&c.holdEvent)
 	c.cancelEvent(&c.ecn.holdEvent)
+	if c.bbr != nil {
+		c.cancelPacedRetry()
+		c.bbr.records = nil
+		c.bbr.deliveredRanges.Reset()
+	}
 	c.pendingSegments.reset()
 	c.sack.board.Reset()
 	c.sack.active = false

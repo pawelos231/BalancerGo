@@ -112,6 +112,10 @@ export function tcpPhaseLabel(phase: string): string {
     slowStart: 'Slow start',
     congestionAvoidance: 'Congestion avoidance',
     fastRecovery: 'Fast recovery',
+    startup: 'BBR STARTUP',
+    drain: 'BBR DRAIN',
+    probeBW: 'BBR PROBE_BW',
+    probeRTT: 'BBR PROBE_RTT',
     disabled: 'Disabled',
   };
   return labels[phase] ?? phase;

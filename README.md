@@ -1043,6 +1043,30 @@ provided the receiver also has enough window credit. Retrying already-sent bytes
 does not add another copy to this unique byte count. SYN/FIN positions are excluded;
 closing or terminated clients report zero pending payload after abandoning their queue.
 
+### BBRv1
+
+Set `fixed.tcp.congestionControl.mode` to `"bbr"`, or select `congestion bbr`
+inside the existing language `tcp` block. The default remains Reno. This model
+pins BBRv1 to Linux v4.19's `tcp_bbr.c` and `tcp_rate.c`: ten-round delivery-rate
+max filtering, a ten-second propagation-RTT window, STARTUP, DRAIN, PROBE_BW and
+PROBE_RTT, and actual virtual pacing for both new payload and data retries.
+ACK/SACK delivery is counted once, independently of timeout loss-scoreboard resets;
+the longer send/ACK interval bounds compressed feedback. Application/rwnd limits
+do not lower a usable bandwidth estimate. Shared Packet/pending-segment layouts
+and other algorithms' allocation paths are preserved.
+
+SACK with fast retransmit is supported and recommended; cumulative ACK recovery
+is also available. BBRv1 rejects ECN and optional PRR. Existing initial-window and
+maximum-window settings apply; the model computes its own bandwidth-delay target.
+This profile uses fixed MSS and deterministic unit-gain entry to PROBE_BW, without
+kernel TSO/GSO or long-term policer detection. It does not implement BBRv2/v3.
+Reports retain version, phase, bandwidth, pacing rate, minimum RTT, delivery count
+and packet-timed rounds. The bandwidth-delay model target has its own
+`bbr.modelTargetBytes` field. BBR hides the classical ssthresh live metric; the
+legacy `SlowStartThresholdBytes` report field retains its dormant configured value.
+See [BBRv1 settings](visualizer/docs/language/tcp.md#bbrv1)
+for defaults, limitations and the pinned primary references.
+
 ### Loss recovery
 
 Optional `fixed.tcp.recovery: "prr"` selects RFC 9937 recovery byte
@@ -1073,7 +1097,7 @@ for the compatibility matrix and pinned references.
 Set it in the scenario JSON or use `-sack-enabled=true` in the CLI.
 The effective choice appears in
 `result.TCP.SACKEnabled` and in the experiment's scenario manifest.
-This profile supports Reno, NewReno and CUBIC with fast retransmit enabled;
+This profile supports Reno, NewReno, CUBIC and BBRv1 with fast retransmit enabled;
 other combinations are rejected explicitly.
 
 Endpoints exchange SACK-permitted during handshake. The backend reports up to
@@ -1123,8 +1147,9 @@ Configure congestion control in the scenario JSON at `fixed.tcp.congestionContro
 
 - `mode`: `reno` by default, `newReno` for partial-ACK recovery without SACK,
   `tahoe` for the historical loss-response comparison,
-  `cubic` for the selected RFC 9438 profile, or `none` for the rwnd-only baseline;
-- `fastRetransmit`: enabled by default for Reno, NewReno, Tahoe and CUBIC; controls early retry
+  `cubic` for the selected RFC 9438 profile, `bbr` for the paced BBRv1 model,
+  or `none` for the rwnd-only baseline;
+- `fastRetransmit`: enabled by default for Reno, NewReno, Tahoe, CUBIC and BBRv1; controls early retry
   after three duplicate ACKs. Reno uses fast recovery, while Tahoe restarts slow
   start. CUBIC uses the existing fast-recovery mechanism with its own reduction
   factor. With `none`, it defaults to disabled;
@@ -1140,7 +1165,7 @@ Legacy CLI flags are `-tcp-congestion-control`, `-tcp-fast-retransmit`,
 `-tcp-initial-window` and `-tcp-slow-start-threshold`. Omitted settings inherit
 these defaults. `-tcp-fast-retransmit=false` keeps timeout-only recovery while
 retaining the selected algorithm's window rules. An explicit enabled flag
-requires Reno, NewReno, Tahoe or CUBIC; selecting `none` alone disables it. Larger
+requires Reno, NewReno, Tahoe, CUBIC or BBRv1; selecting `none` alone disables it. Larger
 custom startup windows are experimental; four segments is the selected RFC 5681
 initial limit for this model's MSS. To reproduce older rwnd-only experiments,
 select `none` explicitly; existing JSON files now inherit Reno.
@@ -1273,10 +1298,11 @@ do not import the client, virtual-time engine, network or presentation layers.
 
 The policy may return an optional absolute virtual deadline for the next new
 data send. The sender combines that deadline with its workload gap and rechecks
-it before emission. Current Reno, NewReno, Tahoe, CUBIC and none do not add pacing deadlines,
-so they retain the existing per-segment scheduling. This seam covers new data;
-retransmissions still use the immediate transport path. Delivery-rate sampling
-and algorithm-specific retransmission pacing remain part of the future BBR scope.
+it before emission. Reno, NewReno, Tahoe, CUBIC and none do not add pacing deadlines,
+so they retain their existing per-segment scheduling and immediate retry paths.
+BBRv1 supplies sender-derived delivery samples and pacing deadlines for new data
+and data retries. Its queued repairs use typed virtual events and are canceled or
+replaced when closing, shutting down or processing a retransmission timeout.
 
 `packetGapNanoseconds` is the initial pause once both the connection and stream
 are ready, and the minimum interval between new data sends. An ACK does not

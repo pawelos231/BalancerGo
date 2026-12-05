@@ -136,10 +136,24 @@ func clientMetrics(client simulation.ClientObservation) []nodeMetric {
 				key: "congestionWindowBytes", label: "Congestion window (cwnd)", unit: "bytes",
 				value: integerMetric(state.Congestion.CongestionWindowBytes),
 			},
+		)
+	}
+	// BBR's model target is not a slow-start threshold.
+	if state.Congestion.Mode != tcp.CongestionNone && state.Congestion.Mode != tcp.CongestionBBR {
+		metrics = append(metrics,
 			nodeMetric{
 				key: "slowStartThresholdBytes", label: "Slow-start threshold (ssthresh)", unit: "bytes",
 				value: integerMetric(state.Congestion.SlowStartThresholdBytes),
 			},
+		)
+	}
+	if model := state.Congestion.BBR; model != nil {
+		metrics = append(metrics,
+			nodeMetric{"bbrBandwidthBytesPerSecond", "BBRv1 estimated delivery bandwidth", "bytes/s", decimalMetric(model.BandwidthBytesPerSecond), false},
+			nodeMetric{"bbrPacingRateBytesPerSecond", "BBRv1 pacing rate", "bytes/s", decimalMetric(model.PacingRateBytesPerSecond), false},
+			nodeMetric{"bbrMinRTTSeconds", "BBRv1 propagation RTT estimate", "s", decimalMetric(model.MinRTT.Seconds()), false},
+			nodeMetric{"bbrRoundCount", "BBRv1 packet-timed rounds", "rounds", integerMetric(model.RoundCount), false},
+			nodeMetric{"bbrModelTargetBytes", "BBRv1 bandwidth-delay model target", "bytes", integerMetric(model.ModelTargetBytes), false},
 		)
 	}
 	return appendECNMetrics(metrics, state.ECN)

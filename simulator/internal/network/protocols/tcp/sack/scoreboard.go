@@ -73,6 +73,21 @@ func (board *Scoreboard) ReceivedBytes() uint64 {
 	return total
 }
 
+// CoveredBytes returns the reported overlap with one sent segment or fragment.
+func (board *Scoreboard) CoveredBytes(start, end uint64) uint64 {
+	var total uint64
+	for _, block := range board.ranges {
+		if block.Start >= end {
+			break
+		}
+		left, right := max(start, block.Start), min(end, block.End)
+		if right > left {
+			total += right - left
+		}
+	}
+	return total
+}
+
 // IsLost needs three separate reports above a hole or more than two MSS of data.
 // One later segment can simply mean reordering; it is not enough evidence of loss.
 // RFC 6675 section 4: https://www.rfc-editor.org/rfc/rfc6675.html#section-4

@@ -9,7 +9,7 @@ an `at` block. Scalar settings accept `null` to restore the model default.
 ## On this page
 
 [Starting configuration](#starting-configuration) ·
-[Congestion control](#congestion-control) · [MSS](#mss) ·
+[Congestion control](#congestion-control) · [BBRv1](#bbrv1) · [MSS](#mss) ·
 [Receive window](#receive-window) · [Recovery](#recovery) · [SACK](#sack) · [ECN](#ecn) ·
 [RTO](#rto) · [Closing](#closing) · [Delayed ACK](#delayed-ack)
 
@@ -56,7 +56,7 @@ See [defaults](/docs/language/defaults) for the full pinned default set and
 
 ## Congestion control
 
-`congestion` selects `reno`, `newreno`, `tahoe`, `cubic`, or `none`. Its default
+`congestion` selects `reno`, `newreno`, `tahoe`, `cubic`, `bbr`, or `none`. Its default
 is `reno`. The nested spelling `congestion-control { mode ... }` selects the
 same field; use one spelling per block.
 
@@ -94,6 +94,68 @@ ECN false
 
 [How congestion control works](concept:congestion).
 
+## BBRv1
+
+`congestion bbr` explicitly selects the **BBRv1 model pinned to Linux v4.19**.
+Omitting it keeps Reno. This is a bandwidth/propagation-RTT model with virtual
+pacing, rather than a larger fixed congestion window.
+
+The following fragment belongs inside the existing TCP block:
+
+```lb-fragment context=tcp
+congestion bbr
+SACK true
+ECN false
+recovery classic
+window-scaling true
+receive-buffer 262144B
+```
+
+| Setting or combination | BBRv1 behavior |
+| --- | --- |
+| `SACK` | Optional; recommended for selective loss repair; default remains `false` |
+| `fast-retransmit` | Default `true`; SACK requires it; without SACK it may be disabled |
+| `recovery` | Omitted or `classic`; `prr` is rejected |
+| `ECN` | Must remain `false`; Reno's ECN response is not applied |
+| `initial-window` | Existing default of four MSS; initializes the startup window |
+| `maximum-window` | Existing default `0`; a positive cap still applies, including during probes |
+| `ssthresh`, `fast-convergence` | Remain validated; do not tune the BBR bandwidth model |
+
+The sender estimates payload delivery from unique ACK/SACK byte coverage. A
+cumulative ACK does not recount previously SACKed data, even after an RTO resets
+the loss scoreboard. Disjoint partial SACK reports retain their union across RTO.
+Rate samples use the longer sending or ACK interval, bounding
+ACK compression. Zero intervals do not define a bandwidth sample. Application and
+receive-window limited samples cannot lower a usable bandwidth estimate.
+
+| Phase | Model behavior and fixed profile defaults |
+| --- | --- |
+| `startup` | Pacing gain `739/256` (about 2.887); detect a full pipe after three packet-timed rounds without 25% bandwidth growth |
+| `drain` | Pacing gain `88/256` (about 0.344) until estimated flight reaches its bandwidth-delay target |
+| `probeBW` | Repeat gains `1.25, 0.75, 1, 1, 1, 1, 1, 1`; begin deterministically in a unit-gain phase |
+| `probeRTT` | When the 10-second minimum-RTT estimate expires, drain to four MSS for at least 200 ms and one packet-timed round |
+
+Bandwidth uses a maximum over ten packet-timed rounds. The window follows the
+estimated bandwidth-delay product, with gain and three MSS of packetization
+headroom. The four-MSS floor respects a smaller explicit window cap. Initial
+pacing uses the handshake RTT, or a nominal 1 ms until an RTT is available.
+New data and data retries both wait for actual virtual pacing deadlines. RTO
+still changes congestion state at expiry; only the transmission waits for pacing.
+Completed clients retain their latest phase and `bbr` estimates in the report;
+live metrics expose estimated bandwidth, pacing rate and minimum RTT.
+The separate `bbr.modelTargetBytes` reports the unit-gain bandwidth-delay target
+plus packetization headroom. BBR omits the classical ssthresh live metric;
+the legacy `SlowStartThresholdBytes` report field retains its dormant configured
+value and does not control BBR phase changes.
+
+This fixed-MSS profile omits kernel TSO/GSO and long-term policer detection.
+RTT includes modeled enqueue/ACK delay, with no TCP timestamp or ACK-delay
+compensation. It is not BBRv2 or BBRv3. Scientific validation remains a later stage.
+Pinned primary references:
+[Linux v4.19 BBR](https://github.com/torvalds/linux/blob/v4.19/net/ipv4/tcp_bbr.c),
+[Linux v4.19 rate sampling](https://github.com/torvalds/linux/blob/v4.19/net/ipv4/tcp_rate.c),
+and [Cardwell et al., ACM Queue, 2016](https://queue.acm.org/detail.cfm?id=3022184).
+
 ## Recovery
 
 | Field | Default | Values |
@@ -117,6 +179,7 @@ Native JSON uses `fixed.tcp.recovery`. The compatibility matrix is:
 | Congestion mode | `classic` | `prr` |
 | --- | --- | --- |
 | Reno, NewReno, CUBIC | Existing recovery, with optional SACK | Requires SACK and fast retransmit |
+| BBRv1 | BBR's own loss response and existing TCP repair | Rejected before Start |
 | Tahoe, none | Existing behavior; SACK remains unsupported | Rejected before Start |
 
 This profile implements **RFC 9937, sections 6.1–6.4 (December 2025)**. At entry,
@@ -216,7 +279,7 @@ See [RFC 7323, section 2](https://www.rfc-editor.org/rfc/rfc7323.html#section-2)
 
 | Field | Default | Requirement |
 | --- | --- | --- |
-| `SACK` | `false` | Boolean; Reno, NewReno or CUBIC with fast retransmit enabled |
+| `SACK` | `false` | Boolean; Reno, NewReno, CUBIC or BBRv1 with fast retransmit enabled |
 
 Use uppercase `SACK`. Tahoe and `none` cannot enable it. This fragment makes
 the required mode and fast retransmit explicit:
@@ -235,7 +298,7 @@ congestion-control {
 
 | Field | Default | Requirement |
 | --- | --- | --- |
-| `ECN` | `false` | Boolean; congestion mode must differ from `none` |
+| `ECN` | `false` | Boolean; Reno, NewReno, Tahoe or CUBIC; BBRv1 and `none` reject it |
 
 Use uppercase `ECN`. Enabling it makes transport ECN-capable; configure a
 network queue with `queue-policy threshold` to experiment with early signaling.
