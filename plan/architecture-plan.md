@@ -81,13 +81,108 @@ ustalenia umieszczające ochronę dopiero po BBR i polityce kolejki.
 
 **Rozszerzenie uzgodnione — 2026-12-03:** do bieżącego zakresu przed walidacją
 z ns-3 (42) dodajemy TCP Window Scaling, opcjonalne PRR oraz jawne profile
-interfejsów i współdzielenia zasobów LB. Window Scaling ma najwyższy priorytet
-w tym bloku; PRR wdrażamy jako osobne rozszerzenie. Profile interfejsów
-doprecyzowujemy wraz z planowanymi trybami forwardingu; są niezależne
+interfejsów i współdzielenia zasobów LB. Window Scaling rozpoczyna rozszerzenia
+TCP po ujednoliceniu dziedziczenia `queue`; PRR wdrażamy jako osobne rozszerzenie.
+Profile interfejsów doprecyzowujemy wraz z planowanymi trybami forwardingu; są niezależne
 od wyboru NAT/DSR/tunelowania.
 BBR (35), polityka kolejki oparta na czasie (36) i TX per przepływ z DRR pozostają
-w uzgodnionym zakresie. Nowe pozycje mają identyfikatory TCP-WS, TCP-PRR i LB-NIC,
+w uzgodnionym zakresie; aktualizacja 2026-12-05 dodaje osobny commit WFQ po DRR.
+Nowe pozycje mają identyfikatory TCP-WS, TCP-PRR i LB-NIC,
 żeby nie zmieniać historycznych numerów. Nie są jeszcze zaimplementowane.
+
+**Obowiązująca kolejność najbliższego bloku — aktualizacja 2026-12-05:**
+po refaktorze struktury i nazewnictwa najpierw ujednolicamy dziedziczenie `queue`.
+WFQ dodajemy jako osobny commit po DRR; dalsze etapy przesuwają się o jedną
+pozycję. Historyczne identyfikatory zakresów, takie jak 35, 36, 42 i 44,
+pozostają bez zmian.
+
+1. **Dziedziczenie pojemności kolejek sieciowych** — `defaults.queue` obejmuje
+   również ingress LB; jawne `ingress.queue` nadpisuje tę wartość, a przy braku
+   ustawień pozostaje domyślne `1024`. Szczegółowy zakres opisano poniżej.
+2. **TCP Window Scaling (TCP-WS)** — większe reklamowane okno odbiorcze
+   i negocjacja skali podczas handshake.
+3. **Opcjonalne PRR (TCP-PRR)** — osobny wybór procedury recovery
+   z udokumentowanym fallbackiem do obecnego profilu.
+4. **BBR (35)** — wybrana wersja algorytmu, estymacja dostarczenia i pacing.
+5. **Polityka kolejki oparta na czasie oczekiwania (36)** — sygnalizacja
+   przeciążenia na podstawie wirtualnego czasu pakietu w kolejce.
+6. **TX per przepływ i DRR** — opcjonalna polityka wyboru następnego pakietu;
+   FIFO pozostaje domyślnym punktem odniesienia.
+7. **WFQ jako osobna polityka TX** — osobny commit po DRR; wybór następnego
+   pakietu według wirtualnych znaczników zakończenia i wag przepływów.
+   Korzystać ze wspólnych kolejek, pojemności i limitów przygotowanych dla DRR.
+8. **Tryby forwardingu i profile interfejsów LB (LB-NIC)** — NAT, DSR,
+   tunelowanie oraz jawne zasady współdzielenia przepustowości i kolejek RX/TX.
+9. **Review autora, niezależny audyt i uzupełnienie testów** — końcowe
+   sprawdzenie modelu i granic odpowiedzialności przed porównaniami.
+
+**Etap 10 odłożony — decyzja wykonawcza 2026-12-05:** walidacja TCP z ns-3
+(42) i kalibracja Linux/IPVS (44) przechodzą do późniejszej pracy naukowej.
+Nie należą do obecnego wykonania etapów 1–9 i nie blokują domknięcia tego bloku.
+Testy poprawności oraz lokalne przebiegi porównawcze nadal są obowiązkowe.
+
+**Dodatkowe zadanie wizualne — 2026-12-05:** dodać poglądowe punkty agregacji
+po stronie klientów i backendów w Live oraz Planned topology. Wydzielić zmianę
+do osobnego commita UI, bez przebudowy modelu i bez zmiany numeracji etapów 1–9.
+Zakres i ograniczenia opisuje sekcja o uproszczeniu topologii poniżej.
+
+Ta numeracja określa bieżącą kolejność etapów, a nie numery historycznych
+commitów. PDES, RL przez IPC, adaptery oraz modele Low/Medium pozostają
+w Future Work.
+
+**Konfiguracja PRR i polityk TX w języku — aktualizacja 2026-12-05:**
+mechanizmy otrzymują opcjonalną, jawną deklarację na poziomie ustawień całego runu.
+PRR należy do istniejącego górnego bloku `tcp`. Wybór polityki TX grupujemy
+z przepustowością w bloku `egress` wewnątrz `balancer`, bez osobnego bloku `tx`.
+Pole przepustowości nazywamy `link`, tak jak w istniejącym bloku `ingress`.
+W pierwszej wersji wybór recovery i schedulera pozostaje stały podczas runu;
+przepustowość egress nadal może zmieniać się na osi czasu.
+Proponowana składnia, jeszcze nieobsługiwana przez kompilator:
+
+```text
+tcp {
+    recovery prr
+}
+
+balancer lb {
+    ingress 1GB
+    egress {
+        link 1GB
+        policy drr
+    }
+}
+```
+
+- Brak `tcp.recovery` oznacza `classic`: dotychczasową procedurę recovery
+  wybranego algorytmu CC i profilu TCP/SACK, bez PRR. Nie wymusza Reno,
+  nie włącza fast recovery w Tahoe/none ani wyłączonego fast retransmit.
+- Brak `egress.policy` oznacza `fifo`: obecne FIFO każdego
+  wyjścia LB i wybór najstarszego gotowego heada przez wspólny dispatcher.
+  To zachowanie nie jest ścisłym globalnym FIFO wszystkich oczekujących pakietów.
+- `egress.policy` ma wartości `fifo`, `drr`, `wfq`; `default` jest aliasem FIFO.
+  Nazwy polityk zapisujemy małymi literami. WFQ otrzymuje osobny commit po DRR.
+  Raport zapisuje rozstrzygniętą politykę, np. `fifo`, zamiast samego aliasu.
+- Zachować skrót `egress 1GB`: ustawia przepustowość z domyślną polityką FIFO.
+  Blok `egress { link 1GB }` ma to samo znaczenie. Skrótu i bloku nie wolno
+  deklarować jednocześnie dla tego samego ustawienia.
+- Blok z samą polityką, np. `egress { policy drr }`, zachowuje domyślną
+  przepustowość wynikającą z `defaults.link`; jawne `egress.link` ją nadpisuje.
+- `egress.link` nadal ustawia wspólny budżet forwardingu LB. Nowa składnia
+  nie dodaje fizycznego łącza, serializacji ani dodatkowej kolejki.
+- `egress.policy` steruje tylko wysyłaniem pakietów przez LB. Pozostaje niezależne
+  od `balancer.algo`, wyboru backendu, algorytmu CC i kolejek CPU.
+- Nieznana polityka lub niewspierana kombinacja ustawień powoduje błąd
+  walidacji przed Start. Domyślne wartości stosujemy przy pominięciu pola,
+  bez cichego zastępowania błędnej konfiguracji innym mechanizmem.
+- W commitach implementujących poszczególne mechanizmy dodać dokumentację języka
+  z tabelą jawnych wartości domyślnych, przykładem z deklaracją i bez niej,
+  macierzą zgodności oraz nazwą rzeczywiście użytej polityki w raporcie.
+  Normalizacja natywnego JSON i kompilacja języka mają dawać te same defaults.
+
+Dokładny wariant PRR, parametry DRR, wariant WFQ i poziom podziału wspólnego budżetu
+doprecyzować przed implementacją. DRR lub WFQ tylko wewnątrz jednego wyjścia nie daje
+automatycznie globalnej sprawiedliwości między przepływami różnych wyjść;
+dokumentacja i testy muszą jasno określać badaną gwarancję.
 
 **Dokumentacja katalogów backendu — wymaganie refaktoru, 2026-12-03:**
 każdy utrzymywany katalog backendu w `simulator/` ma otrzymać krótkie `docs.md`
@@ -358,6 +453,28 @@ Round Robin i Random zachowujemy jako wdrożone punkty odniesienia.
 
 Pozostałe mechanizmy TCP i kolejek:
 
+- [ ] **Etap 1. Dziedziczenie `defaults.queue` przez ingress LB** — ujednolicić
+  pojemność oczekujących kolejek sieciowych: każda kierunkowa kolejka endpointu
+  oraz każda FIFO wejściowa LB korzysta z `defaults.queue`, jeśli nie ma własnego
+  jawnego ustawienia. W ingress LB oznacza to tę samą odziedziczoną pojemność
+  osobno dla FIFO klientów i FIFO backendów, przy wspólnym limicie przepustowości.
+  - Pierwszeństwo: jawne `ingress.queue` → `defaults.queue` → wbudowane `1024`.
+    Zachować jawne `queue 0`; pominięcie pola nie może być utożsamiane z zerem.
+  - Uzgodnić kompilację języka i normalizację natywnego JSON/CLI tak, żeby
+    niejawnie wstawione `1024` nie maskowało dziedziczenia. Istniejące jawne
+    ustawienia scenariusza mają nadal pierwszeństwo, również na osi czasu.
+    Informację o pominięciu pola zachować od dekodowania konfiguracji;
+    nie odgadywać jej na podstawie wartości konkretnego `LinkConfig`.
+  - Zmiana dotyczy pojemności `queue`; nie rozszerza automatycznie dziedziczenia
+    pozostałych właściwości ingress. Kolejki CPU pozostają pod `host.queue`.
+  - Zaktualizować dokumentację defaults, kolejek i wspólnego ingress LB oraz
+    przykłady, które opisują dotychczasowy wyjątek. Dodać testy: brak ustawień
+    daje `1024`, `defaults.queue 256` daje ingressowi `256`, lokalne `64` wygrywa,
+    jawne `0` w defaults i ingress zostaje zachowane, a obie FIFO ingress
+    i kolejki CPU mają właściwy zakres. Dostosować istniejące testy wymuszające
+    niezależny default pojemności ingress, zachowując testy odrębności pozostałych
+    pól. Sprawdzić zgodność język → JSON → backend i bezpośredniego JSON/CLI.
+
 - [ ] **TCP-WS. Window Scaling** — większe reklamowane okno odbiorcze zgodnie
   z RFC 7323, z negocjacją skali podczas handshake i zachowaniem profilu bez
   skalowania. Rozszerzyć wewnętrzne wartości okna, konfigurację JSON/języka,
@@ -380,6 +497,32 @@ Pozostałe mechanizmy TCP i kolejek:
   nie zakładać automatycznie pełnej implementacji CoDel/FQ-CoDel.
   Współdzielić istniejącą obsługę CE/ECE/CWR i reakcji TCP. Twardy limit
   kolejki nadal odrzuca pakiety niezależnie od wybranej polityki i ECN.
+
+- [ ] **Etap 6. TX per przepływ i DRR** — przygotować wspólną granicę polityk
+  TX, kolejki per przepływ/kierunek i rozliczanie bajtów. Wybierać wyłącznie
+  gotowe przepływy przy wspólnym budżecie egress i dostępności docelowego łącza.
+  Zachować dotychczasowe FIFO jako domyślną politykę i wspólne limity buforów.
+  Dodać blok `egress` z `link` i `policy`, zachować skrót `egress 1GB`,
+  konfigurację JSON, dokumentację i testy opisane w sekcji TX.
+- [ ] **Etap 7. WFQ — osobny commit po DRR** — dodać alternatywną politykę
+  `wfq` za tym samym interfejsem, z zachowaniem FIFO wewnątrz przepływu.
+  - Przed implementacją ustalić wariant WFQ i referencję, sposób aktualizacji
+    wirtualnego czasu oraz znaczników zakończenia i deterministyczne remisy.
+    Rozliczać rozmiar pakietu w bajtach; wirtualne znaczniki WFQ nie są dodatkowymi
+    opóźnieniami transmisji ani czasem rzeczywistym.
+  - Ustalić wspólną z DRR jednostkę przepływu/kierunku. Wagi TX są osobne od
+    wag wyboru backendu; bez jawnego ustawienia każdy przepływ otrzymuje wagę 1.
+    Sposób deklarowania innych wag doprecyzować przed implementacją.
+  - Zachować wspólne pojemności i admission. Podział na przepływy nie może
+    automatycznie zwiększyć całkowitego bufora. Respektować zajęte wyjścia;
+    jawnie opisać zakres fairness przy współdzielonym budżecie i wielu łączach.
+  - Rozszerzyć wybór `fifo` / `drr` / `wfq` w JSON i języku, dokumentację
+    defaults oraz raport użytej polityki. Ingress zachowuje obecne FIFO;
+    punkty agregacji na rysunku pozostają poglądowe, bez własnego schedulera.
+  - Testy: różne rozmiary pakietów, FIFO wewnątrz przepływu, wagi 1:1 i nierówne
+    przy stałym backlogu, puste kolejki i powrót przepływu, zajęte wyjścia,
+    deterministyczne remisy oraz niezmieniony domyślny profil FIFO.
+    Dodać krótki porównawczy przykład FIFO/DRR/WFQ i opisać wyniki w dokumentacji.
 
 - [ ] **LB-NIC. Jawne profile interfejsów i zasobów LB** — porównywalny wybór
   obecnych wspólnych limitów lub osobnych interfejsów klientów/backendów
@@ -419,7 +562,7 @@ ustalimy przed tym blokiem; nie wdrażamy ochrony przy modernizacji konfiguracji
 Semantykę ataku i ochrony opisuje sekcja 1.13.
 
 Obowiązkowe przygotowanie do walidacji — po zakresach 37–41 i rozszerzeniach
-TCP, kolejek oraz profili LB (w tym TCP-WS, TCP-PRR i LB-NIC), przed commitem 42,
+TCP, kolejek oraz profili LB (w tym TCP-WS, TCP-PRR, DRR/WFQ i LB-NIC), przed commitem 42,
 bez osobnych numerów dla poniższych audytów:
 
 - [ ] **Audyt pozostałych granic klienta i TCP** — podział na generator,
@@ -465,7 +608,8 @@ To lista do ponownej weryfikacji, nie zgoda na automatyczne usuwanie zabezpiecze
 Zachować właściciela DES, kolejność zdarzeń, odrębność cykli życia endpointów/LB,
 kontrole tożsamości callbacków oraz semantykę nil/zero i dokładnych liczb.
 
-Porównania i kalibracja na gotowej podstawie:
+Porównania i kalibracja na gotowej podstawie — odłożone 2026-12-05 do późniejszej
+pracy naukowej, poza obecnym wykonaniem etapów 1–9:
 
 - [ ] **42. Walidacja TCP względem ns-3** — porównanie wybranych
   mechanizmów transportu. Dopasować także skalowanie okna, procedurę recovery
@@ -4901,7 +5045,9 @@ danego endpointu: defaults sieci → profil → nadpisanie kierunku. Globalny fa
 stanowi `network.defaults.queueCapacity`, na który mapują się dotychczasowe
 `-link-queue` i `linkQueue`. Usuwamy redundantne
 `resources.loadBalancer.queueCapacity`; nie stosujemy minimum dwóch limitów
-opisujących ten sam bufor. Pojemność ingress pozostaje osobnym ustawieniem.
+opisujących ten sam bufor. Ingress pozwala jawnie nadpisać pojemność przez
+`ingress.queue`. Zaplanowany etap 1 dodaje dziedziczenie `defaults.queue`,
+gdy takiego nadpisania nie podano, zamiast obecnego niezależnego defaultu `1024`.
 
 ```text
 czas transmisji = liczba bitów pakietu / przepustowość w bitach/s
@@ -4960,6 +5106,36 @@ sieci korzystają z tego samego przeciążonego łącza między switchami. Samo
 ustawienie ich bitrate nie odtworzy tej zależności. To istotne uproszczenie
 topologii, którego wpływ na wyniki trzeba sprawdzić dla pytania badawczego.
 
+**Zaplanowana wizualizacja agregacji — 2026-12-05, osobny commit UI:**
+
+```text
+klienci ↔ agregacja (poglądowa) ↔ LB ↔ agregacja (poglądowa) ↔ backendy
+```
+
+- W Live topology i Planned topology gałęzie każdej strony zbiegają się
+  w punkcie agregacji, połączonym jednym odcinkiem graficznym z LB.
+  Zachować widoczność obu kierunków ruchu, w tym odpowiedzi backendów i ACK.
+- Wyraźne oznaczenie i tooltip: „Widok poglądowy agregacji ruchu. Switch nie jest
+  osobnym zasobem symulacji”. Diagram objaśnia obecną abstrakcję, bez dodawania
+  hopów, kolejek, kosztu CPU, serializacji, czasu podróży ani strat.
+- Obie strony wejściowe nadal współdzielą jeden odbiornik RX LB; wszystkie
+  wyjścia współdzielą jeden budżet forwardingu. Pokazać wspólne limity przy LB,
+  bez sugerowania oddzielnej puli przepustowości dla każdego punktu agregacji.
+  Budżetu egress nie przedstawiać jako dodatkowego fizycznego łącza z własną
+  serializacją. Późniejsze profile LB-NIC mają wyświetlać faktycznie wybrany model.
+- Elementy są częścią projekcji widoku. Zachować rzeczywiste ID zasobów,
+  liczbę modelowanych łączy, liczniki i kontrakt telemetrii. Nie sumować ponownie
+  wspólnych metryk przez dodanie odcinków poglądowych.
+- Kliknięcie elementu poglądowego pokazuje wyjaśnienie lub prowadzi do istniejących
+  szczegółów LB/łączy; nie wysyła żądania inspekcji nieistniejącego węzła.
+  Klasyfikację ról połączeń i layout dostosować jawnie do projekcji.
+- Obecny rodzaj `networkAggregator` jest pozostałością kompatybilności,
+  niewytwarzaną przez aktualne projektory. Jego samo użycie nie wystarcza do
+  zachowania poprawnych ról łączy, inspekcji ani układu grafu.
+- Sprawdzić zgodność widoków Live/Planned, oba kierunki ruchu, zmiany osi czasu,
+  brak podwójnego liczenia metryk oraz dotychczasowe grupowanie dużych populacji.
+  Dodać zwięzłe wyjaśnienie do dokumentacji topologii.
+
 **Wybór backendu i wybór trasy to dwie decyzje.** Nasz LB przypisuje połączenie
 do endpointu TCP. Algorytmy równoważenia tras wybierają drogę do tego samego
 endpointu. Zmiana drogi zachowuje stan połączenia na backendzie, choć może
@@ -4990,8 +5166,9 @@ i narzędzi referencyjnych zapisano w 1.15.1.
 
 - Klient definiuje moment startu, ilość danych i przerwy nadawcy. Połączenie
   przechowuje stan TCP. Łącze jest skierowaną ścieżką, a nie gorutyną ani TCP.
-- Dla N klientów i M backendów graf ma N + M + 1 węzłów i 2N + 2M strzałek.
-  Nie tworzymy węzła agregatora ani fikcyjnego dodatkowego łącza na rysunku.
+- Dla N klientów i M backendów graf zasobów ma N + M + 1 węzłów
+  i 2N + 2M strzałek. Zaplanowane punkty agregacji i ich odcinki graficzne
+  objaśniają ten model; nie zwiększają liczby modelowanych zasobów ani łączy.
 - `network.Ingress` zarządza dwoma `network.Input` i jednym fizycznym `Link`.
   FIFO należą do Input; Link wykonuje transmisję, podróż i stratę bez drugiego
   bufora tego samego oczekiwania. Fizyczny odbiornik jest zasobem LB.
@@ -5257,7 +5434,10 @@ również jest uproszczeniem; jej skalowanie sprawdzamy pomiarami.
 
 **Przyszły TX i fairness:**
 
-- Zastępujemy bazowe FIFO gałęzi polityką z kolejkami per przepływ i kierunek.
+- Zachowujemy bazowe FIFO jako domyślny punkt odniesienia; opcjonalny profil
+  DRR wprowadza kolejki per przepływ i kierunek, a osobny commit WFQ dodaje
+  alternatywną politykę nad tymi samymi kolejkami i limitami. Wybór deklarujemy
+  w `balancer.egress.policy`, zgodnie z zasadami defaults opisanymi na początku dokumentu.
   Scheduler wybiera spośród gotowych, aktywnych przepływów; nie generuje danych
   wbrew ograniczeniom TCP i nie zatrzymuje innych przez niedostępną gałąź.
 - Domyślną jednostką sprawiedliwego podziału jest przepływ TCP, zgodnie
@@ -5266,6 +5446,11 @@ również jest uproszczeniem; jej skalowanie sprawdzamy pomiarami.
 - Ideal fairness określa referencyjny cel równego podziału pasma. Proponowany
   DRR z równymi quantum jest konkretną realizacją przybliżonego podziału
   bajtowego. Różne quantum umożliwiają wagi. Puste kolejki nie rezerwują pasma.
+- WFQ jest osobną polityką wyboru pakietu według wirtualnych znaczników
+  zakończenia i wag przepływów. Domyślne wagi wynoszą 1 i są niezależne od wag
+  backendów. Wybrany wariant, reguły gotowości oraz poziom fairness wymagają
+  jawnej specyfikacji i testów; nazwa WFQ sama nie daje gwarancji idealnego GPS
+  przy wielu docelowych łączach i wspólnym budżecie LB.
 - Przed wdrożeniem profilu TX doprecyzujemy, czy kierunki tego samego połączenia
   mają osobne deficyty DRR, czy współdzielą jeden. Osobne kolejki kierunkowe
   oraz wspólny budżet LB nie rozstrzygają same tej kwestii.
