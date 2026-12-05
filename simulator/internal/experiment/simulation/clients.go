@@ -191,6 +191,7 @@ func (s *World) startClient(
 		packetmodel.TCP,
 	)
 	runtimeIndex := len(s.clients)
+	cl.SetWindowScalingEnabled(s.fixed.TCP.WindowScaling)
 	cl.SetReceiveBufferBytes(s.fixed.TCP.ReceiveBufferBytes)
 	congestion := s.fixed.TCP.CongestionControl
 	cl.SetCongestionConfigWithMSS(tcp.CongestionConfig{

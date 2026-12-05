@@ -312,6 +312,7 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 			ReceiveBufferBytes: info.ReceiveBufferBytes,
 			MSSBytes:           info.MSSBytes,
 			SACKEnabled:        info.SACKEnabled,
+			WindowScaling:      info.WindowScaling,
 			ECNEnabled:         info.ECNEnabled,
 			DelayedACK: contract.DelayedACKConfig{
 				Enabled:        info.DelayedACK.Enabled,

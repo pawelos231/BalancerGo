@@ -5,6 +5,19 @@ import (
 	"testing"
 )
 
+func TestWindowScaleOptionWireSize(t *testing.T) {
+	for _, sack := range []bool{false, true} {
+		packet := packetmodel.Packet{Flag: packetmodel.FlagSYN, WindowScalePermitted: true, SACKPermitted: sack}
+		want := 44 // Three option bytes plus one byte of padding.
+		if sack {
+			want = 48
+		} // SACK permission adds two bytes, rounded to eight.
+		if got := packet.WireSize(); got != want {
+			t.Fatalf("SACK=%t: wire size=%d want=%d", sack, got, want)
+		}
+	}
+}
+
 // Payload and SYN/FIN share sequence space; pure ACKs consume no positions.
 func TestPacketSequenceEnd(t *testing.T) {
 	maximum := ^uint64(0)

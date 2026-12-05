@@ -59,6 +59,7 @@ type Info struct {
 	ClosedClients                 int
 	CompletedPayloadBytes         uint64
 	SACKEnabled                   bool
+	WindowScaling                 bool
 	ECNEnabled                    bool
 }
 
@@ -120,6 +121,7 @@ func (s *World) Info() Info {
 		ReceiveBufferBytes: s.fixed.TCP.ReceiveBufferBytes,
 		MSSBytes:           s.fixed.TCP.MSSBytes,
 		SACKEnabled:        s.fixed.TCP.SACKEnabled,
+		WindowScaling:      s.fixed.TCP.WindowScaling,
 		ECNEnabled:         s.fixed.TCP.ECNEnabled,
 		DelayedACK:         configuredDelayedACK(s.fixed.TCP.DelayedACK),
 		CongestionControl: tcp.CongestionConfig{

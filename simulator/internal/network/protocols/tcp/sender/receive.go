@@ -98,8 +98,13 @@ func (c *Sender) handleSynAck(pkt packetmodel.Packet, end uint64) (waitsUpdated 
 		c.peerInitialSeq = pkt.Seq
 		c.nextReceiveSeq = end
 		c.oldestUnackedSeq = pkt.Ack
-		c.peerWindowEnd = receiveWindowEnd(pkt.Ack, pkt.ReceiveWindowBytes)
-		c.peerReceiveWindow = pkt.ReceiveWindowBytes
+		// SYN windows are unscaled even when both peers offer the extension.
+		c.peerWindowEnd = receiveWindowEnd(pkt.Ack, uint64(pkt.ReceiveWindowBytes))
+		c.peerReceiveWindow = uint64(pkt.ReceiveWindowBytes)
+		c.windowScaled = c.windowScaling && pkt.WindowScalePermitted
+		if c.windowScaled {
+			c.peerWindowScale = min(pkt.WindowScale, tcp.MaxWindowScale)
+		}
 		c.sack.negotiated = c.sack.enabled && pkt.SACKPermitted
 		c.ecn.state.Negotiated = c.ecn.state.Enabled && pkt.Flag&packetmodel.FlagECE != 0 && pkt.Flag&packetmodel.FlagCWR == 0
 		c.congestion.ecnNegotiated = c.ecn.state.Negotiated
@@ -136,9 +141,10 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 	c.armReadTimer()
 
 	// A repeated ACK can reopen a window without confirming additional bytes.
-	windowUnchanged := pkt.ReceiveWindowBytes == c.peerReceiveWindow
-	c.peerWindowEnd = receiveWindowEnd(pkt.Ack, pkt.ReceiveWindowBytes)
-	c.peerReceiveWindow = pkt.ReceiveWindowBytes
+	windowBytes := tcp.DecodeReceiveWindow(pkt.ReceiveWindowBytes, c.peerWindowScale)
+	windowUnchanged := windowBytes == c.peerReceiveWindow
+	c.peerReceiveWindow = windowBytes
+	c.peerWindowEnd = receiveWindowEnd(pkt.Ack, c.peerReceiveWindow)
 
 	// Reports describe buffered data, but only the cumulative ACK releases our payload.
 	if c.sack.negotiated {
@@ -225,8 +231,8 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 }
 
 // receiveWindowEnd bounds the next permitted byte position without wrapping.
-func receiveWindowEnd(ack uint64, windowBytes uint16) uint64 {
+func receiveWindowEnd(ack uint64, windowBytes uint64) uint64 {
 	maxSequence := ^uint64(0)
 	availablePositions := maxSequence - ack
-	return ack + min(uint64(windowBytes), availablePositions)
+	return ack + min(windowBytes, availablePositions)
 }

@@ -5,7 +5,8 @@ import { INT64_MAX } from './values.ts';
 export function validateTCP(config: ScenarioTCPConfig, path = 'fixed.tcp'): void {
   const mss = BigInt(config.mssBytes ?? 1024);
   requireRange(mss, 1n, 65_495n, `${path}.mssBytes`);
-  requireRange(BigInt(config.receiveBufferBytes ?? 65_535), 1n, 65_535n, `${path}.receiveBufferBytes`);
+  const maximumBuffer = config.windowScaling ? 1_073_725_440n : 65_535n;
+  requireRange(BigInt(config.receiveBufferBytes ?? 65_535), 1n, maximumBuffer, `${path}.receiveBufferBytes`);
 
   validateRTO(config.rto, `${path}.rto`);
   const congestion = validateCongestion(config.congestionControl, mss, `${path}.congestionControl`);

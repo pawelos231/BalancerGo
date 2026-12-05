@@ -26,8 +26,13 @@ func normalizeTCP(config models.TCPConfig) (models.NormalizedTCPConfig, error) {
 	if config.ReceiveBufferBytes != nil {
 		capacity = *config.ReceiveBufferBytes
 	}
-	if capacity < 1 || capacity > math.MaxUint16 {
-		return models.NormalizedTCPConfig{}, fmt.Errorf("tcp.receiveBufferBytes: must be in 1..65535")
+	windowScaling := config.WindowScaling != nil && *config.WindowScaling
+	maximumBuffer := tcp.DefaultReceiveBufferBytes
+	if windowScaling {
+		maximumBuffer = tcp.MaxReceiveBufferBytes
+	}
+	if capacity < 1 || capacity > maximumBuffer {
+		return models.NormalizedTCPConfig{}, fmt.Errorf("tcp.receiveBufferBytes: must be in 1..%d with windowScaling=%t", maximumBuffer, windowScaling)
 	}
 
 	rto, err := normalizeRTO(config.RTO)
@@ -94,6 +99,7 @@ func normalizeTCP(config models.TCPConfig) (models.NormalizedTCPConfig, error) {
 	return models.NormalizedTCPConfig{
 		MSSBytes:                      mssBytes,
 		ReceiveBufferBytes:            capacity,
+		WindowScaling:                 windowScaling,
 		SACKEnabled:                   sackEnabled,
 		ECNEnabled:                    ecnEnabled,
 		DelayedACK:                    delayedACK,

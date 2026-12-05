@@ -220,7 +220,8 @@ export const tcpFields: FieldRules = {
   congestion: {
     path: 'congestionControl.mode', read: congestionMode, nullable: true,
   },
-  'receive-buffer': { path: 'receiveBufferBytes', read: token => dataBytes(token, 1n, 65_535n), nullable: true },
+  'receive-buffer': { path: 'receiveBufferBytes', read: token => dataBytes(token, 1n, 1_073_725_440n), nullable: true },
+  'window-scaling': { path: 'windowScaling', read: booleanValue, nullable: true },
   SACK: { path: 'sackEnabled', read: booleanValue, nullable: true },
   ECN: { path: 'ECNenabled', read: booleanValue, nullable: true },
   'client-idle': { path: 'clientIdleTimeoutNanoseconds', read: token => timeValue(token), nullable: true },

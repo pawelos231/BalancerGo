@@ -16,6 +16,12 @@ const (
 	synCookieBucketDuration = 30 * time.Second
 	synCookieSACK           = uint64(1)
 	synCookieECN            = uint64(2)
+	synCookieWindowScaling  = uint64(4)
+	synCookieScaledFormat   = uint64(1) << 63
+	synCookieScaleShift     = 3
+	synCookieScaledTagShift = 7
+	synCookieScaledTagMask  = uint64(1)<<55 - 1
+	synCookieScaledOptions  = uint64(1)<<synCookieScaledTagShift - 1
 )
 
 // SetSYNCookieKey installs the private per-backend key before enabling cookies or receiving traffic.
@@ -66,6 +72,9 @@ func (r *Receiver) challengeSYNCookie(pkt packetmodel.Packet) bool {
 	if r.ecnState.Enabled && pkt.Flag&(packetmodel.FlagECE|packetmodel.FlagCWR) == packetmodel.FlagECE|packetmodel.FlagCWR {
 		options |= synCookieECN
 	}
+	if r.windowScaling && pkt.WindowScalePermitted {
+		options |= synCookieWindowScaling | uint64(min(pkt.WindowScale, tcp.MaxWindowScale))<<synCookieScaleShift
+	}
 	cookie := r.makeSYNCookie(*pkt.Key, pkt.Seq, r.synCookieBucket(), options)
 	flags := packetmodel.FlagSYN | packetmodel.FlagACK
 	if options&synCookieECN != 0 {
@@ -73,12 +82,14 @@ func (r *Receiver) challengeSYNCookie(pkt packetmodel.Packet) bool {
 	}
 	r.synCookieStats.ChallengesSent++
 	r.emit(packetmodel.Packet{
-		Key:                pkt.Key,
-		Flag:               flags,
-		Seq:                cookie,
-		Ack:                pkt.Seq + 1,
-		ReceiveWindowBytes: r.receiveBufferBytes,
-		SACKPermitted:      options&synCookieSACK != 0,
+		Key:                  pkt.Key,
+		Flag:                 flags,
+		Seq:                  cookie,
+		Ack:                  pkt.Seq + 1,
+		ReceiveWindowBytes:   tcp.EncodeReceiveWindow(uint64(r.receiveBufferBytes), 0),
+		SACKPermitted:        options&synCookieSACK != 0,
+		WindowScalePermitted: options&synCookieWindowScaling != 0,
+		WindowScale:          tcp.ReceiveWindowScale(r.receiveBufferBytes),
 	})
 	return true
 }
@@ -120,6 +131,13 @@ func (r *Receiver) recoverSYNCookie(pkt packetmodel.Packet) *receiveConnection {
 			capacity:        r.receiveBufferBytes,
 		},
 	}
+	conn.windowScaled = cookie&synCookieScaledFormat != 0
+	if conn.windowScaled {
+		conn.localWindowScale = tcp.ReceiveWindowScale(r.receiveBufferBytes)
+		conn.peerWindowScale = uint8((cookie & synCookieScaledOptions) >> synCookieScaleShift)
+	} else {
+		conn.receiver.capacity = min(conn.receiver.capacity, tcp.DefaultReceiveBufferBytes)
+	}
 	r.registerConnection(conn)
 	r.activeConnections++
 	r.synCookieStats.AcceptedConnections++
@@ -148,6 +166,9 @@ func (r *Receiver) synCookieBucket() uint64 {
 
 func (r *Receiver) validSYNCookie(key packetmodel.ClientKey, clientISN, cookie uint64) bool {
 	options := cookie & 3
+	if cookie&synCookieScaledFormat != 0 {
+		options = cookie & synCookieScaledOptions
+	}
 	bucket := r.synCookieBucket()
 	for index := 0; index < 2; index++ {
 		expected := r.makeSYNCookie(key, clientISN, bucket, options)
@@ -180,6 +201,12 @@ func (r *Receiver) makeSYNCookie(key packetmodel.ClientKey, clientISN, bucket, o
 	fields[28] = byte(options)
 	mac.Write(fields[:])
 	tag := binary.BigEndian.Uint64(mac.Sum(nil)[:8]) & synCookieTagMask
+	if options&synCookieWindowScaling != 0 {
+		// Seven authenticated option bits retain both peers' agreement without
+		// server-side SYN state. Legacy cookies keep their original 60-bit tag.
+		tag &= synCookieScaledTagMask
+		return synCookieMarker | synCookieScaledFormat | tag<<synCookieScaledTagShift | options
+	}
 	return synCookieMarker | tag<<2 | options
 }
 

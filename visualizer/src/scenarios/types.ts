@@ -372,6 +372,7 @@ export type SourceMode = 'tcp' | 'syn-only';
 export interface ScenarioTCPConfig {
   mssBytes?: ExactInteger | null;
   receiveBufferBytes?: ExactInteger | null;
+  windowScaling?: boolean | null;
   sackEnabled?: boolean | null;
   ECNenabled?: boolean | null;
   delayedAck?: NullablePatch<ScenarioDelayedACKConfig>;

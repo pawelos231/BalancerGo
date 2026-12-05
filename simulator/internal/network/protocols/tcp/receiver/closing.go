@@ -218,7 +218,7 @@ func (r *Receiver) emitFIN(conn *receiveConnection) {
 		Flag:               r.ackFlags(conn, packetmodel.FlagFIN|packetmodel.FlagACK),
 		Seq:                conn.finSeq,
 		Ack:                conn.receiver.nextExpectedSeq,
-		ReceiveWindowBytes: conn.receiver.windowBytes(),
+		ReceiveWindowBytes: conn.wireReceiveWindow(),
 		SACKBlocks:         blocks,
 		SACKBlockCount:     count,
 	})

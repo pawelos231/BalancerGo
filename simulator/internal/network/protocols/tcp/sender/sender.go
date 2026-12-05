@@ -57,11 +57,15 @@ type Sender struct {
 	// Repeated ACKs for the same segment do not count those bytes again.
 	OnPayloadAcknowledged func(int)
 
-	// Keep the raw window too: a window update is not evidence of missing data.
-	peerReceiveWindow uint16
+	// Compare byte windows: a window update is not evidence of missing data.
+	peerReceiveWindow uint64
 
 	// Advertised on our packets; this profile receives no backend payload.
-	receiveWindowBytes uint16
+	receiveWindowBytes uint32
+	windowScaling      bool
+	windowScaled       bool
+	localWindowScale   uint8
+	peerWindowScale    uint8
 
 	terminated         bool
 	handshakeStarted   bool
@@ -101,14 +105,30 @@ func NewSender(
 
 // SetReceiveBufferBytes sets the window advertised when this connection starts.
 func (c *Sender) SetReceiveBufferBytes(capacity int) {
-	if capacity < 1 || capacity > tcp.DefaultReceiveBufferBytes {
-		panic("tcp: receive buffer must be in 1..65535 bytes")
+	maximum := tcp.DefaultReceiveBufferBytes
+	if c.windowScaling {
+		maximum = tcp.MaxReceiveBufferBytes
+	}
+	if capacity < 1 || capacity > maximum {
+		panic("tcp: receive buffer exceeds the configured window scaling limit")
 	}
 	if c.handshakeStarted || c.terminated {
 		panic("tcp: receive buffer must be set before the connection starts")
 	}
 
-	c.receiveWindowBytes = uint16(capacity)
+	c.receiveWindowBytes = uint32(capacity)
+	c.localWindowScale = tcp.ReceiveWindowScale(c.receiveWindowBytes)
+}
+
+// SetWindowScalingEnabled offers RFC 7323 scaling on future SYNs.
+func (c *Sender) SetWindowScalingEnabled(enabled bool) {
+	if c.handshakeStarted || c.terminated {
+		panic("tcp: window scaling must be configured before the connection starts")
+	}
+	if !enabled && c.receiveWindowBytes > tcp.DefaultReceiveBufferBytes {
+		panic("tcp: disabling window scaling requires a receive buffer at most 65535 bytes")
+	}
+	c.windowScaling = enabled
 }
 
 // SetMSSBytes selects a fixed payload limit before the connection starts.
@@ -194,6 +214,10 @@ func (c *Sender) SendSYNProbe() {
 func (c *Sender) synPacket() packetmodel.Packet {
 	packet := GeneratePacket(c.key, c.synFlags(), 0, 0, 0)
 	packet.SACKPermitted = c.sack.enabled
+	packet.WindowScalePermitted = c.windowScaling
+	if c.windowScaling {
+		packet.WindowScale = c.localWindowScale
+	}
 	return packet
 }
 
@@ -256,7 +280,11 @@ func (c *Sender) ShutdownWithReason(reason tcp.TransferFailureReason) {
 
 func (c *Sender) emit(pkt packetmodel.Packet) {
 	if !c.terminated && c.sender != nil {
-		pkt.ReceiveWindowBytes = c.receiveWindowBytes
+		shift := uint8(0)
+		if c.windowScaled && pkt.Flag&packetmodel.FlagSYN == 0 {
+			shift = c.localWindowScale
+		}
+		pkt.ReceiveWindowBytes = tcp.EncodeReceiveWindow(uint64(c.receiveWindowBytes), shift)
 		c.sender(pkt)
 	}
 }

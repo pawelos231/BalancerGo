@@ -65,6 +65,7 @@ func (s *World) addBackend(prepared preparedBackend) {
 	srv.SetRateLimits(configuredRateLimits(config.Protection))
 	srv.SetSYNCookieKey(s.nextSYNCookieKey(config.ID))
 	srv.SetSYNCookies(config.Protection.SYNCookies)
+	srv.SetWindowScalingEnabled(s.fixed.TCP.WindowScaling)
 	srv.SetReceiveBufferBytes(s.fixed.TCP.ReceiveBufferBytes)
 	srv.SetSACKEnabled(s.fixed.TCP.SACKEnabled)
 	srv.SetECNEnabled(s.fixed.TCP.ECNEnabled)

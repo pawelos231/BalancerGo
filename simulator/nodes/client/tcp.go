@@ -13,6 +13,7 @@ func (c *Client) HandlePacket(packet packetmodel.Packet)  { c.transport.HandlePa
 func (c *Client) SetSender(send func(packetmodel.Packet)) { c.transport.SetSender(send) }
 
 func (c *Client) SetReceiveBufferBytes(bytes int)       { c.transport.SetReceiveBufferBytes(bytes) }
+func (c *Client) SetWindowScalingEnabled(enabled bool)  { c.transport.SetWindowScalingEnabled(enabled) }
 func (c *Client) SetMSSBytes(bytes int)                 { c.transport.SetMSSBytes(bytes) }
 func (c *Client) SetSACKEnabled(enabled bool)           { c.transport.SetSACKEnabled(enabled) }
 func (c *Client) SetECNEnabled(enabled bool)            { c.transport.SetECNEnabled(enabled) }

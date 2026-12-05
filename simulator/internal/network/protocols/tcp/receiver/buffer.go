@@ -13,14 +13,14 @@ type receiveBuffer struct {
 	ranges          []byteRange
 	nextExpectedSeq uint64
 	bufferedBytes   int
-	capacity        uint16
+	capacity        uint32
 }
 
 // windowBytes limits the accepted sequence range without wrapping its right edge.
-func (buffer *receiveBuffer) windowBytes() uint16 {
+func (buffer *receiveBuffer) windowBytes() uint32 {
 	remainingPositions := math.MaxUint64 - buffer.nextExpectedSeq
 	cap := uint64(buffer.capacity)
-	return uint16(min(cap, remainingPositions))
+	return uint32(min(cap, remainingPositions))
 }
 
 // overlapsWindow checks whether any payload byte can be accepted.

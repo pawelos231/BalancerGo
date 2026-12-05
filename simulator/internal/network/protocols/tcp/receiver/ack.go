@@ -69,10 +69,14 @@ func (r *Receiver) acknowledgeCurrent(conn *receiveConnection) {
 		Flag:               r.ackFlags(conn, packetmodel.FlagACK),
 		Seq:                conn.sendNextSeq,
 		Ack:                conn.receiver.nextExpectedSeq,
-		ReceiveWindowBytes: conn.receiver.windowBytes(),
+		ReceiveWindowBytes: conn.wireReceiveWindow(),
 		SACKBlocks:         blocks,
 		SACKBlockCount:     count,
 	})
+}
+
+func (conn *receiveConnection) wireReceiveWindow() uint16 {
+	return tcp.EncodeReceiveWindow(uint64(conn.receiver.windowBytes()), conn.localWindowScale)
 }
 
 // cancelDelayedACK also clears the count when a FIN/ACK confirms pending data.
