@@ -71,8 +71,10 @@ func BuildAggregateSnapshot(
 	frame.Simulation.Transfers = &transfers
 
 	document := &contract.TopologyDocument{
-		ForwardingMode: forwardingMetadata(world.ForwardingMode()),
-		RunID:          projector.runID, Nodes: []contract.TopologyNodeDefinition{},
+		InterfaceProfile: interfaceProfile(world),
+		Interfaces:       interfaceDefinitions(world),
+		ForwardingMode:   forwardingMetadata(world.ForwardingMode()),
+		RunID:            projector.runID, Nodes: []contract.TopologyNodeDefinition{},
 		Links: []contract.TopologyLinkDefinition{}, Servers: []contract.ServerDefinition{},
 	}
 	appendAggregateNode(&frame, document, contract.TopologyNodeDefinition{
@@ -80,7 +82,8 @@ func BuildAggregateSnapshot(
 		Label: "Load balancer", ResourceID: info.LoadBalancerID, WeightPolicy: info.WeightPolicy,
 		EgressPolicy:   string(info.Forwarding.Policy),
 		ForwardingMode: forwardingMetadata(world.ForwardingMode()), Description: directForwardingDescription(world.ForwardingMode()),
-	}, nil, nodeTraffic(world, simulation.LoadBalancerNodeID), append([]nodeMetric{
+		InterfaceProfile: interfaceProfile(world),
+	}, nil, nodeTraffic(world, simulation.LoadBalancerNodeID), interfaceMetrics(world, append([]nodeMetric{
 		{"createdClients", "Created sources", "sources", integerMetric(info.CreatedClients), false},
 		{"scheduledClients", "Scheduled sources", "sources", integerMetric(info.ScheduledClients), false},
 		{"activeClients", "Active source endpoints", "sources", integerMetric(info.ActiveSources), false},
@@ -88,8 +91,12 @@ func BuildAggregateSnapshot(
 		{"ingressBitsPerSecond", "Shared physical input bandwidth", "bit/s", integerMetric(world.Ingress().Config.BandwidthBitsPerSecond), false},
 		{"forwardingQueuedPackets", "Packets waiting across LB outputs", "packets", integerMetric(info.Forwarding.QueuedPackets), false},
 		{"forwardingQueueDroppedPackets", "LB output queue drops", "packets", integerMetric(info.Forwarding.QueueDroppedPackets), false},
-	}, aggregateHostMetrics(info.LoadBalancerHost)...))
-	appendAggregateIngress(&frame, document, world.Ingress())
+	}, aggregateHostMetrics(info.LoadBalancerHost)...)))
+	if world.InterfaceProfile() == "separate" {
+		frame.Topology.Interfaces = interfaceTelemetry(world)
+	} else {
+		appendAggregateIngress(&frame, document, world.Ingress())
+	}
 
 	backendNodes := make(map[string]bool)
 	world.VisitBackends(func(backend simulation.BackendObservation) {

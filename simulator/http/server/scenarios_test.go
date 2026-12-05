@@ -61,7 +61,7 @@ func scenarioHTTPDefinition() scenariomodels.Scenario {
 	return scenariomodels.Scenario{ScenarioVersion: 2,
 		Fixed: scenariomodels.FixedConfig{
 			Execution:    scenariomodels.ExecutionConfig{Duration: time.Second, SnapshotInterval: 100 * time.Millisecond, Seed: 17, MaxEvents: 100_000},
-			LoadBalancer: scenariomodels.LoadBalancerIdentity{ID: "lb"}, Network: scenariomodels.NetworkConfig{Defaults: link},
+			LoadBalancer: scenariomodels.FixedLoadBalancerConfig{ID: "lb"}, Network: scenariomodels.NetworkConfig{Defaults: link},
 			Workload: scenariomodels.WorkloadDefaultsConfig{Defaults: scenariomodels.StreamConfig{Packets: 1, Bytes: -1}},
 		},
 		States: map[string]scenariomodels.StateConfig{"0": {

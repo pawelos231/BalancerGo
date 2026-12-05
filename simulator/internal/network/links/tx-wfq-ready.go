@@ -35,7 +35,7 @@ func (s *wfqScheduler) refreshReadyOutput(state *wfqOutput) {
 	if state == nil {
 		return
 	}
-	eligible := len(state.heads) > 0 && !state.output.retired && state.output.link.Ready()
+	eligible := len(state.heads) > 0 && state.output.ready()
 	if state.readyIndex >= 0 {
 		if eligible {
 			heap.Fix(&s.ready, state.readyIndex)

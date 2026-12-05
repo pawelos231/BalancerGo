@@ -6,6 +6,7 @@ import type {
   TopologyLinkStats,
   TopologyTraffic,
   RoutingWeight,
+  Interfaces,
 } from '../topology/types';
 
 // These are numeric live-view projections, not the exact archive representation.
@@ -29,6 +30,7 @@ export interface NodeDefinition {
   address?: string;
   packetProcessingTimeProfile?: string;
   forwardingMode?: 'nat' | 'dsr' | 'tunnel';
+  interfaceProfile?: 'separate';
   weightPolicy?: string;
   egressPolicy?: string;
   routingWeight?: RoutingWeight;
@@ -63,6 +65,8 @@ export interface ServerDefinition {
 
 export interface TopologyDefinition {
   forwardingMode?: 'nat' | 'dsr' | 'tunnel';
+  interfaceProfile?: 'separate';
+  interfaces?: Interfaces<{ config: TopologyLinkConfig }>;
   runId: string;
   revision: string;
   nodes: NodeDefinition[];
@@ -122,6 +126,7 @@ export interface SimulationSnapshot {
       stats: TopologyLinkStats;
       queues: { id: string; stats: TopologyLinkStats }[];
     };
+    interfaces?: Interfaces<{ stats: TopologyLinkStats }>;
   };
 }
 

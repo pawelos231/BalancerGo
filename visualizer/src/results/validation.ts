@@ -20,6 +20,14 @@ export class ResultValidationError extends Error {
 type ObjectValue = Record<string, unknown>;
 type Check = (value: unknown, path: string) => void;
 
+function interfaces(value: unknown, path: string, check: Check): void {
+  const resources = object(value, path);
+  for (const side of ['client', 'backend']) {
+    const endpoint = object(resources[side], `${path}.${side}`);
+    for (const direction of ['rx', 'tx']) check(endpoint[direction], `${path}.${side}.${direction}`);
+  }
+}
+
 function invalid(path: string): never {
   throw new ResultValidationError('invalid', `The archived result has an invalid ${path}.`);
 }
@@ -251,6 +259,10 @@ function scenario(value: unknown, path: string): void {
   integer(execution.seed, `${path}.fixed.execution.seed`);
   nonnegative(execution.speed, `${path}.fixed.execution.speed`);
   id(object(fixed.loadBalancer, `${path}.fixed.loadBalancer`).id, `${path}.fixed.loadBalancer.id`);
+  const fixedLB = object(fixed.loadBalancer, `${path}.fixed.loadBalancer`);
+  optional(fixedLB.interfaceProfile, `${path}.fixed.loadBalancer.interfaceProfile`, (value, path) => {
+    oneOf(value, path, ['', 'shared', 'separate']);
+  });
   if (fixed.baseWeights != null) {
     const weights = object(fixed.baseWeights, `${path}.fixed.baseWeights`);
     oneOf(weights.policy, `${path}.fixed.baseWeights.policy`, ['manual', 'auto']);
@@ -288,6 +300,18 @@ function scenario(value: unknown, path: string): void {
     text(lb.algorithm, `${path}.states.${at}.resources.loadBalancer.algorithm`);
     counter(lb.forwardingBitsPerSecond, `${path}.states.${at}.resources.loadBalancer.forwardingBitsPerSecond`);
     linkConfig(lb.ingress, `${path}.states.${at}.resources.loadBalancer.ingress`, true);
+    if (lb.interfaces != null) {
+      const endpoints = object(lb.interfaces, `${path}.states.${at}.resources.loadBalancer.interfaces`);
+      for (const side of ['client', 'backend']) {
+        if (endpoints[side] === undefined) continue;
+        const endpoint = object(endpoints[side], `${path}.states.${at}.interfaces.${side}`);
+        for (const direction of ['rx', 'tx']) {
+          if (endpoint[direction] === undefined) continue;
+          const resource = object(endpoint[direction], `${path}.states.${at}.interfaces.${side}.${direction}`);
+          optionalIntegers(resource, ['bandwidthBitsPerSecond', 'queueCapacity'], `${path}.states.${at}.interfaces.${side}.${direction}`);
+        }
+      }
+    }
     optional(lb.host, `${path}.states.${at}.resources.loadBalancer.host`, host);
     const timeouts = object(lb.mappingTimeouts, `${path}.states.${at}.resources.loadBalancer.mappingTimeouts`);
     for (const key of ['halfOpenIdleTimeoutNanoseconds', 'establishedIdleTimeoutNanoseconds', 'closingIdleTimeoutNanoseconds', 'resetIdleTimeoutNanoseconds']) {
@@ -353,6 +377,8 @@ function stats(value: unknown, path: string): void {
   for (const key of ['duplicatedPackets', 'duplicatedBytes', 'availableBandwidthBitsPerSecond']) {
     optional(entry[key], `${path}.${key}`, counter);
   }
+  for (const key of ['queueWaitNanoseconds', 'transmittedBytes']) optional(entry[key], `${path}.${key}`, counter);
+  optional(entry.queueWaitOverflow, `${path}.queueWaitOverflow`, boolean);
   optional(entry.effectiveLossRate, `${path}.effectiveLossRate`, nonnegative);
   optional(entry.badLossPeriod, `${path}.badLossPeriod`, boolean);
 }
@@ -473,6 +499,12 @@ function snapshot(value: unknown, path: string, runId: unknown): ObjectValue {
     stats(ingress.stats, `${path}.topology.ingress.stats`);
     list(ingress.queues, `${path}.topology.ingress.queues`, measuredLink);
   }
+  if (topology.interfaces !== undefined) {
+    if (topology.ingress !== undefined) invalid(`${path}.topology.interfaces`);
+    interfaces(topology.interfaces, `${path}.topology.interfaces`, (value, where) => {
+      stats(object(value, where).stats, `${where}.stats`);
+    });
+  }
   return simulation;
 }
 
@@ -481,12 +513,20 @@ function definition(value: unknown, path: string, runId: unknown): void {
   if (entry.runId !== runId) invalid(`${path}.runId`);
   revision(entry.revision, `${path}.revision`);
   optional(entry.forwardingMode, `${path}.forwardingMode`, (value, path) => oneOf(value, path, ['nat', 'dsr', 'tunnel']));
+  optional(entry.interfaceProfile, `${path}.interfaceProfile`, (value, path) => oneOf(value, path, ['separate']));
+  if (entry.interfaceProfile === 'separate') {
+    if (entry.interfaces === undefined || entry.ingress !== undefined) invalid(`${path}.interfaces`);
+  } else if (entry.interfaces !== undefined) invalid(`${path}.interfaces`);
+  if (entry.interfaces !== undefined) interfaces(entry.interfaces, `${path}.interfaces`, (value, where) => {
+    linkConfig(object(value, where).config, `${where}.config`);
+  });
   list(entry.nodes, `${path}.nodes`, (value, where) => {
     const node = object(value, where);
     fields(node, ['id', 'kind', 'label'], text, where);
     if (node.sourceMode !== undefined) oneOf(node.sourceMode, `${where}.sourceMode`, ['tcp', 'syn-only']);
     for (const key of ['resourceId', 'groupId', 'description', 'address', 'packetProcessingTimeProfile']) optional(node[key], `${where}.${key}`, text);
     optional(node.forwardingMode, `${where}.forwardingMode`, (value, path) => oneOf(value, path, ['nat', 'dsr', 'tunnel']));
+    optional(node.interfaceProfile, `${where}.interfaceProfile`, (value, path) => oneOf(value, path, ['separate']));
     optional(node.weightPolicy, `${where}.weightPolicy`, (value, path) => oneOf(value, path, ['manual', 'auto', 'capacity']));
     optional(node.egressPolicy, `${where}.egressPolicy`, (value, path) => oneOf(value, path, ['fifo', 'drr', 'wfq']));
     optional(node.routingWeight, `${where}.routingWeight`, routingWeight);
@@ -668,6 +708,9 @@ export function validateRunResult(value: unknown, expectedId?: string): asserts 
     id(object(entry.value, `${path}.value`).serverId, `${path}.value.serverId`);
   });
   for (const key of ['links', 'queues']) list(resources[key], `summary.resources.${key}`, (value, path) => { observation(value, path, measuredLink); });
+  optional(resources.interfaces, 'summary.resources.interfaces', (value, path) => {
+    list(value, path, (value, where) => { observation(value, where, measuredLink); });
+  });
   nullable(resources.ingress, 'summary.resources.ingress', (value, path) => { observation(value, path, stats); });
   const coverage = object(result.coverage, 'coverage');
   fields(coverage, ['complete', 'joinedAfterStart', 'missingScenario', 'missingAuthoritativeScenario', 'missingExperiment', 'metadataAfterFirstSample', 'terminalSampleMissing', 'memoryLimited'], boolean, 'coverage');

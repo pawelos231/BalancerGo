@@ -105,6 +105,9 @@ func normalizeFixed(input models.FixedConfig) (models.NormalizedFixedConfig, map
 	if mode := input.LoadBalancer.ForwardingMode; mode != "" && mode != "nat" && mode != "dsr" && mode != "tunnel" {
 		return models.NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.loadBalancer.forwardingMode: must be nat, dsr or tunnel")
 	}
+	if profile := input.LoadBalancer.InterfaceProfile; profile != "" && profile != "shared" && profile != "separate" {
+		return models.NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.loadBalancer.interfaceProfile: must be shared or separate")
+	}
 	if err := validators.ValidateID(input.LoadBalancer.ID, "fixed.loadBalancer.id"); err != nil {
 		return models.NormalizedFixedConfig{}, nil, err
 	}
@@ -191,6 +194,10 @@ func normalizeState(
 	path := models.DocumentMapPath("states", strconv.FormatInt(int64(at), 10))
 	lbPath := path + ".resources.loadBalancer"
 	loadBalancer, err := normalizeLoadBalancer(input.Resources.LoadBalancer, fixed.LoadBalancer.ID, fixed.Execution.Duration, lbPath)
+	if err != nil {
+		return models.NormalizedState{}, err
+	}
+	loadBalancer.Interfaces, err = normalizeInterfaces(input.Resources.LoadBalancer, fixed, lbPath+".interfaces")
 	if err != nil {
 		return models.NormalizedState{}, err
 	}

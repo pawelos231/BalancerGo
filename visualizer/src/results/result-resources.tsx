@@ -11,8 +11,9 @@ import type { CollectedSample, LastObservation, RunResult } from './types';
 import { approximateValue, clientTransferDurationValue, exactValue, resourceRoutingWeight, resultDate } from './presentation';
 import { routingWeightFacts } from '../topology/routing-weights';
 import CapacityDetails from '../topology/capacity-details';
+import { interfaceEntries } from '../topology/interfaces';
 
-type ResourceKind = 'nodes' | 'servers' | 'clients' | 'links' | 'queues' | 'ingress';
+type ResourceKind = 'nodes' | 'servers' | 'clients' | 'links' | 'queues' | 'ingress' | 'interfaces';
 type Resource = LastObservation<unknown>;
 type Definition = ExactTelemetry<TopologyDefinition>;
 
@@ -23,6 +24,7 @@ const groups: readonly { kind: ResourceKind; label: string }[] = [
   { kind: 'links', label: 'Links' },
   { kind: 'queues', label: 'Ingress queues' },
   { kind: 'ingress', label: 'Shared ingress' },
+  { kind: 'interfaces', label: 'Physical RX/TX interfaces' },
 ];
 
 function readable(key: string): string {
@@ -51,6 +53,9 @@ function resourceLabel(kind: ResourceKind, row: Resource, definition?: Definitio
   if (kind === 'servers') return definition?.servers.find(server => server.id === row.id)?.name ?? row.id;
   if (kind === 'links') return definition?.links.find(link => link.id === row.id)?.label ?? row.id;
   if (kind === 'queues') return definition?.ingress?.queues.find(queue => queue.id === row.id)?.label ?? row.id;
+  if (kind === 'interfaces' && definition?.interfaces) {
+    return interfaceEntries(definition.interfaces).find(entry => entry.id === row.id)?.label ?? row.id;
+  }
   return kind === 'ingress' ? 'Shared ingress' : row.id;
 }
 
@@ -78,6 +83,9 @@ function ResourceMetrics({ row, kind, definition, samples }: {
   if (settings?.egressPolicy) {
     fields.push({ key: 'egressPolicy', label: 'TX scheduling', value: settings.egressPolicy });
   }
+  if (settings?.interfaceProfile) {
+    fields.push({ key: 'interfaceProfile', label: 'Interface profile', value: settings.interfaceProfile });
+  }
   if (settings?.routingWeight) {
     fields.push(...routingWeightFacts(resourceRoutingWeight(settings, row.observation, samples)!));
   }
@@ -99,7 +107,8 @@ function ResourceMetrics({ row, kind, definition, samples }: {
           : key === 'hostAvailableCoreTimeSeconds' ? 'Available core time (host lifetime)'
             : metric?.label ?? readable(next.replace(/\./g, ' / '));
       const unit = metric?.unit ?? (key === 'hostAvailableCoreTimeSeconds' ? 'core s'
-        : key.endsWith('Nanoseconds') ? 'ns' : key.endsWith('Bytes') ? 'B' : undefined);
+        : key === 'queueWaitNanoseconds' ? 'packet·ns'
+          : key.endsWith('Nanoseconds') ? 'ns' : key.endsWith('Bytes') ? 'B' : undefined);
       const display = kind === 'clients' && path === 'transfer'
         && (key === 'handshakeDurationSeconds' || key === 'payloadDurationSeconds')
         ? clientTransferDurationValue(value, key) : metricValue(key, child, unit);
@@ -107,6 +116,16 @@ function ResourceMetrics({ row, kind, definition, samples }: {
     }
   }
   collect(row.value);
+  if (kind === 'interfaces' && definition?.interfaces) {
+    collect(interfaceEntries(definition.interfaces).find(entry => entry.id === row.id)?.resource, 'configuration');
+  }
+  if (settings?.kind === 'loadBalancer' && definition?.interfaces) {
+    const sample = samples.find(sample => sample.publicationSequence === row.observation.publicationSequence);
+    for (const entry of interfaceEntries(definition.interfaces)) {
+      collect(entry.resource, entry.label);
+      collect(sample?.snapshot.topology.interfaces?.[entry.side][entry.direction], entry.label);
+    }
+  }
 
   const currentPage = Math.min(page, Math.max(0, Math.ceil(fields.length / 12) - 1));
   return (
@@ -220,7 +239,7 @@ export default function ResultResources({ result }: { result: RunResult }) {
     result.collection.definitions.map(definition => [definition.revision, definition]),
   ), [result]);
   const resources = result.summary.resources;
-  const rows = kind === 'ingress' ? (resources.ingress ? [resources.ingress] : []) : resources[kind];
+  const rows = kind === 'ingress' ? (resources.ingress ? [resources.ingress] : []) : resources[kind] ?? [];
 
   return (
     <Accordion defaultExpanded disableGutters variant="outlined">
@@ -237,11 +256,11 @@ export default function ResultResources({ result }: { result: RunResult }) {
           value={kind} onChange={(_, next: ResourceKind) => setKind(next)}
           variant="scrollable" scrollButtons="auto" aria-label="Resource types"
         >
-          {groups.map(group => (
+          {groups.filter(group => group.kind !== 'interfaces' || resources.interfaces).map(group => (
             <Tab
               key={group.kind} value={group.kind}
               label={`${group.label} (${group.kind === 'ingress'
-                ? Number(resources.ingress !== null) : resources[group.kind].length})`}
+                ? Number(resources.ingress !== null) : (resources[group.kind]?.length ?? 0)})`}
             />
           ))}
         </Tabs>

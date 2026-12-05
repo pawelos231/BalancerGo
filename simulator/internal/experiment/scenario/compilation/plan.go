@@ -126,9 +126,18 @@ func (plan *Compiled) Transitions() []Transition {
 
 // cloneState copies collection storage, including the individual client overrides.
 func cloneState(state models.NormalizedState) models.NormalizedState {
+	state.LoadBalancer = cloneLoadBalancer(state.LoadBalancer)
 	state.Backends = cloneBackends(state.Backends)
 	state.ClientGroups = cloneGroups(state.ClientGroups)
 	return state
+}
+
+func cloneLoadBalancer(config models.NormalizedLoadBalancerConfig) models.NormalizedLoadBalancerConfig {
+	if config.Interfaces != nil {
+		interfaces := *config.Interfaces
+		config.Interfaces = &interfaces
+	}
+	return config
 }
 
 func cloneBackends(backends []models.NormalizedBackendState) []models.NormalizedBackendState {
@@ -152,6 +161,7 @@ func cloneGroups(groups []models.NormalizedClientGroup) []models.NormalizedClien
 func cloneTransition(transition Transition) Transition {
 	if transition.LoadBalancer != nil {
 		update := *transition.LoadBalancer
+		update.Config = cloneLoadBalancer(update.Config)
 		transition.LoadBalancer = &update
 	}
 

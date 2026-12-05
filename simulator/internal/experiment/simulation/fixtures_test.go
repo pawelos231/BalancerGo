@@ -16,7 +16,7 @@ func baseScenario() scenariomodels.Scenario {
 		ScenarioVersion: scenariomodels.CurrentScenarioVersion,
 		Fixed: scenariomodels.FixedConfig{
 			Execution:    scenariomodels.ExecutionConfig{Duration: time.Second, SnapshotInterval: 100 * time.Millisecond, Seed: 1, MaxEvents: 100_000},
-			LoadBalancer: scenariomodels.LoadBalancerIdentity{ID: "lb"},
+			LoadBalancer: scenariomodels.FixedLoadBalancerConfig{ID: "lb"},
 			Network:      scenariomodels.NetworkConfig{Defaults: scenariomodels.LinkConfig{BandwidthBitsPerSecond: 1_000_000_000, PacketTravelTime: time.Millisecond, QueueCapacity: 1024}},
 			Workload:     scenariomodels.WorkloadDefaultsConfig{Defaults: scenariomodels.StreamConfig{Packets: 3, Bytes: -1}},
 		},

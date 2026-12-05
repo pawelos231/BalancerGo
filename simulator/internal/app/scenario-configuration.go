@@ -89,7 +89,7 @@ func (c configuration) scenarioDefinition() scenariomodels.Scenario {
 				CongestionSignalProbability: c.congestionSignalProbability,
 			},
 		},
-		LoadBalancer: scenariomodels.LoadBalancerIdentity{ID: "lb"},
+		LoadBalancer: scenariomodels.FixedLoadBalancerConfig{ID: "lb"},
 		Workload: scenariomodels.WorkloadDefaultsConfig{
 			Defaults: scenariomodels.StreamConfig{
 				Packets:   c.packets,

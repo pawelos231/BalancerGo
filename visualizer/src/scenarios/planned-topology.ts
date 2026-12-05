@@ -13,11 +13,13 @@ import type {
   ResolvedScenario,
   ResolvedControlPlaneConfig,
   SourceMode,
+  ResolvedInterfacesConfig,
 } from './types.ts';
 import { applyStreamPatch, resolveNetwork } from './settings.ts';
 import type { RoutingWeight } from '../topology/types.ts';
 import { resolveControlPlane } from './control-plane.ts';
 import { resolveBackendProtection, type ResolvedBackendProtection } from './protection.ts';
+import { resolveInterfaces } from './interfaces.ts';
 
 export interface PlannedHost {
   cores: ExactInteger;
@@ -70,6 +72,8 @@ export interface PlannedTopology {
   loadBalancer: {
     id: string;
     forwardingMode?: 'nat' | 'dsr' | 'tunnel';
+    interfaceProfile?: 'separate';
+    interfaces?: ResolvedInterfacesConfig;
     algorithm: string;
     hashVirtualNodes?: ExactInteger | null;
     maglevTableSize?: ExactInteger | null;
@@ -143,6 +147,10 @@ export function projectPlannedTopology(
       id: fixed.loadBalancer.id,
       ...(fixed.loadBalancer.forwardingMode && fixed.loadBalancer.forwardingMode !== 'nat'
         ? { forwardingMode: fixed.loadBalancer.forwardingMode } : {}),
+      ...(fixed.loadBalancer.interfaceProfile === 'separate' ? {
+        interfaceProfile: 'separate' as const,
+        interfaces: resolveInterfaces(fixed, loadBalancer),
+      } : {}),
       algorithm: loadBalancer.algorithm,
       ...(loadBalancer.hashVirtualNodes !== undefined ? { hashVirtualNodes: loadBalancer.hashVirtualNodes } : {}),
       ...(loadBalancer.maglevTableSize !== undefined ? { maglevTableSize: loadBalancer.maglevTableSize } : {}),

@@ -2,6 +2,7 @@ import type { LoadBalancerState } from '../types';
 import type { TopologyMetric } from '../topology/types';
 import type { MetricDefinition, SimulationSnapshot, TopologyDefinition } from './types.ts';
 import { isWeightStages } from './parse.ts';
+import { mapInterfaces } from '../topology/interfaces.ts';
 
 function indexById<T extends { id: string }>(items: T[]): Map<string, T> {
   const index = new Map(items.map((item) => [item.id, item]));
@@ -79,6 +80,13 @@ export function hydrateSnapshot(
   });
 
   let ingress;
+  if (Boolean(definition.interfaces) !== Boolean(frame.topology.interfaces)) {
+    throw new Error('Topology definitions do not cover the live interface resources.');
+  }
+  const interfaces = definition.interfaces ? mapInterfaces(definition.interfaces, (resource, side, direction) => ({
+    config: resource.config,
+    stats: required(frame.topology.interfaces)[side][direction].stats,
+  })) : undefined;
   if (definition.ingress) {
     const state = required(frame.topology.ingress);
     const queues = indexById(state.queues);
@@ -128,7 +136,12 @@ export function hydrateSnapshot(
     algorithm: frame.algorithm,
     simulation: frame.simulation,
     servers,
-    topology: { nodes, links, ingress, ...(definition.forwardingMode ? { forwardingMode: definition.forwardingMode } : {}) },
+    topology: {
+      nodes, links, ingress,
+      ...(definition.forwardingMode ? { forwardingMode: definition.forwardingMode } : {}),
+      ...(definition.interfaceProfile ? { interfaceProfile: definition.interfaceProfile } : {}),
+      ...(interfaces ? { interfaces } : {}),
+    },
   };
 }
 

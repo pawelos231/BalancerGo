@@ -71,7 +71,7 @@ func Scenario() scenariomodels.Scenario {
 				BackendHalfOpenIdleTimeout:    Pointer(5 * time.Second),
 				BackendEstablishedIdleTimeout: Pointer(time.Duration(0)),
 			},
-			LoadBalancer: scenariomodels.LoadBalancerIdentity{ID: "lb"},
+			LoadBalancer: scenariomodels.FixedLoadBalancerConfig{ID: "lb"},
 			Network: scenariomodels.NetworkConfig{
 				Defaults: scenariomodels.LinkConfig{
 					BandwidthBitsPerSecond: 1_000_000_000,

@@ -61,17 +61,30 @@ type NormalizedRTOConfig struct {
 // NormalizedLoadBalancerConfig includes concrete idle limits for tracked connections.
 // Zero keeps the corresponding connection state until another close condition occurs.
 type NormalizedLoadBalancerConfig struct {
-	ID                      string               `json:"id"`
-	Algorithm               string               `json:"algorithm"`
-	HashVirtualNodes        int                  `json:"hashVirtualNodes,omitempty"`
-	MaglevTableSize         int                  `json:"maglevTableSize,omitempty"`
-	Host                    NormalizedHostConfig `json:"host"`
-	Ingress                 LinkConfig           `json:"ingress"`
-	ForwardingBitsPerSecond int64                `json:"forwardingBitsPerSecond"`
-	HalfOpenIdleTimeout     time.Duration        `json:"halfOpenIdleTimeoutNanoseconds"`
-	EstablishedIdleTimeout  time.Duration        `json:"establishedIdleTimeoutNanoseconds"`
-	ClosingIdleTimeout      time.Duration        `json:"closingIdleTimeoutNanoseconds"`
-	ResetIdleTimeout        time.Duration        `json:"resetIdleTimeoutNanoseconds"`
+	ID                      string                      `json:"id"`
+	Algorithm               string                      `json:"algorithm"`
+	HashVirtualNodes        int                         `json:"hashVirtualNodes,omitempty"`
+	MaglevTableSize         int                         `json:"maglevTableSize,omitempty"`
+	Host                    NormalizedHostConfig        `json:"host"`
+	Ingress                 LinkConfig                  `json:"ingress"`
+	Interfaces              *NormalizedInterfacesConfig `json:"interfaces,omitempty"`
+	ForwardingBitsPerSecond int64                       `json:"forwardingBitsPerSecond"`
+	HalfOpenIdleTimeout     time.Duration               `json:"halfOpenIdleTimeoutNanoseconds"`
+	EstablishedIdleTimeout  time.Duration               `json:"establishedIdleTimeoutNanoseconds"`
+	ClosingIdleTimeout      time.Duration               `json:"closingIdleTimeoutNanoseconds"`
+	ResetIdleTimeout        time.Duration               `json:"resetIdleTimeoutNanoseconds"`
+}
+
+// NormalizedInterfacesConfig exists only for separate physical interfaces.
+// Each direction has concrete rate, waiting capacity and queue policy settings.
+type NormalizedInterfacesConfig struct {
+	Client  NormalizedInterfaceConfig `json:"client"`
+	Backend NormalizedInterfaceConfig `json:"backend"`
+}
+
+type NormalizedInterfaceConfig struct {
+	RX LinkConfig `json:"rx"`
+	TX LinkConfig `json:"tx"`
 }
 
 // DirectionalLinks holds the final settings for an endpoint's two link directions.

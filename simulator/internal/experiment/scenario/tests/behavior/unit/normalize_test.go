@@ -20,7 +20,7 @@ func exampleScenario() models.Scenario {
 		ScenarioVersion: models.CurrentScenarioVersion,
 		Fixed: models.FixedConfig{
 			Execution:    models.ExecutionConfig{Duration: time.Minute, SnapshotInterval: time.Millisecond, Seed: 1, MaxEvents: 1000},
-			LoadBalancer: models.LoadBalancerIdentity{ID: "lb"},
+			LoadBalancer: models.FixedLoadBalancerConfig{ID: "lb"},
 			Network:      models.NetworkConfig{Defaults: models.LinkConfig{BandwidthBitsPerSecond: 1_000_000_000, PacketTravelTime: time.Millisecond, QueueCapacity: 1024, LossRate: 0.2}},
 			Workload:     models.WorkloadDefaultsConfig{Defaults: models.StreamConfig{Packets: 10, Bytes: -1, PacketGap: time.Millisecond}},
 		},

@@ -264,11 +264,7 @@ export interface Scenario {
   fixed: {
     execution: ScenarioExecution;
     tcp: ScenarioTCPConfig;
-    loadBalancer: {
-      id: string;
-      egressPolicy?: string;
-      forwardingMode?: '' | 'nat' | 'dsr' | 'tunnel';
-    };
+    loadBalancer: ScenarioFixedLoadBalancerConfig;
     baseWeights?: ScenarioBaseWeightConfig | null;
     controlPlane?: ScenarioControlPlaneConfig | null;
     healthChecks?: ScenarioHealthCheckConfig | null;
@@ -278,6 +274,34 @@ export interface Scenario {
     randomProfiles?: Record<string, RandomProfile>;
   };
   states: Record<string, ScenarioState>;
+}
+
+export interface ScenarioFixedLoadBalancerConfig {
+  id: string;
+  forwardingMode?: '' | 'nat' | 'dsr' | 'tunnel';
+  egressPolicy?: string;
+  interfaceProfile?: '' | 'shared' | 'separate';
+}
+
+// Interfaces add rate and waiting-capacity settings without another travel/loss stage.
+export interface ScenarioInterfaceResourcePatch {
+  bandwidthBitsPerSecond?: ExactInteger | null;
+  queueCapacity?: ExactInteger | null;
+}
+
+export interface ScenarioInterfaceConfig {
+  rx?: ScenarioInterfaceResourcePatch;
+  tx?: ScenarioInterfaceResourcePatch;
+}
+
+export interface ScenarioInterfacesConfig {
+  client?: ScenarioInterfaceConfig;
+  backend?: ScenarioInterfaceConfig;
+}
+
+export interface ResolvedInterfacesConfig {
+  client: { rx: ScenarioLinkConfig; tx: ScenarioLinkConfig };
+  backend: { rx: ScenarioLinkConfig; tx: ScenarioLinkConfig };
 }
 
 // Every state is complete; omitted entities are removed, not inherited.
@@ -309,6 +333,7 @@ export interface ScenarioLoadBalancerState {
   maglevTableSize?: ExactInteger | null; // Maglev only; omitted/null uses 65537.
   host?: ScenarioHostPatch;
   ingress: ScenarioLinkConfig;
+  interfaces?: ScenarioInterfacesConfig | null;
   forwardingBitsPerSecond: ExactInteger;
   mappingTimeouts: ScenarioMappingTimeouts;
 }
@@ -434,11 +459,7 @@ export interface ResolvedScenario {
   fixed: {
     execution: ScenarioExecution;
     tcp: Record<string, unknown>;
-    loadBalancer: {
-      id: string;
-      egressPolicy?: string;
-      forwardingMode?: '' | 'nat' | 'dsr' | 'tunnel';
-    };
+    loadBalancer: ScenarioFixedLoadBalancerConfig;
     baseWeights?: ScenarioBaseWeightConfig;
     controlPlane: ResolvedControlPlaneConfig;
     healthChecks?: ResolvedHealthCheckConfig;

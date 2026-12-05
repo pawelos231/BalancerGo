@@ -2,6 +2,7 @@ package simulation
 
 import (
 	packetmodel "load-balancer/internal/network/packet"
+	"strings"
 )
 
 // ObservationCallbacks observe births and endings on the world's owner goroutine.
@@ -52,17 +53,35 @@ type ObservationTotals struct {
 }
 
 func (s *World) RecordingTotals() ObservationTotals {
-	ingress := s.ingress.Stats()
 	totals := ObservationTotals{
-		NetworkOffered: ingress.OfferedPackets,
-		NetworkDropped: ingress.QueueDroppedPackets + ingress.LostPackets,
-		CPUOffered:     s.retiredCPUOffered,
-		CPUDropped:     s.retiredCPUDropped,
+		CPUOffered: s.retiredCPUOffered,
+		CPUDropped: s.retiredCPUDropped,
 	}
-	s.VisitLinks(func(link LinkObservation) {
-		totals.NetworkOffered += link.Stats.OfferedPackets
-		totals.NetworkDropped += link.Stats.QueueDroppedPackets + link.Stats.LostPackets
-	})
+	add := func(offered, dropped uint64) {
+		totals.NetworkOffered += offered
+		totals.NetworkDropped += dropped
+	}
+	if s.ingress != nil {
+		stats := s.ingress.Stats()
+		add(stats.OfferedPackets, stats.QueueDroppedPackets+stats.LostPackets)
+	} else {
+		interfaces := s.Interfaces()
+		for _, resource := range []InterfaceResourceObservation{
+			interfaces.Client.RX, interfaces.Backend.RX, interfaces.Client.TX, interfaces.Backend.TX,
+		} {
+			add(resource.Stats.OfferedPackets, resource.Stats.QueueDroppedPackets+resource.Stats.LostPackets)
+		}
+	}
+	for _, link := range s.links {
+		stats := link.Stats()
+		// NIC admissions are already in the aggregate ledger. The access hop
+		// contributes only its own physical admission and later loss here.
+		if s.clientReceiver != nil && link.Output != nil &&
+			!(s.directReturn() && strings.HasPrefix(link.Target, "client/")) {
+			stats = link.Link.Stats()
+		}
+		add(stats.OfferedPackets, stats.QueueDroppedPackets+stats.LostPackets)
+	}
 	processing := s.lb.HostStats()
 	totals.CPUOffered += processing.PacketJobsOffered
 	totals.CPUDropped += processing.PacketJobsDropped

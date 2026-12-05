@@ -1,6 +1,7 @@
 import type { DiagramGraph, TopologyLinkConfig, TopologyMetric } from '../topology/types.ts';
 import type { PlannedHost, PlannedTopology } from './planned-topology.ts';
 import type { ExactInteger, ResolvedLinks, ScenarioLinkConfig } from './types.ts';
+import { mapInterfaces } from '../topology/interfaces.ts';
 
 export interface PlannedNodeResource {
   resource: string;
@@ -58,6 +59,10 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
   const linkDetails = new Map<string, PlannedGraphLinkDetails>();
   const balancer = plan.loadBalancer;
   if (balancer.forwardingMode) graph.forwardingMode = balancer.forwardingMode;
+  if (balancer.interfaces) {
+    graph.interfaceProfile = 'separate';
+    graph.interfaces = mapInterfaces(balancer.interfaces, config => ({ config: diagramLinkConfig(config) }));
+  }
   const balancerId = nodeId('load-balancer', balancer.id);
 
   graph.nodes.push({
@@ -66,17 +71,18 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
     label: balancer.id,
     resourceId: balancer.id,
     ...(balancer.forwardingMode ? { forwardingMode: balancer.forwardingMode } : {}),
+    ...(balancer.interfaceProfile ? { interfaceProfile: balancer.interfaceProfile } : {}),
     weightPolicy: balancer.weightPolicy,
     egressPolicy: balancer.egressPolicy,
     packetProcessingTimeProfile: balancer.host.packetProcessingTimeProfile,
     description: `Configured ${balancer.algorithm} · ${balancer.host.cores} CPU cores`,
     metrics: [
-      {
+      ...(!balancer.interfaces ? [{
         key: 'ingressBitsPerSecond',
         label: 'Shared ingress limit',
         value: Number(balancer.ingress.bandwidthBitsPerSecond),
         unit: 'bit/s',
-      },
+      }] : []),
       {
         key: 'forwardingBitsPerSecond',
         label: 'Shared forwarding budget',

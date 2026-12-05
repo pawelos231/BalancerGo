@@ -98,6 +98,22 @@ func validateNetworkRandomBindings(
 		path+".resources.loadBalancer.ingress"); err != nil {
 		return err
 	}
+	if interfaces := state.LoadBalancer.Interfaces; interfaces != nil {
+		// RX inherits process bindings, but each NIC override changes its physical
+		// ceiling. Recheck support even when ingress already cached the sampler.
+		for _, entry := range []struct {
+			name   string
+			config models.LinkConfig
+		}{
+			{"client", interfaces.Client.RX},
+			{"backend", interfaces.Backend.RX},
+		} {
+			resourcePath := path + ".resources.loadBalancer.interfaces." + entry.name + ".rx"
+			if err := validateLinkRandomBindings(entry.config, definitions, prepared, resourcePath); err != nil {
+				return err
+			}
+		}
+	}
 	for index, backend := range state.Backends {
 		if err := validateDirectionalRandomBindings(backend.Network, definitions, prepared,
 			fmt.Sprintf("%s.resources.backends[%d].network", path, index)); err != nil {

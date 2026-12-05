@@ -19,14 +19,14 @@ type Scenario struct {
 // FixedConfig stays unchanged for the whole run, including TCP and shared defaults.
 // Each state resolves its own settings from here, without inheriting the previous state.
 type FixedConfig struct {
-	Execution    ExecutionConfig        `json:"execution"`
-	TCP          TCPConfig              `json:"tcp"`
-	BaseWeights  *BaseWeightConfig      `json:"baseWeights,omitempty"`
-	ControlPlane *ControlPlaneConfig    `json:"controlPlane,omitempty"`
-	HealthChecks *HealthCheckConfig     `json:"healthChecks,omitempty"`
-	LoadBalancer LoadBalancerIdentity   `json:"loadBalancer"`
-	Network      NetworkConfig          `json:"network"`
-	Workload     WorkloadDefaultsConfig `json:"workload"`
+	Execution    ExecutionConfig         `json:"execution"`
+	TCP          TCPConfig               `json:"tcp"`
+	BaseWeights  *BaseWeightConfig       `json:"baseWeights,omitempty"`
+	ControlPlane *ControlPlaneConfig     `json:"controlPlane,omitempty"`
+	HealthChecks *HealthCheckConfig      `json:"healthChecks,omitempty"`
+	LoadBalancer FixedLoadBalancerConfig `json:"loadBalancer"`
+	Network      NetworkConfig           `json:"network"`
+	Workload     WorkloadDefaultsConfig  `json:"workload"`
 	// RandomProfiles stores definitions used only by explicitly bound runtime fields.
 	RandomProfiles map[string]randomness.Profile `json:"randomProfiles,omitempty"`
 }
@@ -38,11 +38,12 @@ type BaseWeightConfig struct {
 	Policy string `json:"policy"`
 }
 
-// LoadBalancerIdentity keeps the ID and TX selector outside mutable resource settings.
-type LoadBalancerIdentity struct {
-	ID             string `json:"id"`
-	EgressPolicy   string `json:"egressPolicy,omitempty"`
-	ForwardingMode string `json:"forwardingMode,omitempty"`
+// FixedLoadBalancerConfig selects forwarding and physical resource ownership for the run.
+type FixedLoadBalancerConfig struct {
+	ID               string `json:"id"`
+	ForwardingMode   string `json:"forwardingMode,omitempty"`
+	EgressPolicy     string `json:"egressPolicy,omitempty"`
+	InterfaceProfile string `json:"interfaceProfile,omitempty"`
 }
 
 // WorkloadDefaultsConfig supplies stream defaults to every state's client groups.
@@ -72,8 +73,28 @@ type LoadBalancerStateConfig struct {
 	MaglevTableSize         *int                      `json:"maglevTableSize,omitempty"`
 	Host                    HostConfig                `json:"host,omitempty"`
 	Ingress                 LinkConfig                `json:"ingress"`
+	Interfaces              *InterfacesConfig         `json:"interfaces,omitempty"`
 	ForwardingBitsPerSecond int64                     `json:"forwardingBitsPerSecond"`
 	MappingTimeouts         LoadBalancerTimeoutConfig `json:"mappingTimeouts"`
+}
+
+// InterfacesConfig overrides the separate profile's two full-duplex NICs.
+// RX inherits ingress settings; TX inherits network rate, buffering and AQM only.
+type InterfacesConfig struct {
+	Client  InterfaceConfig `json:"client"`
+	Backend InterfaceConfig `json:"backend"`
+}
+
+type InterfaceConfig struct {
+	RX InterfaceResourcePatch `json:"rx"`
+	TX InterfaceResourcePatch `json:"tx"`
+}
+
+// InterfaceResourcePatch permits rate and waiting-capacity edits without adding
+// another propagation, loss, duplication or CPU stage to the interface.
+type InterfaceResourcePatch struct {
+	BandwidthBitsPerSecond *int64 `json:"bandwidthBitsPerSecond,omitempty"`
+	QueueCapacity          *int   `json:"queueCapacity,omitempty"`
 }
 
 // LoadBalancerTimeoutConfig groups idle limits for the LB's connection mappings.

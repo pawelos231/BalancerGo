@@ -13,3 +13,11 @@ CPU. Probe/report transport remains on its original two-way LB path.
 `ClientForwardingPath` observes directional wire tuples without mutating the
 canonical TCP key or sampling randomness. Direct-mode labels retain stable access
 link IDs and configuration names. See the [forwarding mode reference](../../../../visualizer/docs/language/shared-lb-limits.md#forwarding-modes).
+
+[interfaces.go](interfaces.go) assembles the optional separate client/backend
+RX and TX resources. It retains the shared profile's existing path and gives each
+separate RX its own physical owner and randomness. Timeline edits change future
+serialization without replacing queues. `RecordingTotals` counts canonical NIC
+queue ledgers and physical access hops once; graph branch counters remain scoped
+views. [interfaces_test.go](interfaces_test.go) verifies exact mode timing,
+full-duplex independence, single-drop denominators and atomic timeline edits.

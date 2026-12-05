@@ -386,7 +386,9 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 		Transfers:                newTransferSummary(info),
 		EventsExecuted:           info.EventsExecuted,
 		PendingEvents:            info.PendingEvents,
-		Ingress: contract.LinkResult{
+		InterfaceProfile:         interfaceProfile(world),
+		Interfaces:               reportInterfaces(world),
+		Ingress: &contract.LinkResult{
 			Name:      "Shared LB input",
 			Config:    reportConfig(ingress.Config),
 			LinkStats: reportStats(ingress.Stats),
@@ -407,6 +409,10 @@ func BuildResult(world *simulation.World, elapsed time.Duration) contract.Simula
 			Capacity:  input.Capacity,
 			LinkStats: reportStats(input.Stats),
 		})
+	}
+	if world.InterfaceProfile() == "separate" {
+		result.Ingress = nil
+		result.IngressQueues = nil
 	}
 	world.VisitLinks(func(link simulation.LinkObservation) {
 		result.Links = append(result.Links, contract.LinkResult{

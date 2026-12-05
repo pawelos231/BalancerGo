@@ -59,16 +59,18 @@ type egressPacket struct {
 // Output is one LB exit, e.g. the path to backend 1.
 // Its waiting capacity is shared by every flow targeting that physical link.
 type Output struct {
-	stats      Stats
-	queue      []egressPacket
-	queueWait  queueWaitCounter
-	egress     *Egress
-	link       *Link
-	direction  TXDirection
-	flowQueued int
-	queueHead  int // Index of the first waiting packet.
-	readyIndex int
-	retired    bool
+	stats       Stats
+	queue       []egressPacket
+	queueWait   queueWaitCounter
+	egress      *Egress
+	link        *Link
+	direction   TXDirection
+	flowQueued  int
+	queueHead   int // Index of the first waiting packet.
+	readyIndex  int
+	retired     bool
+	reserved    bool // A NIC transmission owns this branch until its handoff starts.
+	interfaceTX *TXInterface
 }
 
 // NewEgress creates a dispatcher with a positive shared limit and no idle events.
@@ -100,15 +102,19 @@ func NewEgressWithPolicy(e *engine.Engine, forwardingBitsPerSecond int64, policy
 			ForwardingBitsPerSecond: forwardingBitsPerSecond,
 		},
 	}
-	switch policy {
-	case TXDRR:
-		dispatcher.scheduler = &drrScheduler{}
-	case TXWFQ:
-		dispatcher.scheduler = &wfqScheduler{egress: dispatcher}
-	default:
-		dispatcher.scheduler = &fifoScheduler{egress: dispatcher}
-	}
+	dispatcher.scheduler = newTXScheduler(dispatcher)
 	return dispatcher
+}
+
+func newTXScheduler(dispatcher *Egress) txScheduler {
+	switch dispatcher.policy {
+	case TXDRR:
+		return &drrScheduler{}
+	case TXWFQ:
+		return &wfqScheduler{egress: dispatcher}
+	default:
+		return &fifoScheduler{egress: dispatcher}
+	}
 }
 
 // NewAccessEgress owns physical output FIFOs without an abstract forwarding pacer.
@@ -172,6 +178,9 @@ func (e *Egress) AddDirectedOutput(link *Link, direction TXDirection) *Output {
 		link:       link,
 		readyIndex: -1,
 	}
+	if interfaces, ok := e.scheduler.(*interfaceSchedulers); ok {
+		output.interfaceTX = interfaces.forDirection(direction)
+	}
 	link.setQueueOwner(output)
 	return output
 }
@@ -232,6 +241,9 @@ func (output *Output) TransmitDelivery(sizeBytes int, state ECNState, delivery P
 }
 
 func (output *Output) transmit(sizeBytes int, state ECNState, arrival *packetArrival, duplicate bool) bool {
+	if output.interfaceTX != nil {
+		return output.transmitInterface(sizeBytes, state, arrival, duplicate)
+	}
 	// Validate before changing counters, including the serialization range.
 	if sizeBytes < 0 {
 		panic("network: packet size must not be negative")
@@ -367,6 +379,10 @@ func (output *Output) DiscardPending() {
 	output.readyIndex = -1
 }
 
+func (output *Output) ready() bool {
+	return !output.retired && !output.reserved && output.link.Ready()
+}
+
 // Retire permanently closes one output without refunding its shared grant.
 // Its admissions and physical history remain available to traffic reports.
 func (output *Output) Retire() {
@@ -444,7 +460,9 @@ func (e *Egress) dispatch() {
 		}
 
 		// Start transmitting that packet on the output's link.
-		if !output.link.tryStartAdmitted(packet.sizeBytes, &packet.arrival) {
+		if output.interfaceTX != nil {
+			output.interfaceTX.start(output, packet)
+		} else if !output.link.tryStartAdmitted(packet.sizeBytes, &packet.arrival) {
 			panic("network: ready output could not start its transmission")
 		}
 

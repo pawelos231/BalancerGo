@@ -34,7 +34,7 @@ func (s *fifoScheduler) enqueue(output *Output, packet egressPacket) {
 }
 
 func (s *fifoScheduler) markReady(output *Output) {
-	eligible := !output.retired && output.queued() > 0 && output.link.Ready()
+	eligible := output.queued() > 0 && output.ready()
 	if eligible && output.readyIndex < 0 {
 		heap.Push(&s.egress.readyOutputs, output)
 	}

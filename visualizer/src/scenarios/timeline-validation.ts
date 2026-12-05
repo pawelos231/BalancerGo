@@ -23,6 +23,7 @@ import { endpointKey, INT64_MAX } from './values.ts';
 import { validateRandomProfile } from './randomness.ts';
 import { validateBackendAvailability, validateRandomBinding } from './runtime-randomness.ts';
 import { validateBackendProtection } from './protection.ts';
+import { resolveInterfaces } from './interfaces.ts';
 
 const maxBackends = 10_000;
 
@@ -38,13 +39,17 @@ export function checkScenario(input: Scenario): void {
   validateExecution(fixed.execution, 'fixed.execution');
   const duration = BigInt(fixed.execution.durationNanoseconds);
   validateID(fixed.loadBalancer.id, 'fixed.loadBalancer.id');
-  const policy = fixed.loadBalancer.egressPolicy ?? '';
-  if (!['', 'default', 'fifo', 'drr', 'wfq'].includes(policy)) {
-    throw new Error('fixed.loadBalancer.egressPolicy: must be fifo, drr, wfq or default');
-  }
   const forwardingMode = fixed.loadBalancer.forwardingMode || 'nat';
   if (!['nat', 'dsr', 'tunnel'].includes(forwardingMode)) {
     throw new Error('fixed.loadBalancer.forwardingMode: must be nat, dsr or tunnel');
+  }
+  const interfaceProfile = fixed.loadBalancer.interfaceProfile || 'shared';
+  if (!['shared', 'separate'].includes(interfaceProfile)) {
+    throw new Error('fixed.loadBalancer.interfaceProfile: must be shared or separate');
+  }
+  const policy = fixed.loadBalancer.egressPolicy ?? '';
+  if (!['', 'default', 'fifo', 'drr', 'wfq'].includes(policy)) {
+    throw new Error('fixed.loadBalancer.egressPolicy: must be fifo, drr, wfq or default');
   }
   if (fixed.baseWeights != null && fixed.baseWeights.policy !== 'manual' && fixed.baseWeights.policy !== 'auto') {
     throw new Error('fixed.baseWeights.policy: must be manual or auto');
@@ -172,6 +177,13 @@ function validateState(
     throw new Error(`${lbPath}.forwardingBitsPerSecond: must be positive`);
   }
   validateLink(loadBalancer.ingress, `${lbPath}.ingress`, fixed.randomProfiles);
+  const interfaces = resolveInterfaces(fixed, loadBalancer, `${lbPath}.interfaces`);
+  if (interfaces) {
+    for (const side of ['client', 'backend'] as const) {
+      // The inherited bandwidth sampler must fit this NIC's overridden ceiling.
+      validateLink(interfaces[side].rx, `${lbPath}.interfaces.${side}.rx`, fixed.randomProfiles);
+    }
+  }
   validateHost(loadBalancer.host, duration, `${lbPath}.host`, fixed.randomProfiles);
   for (const [name, timeout] of Object.entries(loadBalancer.mappingTimeouts)) {
     if (timeout != null && BigInt(timeout) < 0n) {

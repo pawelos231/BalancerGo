@@ -1,6 +1,7 @@
 import type { ExactTelemetry } from '../telemetry/exact.ts';
 import type { NodeTelemetry } from '../telemetry/types.ts';
 import { freezeTree } from './immutable.ts';
+import { interfaceEntries } from '../topology/interfaces.ts';
 import {
   RUN_RESULT_VERSION,
   type CollectedRun,
@@ -90,6 +91,9 @@ function summarize(run: CollectedRun, samples: readonly CollectedSample[]): RunS
   )));
   const ingress = lastObservations(samples, (sample) => sample.snapshot.topology.ingress
     ? [{ id: 'ingress', stats: sample.snapshot.topology.ingress.stats }] : [])[0];
+  const interfaces = lastObservations(samples, sample => sample.snapshot.topology.interfaces
+    ? interfaceEntries(sample.snapshot.topology.interfaces).map(entry => ({ id: entry.id, ...entry.resource }))
+    : []);
 
   return {
     basis: latest === undefined ? 'unavailable'
@@ -115,6 +119,7 @@ function summarize(run: CollectedRun, samples: readonly CollectedSample[]): RunS
       links: lastObservations(samples, (sample) => sample.snapshot.topology.links),
       ingress: ingress ? { ...ingress, value: ingress.value.stats } : null,
       queues: lastObservations(samples, (sample) => sample.snapshot.topology.ingress?.queues ?? []),
+      ...(interfaces.length ? { interfaces } : {}),
     },
   };
 }

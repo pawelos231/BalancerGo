@@ -3,6 +3,8 @@ package simulation
 import (
 	"strings"
 	"time"
+
+	network "load-balancer/internal/network/links"
 )
 
 // PayloadProgress counts unique payload bytes independently of connection state.
@@ -93,7 +95,11 @@ func (s *World) SampleTraffic() {
 		}
 	}
 	balancer := counters[LoadBalancerNodeID]
-	balancer.received = s.ingress.Stats().DeliveredBytes
+	balancer.received = s.receivedBytes()
+	if s.clientReceiver != nil {
+		balancer.transmitted = s.egress.TXInterface(network.TXToClient).Stats().TransmittedBytes +
+			s.egress.TXInterface(network.TXToBackend).Stats().TransmittedBytes
+	}
 	counters[LoadBalancerNodeID] = balancer
 	s.traffic.sample(s.engine.Now(), counters)
 }

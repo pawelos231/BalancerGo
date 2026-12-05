@@ -96,6 +96,10 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 			ID: input.ID, Stats: topologyStats(input.Stats),
 		})
 	}
+	if world.InterfaceProfile() == "separate" {
+		topology.Ingress = nil
+		topology.Interfaces = interfaceTelemetry(world)
+	}
 
 	configurationChanged := projector.configurationRevision != info.ConfigurationRevision
 	matches := projector.document != nil && !configurationChanged
@@ -145,10 +149,12 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 			return
 		}
 		document = &contract.TopologyDocument{
-			RunID:          projector.runID,
-			ForwardingMode: forwardingMetadata(world.ForwardingMode()),
-			Nodes:          make([]contract.TopologyNodeDefinition, 1, 1+len(backends)+info.CreatedClients),
-			Servers:        make([]contract.ServerDefinition, 0, len(backends)),
+			InterfaceProfile: interfaceProfile(world),
+			Interfaces:       interfaceDefinitions(world),
+			RunID:            projector.runID,
+			ForwardingMode:   forwardingMetadata(world.ForwardingMode()),
+			Nodes:            make([]contract.TopologyNodeDefinition, 1, 1+len(backends)+info.CreatedClients),
+			Servers:          make([]contract.ServerDefinition, 0, len(backends)),
 		}
 		nodeIndex = make(map[string]int, 1+len(backends)+info.CreatedClients)
 		for index, node := range topology.Nodes {
@@ -222,7 +228,7 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 			unresolved--
 		}
 	})
-	metrics := loadBalancerMetrics(info, ingress, len(servers), routed, transfers)
+	metrics := interfaceMetrics(world, loadBalancerMetrics(info, ingress, len(servers), routed, transfers))
 	topology.Nodes[0] = contract.TelemetryNode{
 		ID: simulation.LoadBalancerNodeID, Metrics: metricValues(metrics), ExactMetrics: exactMetricValues(metrics),
 		Traffic: nodeTraffic(world, simulation.LoadBalancerNodeID),
@@ -282,6 +288,7 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 		}
 		ensureLinks(len(topology.Links))
 		document.Nodes[0] = contract.TopologyNodeDefinition{
+			InterfaceProfile:            interfaceProfile(world),
 			ForwardingMode:              forwardingMetadata(world.ForwardingMode()),
 			WeightPolicy:                info.WeightPolicy,
 			EgressPolicy:                string(info.Forwarding.Policy),
@@ -299,6 +306,9 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 			document.Ingress.Queues = append(document.Ingress.Queues, contract.TopologyInputQueueDefinition{
 				ID: input.ID, Side: input.Side, Label: ingressLabel(input.Side), Capacity: input.Capacity,
 			})
+		}
+		if world.InterfaceProfile() == "separate" {
+			document.Ingress = nil
 		}
 		projector.revision++
 		document.Revision = strconv.FormatUint(projector.revision, 10)

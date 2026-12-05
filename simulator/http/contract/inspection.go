@@ -33,16 +33,17 @@ type InspectionSnapshot struct {
 
 // InspectionData contains only the selected resource and one bounded client page.
 type InspectionData struct {
-	ControlPlane *ControlPlaneDiagnostics `json:"controlPlane,omitempty"`
-	Node         *TopologyNode            `json:"node,omitempty"`
-	Link         *TopologyLink            `json:"link,omitempty"`
-	Links        []TopologyLink           `json:"links,omitempty"`
-	Ingress      *TopologyIngress         `json:"ingress,omitempty"`
-	Clients      []InspectionClient       `json:"clients,omitempty"`
-	TotalClients int                      `json:"totalClients"`
-	Offset       int                      `json:"offset"`
-	Limit        int                      `json:"limit"`
-	HasMore      bool                     `json:"hasMore"`
+	Interfaces   *Interfaces[TopologyInterfaceResource] `json:"interfaces,omitempty"`
+	ControlPlane *ControlPlaneDiagnostics               `json:"controlPlane,omitempty"`
+	Node         *TopologyNode                          `json:"node,omitempty"`
+	Link         *TopologyLink                          `json:"link,omitempty"`
+	Links        []TopologyLink                         `json:"links,omitempty"`
+	Ingress      *TopologyIngress                       `json:"ingress,omitempty"`
+	Clients      []InspectionClient                     `json:"clients,omitempty"`
+	TotalClients int                                    `json:"totalClients"`
+	Offset       int                                    `json:"offset"`
+	Limit        int                                    `json:"limit"`
+	HasMore      bool                                   `json:"hasMore"`
 }
 
 // InspectionClient identifies a list entry without attaching its TCP history.

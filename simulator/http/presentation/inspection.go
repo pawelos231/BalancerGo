@@ -33,15 +33,17 @@ func BuildInspection(world *simulation.World, target contract.InspectionTarget) 
 		backends, routed := 0, 0
 		world.VisitBackends(func(simulation.BackendObservation) { backends++ })
 		world.VisitRoutes(func(simulation.RouteObservation) { routed++ })
-		metrics := loadBalancerMetrics(info, world.Ingress(), backends, routed, TransferResults(world))
+		metrics := interfaceMetrics(world, loadBalancerMetrics(info, world.Ingress(), backends, routed, TransferResults(world)))
 		data.Node = inspectionNode(contract.TopologyNodeDefinition{
 			ID: simulation.LoadBalancerNodeID, Kind: contract.TopologyNodeLoadBalancer,
 			Label: "Load balancer", ResourceID: info.LoadBalancerID, WeightPolicy: info.WeightPolicy,
-			EgressPolicy:   string(info.Forwarding.Policy),
-			ForwardingMode: forwardingMetadata(world.ForwardingMode()),
-			Description:    directForwardingDescription(world.ForwardingMode()),
+			ForwardingMode:   forwardingMetadata(world.ForwardingMode()),
+			InterfaceProfile: interfaceProfile(world),
+			Description:      directForwardingDescription(world.ForwardingMode()),
+			EgressPolicy:     string(info.Forwarding.Policy),
 		}, nil, nodeTraffic(world, simulation.LoadBalancerNodeID), metrics)
 		data.Ingress = inspectionIngress(world)
+		data.Interfaces = topologyInterfaces(world)
 		data.ControlPlane = BuildControlDiagnostics(world.ControlDiagnostics(), world.Now())
 	case contract.TopologyNodeBackend:
 		backendID := strings.TrimPrefix(target.ID, "backend/")
@@ -139,6 +141,7 @@ func inspectionNode(definition contract.TopologyNodeDefinition, active *bool,
 		SourceMode:  definition.SourceMode,
 		Description: definition.Description, Address: definition.Address,
 		WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
+		InterfaceProfile:            definition.InterfaceProfile,
 		EgressPolicy:                definition.EgressPolicy,
 		ForwardingMode:              definition.ForwardingMode,
 		PacketProcessingTimeProfile: definition.PacketProcessingTimeProfile,
@@ -164,6 +167,9 @@ func inspectionLinks(world *simulation.World, nodeID string) []contract.Topology
 }
 
 func inspectionIngress(world *simulation.World) *contract.TopologyIngress {
+	if world.InterfaceProfile() == "separate" {
+		return nil
+	}
 	observation := world.Ingress()
 	ingress := &contract.TopologyIngress{
 		Config: topologyConfig(observation.Config), Stats: topologyStats(observation.Stats),
