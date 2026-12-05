@@ -11,7 +11,8 @@ export interface ScenarioLinkConfig {
   packetTravelTimeNanoseconds: ExactInteger;
   queueCapacity: ExactInteger;
   lossRate: number;
-  queuePolicy?: '' | 'tailDrop' | 'threshold';
+  queuePolicy?: '' | 'tailDrop' | 'threshold' | 'sojournThreshold';
+  congestionSojournThresholdNanoseconds?: ExactInteger;
   congestionThresholdPercent?: number;
   congestionSignalProbability?: number;
   packetTravelTimeProfile?: string;

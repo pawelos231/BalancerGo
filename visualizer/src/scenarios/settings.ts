@@ -55,8 +55,12 @@ export function validateLink(config: ScenarioLinkConfig, path: string, definitio
 
   validateFraction(config.lossRate, 1, `${path}.lossRate`);
   const policy = config.queuePolicy ?? '';
-  if (policy !== '' && policy !== 'tailDrop' && policy !== 'threshold') {
-    throw new Error(`${path}.queuePolicy: must be tailDrop or threshold`);
+  if (policy !== '' && policy !== 'tailDrop' && policy !== 'threshold' && policy !== 'sojournThreshold') {
+    throw new Error(`${path}.queuePolicy: must be tailDrop, threshold or sojournThreshold`);
+  }
+  const sojournThreshold = BigInt(config.congestionSojournThresholdNanoseconds ?? 0);
+  if (sojournThreshold < 0n || (policy === 'sojournThreshold' && sojournThreshold === 0n)) {
+    throw new Error(`${path}.congestionSojournThresholdNanoseconds: must be nonnegative and positive for sojournThreshold`);
   }
   validateFraction(config.congestionThresholdPercent ?? 0, 100, `${path}.congestionThresholdPercent`);
   validateFraction(config.congestionSignalProbability ?? 0, 1, `${path}.congestionSignalProbability`);

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"load-balancer/internal/experiment/scenario"
 	"load-balancer/internal/experiment/scenario/models"
@@ -110,6 +111,8 @@ func TestCongestionPolicyValidation(t *testing.T) {
 		edit func(*models.LinkConfig)
 	}{
 		{"policy", func(link *models.LinkConfig) { link.QueuePolicy = "RED" }},
+		{"negative sojourn threshold", func(link *models.LinkConfig) { link.CongestionSojournThreshold = -1 }},
+		{"missing sojourn threshold", func(link *models.LinkConfig) { link.QueuePolicy = "sojournThreshold" }},
 		{"negative threshold", func(link *models.LinkConfig) { link.CongestionThresholdPercent = -1 }},
 		{"threshold above capacity", func(link *models.LinkConfig) { link.CongestionThresholdPercent = 101 }},
 		{"nonfinite threshold", func(link *models.LinkConfig) { link.CongestionThresholdPercent = math.NaN() }},
@@ -124,5 +127,50 @@ func TestCongestionPolicyValidation(t *testing.T) {
 				t.Fatal("invalid queue policy was accepted")
 			}
 		})
+	}
+}
+
+func TestSojournPolicyDocumentAndInheritance(t *testing.T) {
+	input := exampleScenario()
+	input.Fixed.Network.Defaults.QueuePolicy = "sojournThreshold"
+	input.Fixed.Network.Defaults.CongestionSojournThreshold = 5 * time.Millisecond
+	input.Fixed.Network.Defaults.CongestionSignalProbability = 1
+	input.Fixed.Network.Profiles = []models.LinkProfile{{ID: "short-wait", Config: models.LinkPatch{
+		CongestionSojournThreshold: pointer(time.Millisecond),
+	}}}
+	editInitialState(&input, func(state *models.StateConfig) {
+		state.Resources.Backends[0].Network.Profile = "short-wait"
+		state.Resources.Backends[0].Network.FromLoadBalancer = models.LinkPatch{CongestionSignalProbability: pointer(0.0)}
+		state.Resources.LoadBalancer.Ingress.QueuePolicy = "sojournThreshold"
+		state.Resources.LoadBalancer.Ingress.CongestionSojournThreshold = 3 * time.Millisecond
+	})
+	data, err := scenario.EncodeDocument(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(data, []byte(`"congestionSojournThresholdNanoseconds":5000000`)) {
+		t.Fatal("sojourn duration was omitted from JSON")
+	}
+	restored, err := scenario.DecodeDocument(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := scenario.Normalize(restored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := resolved.States[0].Backends[0].Network
+	if links.ToLoadBalancer.QueuePolicy != "sojournThreshold" || links.ToLoadBalancer.CongestionSojournThreshold != time.Millisecond ||
+		links.FromLoadBalancer.CongestionSignalProbability != 0 || resolved.States[0].LoadBalancer.Ingress.CongestionSojournThreshold != 3*time.Millisecond {
+		t.Fatalf("sojourn settings were lost across inheritance: %+v", resolved.States[0])
+	}
+	// A patch can disable this policy and explicitly clear its inherited duration.
+	editInitialState(&restored, func(state *models.StateConfig) {
+		state.Resources.Backends[0].Network.FromLoadBalancer.QueuePolicy = pointer("tailDrop")
+		state.Resources.Backends[0].Network.FromLoadBalancer.CongestionSojournThreshold = pointer(time.Duration(0))
+	})
+	resolved, err = scenario.Normalize(restored)
+	if err != nil || resolved.States[0].Backends[0].Network.FromLoadBalancer.CongestionSojournThreshold != 0 {
+		t.Fatalf("explicit zero did not override inherited sojourn duration: %v", err)
 	}
 }

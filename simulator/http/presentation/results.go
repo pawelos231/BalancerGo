@@ -270,6 +270,7 @@ func reportConfig(config scenariomodels.LinkConfig) contract.LinkConfig {
 		QueueCapacity:               config.QueueCapacity,
 		LossRate:                    config.LossRate,
 		QueuePolicy:                 config.QueuePolicy,
+		CongestionSojournThreshold:  config.CongestionSojournThreshold,
 		CongestionThresholdPercent:  config.CongestionThresholdPercent,
 		CongestionSignalProbability: config.CongestionSignalProbability,
 	}

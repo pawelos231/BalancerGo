@@ -3,6 +3,7 @@ package links
 import (
 	"math"
 	"math/rand"
+	"time"
 )
 
 // QueuePolicy selects how a waiting queue signals congestion.
@@ -13,6 +14,7 @@ const (
 	QueueDefault QueuePolicy = iota
 	QueueTailDrop
 	QueueThreshold
+	QueueSojournThreshold
 )
 
 // String preserves the names used in scenario documents and reports.
@@ -24,6 +26,8 @@ func (policy QueuePolicy) String() string {
 		return "tailDrop"
 	case QueueThreshold:
 		return "threshold"
+	case QueueSojournThreshold:
+		return "sojournThreshold"
 	default:
 		panic("network: invalid queue policy")
 	}
@@ -47,9 +51,14 @@ func validateECNState(state ECNState) {
 func validateCongestionConfig(config Config) {
 	validPolicy := config.QueuePolicy == QueueDefault ||
 		config.QueuePolicy == QueueTailDrop ||
-		config.QueuePolicy == QueueThreshold
+		config.QueuePolicy == QueueThreshold ||
+		config.QueuePolicy == QueueSojournThreshold
 	if !validPolicy {
-		panic("network: queue policy must be tailDrop or threshold")
+		panic("network: queue policy must be tailDrop, threshold or sojournThreshold")
+	}
+	if config.CongestionSojournThreshold < 0 ||
+		(config.QueuePolicy == QueueSojournThreshold && config.CongestionSojournThreshold == 0) {
+		panic("network: congestion sojourn threshold must be nonnegative and positive for sojournThreshold")
 	}
 	threshold := config.CongestionThresholdPercent
 	if math.IsNaN(threshold) || math.IsInf(threshold, 0) || threshold < 0 || threshold > 100 {
@@ -62,12 +71,12 @@ func validateCongestionConfig(config Config) {
 }
 
 // SetCongestionRNG assigns an independent random stream before the first packet.
-// Only threshold signaling with a probability strictly between zero and one needs it.
+// Only signaling with a probability strictly between zero and one needs it.
 func (l *Link) SetCongestionRNG(rng *rand.Rand) {
 	if l.stats.OfferedPackets != 0 || l.transmitting || l.queued() != 0 || l.travelling != 0 {
 		panic("network: congestion random source requires a fresh link")
 	}
-	if l.config.QueuePolicy == QueueThreshold && l.config.CongestionSignalProbability > 0 && l.config.CongestionSignalProbability < 1 && rng == nil {
+	if l.config.probabilisticCongestion() && rng == nil {
 		panic("network: probabilistic congestion signaling requires a random source")
 	}
 	l.congestionRNG = rng
@@ -84,11 +93,83 @@ func (l *Link) shouldSignalCongestion(waiting int) bool {
 	if float64(waiting) < threshold {
 		return false
 	}
-	if config.CongestionSignalProbability == 1 {
+	return l.selectCongestionSignal()
+}
+
+func (config Config) probabilisticCongestion() bool {
+	return (config.QueuePolicy == QueueThreshold || config.QueuePolicy == QueueSojournThreshold) &&
+		config.CongestionSignalProbability > 0 && config.CongestionSignalProbability < 1
+}
+
+// selectCongestionSignal consumes a draw only for a probability strictly inside 0..1.
+func (l *Link) selectCongestionSignal() bool {
+	if l.config.CongestionSignalProbability == 0 {
+		return false
+	}
+	if l.config.CongestionSignalProbability == 1 {
 		return true
 	}
 	if l.congestionRNG == nil {
 		panic("network: probabilistic congestion signaling requires a random source")
 	}
-	return l.congestionRNG.Float64() < config.CongestionSignalProbability
+	return l.congestionRNG.Float64() < l.config.CongestionSignalProbability
+}
+
+type congestionAction uint8
+
+const (
+	noCongestionAction congestionAction = iota
+	markCongestion
+	dropCongestion
+)
+
+// sojournCongestion observes actual waiting at dequeue, before serialization.
+// This fixed per-packet threshold has no CoDel interval or adaptive drop controller.
+// Already marked copies need neither a second signal nor another random draw.
+func (l *Link) sojournCongestion(queuedAt time.Duration, arrival *packetArrival) congestionAction {
+	if l.config.QueuePolicy != QueueSojournThreshold || arrival.target.marked {
+		return noCongestionAction
+	}
+	wait := l.engine.Now() - queuedAt
+	if wait <= 0 || wait < l.config.CongestionSojournThreshold || !l.selectCongestionSignal() {
+		return noCongestionAction
+	}
+	if !arrival.target.ecnCapable {
+		return dropCongestion
+	}
+	arrival.target.marked = true
+	return markCongestion
+}
+
+// recordCongestion counts dequeue signals without changing admission totals.
+// An admitted packet can later be dropped, so AcceptedPackets still includes it.
+func recordCongestion(stats *Stats, action congestionAction, sizeBytes int) {
+	switch action {
+	case markCongestion:
+		stats.ECNMarkedPackets++
+		stats.ECNMarkedBytes += uint64(sizeBytes)
+	case dropCongestion:
+		stats.QueueDroppedPackets++
+		stats.QueueDroppedBytes += uint64(sizeBytes)
+		stats.CongestionDroppedPackets++
+		stats.CongestionDroppedBytes += uint64(sizeBytes)
+	}
+}
+
+// signalSojournCongestion returns whether dispatch should discard this output head.
+// Dropping consumes neither physical bandwidth nor a shared forwarding grant.
+func (output *Output) signalSojournCongestion(packet *egressPacket) bool {
+	action := output.link.sojournCongestion(packet.queuedAt, &packet.arrival)
+	recordCongestion(&output.stats, action, packet.sizeBytes)
+	switch action {
+	case markCongestion:
+		output.egress.stats.ECNMarkedPackets++
+		output.egress.stats.ECNMarkedBytes += uint64(packet.sizeBytes)
+	case dropCongestion:
+		output.egress.stats.QueueDroppedPackets++
+		output.egress.stats.QueueDroppedBytes += uint64(packet.sizeBytes)
+		output.egress.stats.CongestionDroppedPackets++
+		output.egress.stats.CongestionDroppedBytes += uint64(packet.sizeBytes)
+	}
+	return action == dropCongestion
 }

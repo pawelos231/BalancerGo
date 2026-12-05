@@ -206,6 +206,7 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival *packetArr
 	earlyDrop := selected && state == NotCapable
 	marked := state == AlreadyMarked || (selected && state == Capable)
 	arrival.target.marked = marked
+	arrival.target.ecnCapable = state != NotCapable
 
 	output.stats.OfferedPackets++
 	output.stats.OfferedBytes += uint64(sizeBytes)
@@ -389,6 +390,12 @@ func (e *Egress) dispatch() {
 		// Choose the ready output whose first waiting packet is the oldest.
 		output := heap.Pop(&e.readyOutputs).(*Output)
 		packet := output.queue[output.queueHead]
+		if output.signalSojournCongestion(&packet) {
+			output.removeHead()
+			e.stats.QueuedPackets--
+			e.markReady(output)
+			continue
+		}
 
 		// Start transmitting that packet on the output's link.
 		if !output.link.tryStartAdmitted(packet.sizeBytes, &packet.arrival) {

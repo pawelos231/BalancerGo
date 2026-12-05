@@ -141,6 +141,29 @@ for (const config of [
   });
 }
 
+test('sojourn links with different waiting thresholds remain separate bundles', () => {
+  const input = fixture();
+  const first = input.links.find(edge => edge.id === 'a-in')!;
+  const second = input.links.find(edge => edge.id === 'b-in')!;
+  Object.assign(first.config, {
+    queuePolicy: 'sojournThreshold', congestionSojournThresholdNanoseconds: 1_000_000,
+    congestionSignalProbability: 1,
+  });
+  second.config = { ...first.config, congestionSojournThresholdNanoseconds: 2_000_000 };
+  const before = structuredClone(input);
+
+  const grouped = groupTopology(input, new Set(), null);
+  const access = [...grouped.bundles.values()].filter(bundle => bundle.links[0].target === 'up');
+  assert.deepEqual(access.map(bundle => bundle.links.length), [1, 1]);
+  assert.deepEqual(access.map(bundle => grouped.graph.links.find(edge => edge.id === bundle.id)!
+    .config.congestionSojournThresholdNanoseconds), [1_000_000, 2_000_000]);
+  assert.deepEqual(input, before);
+
+  second.config.congestionSojournThresholdNanoseconds = 1_000_000;
+  const equal = groupTopology(input, new Set(), null);
+  assert.equal([...equal.bundles.values()].find(bundle => bundle.links[0].target === 'up')!.links.length, 2);
+});
+
 // Equal declarations can have different sampled rates at the same virtual time.
 test('independently sampled bandwidths do not become a false equal-rate bundle', () => {
   const input = fixture();

@@ -69,6 +69,16 @@ test('syn-cookies is a keyword while on-overflow remains an enum value', () => {
   ]);
 });
 
+test('sojourn settings color the field as a keyword and the policy as a value', () => {
+  const fields = 'queue-policy sojourn-threshold\necn-sojourn-threshold 5ms';
+  const expected = [
+    { text: 'queue-policy', style: 'keyword' }, { text: 'sojourn-threshold', style: 'name' },
+    { text: 'ecn-sojourn-threshold', style: 'keyword' }, { text: '5ms', style: 'number' },
+  ];
+  assert.deepEqual(highlighted(fields, scenarioFieldFragment), expected);
+  assert.deepEqual(highlighted(`defaults {\n${fields}\n}`).slice(1), expected);
+});
+
 test('controller settings use keywords while policy and clock remain values', () => {
   assert.deepEqual(highlighted('control_plane { policy static decision-clock virtual report-interval 1s }'), [
     { text: 'control_plane', style: 'keyword' }, { text: 'policy', style: 'keyword' },

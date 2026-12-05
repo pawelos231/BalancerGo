@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"time"
 
 	"load-balancer/internal/experiment/scenario/resolution"
 )
@@ -33,9 +34,23 @@ func TestECNAndQueueCLIFlags(t *testing.T) {
 		{"-ecn-enabled", "-tcp-congestion-control", "none"},
 		{"-queue-policy", "RED"}, {"-queue-threshold-percent", "100.1"},
 		{"-queue-signal-probability", "NaN"}, {"-lb-ingress-queue-signal-probability", "1.1"},
+		{"-queue-policy", "sojournThreshold"},
+		{"-queue-sojourn-threshold", "-1ns"},
+		{"-lb-ingress-queue-policy", "sojournThreshold"},
 	} {
 		if _, err := readTestConfiguration(t, flags...); err == nil {
 			t.Fatalf("accepted invalid flags %v", flags)
 		}
+	}
+}
+
+func TestSojournQueueCLIFlags(t *testing.T) {
+	configured, err := readTestConfiguration(t, "-queue-policy", "sojournThreshold", "-queue-sojourn-threshold", "5ms",
+		"-lb-ingress-queue-policy", "sojournThreshold", "-lb-ingress-queue-sojourn-threshold", "2ms")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if configured.congestionSojournThreshold != 5*time.Millisecond || configured.ingress.CongestionSojournThreshold != 2*time.Millisecond {
+		t.Fatal("CLI lost the queue waiting durations")
 	}
 }

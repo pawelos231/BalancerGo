@@ -96,6 +96,7 @@ type LinkConfig struct {
 	QueueCapacity               int                    `json:"queueCapacity"`
 	LossRate                    float64                `json:"lossRate"`
 	QueuePolicy                 string                 `json:"queuePolicy,omitempty"`
+	CongestionSojournThreshold  time.Duration          `json:"congestionSojournThresholdNanoseconds,omitempty"`
 	CongestionThresholdPercent  float64                `json:"congestionThresholdPercent"`
 	CongestionSignalProbability float64                `json:"congestionSignalProbability"`
 }
@@ -112,6 +113,7 @@ type LinkPatch struct {
 	QueueCapacity               *int                    `json:"queueCapacity,omitempty"`
 	LossRate                    *float64                `json:"lossRate,omitempty"`
 	QueuePolicy                 *string                 `json:"queuePolicy,omitempty"`
+	CongestionSojournThreshold  *time.Duration          `json:"congestionSojournThresholdNanoseconds,omitempty"`
 	CongestionThresholdPercent  *float64                `json:"congestionThresholdPercent,omitempty"`
 	CongestionSignalProbability *float64                `json:"congestionSignalProbability,omitempty"`
 }

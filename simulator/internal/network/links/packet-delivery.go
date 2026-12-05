@@ -57,11 +57,12 @@ type packetArrival struct {
 
 // packetArrivalTarget keeps the action and congestion mark for one physical copy.
 type packetArrivalTarget struct {
-	receiver any // PacketReceiver for kind zero; ArrivalReceiver for other kinds.
-	owner    PacketOwner
-	input    *Input
-	kind     ArrivalEventKind
-	marked   bool
+	receiver   any // PacketReceiver for kind zero; ArrivalReceiver for other kinds.
+	owner      PacketOwner
+	input      *Input
+	kind       ArrivalEventKind
+	marked     bool
+	ecnCapable bool // Preserved until dequeue without changing the immutable packet.
 }
 
 // setDelivery initializes a zero-valued arrival with a validated delivery.

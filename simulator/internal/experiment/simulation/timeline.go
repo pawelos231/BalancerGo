@@ -8,12 +8,12 @@ import (
 
 	"load-balancer/algorithms"
 	"load-balancer/engine"
-	"load-balancer/internal/host"
 	"load-balancer/internal/experiment/scenario/compilation"
 	scenariomodels "load-balancer/internal/experiment/scenario/models"
+	"load-balancer/internal/host"
 	network "load-balancer/internal/network/links"
-	"load-balancer/nodes/balancer"
 	"load-balancer/internal/randomness"
+	"load-balancer/nodes/balancer"
 )
 
 var ErrTimelineManualMutation = errors.New(
@@ -264,7 +264,7 @@ func (s *World) prepareResourceCommits(commits []configurationCommit) {
 		for changeIndex := range commit.links {
 			change := &commit.links[changeIndex]
 			config := change.config
-			if config.QueuePolicy == network.QueueThreshold &&
+			if (config.QueuePolicy == network.QueueThreshold || config.QueuePolicy == network.QueueSojournThreshold) &&
 				config.CongestionSignalProbability > 0 && config.CongestionSignalProbability < 1 {
 				change.congestionRNG = s.randomGenerators.Stream(change.id, randomness.Congestion)
 			}

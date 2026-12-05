@@ -122,6 +122,9 @@ func applyLinkPatch(config models.LinkConfig, patch models.LinkPatch) models.Lin
 	if patch.QueuePolicy != nil {
 		config.QueuePolicy = *patch.QueuePolicy
 	}
+	if patch.CongestionSojournThreshold != nil {
+		config.CongestionSojournThreshold = *patch.CongestionSojournThreshold
+	}
 	if patch.CongestionThresholdPercent != nil {
 		config.CongestionThresholdPercent = *patch.CongestionThresholdPercent
 	}

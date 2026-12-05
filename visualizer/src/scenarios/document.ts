@@ -65,6 +65,7 @@ const linkFields = {
   queueCapacity: optional(int64),
   lossRate: float,
   queuePolicy: text,
+  congestionSojournThresholdNanoseconds: optional(int64),
   congestionThresholdPercent: float,
   congestionSignalProbability: float,
   packetTravelTimeProfile: optional(text),

@@ -1,6 +1,9 @@
 package links
 
-import "math/rand"
+import (
+	"math/rand"
+	"time"
+)
 
 // Ingress merges separate input FIFOs onto one physical incoming link.
 // Its queues and link belong to the engine's single owner.
@@ -30,6 +33,7 @@ type ingressPacket struct {
 	arrival   packetArrival
 	sizeBytes int
 	sequence  uint64
+	queuedAt  time.Duration
 }
 
 // NewIngress takes exclusive ownership of a fresh physical link.
@@ -116,6 +120,7 @@ func (input *Input) transmit(sizeBytes int, state ECNState, arrival *packetArriv
 	earlyDrop := selected && state == NotCapable
 	marked := state == AlreadyMarked || (selected && state == Capable)
 	arrival.target.marked = marked
+	arrival.target.ecnCapable = state != NotCapable
 
 	input.stats.OfferedPackets++
 	input.stats.OfferedBytes += uint64(sizeBytes)
@@ -163,6 +168,7 @@ func (input *Input) transmit(sizeBytes int, state ECNState, arrival *packetArriv
 		sizeBytes: sizeBytes,
 		arrival:   *arrival,
 		sequence:  ingress.nextSequence,
+		queuedAt:  ingress.link.engine.Now(),
 	}
 
 	if startDirectly {
@@ -238,7 +244,13 @@ func (ingress *Ingress) dispatch() {
 	if !ingress.link.Ready() {
 		return
 	}
+	for ingress.dispatchHead() {
+		// A dequeue drop leaves the transmitter free for the next eligible head.
+	}
+}
 
+// dispatchHead returns true only after dropping an admitted waiting packet.
+func (ingress *Ingress) dispatchHead() bool {
 	var oldest *Input
 	for _, input := range ingress.inputs {
 		if input.queued() == 0 {
@@ -256,14 +268,23 @@ func (ingress *Ingress) dispatch() {
 		}
 	}
 	if oldest == nil {
-		return
+		return false
 	}
 
 	packet := oldest.queue[oldest.queueHead]
+	action := ingress.link.sojournCongestion(packet.queuedAt, &packet.arrival)
+	recordCongestion(&oldest.stats, action, packet.sizeBytes)
+	recordCongestion(&ingress.stats, action, packet.sizeBytes)
+	if action == dropCongestion {
+		oldest.removeHead()
+		ingress.stats.QueuedPackets--
+		return true
+	}
 	ingress.startTransmission(oldest, &packet)
 
 	oldest.removeHead()
 	ingress.stats.QueuedPackets--
+	return false
 }
 
 // startTransmission records which input owns the packet, then starts the shared link.

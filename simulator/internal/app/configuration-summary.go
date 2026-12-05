@@ -71,6 +71,7 @@ func (c configuration) publicConfig() contract.SimulationConfig {
 		LinkQueue:                       c.queue,
 		Loss:                            c.loss,
 		QueuePolicy:                     c.queuePolicy,
+		CongestionSojournThreshold:      int64(c.congestionSojournThreshold),
 		CongestionThresholdPercent:      c.congestionThresholdPercent,
 		CongestionSignalProbability:     c.congestionSignalProbability,
 
@@ -79,6 +80,7 @@ func (c configuration) publicConfig() contract.SimulationConfig {
 		IngressQueueCapacity:               c.ingress.QueueCapacity,
 		IngressLoss:                        c.ingress.LossRate,
 		IngressQueuePolicy:                 c.ingress.QueuePolicy,
+		IngressCongestionSojournThreshold:  int64(c.ingress.CongestionSojournThreshold),
 		IngressCongestionThresholdPercent:  c.ingress.CongestionThresholdPercent,
 		IngressCongestionSignalProbability: c.ingress.CongestionSignalProbability,
 

@@ -16,7 +16,7 @@ const keywords = new Set([
   ...namedDeclarations, ...commands, ...distributionKeywords,
   'use', 'at', 'arrivals',
   'seed', 'speed', 'snapshots', 'max-events', 'link', 'travel', 'queue', 'loss',
-  'queue-policy', 'ecn-threshold', 'signal-probability', 'to-lb', 'from-lb',
+  'queue-policy', 'ecn-threshold', 'ecn-sojourn-threshold', 'signal-probability', 'to-lb', 'from-lb',
   'cores', 'packet-time', 'host', 'mapping-timeouts', 'half-open', 'established',
   'closing', 'reset', 'payload', 'packets', 'segment-gap', 'count', 'start', 'every',
   'from', 'mss', 'congestion', 'receive-buffer', 'window-scaling', 'recovery',

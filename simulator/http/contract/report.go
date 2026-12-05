@@ -20,9 +20,10 @@ type LinkConfig struct {
 	PacketTravelTime            time.Duration
 	QueueCapacity               int
 	LossRate                    float64
-	QueuePolicy                 string  `json:",omitempty"`
-	CongestionThresholdPercent  float64 `json:",omitempty"`
-	CongestionSignalProbability float64 `json:",omitempty"`
+	QueuePolicy                 string        `json:",omitempty"`
+	CongestionSojournThreshold  time.Duration `json:",omitempty"`
+	CongestionThresholdPercent  float64       `json:",omitempty"`
+	CongestionSignalProbability float64       `json:",omitempty"`
 }
 
 // LinkStats preserves the CLI's complete physical and queue counters.

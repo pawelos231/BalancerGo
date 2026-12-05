@@ -87,7 +87,7 @@ func (s *World) updateClientNetworks(group *runtimeClientGroup) {
 // A new signaling stream is bound on first use; Link preserves an existing one.
 func (s *World) clientLinkSettings(id string, config scenariomodels.LinkConfig) (network.Config, *rand.Rand) {
 	var congestionRNG *rand.Rand
-	if config.QueuePolicy == "threshold" &&
+	if (config.QueuePolicy == "threshold" || config.QueuePolicy == "sojournThreshold") &&
 		config.CongestionSignalProbability > 0 && config.CongestionSignalProbability < 1 {
 		congestionRNG = s.randomGenerators.Stream(id, randomness.Congestion)
 	}

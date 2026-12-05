@@ -15,8 +15,8 @@ import (
 	"load-balancer/internal/host"
 	network "load-balancer/internal/network/links"
 	"load-balancer/internal/network/protocols/tcp"
-	"load-balancer/nodes/balancer"
 	"load-balancer/internal/randomness"
+	"load-balancer/nodes/balancer"
 )
 
 // World owns the protocol endpoints, network and virtual-time measurements.
@@ -206,7 +206,7 @@ func (s *World) AdvanceBatch(ctx context.Context, until time.Duration) (bool, er
 // Only probabilistic signaling needs another random source; tail drop adds none.
 func (s *World) configureCongestionRNG(link *network.Link, id string, config scenariomodels.LinkConfig) {
 	probability := config.CongestionSignalProbability
-	if config.QueuePolicy == "threshold" && probability > 0 && probability < 1 {
+	if (config.QueuePolicy == "threshold" || config.QueuePolicy == "sojournThreshold") && probability > 0 && probability < 1 {
 		link.SetCongestionRNG(s.randomGenerators.Stream(id, randomness.Congestion))
 	}
 }

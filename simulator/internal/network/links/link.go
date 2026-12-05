@@ -23,6 +23,7 @@ type Config struct {
 	QueueCapacity               int
 	LossRate                    float64
 	CongestionThresholdPercent  float64
+	CongestionSojournThreshold  time.Duration // Actual virtual waiting threshold, excluding serialization and travel.
 	CongestionSignalProbability float64
 	PacketTravelTimeProfile     ProfileID
 	QueuePolicy                 QueuePolicy
@@ -102,6 +103,7 @@ const (
 type linkPacket struct {
 	arrival   packetArrival
 	sizeBytes int
+	queuedAt  time.Duration
 }
 
 // NewLink creates an idle link and panics on invalid configuration.
@@ -155,8 +157,7 @@ type PreparedConfig struct {
 // A newly enabled probabilistic queue policy needs its own random source.
 func (l *Link) PrepareConfig(config Config, congestionRNG *rand.Rand) PreparedConfig {
 	validateLinkConfig(config, l.rng)
-	needsRNG := config.QueuePolicy == QueueThreshold &&
-		config.CongestionSignalProbability > 0 && config.CongestionSignalProbability < 1
+	needsRNG := config.probabilisticCongestion()
 	if needsRNG && l.congestionRNG == nil && congestionRNG == nil {
 		panic("network: probabilistic congestion signaling requires a random source")
 	}
@@ -185,7 +186,7 @@ func (l *Link) Transmit(sizeBytes int, onArrival func()) bool {
 	return l.transmit(sizeBytes, NotCapable, &arrival, true)
 }
 
-// TransmitECN applies congestion signaling once, when a packet must wait.
+// TransmitECN applies occupancy signaling on admission or sojourn signaling at dequeue.
 // The callback reports its final CE state, including a mark received earlier.
 func (l *Link) TransmitECN(sizeBytes int, state ECNState, onArrival func(marked bool)) bool {
 	arrival := ecnCallbackArrival(onArrival)
@@ -242,9 +243,11 @@ func (l *Link) transmit(
 	dropForCongestion := signalCongestion && state == NotCapable
 
 	arrival.target.marked = state == AlreadyMarked || markForCongestion
+	arrival.target.ecnCapable = state != NotCapable
 	packet := linkPacket{
 		arrival:   *arrival,
 		sizeBytes: sizeBytes,
+		queuedAt:  l.engine.Now(),
 	}
 
 	l.stats.OfferedPackets++
@@ -499,9 +502,17 @@ func (l *Link) finishTransmission() {
 	// A manager owns the waiting queue; autonomous links keep their own FIFO.
 	if l.queueOwner != nil {
 		l.queueOwner.linkReady()
-	} else if l.queued() > 0 {
-		nextPacket := l.pop()
-		l.start(&nextPacket)
+	} else {
+		for l.queued() > 0 {
+			nextPacket := l.pop()
+			action := l.sojournCongestion(nextPacket.queuedAt, &nextPacket.arrival)
+			recordCongestion(&l.stats, action, nextPacket.sizeBytes)
+			if action == dropCongestion {
+				continue
+			}
+			l.start(&nextPacket)
+			break
+		}
 	}
 }
 

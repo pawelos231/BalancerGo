@@ -84,6 +84,7 @@ func (c configuration) scenarioDefinition() scenariomodels.Scenario {
 				QueueCapacity:               c.queue,
 				LossRate:                    c.loss,
 				QueuePolicy:                 c.queuePolicy,
+				CongestionSojournThreshold:  c.congestionSojournThreshold,
 				CongestionThresholdPercent:  c.congestionThresholdPercent,
 				CongestionSignalProbability: c.congestionSignalProbability,
 			},
