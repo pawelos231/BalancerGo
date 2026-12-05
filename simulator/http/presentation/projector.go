@@ -216,6 +216,7 @@ func (projector *Projector) Sample(world *simulation.World) (Sample, error) {
 				ID:         client.ID, RetrySyn: state.RetrySyn, RetryData: state.RetryData,
 				AcknowledgedPayloadBytes: state.AcknowledgedPayloadBytes, Transfer: transferState(state.Transfer),
 				Connection: closeState(state.Connection),
+				Recovery:   recoveryState(state.Recovery),
 			}
 			unresolved--
 		}

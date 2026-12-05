@@ -20,6 +20,14 @@ export function validateTCP(config: ScenarioTCPConfig, path = 'fixed.tcp'): void
     throw new Error(`${path}.sackEnabled: requires Reno, NewReno or CUBIC with fastRetransmit enabled`);
   }
 
+  const recovery = config.recovery ?? 'classic';
+  if (!['classic', 'prr'].includes(recovery)) {
+    throw new Error(`${path}.recovery: must be classic or prr`);
+  }
+  if (recovery === 'prr' && (!config.sackEnabled || !supportsSACK || !congestion.fastRetransmit)) {
+    throw new Error(`${path}.recovery: prr requires Reno, NewReno or CUBIC with SACK and fast retransmit enabled`);
+  }
+
   validateClose(config.close, `${path}.close`);
   for (const field of [
     'clientIdleTimeoutNanoseconds',

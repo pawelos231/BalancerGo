@@ -398,13 +398,14 @@ type TelemetryServer struct {
 
 // TelemetryClient refers to the full client key in its node definition.
 type TelemetryClient struct {
-	SourceMode               string        `json:"sourceMode,omitempty"`
-	ID                       string        `json:"id"`
-	RetrySyn                 uint8         `json:"retrySyn"`
-	RetryData                uint8         `json:"retryData"`
-	AcknowledgedPayloadBytes uint64        `json:"acknowledgedPayloadBytes"`
-	Transfer                 TransferState `json:"transfer"`
-	Connection               CloseState    `json:"connection"`
+	SourceMode               string         `json:"sourceMode,omitempty"`
+	ID                       string         `json:"id"`
+	RetrySyn                 uint8          `json:"retrySyn"`
+	RetryData                uint8          `json:"retryData"`
+	AcknowledgedPayloadBytes uint64         `json:"acknowledgedPayloadBytes"`
+	Recovery                 *RecoveryState `json:"recovery,omitempty"`
+	Transfer                 TransferState  `json:"transfer"`
+	Connection               CloseState     `json:"connection"`
 }
 
 // CloseState reports the real TCP state and bounded teardown result.

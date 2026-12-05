@@ -1,4 +1,4 @@
-import type { ClientConnection, ClientKey, ClientTransfer, SimulationMetadata } from '../types';
+import type { ClientConnection, ClientKey, ClientRecovery, ClientTransfer, SimulationMetadata } from '../types';
 import type { SourceMode } from '../scenarios/types';
 import type { AdmissionStats } from './admission';
 import type {
@@ -100,6 +100,7 @@ export interface ServerTelemetry {
     acknowledgedPayloadBytes?: number;
     transfer?: ClientTransfer;
     connection?: ClientConnection;
+    recovery?: ClientRecovery;
   }[];
 }
 

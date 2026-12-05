@@ -8,5 +8,9 @@ and the standard library.
 byte windows and the 16-bit wire field. SYN windows use shift zero. Window
 Scaling defaults to off; scenario buffers can reach `65535 << 14` when enabled.
 
+`recovery.go` defines the independent classic/PRR choice and recovery snapshots.
+The sender's optional RFC 9937 implementation owns recovery byte credit; the CC
+policy still owns the target window and the SACK scoreboard still selects holes.
+
 Sender, receiver and congestion-control implementations import these shared values.
 This package must not import those implementations or their factory.

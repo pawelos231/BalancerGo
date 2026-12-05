@@ -13,14 +13,14 @@ type Scoreboard struct {
 // Blocks outside sent data are ignored, including unsupported duplicate-data SACK.
 func (board *Scoreboard) Update(ack, sentEnd uint64, blocks []packetmodel.SACKBlock) bool {
 	board.discardBefore(ack)
-	before := board.receivedBytes()
+	before := board.ReceivedBytes()
 	for _, block := range blocks {
 		if block.Start <= ack || block.Start >= block.End || block.End > sentEnd {
 			continue
 		}
 		board.insert(block)
 	}
-	return board.receivedBytes() > before
+	return board.ReceivedBytes() > before
 }
 
 // discardBefore releases reports already covered by the ordinary ACK.
@@ -64,8 +64,8 @@ func (board *Scoreboard) insert(incoming packetmodel.SACKBlock) {
 	board.ranges[first] = incoming
 }
 
-// receivedBytes counts unique reported bytes, so overlapping reports count only once.
-func (board *Scoreboard) receivedBytes() uint64 {
+// ReceivedBytes counts unique reported bytes, so overlapping reports count only once.
+func (board *Scoreboard) ReceivedBytes() uint64 {
 	var total uint64
 	for _, block := range board.ranges {
 		total += block.End - block.Start

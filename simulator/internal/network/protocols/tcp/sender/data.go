@@ -141,6 +141,7 @@ func (c *Sender) sendQueuedData() {
 	c.pendingSegments.append(pendingSegment{Seq: packet.Seq, Ack: packet.Ack, Size: packet.Size})
 	if c.sack.active {
 		c.sack.pipeBytes += uint64(payloadBytes)
+		c.prr.sent(uint64(payloadBytes))
 	}
 
 	c.recordPayloadStart()

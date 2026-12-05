@@ -18,6 +18,7 @@ type Sender struct {
 	rto      rtoEstimator
 	transfer transferMetrics
 	sack     sackSender
+	prr      prrSender
 	waits    senderWaitDiagnostics
 	rttProbe roundTripProbe
 
@@ -169,6 +170,7 @@ func (c *Sender) EstablishConnection() {
 	}
 	c.validateSACKProfile()
 	c.validateECNProfile()
+	c.validateRecoveryProfile()
 	c.handshakeStarted = true
 	c.connection.state = tcp.TCPSynSent
 	// This profile starts at SEQ 0; SYN reserves the first position.
@@ -207,6 +209,7 @@ func (c *Sender) CloseRequested() bool { return c.connection.requested }
 func (c *Sender) SendSYNProbe() {
 	c.validateSACKProfile()
 	c.validateECNProfile()
+	c.validateRecoveryProfile()
 	c.emit(c.synPacket())
 }
 
@@ -269,6 +272,7 @@ func (c *Sender) ShutdownWithReason(reason tcp.TransferFailureReason) {
 	c.pendingSegments.reset()
 	c.sack.board.Reset()
 	c.sack.active = false
+	c.prr.finish()
 	c.ecn.retryRanges = nil
 	c.oldestSegmentRetransmissions = 0
 	c.rttProbe = roundTripProbe{}
@@ -308,5 +312,6 @@ func (c *Sender) GetState() tcp.ClientState {
 		Congestion:               c.GetCongestionState(),
 		ECN:                      c.GetECNState(),
 		SenderWaits:              c.GetWaitState(),
+		Recovery:                 c.GetRecoveryState(),
 	}
 }

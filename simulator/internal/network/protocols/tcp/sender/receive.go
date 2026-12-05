@@ -49,12 +49,13 @@ func (c *Sender) HandlePacket(pkt packetmodel.Packet) {
 	c.observeECNFeedback(pkt)
 	ackBeforePacket := c.oldestUnackedSeq
 	newSACKInformation := false
+	var delivered uint64
 	// A repeated FIN can carry a newer ACK or SACK report without consuming FIN twice.
 	handledDataACK := !c.connection.finSent && (validSequence || duplicateFIN)
 	if c.connection.finSent {
 		c.acknowledgeFIN(pkt.Ack)
 	} else if handledDataACK {
-		newSACKInformation, waitsUpdated = c.handleDataAck(pkt)
+		newSACKInformation, waitsUpdated, delivered = c.handleDataAck(pkt)
 	}
 
 	if isFIN && !c.terminated {
@@ -66,7 +67,7 @@ func (c *Sender) HandlePacket(pkt packetmodel.Packet) {
 	if handledDataACK && c.oldestUnackedSeq == max(ackBeforePacket, pkt.Ack) {
 		if c.sack.negotiated {
 			waitsUpdated = false
-			c.observeSACKFeedback(newSACKInformation, pkt.Ack > ackBeforePacket)
+			c.observeSACKFeedback(newSACKInformation, pkt.Ack > ackBeforePacket, delivered)
 		}
 		if c.sack.negotiated || duplicateFIN {
 			c.queueSegment()
@@ -123,7 +124,7 @@ func (c *Sender) handleSynAck(pkt packetmodel.Packet, end uint64) (waitsUpdated 
 
 // handleDataAck releases every confirmed segment and counts new bytes once.
 // ACK=2049 can release both [1,1025) and [1025,2049) at the same time.
-func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, waitsUpdated bool) {
+func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, waitsUpdated bool, delivered uint64) {
 	var blocks []packetmodel.SACKBlock
 	if c.sack.negotiated {
 		blocks, _ = pkt.SACKRanges() // HandlePacket already validated the option shape.
@@ -134,7 +135,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 		// A reordered ACK can carry a range omitted from a newer four-block report.
 		// Keep our current cumulative ACK and rwnd, but retain useful SACK information.
 		if c.sack.negotiated {
-			newSACKInformation = c.recordSACKReports(c.oldestUnackedSeq, blocks)
+			newSACKInformation, delivered = c.recordSACKReports(c.oldestUnackedSeq, blocks)
 		}
 		return
 	}
@@ -148,7 +149,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 
 	// Reports describe buffered data, but only the cumulative ACK releases our payload.
 	if c.sack.negotiated {
-		newSACKInformation = c.recordSACKReports(pkt.Ack, blocks)
+		newSACKInformation, delivered = c.recordSACKReports(pkt.Ack, blocks)
 	}
 	// ACK has not advanced: ACK=1 still asks for data starting at Seq=1.
 	if pkt.Ack == c.oldestUnackedSeq {
@@ -194,6 +195,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 	completedSACKRecovery := sackRecovery && pkt.Ack >= c.sack.recoveryEndSeq
 	if completedSACKRecovery {
 		c.sack.active = false
+		c.prr.finish()
 	}
 	response := c.congestion.acknowledge(congestioncontrol.ACK{
 		At:              c.engine.Now(),

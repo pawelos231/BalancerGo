@@ -9,6 +9,7 @@ type ClientState struct {
 	RTO                      RTOState
 	ECN                      ECNState
 	SenderWaits              SenderWaitState
+	Recovery                 RecoveryState
 	Key                      packetmodel.ClientKey
 	AcknowledgedPayloadBytes uint64
 	RetrySyn                 uint8

@@ -60,6 +60,7 @@ type Info struct {
 	CompletedPayloadBytes         uint64
 	SACKEnabled                   bool
 	WindowScaling                 bool
+	Recovery                      string
 	ECNEnabled                    bool
 }
 
@@ -122,6 +123,7 @@ func (s *World) Info() Info {
 		MSSBytes:           s.fixed.TCP.MSSBytes,
 		SACKEnabled:        s.fixed.TCP.SACKEnabled,
 		WindowScaling:      s.fixed.TCP.WindowScaling,
+		Recovery:           s.fixed.TCP.Recovery,
 		ECNEnabled:         s.fixed.TCP.ECNEnabled,
 		DelayedACK:         configuredDelayedACK(s.fixed.TCP.DelayedACK),
 		CongestionControl: tcp.CongestionConfig{

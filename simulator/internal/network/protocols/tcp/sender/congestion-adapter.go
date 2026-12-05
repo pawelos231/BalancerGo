@@ -122,6 +122,9 @@ func (control *congestionControl) sendState() congestioncontrol.SendState {
 }
 
 func (c *Sender) congestionWindowSpace(window congestioncontrol.SendState) uint64 {
+	if c.prr.state.Active {
+		return c.prr.state.BudgetBytes
+	}
 	if !window.LimitsNewData {
 		return tcp.MaxCongestionWindowBytes
 	}

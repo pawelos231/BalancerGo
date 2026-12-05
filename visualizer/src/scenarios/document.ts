@@ -110,6 +110,7 @@ const tcp = object({
   receiveBufferBytes: pointer(int64),
   sackEnabled: pointer(boolean),
   windowScaling: pointer(boolean),
+  recovery: pointer(text),
   ECNenabled: pointer(boolean),
   delayedAck: object({
     enabled: pointer(boolean),

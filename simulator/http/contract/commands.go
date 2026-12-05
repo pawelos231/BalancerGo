@@ -52,6 +52,7 @@ type SimulationConfig struct {
 	MSSBytes                        int     `json:"mssBytes"`
 	ReceiveBufferBytes              int     `json:"receiveBufferBytes"`
 	WindowScaling                   bool    `json:"windowScaling,omitempty"`
+	Recovery                        string  `json:"recovery,omitempty"`
 	SACKEnabled                     bool    `json:"sackEnabled"`
 	ECNEnabled                      bool    `json:"ECNenabled"`
 	DelayedACKEnabled               bool    `json:"delayedAckEnabled"`

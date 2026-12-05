@@ -10,7 +10,7 @@ an `at` block. Scalar settings accept `null` to restore the model default.
 
 [Starting configuration](#starting-configuration) ·
 [Congestion control](#congestion-control) · [MSS](#mss) ·
-[Receive window](#receive-window) · [SACK](#sack) · [ECN](#ecn) ·
+[Receive window](#receive-window) · [Recovery](#recovery) · [SACK](#sack) · [ECN](#ecn) ·
 [RTO](#rto) · [Closing](#closing) · [Delayed ACK](#delayed-ack)
 
 ## Starting configuration
@@ -93,6 +93,62 @@ ECN false
 ```
 
 [How congestion control works](concept:congestion).
+
+## Recovery
+
+| Field | Default | Values |
+| --- | --- | --- |
+| `recovery` | `classic` | `classic`, `prr`; `null` restores the default |
+
+Omitting `recovery` retains the selected congestion algorithm's existing behavior.
+It does not enable fast retransmit or SACK, and it does not change the congestion
+algorithm. For example, `tcp { congestion tahoe }` retains classic Tahoe recovery.
+
+Enable optional PRR in the existing TCP block:
+
+```lb-fragment context=tcp
+congestion newreno
+SACK true
+recovery prr
+```
+
+Native JSON uses `fixed.tcp.recovery`. The compatibility matrix is:
+
+| Congestion mode | `classic` | `prr` |
+| --- | --- | --- |
+| Reno, NewReno, CUBIC | Existing recovery, with optional SACK | Requires SACK and fast retransmit |
+| Tahoe, none | Existing behavior; SACK remains unsupported | Rejected before Start |
+
+This profile implements **RFC 9937, sections 6.1–6.4 (December 2025)**. At entry,
+the fixed recovery-flight estimate excludes bytes SACKed before recovery and
+includes bytes newly delivered by the triggering ACK. Above the CC target,
+credit follows the ratio of episode delivery to that fixed flight estimate.
+At or below the target, the conservative bound supplies delivery credit. Only
+SafeACK permits an extra MSS, still bounded by the space below the target.
+
+SafeACK requires cumulative progress without an unresolved scoreboard loss or a
+possible tail rescue. The check is deliberately conservative: it can withhold the
+extra MSS when new workload data might otherwise postpone rescue. It never queries
+the workload to classify an ACK. A zero first allowance forces one initial MSS;
+positive sub-MSS credit remains sub-MSS. Both retries and new payload consume the
+same byte budget. SACK chooses missing ranges, and CC chooses the target.
+
+Cumulative ACKs never recount already SACKed bytes, and repeated reports add no
+credit. Recovery ends when ACK covers the old flight; that concluding ACK does
+not contribute to PRR counters or credit. RTO clears PRR credit and retains the
+existing timeout response.
+
+If the peer declines SACK during the handshake, PRR falls back to the selected CC's
+classic cumulative-ACK recovery. Reports name both the requested and actual mode,
+the `prr-rfc9937` variant when used, the fallback reason, and delivery/send counters
+for the most recent recovery. Implicit classic defaults keep the historical
+report shape. No-SACK PRR estimation and Limited Transmit are outside this profile.
+
+Reference: [RFC 9937](https://www.rfc-editor.org/rfc/rfc9937.html#section-6),
+which supersedes experimental RFC 6937.
+The [ns-3 3.44 recovery documentation](https://www.nsnam.org/docs/release/3.44/models/html/tcp.html#loss-recovery-algorithms)
+is an additional versioned reference; this profile uses RFC 9937's equations and
+the conservative SafeACK check above. Scientific comparison with ns-3 remains a later stage.
 
 ## MSS
 
