@@ -2,9 +2,10 @@
 
 ## Summary
 
-The load balancer has one shared ingress receiver and one shared forwarding
-budget. They constrain traffic across endpoints; configured rates are ceilings,
-not guaranteed throughput or per-client allocations.
+By default, the load balancer has one shared ingress receiver and one shared
+forwarding budget. The separate interface profile adds independent client and
+backend RX/TX resources. Configured rates are ceilings across endpoints, not
+guaranteed throughput or per-client allocations.
 
 Live and Planned Topology show client-side and backend-side aggregation junctions.
 These are illustrative: they add no simulated hop, queue, delay or capacity.
@@ -17,6 +18,7 @@ once on the LB card. Selecting an endpoint arrow still inspects its real link.
 - [Shared ingress](#shared-ingress)
 - [Shared forwarding](#shared-forwarding)
 - [Forwarding modes](#forwarding-modes)
+- [Interface profiles](#interface-profiles)
 - [Rate and ingress defaults](#rate-and-ingress-defaults)
 
 ## Configure shared limits
@@ -119,6 +121,97 @@ direct access. Counters describe those physical access resources once.
 Direct delivery retains the original endpoint lifetime independently of LB
 mapping cleanup. Retiring a backend cancels its own unfinished access work;
 packets that already reached a client's access queue retain that client target.
+
+## Interface profiles
+
+`interface-profile shared` is the default. It keeps the existing shared RX
+receiver and one TX scheduling domain across all LB outputs. Omitted profile
+and interface fields stay omitted in native files and their manifest hashes.
+
+`interface-profile separate` selects two physical full-duplex NICs: one facing
+clients and one facing backends. Each has an independent receiver and transmitter.
+The abstract `egress` grant remains shared across both transmitters and is charged
+once when a packet starts NIC TX. The selected queue policy chooses a packet
+before NIC serialization; its completion starts the selected endpoint access
+serializer. These are two physical stages with no extra CPU job.
+
+```lb-fragment context=balancer
+interface-profile separate
+interfaces {
+    client {
+        rx { rate 100MB queue 256 }
+        tx { rate 80MB queue 128 }
+    }
+    backend {
+        rx { rate 200MB queue 512 }
+        tx { rate 160MB queue 256 }
+    }
+}
+```
+
+The profile is fixed for the run. Only `rate` and `queue` belong in interface
+blocks; both can change atomically in `set balancer` commands. A transmitting
+packet keeps its captured rate, and shrinking a queue affects future admissions.
+`null` on a rate or queue restores its inherited value in the resulting state.
+
+| Resource | Inherited settings |
+| --- | --- |
+| Client RX and backend RX | Each state's `ingress`, including its travel, loss and AQM settings, applied once on the selected receiver |
+| Client TX and backend TX | `defaults` rate, waiting capacity, queue policy, ECN threshold, sojourn threshold and signaling probability |
+
+TX interfaces add no propagation, loss, duplication or bandwidth process. The
+existing endpoint access links retain those settings. `queue 0` allows a packet
+that can begin NIC TX immediately; an active NIC packet uses no waiting slot.
+All flow queues feeding one NIC share its aggregate waiting capacity. The
+endpoint's existing output capacity remains a branch quota on those same waiting
+packets, with its own configured AQM policy; it does not add another physical
+waiting buffer. Aggregate interface congestion uses aggregate occupancy or
+virtual waiting time, independently of branch congestion.
+
+Admission checks both hard waiting limits before sampling congestion. Aggregate
+TX AQM is evaluated first, then branch AQM if the aggregate selected no signal.
+A copy that already carries CE needs no new signal. At NIC dequeue, sojourn AQM
+uses the original enqueue time and the same aggregate-then-branch order. The wait
+includes grant, NIC and access-branch readiness; it ends when NIC TX starts and
+excludes both serializations. A selected Not-ECT copy is dropped before spending
+a grant, DRR credit or actual WFQ service. Each drop has one canonical interface
+ledger; branch and forwarding counters are scoped views of that same drop.
+Whole-network totals add the interface ledger and physical access-hop admissions
+and losses once, without adding the branch queue-drop views again.
+
+For `separate`, FIFO, DRR or WFQ runs independently on each physical TX interface.
+The dispatcher alternates opportunities between the at most two eligible
+interfaces while both share the abstract forwarding grant. DRR/WFQ fairness
+therefore applies within each interface; those alternating opportunities do not
+promise byte fairness between interfaces. The `shared` profile keeps its original
+single scheduling domain. Direct TCP returns in DSR/tunnel bypass both LB NICs;
+health and reports continue through the backend NIC and ordinary LB resources.
+
+Each separate WFQ reference server advances at its own physical TX bitrate.
+The global grant is an external eligibility constraint. TX-rate edits integrate
+reference service at the old rate before installing the new one; global-rate
+edits preserve that independent NIC reference rate. A reserved access branch
+cannot admit a different active transmission during NIC serialization. Retiring
+that endpoint rejects its pending handoff while the NIC completes its already
+started work; other branches and interfaces continue independently.
+
+Live, planned and result inspectors expose the four resources instead of a
+shared-ingress physical view. Their waiting integrals count packet-nanoseconds;
+the aggregate TX integral and branch integrals describe the same waiting storage
+at different scopes. They must not be added as independent physical buffers.
+
+Native JSON stores the fixed choice in `fixed.loadBalancer.interfaceProfile`.
+Mutable overrides live under each full state's
+`resources.loadBalancer.interfaces.client.rx`, `.client.tx`, `.backend.rx`, and
+`.backend.tx`, with optional `bandwidthBitsPerSecond` and `queueCapacity` fields.
+Omitted overrides resolve from that state's inherited settings, independently of
+the preceding state. Nonempty interface overrides require `separate`.
+
+Live, Planned and Results inspectors show the four resources separately. Interface
+statistics include completed serialization bytes and the aggregate virtual queue
+waiting integral in packet·ns; an overflow flag identifies a saturated integral.
+Results retain exact counter digits and count NIC queue drops once, even when
+the corresponding branch view also reports that queue event.
 
 ## Rate and ingress defaults
 

@@ -47,6 +47,8 @@ type World struct {
 	returnEgress      *network.Egress
 	directClients     map[*packetmodel.ClientKey]*directReturnPath
 	ingress           *network.Ingress
+	clientReceiver    *network.Ingress
+	backendReceiver   *network.Ingress
 	clientIngress     *network.Input
 	backendIngress    *network.Input
 	backends          map[string]*runtimeBackend
@@ -126,13 +128,25 @@ func newWorld(
 	s.lb.SetMappingTimeouts(configuredMappingTimeouts(initial.LoadBalancer))
 	s.lb.SetHostConfig(s.cpuHostConfig(s.loadBalancerCPUID(), configuredHost(initial.LoadBalancer.Host)))
 	s.egress = network.NewEgressWithPolicy(e, initial.LoadBalancer.ForwardingBitsPerSecond, network.TXPolicy(fixed.LoadBalancer.EgressPolicy))
+	if interfaces := initial.LoadBalancer.Interfaces; interfaces != nil {
+		s.egress.EnableInterfaces(
+			configuredLink(interfaces.Client.TX, s.timeline.plan),
+			configuredLink(interfaces.Backend.TX, s.timeline.plan),
+			s.randomGenerators.Stream("interface/client/tx", randomness.Congestion),
+			s.randomGenerators.Stream("interface/backend/tx", randomness.Congestion),
+		)
+	}
 	if s.lb.Mode != balancer.LBModeNAT {
 		s.returnEgress = network.NewAccessEgress(e)
 		s.directClients = make(map[*packetmodel.ClientKey]*directReturnPath)
 	}
 
 	// Two input queues share one physical receiver before LB processing.
-	s.connectIngress(initial.LoadBalancer.Ingress)
+	if interfaces := initial.LoadBalancer.Interfaces; interfaces != nil {
+		s.connectSeparateIngress(*interfaces)
+	} else {
+		s.connectIngress(initial.LoadBalancer.Ingress)
+	}
 	for _, backend := range backends {
 		s.addBackend(backend)
 	}
@@ -416,7 +430,12 @@ func (s *World) Stop() {
 		}
 		link.Link.DiscardPending()
 	}
-	s.ingress.DiscardPending()
+	if s.ingress != nil {
+		s.ingress.DiscardPending()
+	} else {
+		s.clientReceiver.DiscardPending()
+		s.backendReceiver.DiscardPending()
+	}
 	s.egress.DiscardPending()
 	if s.returnEgress != nil {
 		s.returnEgress.DiscardPending()

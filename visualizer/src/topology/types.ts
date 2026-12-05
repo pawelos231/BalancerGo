@@ -30,6 +30,7 @@ export interface TopologyNode {
   address?: string;
   packetProcessingTimeProfile?: string;
   forwardingMode?: 'nat' | 'dsr' | 'tunnel';
+  interfaceProfile?: 'separate';
   weightPolicy?: string;
   egressPolicy?: string;
   routingWeight?: RoutingWeight;
@@ -64,6 +65,9 @@ export interface TopologyLinkConfig {
 }
 
 export interface TopologyLinkStats {
+  queueWaitNanoseconds?: number;
+  queueWaitOverflow?: boolean;
+  transmittedBytes?: number;
   queuedPackets: number;
   transmitting: boolean;
   travellingPackets: number;
@@ -101,6 +105,8 @@ export interface TopologyLink {
 
 export interface TopologyGraph {
   forwardingMode?: 'nat' | 'dsr' | 'tunnel';
+  interfaceProfile?: 'separate';
+  interfaces?: Interfaces<InterfaceResource>;
   nodes: TopologyNode[];
   links: TopologyLink[];
   ingress?: TopologyIngress;
@@ -111,9 +117,22 @@ export type DiagramLink = Omit<TopologyLink, 'stats'> & { stats?: TopologyLinkSt
 
 export interface DiagramGraph {
   forwardingMode?: 'nat' | 'dsr' | 'tunnel';
+  interfaceProfile?: 'separate';
+  interfaces?: Interfaces<Omit<InterfaceResource, 'stats'> & { stats?: TopologyLinkStats }>;
   nodes: TopologyNode[];
   links: DiagramLink[];
   ingress?: TopologyIngress;
+}
+
+// Two full-duplex NICs, each with independent receive and transmit resources.
+export interface Interfaces<T> {
+  client: { rx: T; tx: T };
+  backend: { rx: T; tx: T };
+}
+
+export interface InterfaceResource {
+  config: TopologyLinkConfig;
+  stats: TopologyLinkStats;
 }
 
 export type DiagramMode = 'live' | 'planned';

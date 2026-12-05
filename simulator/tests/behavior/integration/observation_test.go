@@ -22,7 +22,7 @@ func observationScenario(t *testing.T, clients int) scenariomodels.Scenario {
 	return scenariomodels.Scenario{ScenarioVersion: 2,
 		Fixed: scenariomodels.FixedConfig{
 			Execution:    scenariomodels.ExecutionConfig{Duration: time.Second, SnapshotInterval: 100 * time.Millisecond, Seed: 73, MaxEvents: 1_000_000},
-			LoadBalancer: scenariomodels.LoadBalancerIdentity{ID: "router"}, Network: scenariomodels.NetworkConfig{Defaults: link},
+			LoadBalancer: scenariomodels.FixedLoadBalancerConfig{ID: "router"}, Network: scenariomodels.NetworkConfig{Defaults: link},
 			Workload: scenariomodels.WorkloadDefaultsConfig{Defaults: scenariomodels.StreamConfig{Bytes: 3000, PacketGap: 20 * time.Millisecond}},
 		},
 		States: map[string]scenariomodels.StateConfig{"0": {

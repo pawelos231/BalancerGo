@@ -239,6 +239,15 @@ export const tcpFields: FieldRules = {
   'congestion-control': { path: 'congestionControl', fields: congestionFields },
 };
 
+const interfaceResourceFields: FieldRules = {
+  rate: { path: 'bandwidthBitsPerSecond', read: bitRate, nullable: true },
+  queue: { path: 'queueCapacity', read: token => countValue(token), nullable: true },
+};
+const interfaceFields: FieldRules = {
+  rx: { path: 'rx', fields: interfaceResourceFields },
+  tx: { path: 'tx', fields: interfaceResourceFields },
+};
+
 export const balancerFields: FieldRules = {
   algo: {
     path: 'algorithm',
@@ -256,6 +265,13 @@ export const balancerFields: FieldRules = {
     path: 'maglevTableSize', read: token => countValue(token, 17n, 65537n), nullable: true,
   },
   ingress: { path: 'ingress', fields: linkFields, shorthand: 'link' },
+  interfaces: {
+    path: 'interfaces',
+    fields: {
+      client: { path: 'client', fields: interfaceFields },
+      backend: { path: 'backend', fields: interfaceFields },
+    },
+  },
   egress: { path: 'forwardingBitsPerSecond', read: bitRate },
   host: { path: 'host', fields: hostFields },
   'mapping-timeouts': { path: 'mappingTimeouts', fields: mappingFields },

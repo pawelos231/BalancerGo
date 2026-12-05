@@ -3,8 +3,10 @@
 ## Summary
 
 The LB chooses outgoing packets with `fifo`, `drr` or `wfq`. Configure the selector
-inside `egress`; it applies to traffic toward both clients and backends for the
-whole run. Ingress keeps its existing FIFO queues.
+inside `egress`; it applies for the whole run. The default shared interface profile
+uses one scheduling domain for traffic toward clients and backends. The
+[separate interface profile](/docs/language/shared-lb-limits#interface-profiles)
+uses one domain per physical TX interface. Ingress keeps FIFO queues.
 
 ## On this page
 

@@ -19,7 +19,7 @@ func projectionScenario() scenariomodels.Scenario {
 		ScenarioVersion: scenariomodels.CurrentScenarioVersion,
 		Fixed: scenariomodels.FixedConfig{
 			Execution:    scenariomodels.ExecutionConfig{Duration: 500 * time.Millisecond, SnapshotInterval: time.Millisecond, Seed: 41, MaxEvents: 1_000_000},
-			LoadBalancer: scenariomodels.LoadBalancerIdentity{ID: "lb"},
+			LoadBalancer: scenariomodels.FixedLoadBalancerConfig{ID: "lb"},
 			Network:      scenariomodels.NetworkConfig{Defaults: link},
 			Workload:     scenariomodels.WorkloadDefaultsConfig{Defaults: scenariomodels.StreamConfig{Bytes: 4096, PacketGap: time.Second}},
 		},

@@ -50,6 +50,7 @@ type configurationCommit struct {
 	forwardingChanged bool
 	algorithmChanged  bool
 	timeoutsChanged   bool
+	interfacesChanged bool
 }
 
 type backendNameChange struct {
@@ -171,12 +172,13 @@ func prepareConfigurationCommits(plan *compilation.Compiled) ([]configurationCom
 					config: configuredHost(update.Config.Host),
 				})
 			}
-			if update.IngressChanged {
+			if update.IngressChanged && update.Config.Interfaces == nil {
 				commit.links = append(commit.links, linkConfigurationChange{
 					id: "link/infrastructure/ingress", config: configuredLink(update.Config.Ingress, plan),
 				})
 			}
 			commit.forwardingChanged = update.ForwardingChanged
+			commit.interfacesChanged = update.InterfacesChanged
 			commit.algorithmChanged = update.AlgorithmChanged
 			commit.timeoutsChanged = update.TimeoutsChanged
 		}
@@ -275,6 +277,9 @@ func (s *World) prepareResourceCommits(commits []configurationCommit) {
 // commitConfiguration runs to completion as one configuration-priority event.
 // Publish the new configuration and its generation only after every edit is applied.
 func (s *World) commitConfiguration(commit *configurationCommit) {
+	if commit.interfacesChanged {
+		s.applyInterfaces(*commit.configuration.LoadBalancer.Interfaces)
+	}
 	retiring := s.retiringControlBackends(commit.removed)
 	for _, id := range commit.removed {
 		s.removeBackend(id)

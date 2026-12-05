@@ -22,6 +22,7 @@ import { availableLinkBandwidth, describeLink, effectiveLinkLoss } from './telem
 import { Fact, QueuePolicyFacts, TrafficTotals } from './topology-facts';
 import { BundleDetails, GroupDetails } from './topology-group-details';
 import TopologyIngressDetails from './topology-ingress-details';
+import InterfaceDetails from './interface-details';
 import CapacityDetails from './capacity-details';
 import { routingWeightFacts } from './routing-weights';
 import type { TopologyBundle, TopologyGroup } from './grouping';
@@ -50,7 +51,8 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
   const statusLabel = node.active ? 'Active' : 'Inactive';
   const statusColor = node.active ? 'success' : 'default';
   const ingress = node.kind === 'loadBalancer' ? topology?.ingress : undefined;
-  const metrics = ingress
+  const interfaces = node.kind === 'loadBalancer' ? topology?.interfaces : undefined;
+  const metrics = ingress || interfaces
     ? node.metrics.filter((metric) => !metric.key.startsWith('ingress'))
     : node.metrics;
   const hasMetrics = metrics.length > 0;
@@ -90,6 +92,11 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
           <Divider />
         </>
       )}
+      {interfaces && <>
+        <Typography variant="subtitle2">Separate physical RX/TX interfaces</Typography>
+        <InterfaceDetails interfaces={interfaces} />
+        <Divider />
+      </>}
 
       <Stack component="dl" spacing={1.25} sx={{ m: 0 }}>
         {node.resourceId && <Fact label="Resource ID" value={node.resourceId} />}
@@ -100,6 +107,7 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
         />}
         {node.address && <Fact label="Address" value={node.address} />}
         {node.forwardingMode && <Fact label="Forwarding mode" value={node.forwardingMode} />}
+        {node.interfaceProfile && <Fact label="Interface profile" value={node.interfaceProfile} />}
         {node.weightPolicy && <Fact label="Base weights" value={node.weightPolicy} />}
         {node.egressPolicy && <Fact label="TX scheduling" value={node.egressPolicy} />}
         {node.routingWeight && routingWeightFacts(node.routingWeight).map(field => (

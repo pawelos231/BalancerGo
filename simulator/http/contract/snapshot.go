@@ -105,10 +105,12 @@ type SimulationSnapshot struct {
 // Topology is a detached view of the nodes and directed links actually wired
 // into a simulation. Empty slices represent the absence of a current model.
 type Topology struct {
-	ForwardingMode string           `json:"forwardingMode,omitempty"`
-	Nodes          []TopologyNode   `json:"nodes"`
-	Links          []TopologyLink   `json:"links"`
-	Ingress        *TopologyIngress `json:"ingress,omitempty"`
+	InterfaceProfile string                                 `json:"interfaceProfile,omitempty"`
+	Interfaces       *Interfaces[TopologyInterfaceResource] `json:"interfaces,omitempty"`
+	ForwardingMode   string                                 `json:"forwardingMode,omitempty"`
+	Nodes            []TopologyNode                         `json:"nodes"`
+	Links            []TopologyLink                         `json:"links"`
+	Ingress          *TopologyIngress                       `json:"ingress,omitempty"`
 }
 
 // TopologyIngress shows one shared receiver and the queues feeding it.
@@ -140,21 +142,22 @@ const (
 // Kind remains an open string so additional node types can use the same graph
 // contract. Metrics describe each node without requiring a fixed stats schema.
 type TopologyNode struct {
-	ForwardingMode string           `json:"forwardingMode,omitempty"`
-	SourceMode     string           `json:"sourceMode,omitempty"`
-	ID             string           `json:"id"`
-	Kind           string           `json:"kind"`
-	Label          string           `json:"label"`
-	ResourceID     string           `json:"resourceId,omitempty"`
-	GroupID        string           `json:"groupId,omitempty"`
-	Description    string           `json:"description,omitempty"`
-	Address        string           `json:"address,omitempty"`
-	Active         *bool            `json:"active,omitempty"`
-	Metrics        []TopologyMetric `json:"metrics"`
-	Traffic        *TopologyTraffic `json:"traffic,omitempty"`
-	TCPPhase       string           `json:"tcpPhase,omitempty"`
-	TCPState       string           `json:"tcpState,omitempty"`
-	CloseOutcome   string           `json:"closeOutcome,omitempty"`
+	InterfaceProfile string           `json:"interfaceProfile,omitempty"`
+	ForwardingMode   string           `json:"forwardingMode,omitempty"`
+	SourceMode       string           `json:"sourceMode,omitempty"`
+	ID               string           `json:"id"`
+	Kind             string           `json:"kind"`
+	Label            string           `json:"label"`
+	ResourceID       string           `json:"resourceId,omitempty"`
+	GroupID          string           `json:"groupId,omitempty"`
+	Description      string           `json:"description,omitempty"`
+	Address          string           `json:"address,omitempty"`
+	Active           *bool            `json:"active,omitempty"`
+	Metrics          []TopologyMetric `json:"metrics"`
+	Traffic          *TopologyTraffic `json:"traffic,omitempty"`
+	TCPPhase         string           `json:"tcpPhase,omitempty"`
+	TCPState         string           `json:"tcpState,omitempty"`
+	CloseOutcome     string           `json:"closeOutcome,omitempty"`
 
 	EgressPolicy  string         `json:"egressPolicy,omitempty"`
 	WeightPolicy  string         `json:"weightPolicy,omitempty"` // Base-weight source: manual or auto.
@@ -206,6 +209,9 @@ type TopologyLinkConfig struct {
 }
 
 type TopologyLinkStats struct {
+	QueueWaitNanoseconds            uint64  `json:"queueWaitNanoseconds,omitempty"`
+	QueueWaitOverflow               bool    `json:"queueWaitOverflow,omitempty"`
+	TransmittedBytes                uint64  `json:"transmittedBytes,omitempty"`
 	DuplicatedPackets               uint64  `json:"duplicatedPackets,omitempty"`
 	DuplicatedBytes                 uint64  `json:"duplicatedBytes,omitempty"`
 	AvailableBandwidthBitsPerSecond int64   `json:"availableBandwidthBitsPerSecond,omitempty"`
@@ -233,29 +239,32 @@ type TopologyLinkStats struct {
 // TopologyDocument defines the resources used by one run and topology revision.
 // Its contents stay unchanged until a new revision is published.
 type TopologyDocument struct {
-	ForwardingMode string                     `json:"forwardingMode,omitempty"`
-	RunID          string                     `json:"runId"`
-	Revision       string                     `json:"revision"`
-	Nodes          []TopologyNodeDefinition   `json:"nodes"`
-	Links          []TopologyLinkDefinition   `json:"links"`
-	Ingress        *TopologyIngressDefinition `json:"ingress,omitempty"`
-	Servers        []ServerDefinition         `json:"servers"`
+	InterfaceProfile string                           `json:"interfaceProfile,omitempty"`
+	Interfaces       *Interfaces[InterfaceDefinition] `json:"interfaces,omitempty"`
+	ForwardingMode   string                           `json:"forwardingMode,omitempty"`
+	RunID            string                           `json:"runId"`
+	Revision         string                           `json:"revision"`
+	Nodes            []TopologyNodeDefinition         `json:"nodes"`
+	Links            []TopologyLinkDefinition         `json:"links"`
+	Ingress          *TopologyIngressDefinition       `json:"ingress,omitempty"`
+	Servers          []ServerDefinition               `json:"servers"`
 }
 
 // TopologyNodeDefinition keeps identity, display metadata and metric definitions.
 // ClientKey lets the browser restore routed-client details from compact IDs.
 type TopologyNodeDefinition struct {
-	ForwardingMode string                     `json:"forwardingMode,omitempty"`
-	SourceMode     string                     `json:"sourceMode,omitempty"`
-	ID             string                     `json:"id"`
-	Kind           string                     `json:"kind"`
-	Label          string                     `json:"label"`
-	ResourceID     string                     `json:"resourceId,omitempty"`
-	GroupID        string                     `json:"groupId,omitempty"`
-	Description    string                     `json:"description,omitempty"`
-	Address        string                     `json:"address,omitempty"`
-	Metrics        []TopologyMetricDefinition `json:"metrics"`
-	ClientKey      *ClientKey                 `json:"clientKey,omitempty"`
+	InterfaceProfile string                     `json:"interfaceProfile,omitempty"`
+	ForwardingMode   string                     `json:"forwardingMode,omitempty"`
+	SourceMode       string                     `json:"sourceMode,omitempty"`
+	ID               string                     `json:"id"`
+	Kind             string                     `json:"kind"`
+	Label            string                     `json:"label"`
+	ResourceID       string                     `json:"resourceId,omitempty"`
+	GroupID          string                     `json:"groupId,omitempty"`
+	Description      string                     `json:"description,omitempty"`
+	Address          string                     `json:"address,omitempty"`
+	Metrics          []TopologyMetricDefinition `json:"metrics"`
+	ClientKey        *ClientKey                 `json:"clientKey,omitempty"`
 
 	EgressPolicy  string         `json:"egressPolicy,omitempty"`
 	WeightPolicy  string         `json:"weightPolicy,omitempty"` // Base-weight source: manual or auto.
@@ -349,10 +358,11 @@ type ServerDefinition struct {
 // TelemetryTopology is a full metrics snapshot for exactly one definition revision.
 // Missing intermediate frames do not require replaying earlier updates.
 type TelemetryTopology struct {
-	Revision string            `json:"revision"`
-	Nodes    []TelemetryNode   `json:"nodes"`
-	Links    []TelemetryLink   `json:"links"`
-	Ingress  *TelemetryIngress `json:"ingress,omitempty"`
+	Interfaces *Interfaces[InterfaceTelemetry] `json:"interfaces,omitempty"`
+	Revision   string                          `json:"revision"`
+	Nodes      []TelemetryNode                 `json:"nodes"`
+	Links      []TelemetryLink                 `json:"links"`
+	Ingress    *TelemetryIngress               `json:"ingress,omitempty"`
 }
 
 // TelemetryNode contains changing values; metric labels and constants stay in HTTP.

@@ -36,6 +36,7 @@ export default function InspectionPanel({
     nodes,
     links: details?.links ?? topology.links,
     ingress: details?.ingress ?? topology.ingress,
+    interfaces: details?.interfaces ?? topology.interfaces,
   };
   const labels = new Map(nodes.map(item => [item.id, item.label]));
   const showsClients = target.kind === 'backend' || target.kind === 'clientGroup';

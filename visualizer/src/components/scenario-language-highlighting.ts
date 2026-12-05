@@ -26,6 +26,7 @@ const keywords = new Set([
   'ssthresh', 'rto', 'backoff', 'initial', 'minimum', 'maximum', 'close', 'msl',
   'fin-wait', 'fin-retries', 'delayed-ack', 'enabled', 'segments', 'max-delay',
   'algo', 'ingress', 'egress', 'forwarding-mode', 'name', 'address', 'available', 'admin', 'min', 'max',
+  'interface-profile', 'interfaces', 'client', 'backend', 'rx', 'tx', 'rate',
   'availability', 'available-for', 'limited-for', 'up-for', 'down-for', 'group',
   'hold-open', 'disconnect-after', 'activity', 'active-for', 'idle-for',
   'bandwidth-process', 'loss-process', 'good-loss', 'bad-loss', 'good-duration', 'bad-duration',

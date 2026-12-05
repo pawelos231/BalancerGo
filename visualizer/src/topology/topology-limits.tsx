@@ -2,6 +2,7 @@ import { Box, Divider, Paper, Stack, Typography } from '@mui/material';
 import { formatBandwidth, formatBytes, formatMetric, formatNumber } from './format';
 import { linkValueRange, scopeLinks, totalLinks } from './telemetry';
 import TopologyIngressDetails from './topology-ingress-details';
+import InterfaceDetails from './interface-details';
 import type { TopologyGraph, TopologyLink, TopologyNode } from './types';
 
 interface TopologyLimitsProps {
@@ -123,12 +124,19 @@ function TopologyLimits({ topology }: TopologyLimitsProps) {
       >
         <Scope
           title="Incoming access links"
-          description={topology.ingress
+          description={topology.interfaces
+            ? 'Independent endpoint access links finish before their selected LB receiver. Direct TCP returns bypass the LB interfaces.'
+            : topology.ingress
             ? 'Each client and backend reaches an LB input queue through its own access link. These independent link limits apply before shared RX.'
             : 'Each endpoint has its own incoming access link and FIFO. The limits apply independently.'}
           links={scopes.access}
         />
-        {topology.ingress ? (
+        {topology.interfaces ? (
+          <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
+            <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1 }}>Separate LB interfaces</Typography>
+            <InterfaceDetails interfaces={topology.interfaces} />
+          </Paper>
+        ) : topology.ingress ? (
           <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
             <Stack spacing={1.25}>
               <Typography variant="subtitle1" fontWeight={600}>Shared LB receiver</Typography>
@@ -147,7 +155,9 @@ function TopologyLimits({ topology }: TopologyLimitsProps) {
         )}
         <Scope
           title="LB outputs and shared budget"
-          description="Each outgoing path has its own link and FIFO. All LB outputs also compete for their owner's forwarding limit."
+          description={topology.interfaces
+            ? 'LB-managed outputs serialize on NIC TX before endpoint access. Branch quotas share the NIC buffer and one forwarding grant. Direct TCP returns use their own access queue.'
+            : 'Each outgoing path has its own link and FIFO. All LB outputs also compete for their owner\'s forwarding limit.'}
           links={scopes.egress}
           loadBalancers={loadBalancers}
         />
@@ -165,8 +175,8 @@ function TopologyLimits({ topology }: TopologyLimitsProps) {
       </Typography>
       <Typography variant="caption" color="text.secondary">
         TCP uses the configured receive window, congestion control and retransmission timers.
-        Optional ECN and threshold signaling model congestion feedback; kernel RX processing
-        and waiting-time queue policies are outside this model.
+        Optional ECN and threshold signaling model congestion feedback. Sojourn thresholds
+        use virtual waiting time. Kernel RX processing is outside this model.
         Optional host CPU pools add their own waiting queues, processing times and overflow drops.
       </Typography>
     </Stack>

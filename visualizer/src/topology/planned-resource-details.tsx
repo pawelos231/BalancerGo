@@ -6,6 +6,7 @@ import { formatNumber, plannedLinkProcesses } from './format';
 import { Fact, QueuePolicyFacts } from './topology-facts';
 import CapacityDetails from './capacity-details';
 import { routingWeightFacts } from './routing-weights';
+import { interfaceEntries } from './interfaces';
 
 // Keep exact configured integers visible, including values above Number's safe range.
 const integer = (value: ExactInteger) => BigInt(value).toLocaleString('en-US');
@@ -74,6 +75,7 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
       <Stack component="dl" spacing={1} sx={{ m: 0 }}>
         <Fact label="Algorithm for new mappings" value={lb.algorithm} />
         <Fact label="Forwarding mode" value={lb.forwardingMode ?? 'nat'} />
+        <Fact label="Interface profile" value={lb.interfaceProfile ?? 'shared'} />
         <Fact label="Base weights" value={lb.weightPolicy} />
         <Fact label="TX scheduling" value={lb.egressPolicy} />
         <Fact label="Controller" value={lb.controlPlane.policy} />
@@ -86,12 +88,23 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
         />
       </Stack>
       <HostDetails host={lb.host} />
-      <PlannedLinkDetails title="Shared ingress (RX)" link={lb.ingress} />
-      <Typography variant="caption" color="text.secondary">
+      {lb.interfaces ? <>
+        {interfaceEntries(lb.interfaces).map(entry => (
+          <PlannedLinkDetails key={entry.id} title={entry.label} link={entry.resource} />
+        ))}
+        <Typography variant="caption" color="text.secondary">
+          RX and TX run independently on each interface. TX flow queues share each interface's
+          waiting capacity and use endpoint quotas on the same waiting packets. NIC transmission
+          precedes the selected endpoint access link; the abstract forwarding grant is shared once.
+        </Typography>
+      </> : <>
+        <PlannedLinkDetails title="Shared ingress (RX)" link={lb.ingress} />
+        <Typography variant="caption" color="text.secondary">
         Both client-side and backend-side input queues share this RX bandwidth. Each side has
         the configured waiting capacity. Travel and loss apply once after shared RX transmission.
         Endpoint arrows have their own independent directional limits.
-      </Typography>
+        </Typography>
+      </>}
     </Stack>
   );
 }

@@ -205,6 +205,9 @@ func (s *World) VisitLinks(visit func(LinkObservation)) {
 }
 
 func (s *World) Ingress() IngressObservation {
+	if s.ingress == nil {
+		return IngressObservation{}
+	}
 	config := s.ingress.Config()
 	return IngressObservation{
 		Config: s.observedLinkConfig(config), Stats: s.ingress.Stats(),

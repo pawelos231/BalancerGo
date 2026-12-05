@@ -31,6 +31,7 @@ func compareLoadBalancer(previous, next models.NormalizedLoadBalancerConfig) *Lo
 	update := LoadBalancerUpdate{
 		Config:            next,
 		IngressChanged:    previous.Ingress != next.Ingress,
+		InterfacesChanged: !interfacesEqual(previous.Interfaces, next.Interfaces),
 		ForwardingChanged: previous.ForwardingBitsPerSecond != next.ForwardingBitsPerSecond,
 		HostChanged:       previous.Host != next.Host,
 		AlgorithmChanged: previous.Algorithm != next.Algorithm ||
@@ -42,13 +43,20 @@ func compareLoadBalancer(previous, next models.NormalizedLoadBalancerConfig) *Lo
 			previous.ResetIdleTimeout != next.ResetIdleTimeout,
 	}
 
-	changed := update.IngressChanged || update.ForwardingChanged || update.HostChanged ||
+	changed := update.IngressChanged || update.InterfacesChanged || update.ForwardingChanged || update.HostChanged ||
 		update.AlgorithmChanged || update.TimeoutsChanged || previous.HashVirtualNodes != next.HashVirtualNodes ||
 		previous.MaglevTableSize != next.MaglevTableSize
 	if !changed {
 		return nil
 	}
 	return &update
+}
+
+func interfacesEqual(left, right *models.NormalizedInterfacesConfig) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+	return *left == *right
 }
 
 // compareBackends classifies additions, updates and removals without touching live backends.

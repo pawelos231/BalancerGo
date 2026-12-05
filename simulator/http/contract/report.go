@@ -54,8 +54,10 @@ type LinkStats struct {
 }
 
 type LinkResult struct {
-	Name   string
-	Config LinkConfig
+	QueueWaitNanoseconds uint64 `json:",omitempty"`
+	QueueWaitOverflow    bool   `json:",omitempty"`
+	Name                 string
+	Config               LinkConfig
 	LinkStats
 }
 
@@ -336,13 +338,15 @@ type SimulationResult struct {
 	AcknowledgedPayloadBytes uint64
 	Transfers                TransferSummary
 
-	EventsExecuted uint64
-	PendingEvents  int
-	Ingress        LinkResult
-	IngressQueues  []IngressQueueResult
-	Forwarding     ForwardingStats
-	Links          []LinkResult
-	State          LoadBalancerState
+	EventsExecuted   uint64
+	PendingEvents    int
+	InterfaceProfile string                  `json:"interfaceProfile,omitempty"`
+	Interfaces       *Interfaces[LinkResult] `json:"interfaces,omitempty"`
+	Ingress          *LinkResult             `json:",omitempty"`
+	IngressQueues    []IngressQueueResult    `json:",omitempty"`
+	Forwarding       ForwardingStats
+	Links            []LinkResult
+	State            LoadBalancerState
 }
 
 // ExperimentReport packages one CLI run with its input and build information.

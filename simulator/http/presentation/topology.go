@@ -326,8 +326,11 @@ func BuildTopology(world *simulation.World) contract.Topology {
 	}
 	document := sample.Document
 	graph := contract.Topology{
-		Nodes: make([]contract.TopologyNode, 0, len(document.Nodes)),
-		Links: make([]contract.TopologyLink, 0, len(document.Links)),
+		ForwardingMode:   forwardingMetadata(world.ForwardingMode()),
+		InterfaceProfile: interfaceProfile(world),
+		Interfaces:       topologyInterfaces(world),
+		Nodes:            make([]contract.TopologyNode, 0, len(document.Nodes)),
+		Links:            make([]contract.TopologyLink, 0, len(document.Links)),
 	}
 	for index, definition := range document.Nodes {
 		live := sample.Topology.Nodes[index]
@@ -342,8 +345,10 @@ func BuildTopology(world *simulation.World) contract.Topology {
 			})
 		}
 		graph.Nodes = append(graph.Nodes, contract.TopologyNode{
-			SourceMode:   definition.SourceMode,
-			WeightPolicy: definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
+			ForwardingMode:   definition.ForwardingMode,
+			InterfaceProfile: definition.InterfaceProfile,
+			SourceMode:       definition.SourceMode,
+			WeightPolicy:     definition.WeightPolicy, RoutingWeight: definition.RoutingWeight,
 			EgressPolicy:                definition.EgressPolicy,
 			PacketProcessingTimeProfile: definition.PacketProcessingTimeProfile,
 			ID:                          definition.ID, Kind: definition.Kind, Label: definition.Label, ResourceID: definition.ResourceID,
@@ -359,15 +364,17 @@ func BuildTopology(world *simulation.World) contract.Topology {
 			Config: definition.Config, Stats: sample.Topology.Links[index].Stats,
 		})
 	}
-	graph.Ingress = &contract.TopologyIngress{
-		Config: document.Ingress.Config, Stats: sample.Topology.Ingress.Stats,
-		Queues: make([]contract.TopologyInputQueue, 0, len(document.Ingress.Queues)),
-	}
-	for index, queue := range document.Ingress.Queues {
-		graph.Ingress.Queues = append(graph.Ingress.Queues, contract.TopologyInputQueue{
-			ID: queue.ID, Side: queue.Side, Label: queue.Label, Capacity: queue.Capacity,
-			Stats: sample.Topology.Ingress.Queues[index].Stats,
-		})
+	if document.Ingress != nil {
+		graph.Ingress = &contract.TopologyIngress{
+			Config: document.Ingress.Config, Stats: sample.Topology.Ingress.Stats,
+			Queues: make([]contract.TopologyInputQueue, 0, len(document.Ingress.Queues)),
+		}
+		for index, queue := range document.Ingress.Queues {
+			graph.Ingress.Queues = append(graph.Ingress.Queues, contract.TopologyInputQueue{
+				ID: queue.ID, Side: queue.Side, Label: queue.Label, Capacity: queue.Capacity,
+				Stats: sample.Topology.Ingress.Queues[index].Stats,
+			})
+		}
 	}
 	return graph
 }

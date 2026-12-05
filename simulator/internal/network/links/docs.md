@@ -30,3 +30,16 @@ the FIFO storage and flow identity in `tx-flow.go`. `tx-drr.go` chooses byte
 deficits; `tx-wfq.go` orders virtual finishes against a GPS reference clock.
 `tx-wfq-ready.go` keeps flow-head heaps per output and one heap of ready outputs.
 Physical links serialize the selected packet without a second waiting queue.
+
+The optional separate-NIC profile adds [tx-interface.go](tx-interface.go)'s shared
+physical serializer before each selected endpoint access link. The existing
+flow queues supply its aggregate buffer; branch capacities are quotas on those
+same packets. [tx-interface-scheduler.go](tx-interface-scheduler.go) gates two
+independent qdiscs and alternates their global-grant opportunities. Opening a NIC
+does not rebuild output heaps; [tx-drr-ready.go](tx-drr-ready.go) caches blocked
+head counts by output while preserving DRR visits and credits.
+[tx-interface-admission.go](tx-interface-admission.go) owns aggregate admission,
+AQM and its canonical drop ledger. Branch/global counters mirror that ledger.
+
+[tx-interface_test.go](tx-interface_test.go) checks actual NIC-to-access timing,
+parallel interfaces, blocked branches, 50,000-flow readiness, AQM and rate edits.

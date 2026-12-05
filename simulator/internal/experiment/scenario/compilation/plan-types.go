@@ -35,6 +35,7 @@ type Transition struct {
 type LoadBalancerUpdate struct {
 	Config            models.NormalizedLoadBalancerConfig
 	IngressChanged    bool
+	InterfacesChanged bool
 	ForwardingChanged bool
 	HostChanged       bool
 	AlgorithmChanged  bool

@@ -2,6 +2,8 @@ import type { ClientKey } from '../types';
 import type { SourceMode } from '../scenarios/types';
 import type { TopologyGraph, TopologyLink, TopologyNode } from '../topology/types';
 import { isControlPlaneDiagnostics, type ControlPlaneDiagnostics } from './control-plane.ts';
+import { validInterfaces } from '../topology/interfaces.ts';
+import { linkConfig, linkStats } from './network-resources.ts';
 
 export interface InspectionTarget {
   kind: 'loadBalancer' | 'backend' | 'clientGroup' | 'client' | 'link';
@@ -32,6 +34,7 @@ export interface InspectionData {
   link?: TopologyLink;
   links?: TopologyLink[];
   ingress?: TopologyGraph['ingress'];
+  interfaces?: TopologyGraph['interfaces'];
   clients?: InspectionClient[];
   totalClients: number;
   offset: number;
@@ -75,6 +78,7 @@ function validTarget(value: unknown): boolean {
 function validNode(value: unknown): boolean {
   return record(value) && typeof value.id === 'string' && typeof value.kind === 'string'
     && (value.sourceMode === undefined || value.sourceMode === 'tcp' || value.sourceMode === 'syn-only')
+    && (value.interfaceProfile === undefined || value.interfaceProfile === 'separate')
     && typeof value.label === 'string' && Array.isArray(value.metrics)
     && value.metrics.every(metric => record(metric)
       && typeof metric.key === 'string' && typeof metric.label === 'string'
@@ -118,6 +122,10 @@ export function parseInspection(value: unknown): InspectionSnapshot | null {
       || (data.node !== undefined && !validNode(data.node))
       || (data.link !== undefined && !validLink(data.link))
       || (data.links !== undefined && (!Array.isArray(data.links) || !data.links.every(validLink)))
+      || (data.interfaces !== undefined && !validInterfaces(data.interfaces, resource => (
+        record(resource) && linkConfig(resource.config) && linkStats(resource.stats)
+      )))
+      || (data.interfaces !== undefined && data.ingress !== undefined)
       || (data.clients !== undefined && (!Array.isArray(data.clients)
         || data.clients.length > 50 || !data.clients.every(validClient)))
       || (data.controlPlane !== undefined && !isControlPlaneDiagnostics(data.controlPlane))) {

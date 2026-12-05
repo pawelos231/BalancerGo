@@ -159,6 +159,9 @@ func recordCongestion(stats *Stats, action congestionAction, sizeBytes int) {
 // signalSojournCongestion returns whether dispatch should discard this output head.
 // Dropping consumes neither physical bandwidth nor a shared forwarding grant.
 func (output *Output) signalSojournCongestion(packet *egressPacket) bool {
+	if output.interfaceTX != nil {
+		return output.interfaceTX.signalSojourn(output, packet)
+	}
 	action := output.link.sojournCongestion(packet.queuedAt, &packet.arrival)
 	recordCongestion(&output.stats, action, packet.sizeBytes)
 	switch action {

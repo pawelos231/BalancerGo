@@ -135,6 +135,7 @@ export interface RunSummary {
     readonly clients: readonly LastObservation<ServerTelemetry['clients'][number] & { serverId: string }>[];
     readonly links: readonly LastObservation<{ id: string; stats: TopologyLinkStats }>[];
     readonly ingress: LastObservation<TopologyLinkStats> | null;
+    readonly interfaces?: readonly LastObservation<{ id: string; stats: TopologyLinkStats }>[];
     readonly queues: readonly LastObservation<{ id: string; stats: TopologyLinkStats }>[];
   };
 }

@@ -3,6 +3,8 @@ import { parseSnapshot } from './parse.ts';
 import type { SimulationEnded, SimulationSnapshot, TopologyDefinition } from './types.ts';
 import type { LoadBalancerState } from '../types.ts';
 import { capacityError } from '../scenarios/capacity.ts';
+import { validInterfaces } from '../topology/interfaces.ts';
+import { linkConfig, linkStats } from './network-resources.ts';
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -20,30 +22,9 @@ function optionalText(value: unknown): boolean {
   return value === undefined || typeof value === 'string';
 }
 
-function linkConfig(value: unknown): boolean {
-  return record(value)
-    && ['bandwidthBitsPerSecond', 'packetTravelTimeMs', 'queueCapacity', 'lossRate']
-      .every((key) => finite(value[key]));
-}
-
 function clientKey(value: unknown): boolean {
   return record(value) && ['SrcIP', 'DstIP', 'Protocol'].every((key) => text(value[key]))
     && finite(value.SrcPort) && finite(value.DstPort);
-}
-
-const linkCounters = [
-  'queuedPackets', 'travellingPackets', 'offeredPackets', 'offeredBytes',
-  'acceptedPackets', 'acceptedBytes', 'queueDroppedPackets', 'queueDroppedBytes',
-  'lostPackets', 'lostBytes', 'deliveredPackets', 'deliveredBytes',
-];
-const optionalLinkCounters = [
-  'ecnMarkedPackets', 'ecnMarkedBytes', 'congestionDroppedPackets', 'congestionDroppedBytes',
-];
-
-function linkStats(value: unknown): boolean {
-  return record(value) && typeof value.transmitting === 'boolean'
-    && linkCounters.every((key) => finite(value[key]))
-    && optionalLinkCounters.every((key) => value[key] === undefined || finite(value[key]));
 }
 
 // Hydration forwards these resource objects into views, so check their shape first.
@@ -71,7 +52,9 @@ function validFinalResources(frame: SimulationSnapshot): boolean {
       && (client.sourceMode === undefined || client.sourceMode === 'tcp' || client.sourceMode === 'syn-only')
     ))
   ));
-  return validNodes && validLinks && validIngress && validServers;
+  const validNICs = topology.interfaces === undefined
+    || validInterfaces(topology.interfaces, value => record(value) && linkStats(value.stats));
+  return validNodes && validLinks && validIngress && validServers && validNICs;
 }
 
 function numericFields(value: unknown, fields: string[]): boolean {
@@ -99,12 +82,19 @@ function validFinalMetadata(value: unknown): boolean {
 
 export function parseTopologyDefinition(value: unknown): TopologyDefinition {
   const valid = record(value) && text(value.runId) && text(value.revision)
+    && (value.interfaceProfile === undefined || value.interfaceProfile === 'separate')
+    && (value.interfaces === undefined || validInterfaces(value.interfaces, resource => (
+      record(resource) && linkConfig(resource.config)
+    )))
+    && (value.interfaceProfile === 'separate' ? value.interfaces !== undefined && value.ingress === undefined
+      : value.interfaces === undefined)
     && (value.forwardingMode === undefined || typeof value.forwardingMode === 'string' && ['nat', 'dsr', 'tunnel'].includes(value.forwardingMode))
     && /^[1-9]\d*$/.test(value.revision) && !/\D/.test(value.revision)
     && Array.isArray(value.nodes) && value.nodes.every((node: unknown) => (
       record(node) && text(node.id) && text(node.kind) && typeof node.label === 'string'
       && ['resourceId', 'groupId', 'description', 'address'].every((key) => optionalText(node[key]))
       && (node.sourceMode === undefined || node.sourceMode === 'tcp' || node.sourceMode === 'syn-only')
+      && (node.interfaceProfile === undefined || node.interfaceProfile === 'separate')
       && (node.forwardingMode === undefined || typeof node.forwardingMode === 'string' && ['nat', 'dsr', 'tunnel'].includes(node.forwardingMode))
       && (node.weightPolicy === undefined || node.weightPolicy === 'manual' || node.weightPolicy === 'auto')
       && (node.egressPolicy === undefined || node.egressPolicy === 'fifo' || node.egressPolicy === 'drr' || node.egressPolicy === 'wfq')

@@ -2,6 +2,7 @@ import type { ExactTelemetry } from '../telemetry/exact.ts';
 import type { TopologyDefinition } from '../telemetry/types.ts';
 import type { TopologyLinkStats } from '../topology/types.ts';
 import type { CollectedSample, RunResult } from './types.ts';
+import { interfaceEntries } from '../topology/interfaces.ts';
 
 type Definition = ExactTelemetry<TopologyDefinition>;
 type Stats = ExactTelemetry<TopologyLinkStats>;
@@ -57,14 +58,29 @@ function linkDrops(stats: Stats): bigint | null {
 }
 
 function networkDrops(sample: CollectedSample, definition: Definition | undefined): bigint | null {
-  const { links, ingress } = sample.snapshot.topology;
-  if (!links.length && !ingress) return null;
+  const { links, ingress, interfaces } = sample.snapshot.topology;
+  if (!links.length && !ingress && !interfaces) return null;
   const observed = new Set(links.map(link => link.id));
   if (definition?.links.some(link => !observed.has(link.id))) return null;
   if (definition?.ingress && !ingress) return null;
+  if (definition?.interfaces && !interfaces) return null;
+  if (interfaces && !definition?.interfaces) return null;
 
-  // Ingress queues and LB forwarding totals repeat counters counted here.
-  return sum([...links.map(link => linkDrops(link.stats)), ...(ingress ? [linkDrops(ingress.stats)] : [])]);
+  const kinds = new Map(definition?.nodes.map(node => [node.id, node.kind]));
+  const paths = new Map(definition?.links.map(link => [link.id, link]));
+  const direct = definition?.forwardingMode === 'dsr' || definition?.forwardingMode === 'tunnel';
+  const access = links.map(link => {
+    const path = paths.get(link.id);
+    const managedBranch = interfaces && path && kinds.get(path.source) === 'loadBalancer'
+      && (kinds.get(path.target) === 'backend' || !direct);
+    // Managed branch queue drops mirror the NIC's canonical queue ledger.
+    return managedBranch ? counter(link.stats.lostPackets) : linkDrops(link.stats);
+  });
+  return sum([
+    ...access,
+    ...(ingress ? [linkDrops(ingress.stats)] : []),
+    ...(interfaces ? interfaceEntries(interfaces).map(entry => linkDrops(entry.resource.stats)) : []),
+  ]);
 }
 
 function cpuDrops(sample: CollectedSample, definition: Definition | undefined): bigint | null {
@@ -149,7 +165,8 @@ function copies(stats: Stats): bigint | null {
 function packetAttempts(sample: CollectedSample, definition: Definition | undefined): bigint | null {
   if (!definition) return null;
   const topology = sample.snapshot.topology;
-  if (topology.links.length !== definition.links.length || definition.ingress && !topology.ingress) return null;
+  if (topology.links.length !== definition.links.length || definition.ingress && !topology.ingress
+    || definition.interfaces && !topology.interfaces) return null;
 
   const kinds = new Map(definition.nodes.map(node => [node.id, node.kind]));
   const links = new Map(topology.links.map(link => [link.id, link.stats]));
@@ -175,6 +192,10 @@ function packetAttempts(sample: CollectedSample, definition: Definition | undefi
   if (topology.ingress) {
     if (!definition.ingress) return null;
     values.push(copies(topology.ingress.stats));
+  }
+  if (topology.interfaces) {
+    if (!definition.interfaces) return null;
+    values.push(...interfaceEntries(topology.interfaces).map(entry => copies(entry.resource.stats)));
   }
   return sum(values);
 }

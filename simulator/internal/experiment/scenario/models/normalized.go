@@ -23,7 +23,7 @@ type NormalizedFixedConfig struct {
 	BaseWeights     BaseWeightConfig             `json:"baseWeights"`
 	ControlPlane    NormalizedControlPlaneConfig `json:"controlPlane"`
 	HealthChecks    NormalizedHealthCheckConfig  `json:"healthChecks"`
-	LoadBalancer    LoadBalancerIdentity         `json:"loadBalancer"`
+	LoadBalancer    FixedLoadBalancerConfig      `json:"loadBalancer"`
 	NetworkDefaults LinkConfig                   `json:"networkDefaults"`
 	DefaultStream   StreamConfig                 `json:"defaultStream"`
 }

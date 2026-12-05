@@ -55,7 +55,7 @@ export function tableForPath(path: readonly string[]): XlsxTable {
   }
   if (path[3] === 'snapshot' && path[4] === 'topology') {
     if (path[5] === 'nodes') return 'Nodes';
-    if (path[5] === 'links' || path[5] === 'ingress') return 'LinksQueues';
+    if (path[5] === 'links' || path[5] === 'ingress' || path[5] === 'interfaces') return 'LinksQueues';
   }
   return 'Samples';
 }
@@ -98,7 +98,7 @@ export class XlsxFieldMetadata {
 
     if (path[0] === 'summary' && path.length === 1) context = reference(entry.observation);
     if (path[0] === 'summary' && path[1] === 'resources' && path.length === 4 && /^\d+$/.test(path[3])
-      && ['nodes', 'servers', 'clients', 'links', 'queues'].includes(path[2])) {
+      && ['nodes', 'servers', 'clients', 'links', 'queues', 'interfaces'].includes(path[2])) {
       context = { ...reference(entry.observation), resourceKind: path[2], resourceId: entry.id as string };
       if (path[2] === 'servers') context.backendId = entry.id as string;
       if (path[2] === 'clients') context.backendId = sourceObject(entry.value)?.serverId as string;
@@ -119,6 +119,9 @@ export class XlsxFieldMetadata {
       }
       if (path[3] === 'ingress' && path.length === 4) {
         context = { ...context, resourceKind: 'ingress', resourceId: 'ingress' };
+      }
+      if (path[3] === 'interfaces' && path.length === 6) {
+        context = { ...context, resourceKind: 'interface', resourceId: `${path[4]}:${path[5]}` };
       }
       if (path[3] === 'ingress' && path[4] === 'queues' && path.length === 6 && /^\d+$/.test(path[5])) {
         context = { ...context, resourceKind: 'queue', resourceId: entry.id as string };
@@ -159,6 +162,9 @@ export class XlsxFieldMetadata {
     if (path[5] === 'ingress' && path.length === 6) {
       context = { ...context, resourceKind: 'ingress', resourceId: 'ingress' };
     }
+    if (path[5] === 'interfaces' && path.length === 8) {
+      context = { ...context, resourceKind: 'interface', resourceId: `${path[6]}:${path[7]}` };
+    }
     if (path[5] === 'ingress' && path[6] === 'queues' && path.length === 8) {
       context = { ...context, resourceKind: 'queue', resourceId: entry.id as string };
     }
@@ -179,6 +185,10 @@ export class XlsxFieldMetadata {
 
   unit(path: readonly string[], parent: SourceObject | undefined, context: FieldContext): string | undefined {
     const key = path[path.length - 1] ?? '';
+    if (context.resourceKind === 'interface' || context.resourceKind === 'interfaces') {
+      if (key === 'queueWaitNanoseconds') return 'packet·ns';
+      return FIELD_UNITS.get(key);
+    }
     if (controlPath(path)) {
       if (key.endsWith('Seconds')) return 's';
       if (['base', 'proposed', 'applied', 'loadPressure'].includes(key)) return 'ratio';
@@ -255,7 +265,7 @@ function knownUnitContainer(path: readonly string[]): boolean {
 const FIELD_UNITS = new Map<string, string>();
 for (const [unit, names] of [
   ['B', 'bytes receivedBytes acknowledgedBytes receivedPayloadBytes acknowledgedPayloadBytes payloadBytes '
-    + 'offeredBytes acceptedBytes queueDroppedBytes ecnMarkedBytes congestionDroppedBytes lostBytes deliveredBytes '
+    + 'offeredBytes acceptedBytes queueDroppedBytes ecnMarkedBytes congestionDroppedBytes lostBytes deliveredBytes transmittedBytes '
     + 'forwardedBytes forwardingQueueDroppedBytes bytesInFlight congestionWindowBytes slowStartThresholdBytes '
     + 'mssBytes receiveBufferBytes initialSlowStartThresholdBytes'],
   ['packets', 'queuedPackets travellingPackets offeredPackets acceptedPackets queueDroppedPackets ecnMarkedPackets '

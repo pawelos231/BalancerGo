@@ -106,6 +106,12 @@ const timeouts = object({
   closingIdleTimeoutNanoseconds: pointer(int64),
   resetIdleTimeoutNanoseconds: pointer(int64),
 });
+const interfaceResource = object({
+  bandwidthBitsPerSecond: pointer(int64),
+  queueCapacity: pointer(int64),
+});
+const interfaceConfig = object({ rx: interfaceResource, tx: interfaceResource });
+const interfaces = pointer(object({ client: interfaceConfig, backend: interfaceConfig }));
 const tcp = object({
   mssBytes: pointer(int64),
   receiveBufferBytes: pointer(int64),
@@ -180,6 +186,7 @@ const state = object({
       maglevTableSize: pointer(int64),
       host,
       ingress: link,
+      interfaces,
       forwardingBitsPerSecond: int64,
       mappingTimeouts: timeouts,
     }),
@@ -198,7 +205,9 @@ const scenario = object({
       maxEvents: uint64,
     }),
     tcp,
-    loadBalancer: object({ id: text, egressPolicy: optional(text), forwardingMode: optional(text) }),
+    loadBalancer: object({
+      id: text, forwardingMode: optional(text), egressPolicy: optional(text), interfaceProfile: optional(text),
+    }),
     baseWeights: pointer(object({ policy: text })),
     controlPlane: pointer(object({
       policy: pointer(text),

@@ -96,14 +96,19 @@ export function compileScenario(source: string): Scenario {
   if (balancer.profile) {
     throw new LanguageError('The balancer cannot select an endpoint profile.', balancer.profile.range);
   }
-  const fixedFields = balancer.properties.filter(property => property.key.text === 'forwarding-mode');
+  const fixedNames = new Set(['forwarding-mode', 'interface-profile']);
+  const fixedFields = balancer.properties.filter(property => fixedNames.has(property.key.text));
   writer.apply(fixedFields, {
     'forwarding-mode': {
       path: 'forwardingMode',
       read: token => choice(token, { nat: 'nat', dsr: 'dsr', tunnel: 'tunnel' }),
     },
+    'interface-profile': {
+      path: 'interfaceProfile',
+      read: token => choice(token, { shared: 'shared', separate: 'separate' }),
+    },
   }, scenario.fixed.loadBalancer, 'fixed.loadBalancer');
-  const mutableFields = balancer.properties.filter(property => property.key.text !== 'forwarding-mode');
+  const mutableFields = balancer.properties.filter(property => !fixedNames.has(property.key.text));
   const balancerProperties = lowerEgress(mutableFields, writer, scenario.fixed.loadBalancer);
   writer.apply(balancerProperties, balancerFields, lb, 'states["0"].resources.loadBalancer');
 
