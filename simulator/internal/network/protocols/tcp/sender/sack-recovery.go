@@ -40,9 +40,9 @@ func (c *Sender) validateSACKProfile() {
 	}
 	mode := c.congestion.config.Mode
 	supported := mode == tcp.CongestionReno || mode == tcp.CongestionNewReno ||
-		mode == tcp.CongestionCubic
+		mode == tcp.CongestionCubic || mode == tcp.CongestionBBR
 	if !supported || !c.congestion.config.FastRetransmit {
-		panic("tcp: SACK requires Reno, NewReno or CUBIC with fast retransmit enabled")
+		panic("tcp: SACK requires Reno, NewReno, CUBIC or BBR with fast retransmit enabled")
 	}
 }
 
@@ -127,6 +127,10 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 		if c.prr.state.Active {
 			firstHole.End = firstHole.Start + min(firstHole.End-firstHole.Start, c.prr.state.BudgetBytes)
 		}
+		if c.bbr != nil && c.deferBBRRetry(bbrSACKRetry, true) {
+			c.bbr.initialSACKRepair = true
+			return
+		}
 		c.sack.rescueAfterSeq = firstHole.End
 		c.retransmitSACKHole(firstHole, false)
 	}
@@ -142,6 +146,18 @@ func (c *Sender) sendSACKRepairs() {
 	defer func() { c.sack.dispatching = false }()
 
 	for c.sack.active && !c.terminated && !c.connection.finSent {
+		if c.deferBBRRetry(bbrSACKRetry, true) {
+			return
+		}
+		if c.bbr != nil && c.bbr.initialSACKRepair {
+			c.bbr.initialSACKRepair = false
+			hole, found := c.sack.board.NextHole(c.oldestUnackedSeq, c.nextSendSeq, false, uint64(c.mssBytes))
+			if found {
+				c.sack.rescueAfterSeq = hole.End
+				c.retransmitSACKHole(hole, false)
+				continue
+			}
+		}
 		credit := c.availableCongestionWindowBytes()
 		if credit == 0 || !c.prr.state.Active && credit < uint64(c.mssBytes) {
 			return
@@ -205,6 +221,7 @@ func (c *Sender) retransmitSACKHole(hole packetmodel.SACKBlock, rescue bool) {
 	c.prr.sent(hole.End - hole.Start)
 	c.invalidateRTTProbe()
 	c.congestion.recordDataSent(c.engine.Now(), int(hole.End-hole.Start))
+	c.recordDeliverySend(hole.Start, int(hole.End-hole.Start), true)
 
 	// RFC 6675 section 6 permits restarting RTO on each recovery retransmission.
 	c.armDataTimer()
@@ -219,6 +236,9 @@ func (c *Sender) retransmitSACKHole(hole packetmodel.SACKBlock, rescue bool) {
 // resetSACKAfterTimeout distrusts old reports: the receiver may have discarded them.
 // The old flight must be cumulatively ACKed before starting another fast recovery.
 func (c *Sender) resetSACKAfterTimeout() {
+	if c.bbr != nil {
+		c.bbr.initialSACKRepair = false
+	}
 	c.prr.finish()
 	c.sack.board.Reset()
 	c.sack.active = false

@@ -9,12 +9,13 @@ const (
 	CongestionNewReno CongestionMode = "newReno"
 	CongestionTahoe   CongestionMode = "tahoe"
 	CongestionCubic   CongestionMode = "cubic"
+	CongestionBBR     CongestionMode = "bbr"
 )
 
 // Valid reports whether the simulator supports this congestion-control mode.
 func (mode CongestionMode) Valid() bool {
 	switch mode {
-	case CongestionNone, CongestionReno, CongestionNewReno, CongestionTahoe, CongestionCubic:
+	case CongestionNone, CongestionReno, CongestionNewReno, CongestionTahoe, CongestionCubic, CongestionBBR:
 		return true
 	default:
 		return false
@@ -49,6 +50,7 @@ func DefaultCongestionConfig() CongestionConfig {
 
 // CongestionState describes the current sender limit, not network queue occupancy.
 // BytesInFlight counts sent payload still awaiting a cumulative ACK.
+// For BBR, SlowStartThresholdBytes retains the dormant configuration value.
 type CongestionState struct {
 	Mode                    CongestionMode
 	Phase                   string
@@ -57,4 +59,5 @@ type CongestionState struct {
 	BytesInFlight           uint64
 	DuplicateACKs           uint64
 	FastRetransmissions     uint64
+	BBR                     *BBRState
 }

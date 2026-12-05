@@ -77,6 +77,10 @@ func (c *Sender) SetCongestionConfigWithMSS(config tcp.CongestionConfig, mssByte
 	control := newCongestionControlWithMSS(config, mssBytes)
 	c.mssBytes = mssBytes
 	c.congestion = control
+	c.bbr = nil
+	if config.Mode == tcp.CongestionBBR {
+		c.bbr = &bbrSenderState{observer: control.policy.(congestioncontrol.DeliveryRateObserver)}
+	}
 }
 
 // GetCongestionState combines algorithm state with TCP's current flight and counters.
@@ -91,6 +95,7 @@ func (c *Sender) GetCongestionState() tcp.CongestionState {
 		DuplicateACKs:           control.loss.duplicateACKs,
 		FastRetransmissions:     control.loss.fastRetransmissions,
 		Phase:                   window.Phase,
+		BBR:                     window.BBR,
 	}
 }
 
@@ -171,13 +176,15 @@ func (c *Sender) observeSender() {
 	if c.source != nil {
 		readyAt, _ = c.source.NextSendAt()
 	}
-	c.congestion.policy.OnSenderState(congestioncontrol.SenderState{
+	state := congestioncontrol.SenderState{
 		At:                 c.engine.Now(),
 		ReadyAt:            readyAt,
 		HasData:            c.unsentBytes() > 0,
 		FlightBytes:        c.bytesInFlight(),
 		ReceiveWindowBytes: c.peerReceiveWindow,
-	})
+	}
+	c.congestion.policy.OnSenderState(state)
+	c.observeDeliveryConstraints(state)
 }
 
 // onDataTimeout keeps RTO accounting separate from a prior fast retransmission.

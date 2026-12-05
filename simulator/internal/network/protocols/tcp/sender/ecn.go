@@ -31,6 +31,9 @@ func (c *Sender) GetECNState() tcp.ECNState { return c.ecn.state }
 
 // Callers may configure ECN and congestion control in either order before starting.
 func (c *Sender) validateECNProfile() {
+	if c.ecn.state.Enabled && c.congestion.config.Mode == tcp.CongestionBBR {
+		panic("tcp: BBRv1 does not support ECN")
+	}
 	if c.ecn.state.Enabled && c.congestion.config.Mode == tcp.CongestionNone {
 		panic("tcp: ECN requires congestion control")
 	}

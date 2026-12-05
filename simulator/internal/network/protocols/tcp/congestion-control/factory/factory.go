@@ -6,6 +6,7 @@ import (
 	"load-balancer/internal/network/protocols/tcp"
 
 	congestioncontrol "load-balancer/internal/network/protocols/tcp/congestion-control"
+	"load-balancer/internal/network/protocols/tcp/congestion-control/bbr"
 	"load-balancer/internal/network/protocols/tcp/congestion-control/cubic"
 	"load-balancer/internal/network/protocols/tcp/congestion-control/new-reno"
 	"load-balancer/internal/network/protocols/tcp/congestion-control/none"
@@ -64,6 +65,8 @@ func NewWithMSS(config tcp.CongestionConfig, mssBytes int) congestioncontrol.Pol
 		return tahoe.New(config, mssBytes)
 	case tcp.CongestionCubic:
 		return cubic.New(config, mssBytes)
+	case tcp.CongestionBBR:
+		return bbr.New(config, mssBytes)
 	default:
 		return none.New()
 	}

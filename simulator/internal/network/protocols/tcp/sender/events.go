@@ -17,6 +17,7 @@ const (
 	finWaitEvent
 	timeWaitEvent
 	ecnHoldEvent
+	pacedRetryEvent
 )
 
 // HandleEvent dispatches timers on the connection that owns their state.
@@ -60,6 +61,8 @@ func (c *Sender) HandleEvent(id engine.EventID, kind engine.EventKind) {
 		if !c.terminated {
 			c.queueSegment()
 		}
+	case pacedRetryEvent:
+		c.runPacedRetry()
 	}
 }
 
@@ -92,6 +95,11 @@ func (c *Sender) eventSlot(kind engine.EventKind) *engine.EventID {
 		return &c.connection.waitTimer
 	case ecnHoldEvent:
 		return &c.ecn.holdEvent
+	case pacedRetryEvent:
+		if c.bbr != nil {
+			return &c.bbr.retryEvent
+		}
+		return nil
 	default:
 		return nil
 	}

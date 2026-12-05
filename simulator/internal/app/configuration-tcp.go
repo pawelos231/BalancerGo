@@ -14,9 +14,9 @@ func (c *configuration) registerTCPFlags() {
 	flag.IntVar(&c.mssBytes, "tcp-mss", tcp.DefaultMSSBytes,
 		"manual maximum TCP payload bytes per data segment (1..65495)")
 	flag.BoolVar(&c.sackEnabled, "sack-enabled", false,
-		"negotiate selective ACKs; requires Reno, NewReno or CUBIC and fast retransmit")
+		"negotiate selective ACKs; requires Reno, NewReno, CUBIC or BBR and fast retransmit")
 	flag.BoolVar(&c.ecnEnabled, "ecn-enabled", false,
-		"negotiate ECN congestion signaling; requires congestion control other than none")
+		"negotiate ECN congestion signaling; requires Reno, NewReno, Tahoe or CUBIC")
 	delayedACK := tcp.DefaultDelayedACKConfig()
 	c.delayedACKConfig = &delayedACK
 	flag.BoolVar(&c.delayedACKConfig.Enabled, "tcp-delayed-ack", delayedACK.Enabled,
@@ -48,11 +48,11 @@ func (c *configuration) registerTCPFlags() {
 
 	flag.Func(
 		"tcp-congestion-control",
-		"TCP congestion control: none, reno, newReno, tahoe or cubic (default reno)",
+		"TCP congestion control: none, reno, newReno, tahoe, cubic or bbr (default reno)",
 		func(value string) error {
 			if !tcp.CongestionMode(value).Valid() {
 				return errors.New(
-					"tcp.congestionControl.mode: must be none, reno, newReno, tahoe or cubic",
+					"tcp.congestionControl.mode: must be none, reno, newReno, tahoe, cubic or bbr",
 				)
 			}
 			c.congestion.Mode = tcp.CongestionMode(value)

@@ -103,7 +103,7 @@ func TestCongestionCLIFlags(t *testing.T) {
 
 	for _, arguments := range [][]string{
 		{"-tcp-congestion-control", ""},
-		{"-tcp-congestion-control", "bbr"},
+		{"-tcp-congestion-control", "bbr-v2"},
 		{"-tcp-initial-window", "0"},
 		{"-tcp-slow-start-threshold", "2047"},
 	} {

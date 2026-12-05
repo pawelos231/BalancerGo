@@ -48,6 +48,9 @@ func normalizeTCP(config models.TCPConfig) (models.NormalizedTCPConfig, error) {
 		return models.NormalizedTCPConfig{}, err
 	}
 	ecnEnabled := config.ECNEnabled != nil && *config.ECNEnabled
+	if ecnEnabled && congestion.Mode == string(tcp.CongestionBBR) {
+		return models.NormalizedTCPConfig{}, fmt.Errorf("tcp.ECNenabled: BBRv1 does not support ECN")
+	}
 	if ecnEnabled && congestion.Mode == string(tcp.CongestionNone) {
 		return models.NormalizedTCPConfig{}, fmt.Errorf("tcp.ECNenabled: requires congestion control")
 	}
@@ -57,10 +60,10 @@ func normalizeTCP(config models.TCPConfig) (models.NormalizedTCPConfig, error) {
 	if sackEnabled {
 		supportedMode := congestion.Mode == string(tcp.CongestionReno) ||
 			congestion.Mode == string(tcp.CongestionNewReno) ||
-			congestion.Mode == string(tcp.CongestionCubic)
+			congestion.Mode == string(tcp.CongestionCubic) || congestion.Mode == string(tcp.CongestionBBR)
 		if !supportedMode || !congestion.FastRetransmit {
 			return models.NormalizedTCPConfig{}, fmt.Errorf(
-				"tcp.sackEnabled: requires Reno, NewReno or CUBIC with fastRetransmit enabled",
+				"tcp.sackEnabled: requires Reno, NewReno, CUBIC or BBR with fastRetransmit enabled",
 			)
 		}
 	}
@@ -71,7 +74,8 @@ func normalizeTCP(config models.TCPConfig) (models.NormalizedTCPConfig, error) {
 		if !tcp.RecoveryMode(recovery).Valid() {
 			return models.NormalizedTCPConfig{}, fmt.Errorf("tcp.recovery: must be classic or prr")
 		}
-		if recovery == string(tcp.RecoveryPRR) && (!sackEnabled || !congestion.FastRetransmit) {
+		if recovery == string(tcp.RecoveryPRR) && (!sackEnabled || !congestion.FastRetransmit ||
+			congestion.Mode == string(tcp.CongestionBBR)) {
 			return models.NormalizedTCPConfig{}, fmt.Errorf("tcp.recovery: prr requires Reno, NewReno or CUBIC with SACK and fast retransmit enabled")
 		}
 	}

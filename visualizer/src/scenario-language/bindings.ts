@@ -183,7 +183,7 @@ export const clientFields: FieldRules = {
 };
 
 const congestionMode = (token: Token) => choice(token, {
-  reno: 'reno', newreno: 'newReno', tahoe: 'tahoe', cubic: 'cubic', none: 'none',
+  reno: 'reno', newreno: 'newReno', tahoe: 'tahoe', cubic: 'cubic', bbr: 'bbr', none: 'none',
 });
 
 const congestionFields: FieldRules = {
