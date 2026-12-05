@@ -115,6 +115,11 @@ func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) [
 	}
 
 	fixed := object["fixed"].(map[string]any)
+	balancer := fixed["loadBalancer"].(map[string]any)
+	if balancer["egressPolicy"] != "fifo" {
+		t.Fatal("a historical preset changed its default TX policy")
+	}
+	delete(balancer, "egressPolicy")
 	// Playback now defaults to zero. Keep the original speed only for the frozen hash.
 	// Every network, TCP and workload setting still has to match the old experiment.
 	fixed["execution"].(map[string]any)["speed"] = originalSpeed

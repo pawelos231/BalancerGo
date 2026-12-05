@@ -4,6 +4,7 @@ import {
 } from './bindings.ts';
 import { LANGUAGE_VERSION, scenarioDefaults } from './defaults.ts';
 import { FieldWriter } from './fields.ts';
+import { lowerEgress } from './egress.ts';
 import { endpointName, prefixName } from './identity.ts';
 import { parse } from './parser.ts';
 import { compileProfiles } from './network.ts';
@@ -95,7 +96,8 @@ export function compileScenario(source: string): Scenario {
   if (balancer.profile) {
     throw new LanguageError('The balancer cannot select an endpoint profile.', balancer.profile.range);
   }
-  writer.apply(balancer.properties, balancerFields, lb, 'states["0"].resources.loadBalancer');
+  const balancerProperties = lowerEgress(balancer.properties, writer, scenario.fixed.loadBalancer);
+  writer.apply(balancerProperties, balancerFields, lb, 'states["0"].resources.loadBalancer');
 
   const backendPlan = planBackends(program);
   const declarations = backendPlan.declarations;

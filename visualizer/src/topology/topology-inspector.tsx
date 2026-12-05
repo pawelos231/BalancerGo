@@ -100,6 +100,7 @@ function NodeDetails({ node, topology }: { node: TopologyNode; topology?: Topolo
         />}
         {node.address && <Fact label="Address" value={node.address} />}
         {node.weightPolicy && <Fact label="Base weights" value={node.weightPolicy} />}
+        {node.egressPolicy && <Fact label="TX scheduling" value={node.egressPolicy} />}
         {node.routingWeight && routingWeightFacts(node.routingWeight).map(field => (
           <Fact key={field.key} label={field.label} value={field.value} />
         ))}

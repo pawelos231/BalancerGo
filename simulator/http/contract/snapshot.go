@@ -154,6 +154,7 @@ type TopologyNode struct {
 	TCPState     string           `json:"tcpState,omitempty"`
 	CloseOutcome string           `json:"closeOutcome,omitempty"`
 
+	EgressPolicy  string         `json:"egressPolicy,omitempty"`
 	WeightPolicy  string         `json:"weightPolicy,omitempty"` // Base-weight source: manual or auto.
 	RoutingWeight *RoutingWeight `json:"routingWeight,omitempty"`
 
@@ -252,6 +253,7 @@ type TopologyNodeDefinition struct {
 	Metrics     []TopologyMetricDefinition `json:"metrics"`
 	ClientKey   *ClientKey                 `json:"clientKey,omitempty"`
 
+	EgressPolicy  string         `json:"egressPolicy,omitempty"`
 	WeightPolicy  string         `json:"weightPolicy,omitempty"` // Base-weight source: manual or auto.
 	RoutingWeight *RoutingWeight `json:"routingWeight,omitempty"`
 

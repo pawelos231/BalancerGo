@@ -38,9 +38,10 @@ type BaseWeightConfig struct {
 	Policy string `json:"policy"`
 }
 
-// LoadBalancerIdentity keeps the balancer's ID out of the settings that change over time.
+// LoadBalancerIdentity keeps the ID and TX selector outside mutable resource settings.
 type LoadBalancerIdentity struct {
-	ID string `json:"id"`
+	ID           string `json:"id"`
+	EgressPolicy string `json:"egressPolicy,omitempty"`
 }
 
 // WorkloadDefaultsConfig supplies stream defaults to every state's client groups.

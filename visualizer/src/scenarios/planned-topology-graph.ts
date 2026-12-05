@@ -65,6 +65,7 @@ export function projectPlannedTopologyGraph(plan: PlannedTopology): PlannedTopol
     label: balancer.id,
     resourceId: balancer.id,
     weightPolicy: balancer.weightPolicy,
+    egressPolicy: balancer.egressPolicy,
     packetProcessingTimeProfile: balancer.host.packetProcessingTimeProfile,
     description: `Configured ${balancer.algorithm} · ${balancer.host.cores} CPU cores`,
     metrics: [

@@ -148,6 +148,7 @@ func TestSimulationSharesForwardingBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	waiting := network.ForwardingStats{
+		Policy:                  network.TXFIFO,
 		ForwardingBitsPerSecond: 8_000,
 		ForwardedPackets:        1,
 		ForwardedBytes:          1,
@@ -163,6 +164,7 @@ func TestSimulationSharesForwardingBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := network.ForwardingStats{
+		Policy:                  network.TXFIFO,
 		ForwardingBitsPerSecond: 8_000,
 		ForwardedPackets:        2,
 		ForwardedBytes:          2,
@@ -187,6 +189,7 @@ func TestSimulationSharesForwardingBudget(t *testing.T) {
 	// A new simulation owns a fresh pacer and fresh counters.
 	fresh := newTimelineWorld(t, definition)
 	assertForwardingSnapshots(t, fresh, network.ForwardingStats{
+		Policy:                  network.TXFIFO,
 		ForwardingBitsPerSecond: definition.States["0"].Resources.LoadBalancer.ForwardingBitsPerSecond,
 	})
 }

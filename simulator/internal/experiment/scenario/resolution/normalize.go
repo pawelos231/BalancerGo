@@ -104,6 +104,13 @@ func normalizeFixed(input models.FixedConfig) (models.NormalizedFixedConfig, map
 	if err := validators.ValidateID(input.LoadBalancer.ID, "fixed.loadBalancer.id"); err != nil {
 		return models.NormalizedFixedConfig{}, nil, err
 	}
+	switch input.LoadBalancer.EgressPolicy {
+	case "", "default":
+		input.LoadBalancer.EgressPolicy = "fifo"
+	case "fifo", "drr":
+	default:
+		return models.NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.loadBalancer.egressPolicy: must be fifo, drr or default")
+	}
 	if err := validators.ValidateRandomProfiles(input.RandomProfiles); err != nil {
 		return models.NormalizedFixedConfig{}, nil, err
 	}

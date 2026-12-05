@@ -121,7 +121,7 @@ func newWorld(
 	})
 	s.lb.SetMappingTimeouts(configuredMappingTimeouts(initial.LoadBalancer))
 	s.lb.SetHostConfig(s.cpuHostConfig(s.loadBalancerCPUID(), configuredHost(initial.LoadBalancer.Host)))
-	s.egress = network.NewEgress(e, initial.LoadBalancer.ForwardingBitsPerSecond)
+	s.egress = network.NewEgressWithPolicy(e, initial.LoadBalancer.ForwardingBitsPerSecond, network.TXPolicy(fixed.LoadBalancer.EgressPolicy))
 
 	// Two input queues share one physical receiver before LB processing.
 	s.connectIngress(initial.LoadBalancer.Ingress)
@@ -297,9 +297,10 @@ func (s *World) connectIngress(config scenariomodels.LinkConfig) {
 func (s *World) addOutput(
 	id, source, target string,
 	config scenariomodels.LinkConfig,
+	direction network.TXDirection,
 ) *network.Output {
 	link := s.addLink(id, source, target, config)
-	output := s.egress.AddOutput(link)
+	output := s.egress.AddDirectedOutput(link, direction)
 	s.links[len(s.links)-1].Output = output
 	return output
 }

@@ -138,5 +138,5 @@ test('named uniform declarations reject duplicate names, unknown families and ba
 test('canonical named source matches its shared native JSON fixture', () => {
   const source = sourceExamples.find(entry => entry.id === 'uniform-profile-definitions')!.source;
   const expected = readFileSync(new URL('../../../../examples/randomness/uniform-scenario.json', import.meta.url), 'utf8');
-  assert.equal(serializeScenario(compileScenario(source)), expected);
+  assert.equal(serializeScenario(compileScenario(source)), expected.replaceAll('\r\n', '\n'));
 });

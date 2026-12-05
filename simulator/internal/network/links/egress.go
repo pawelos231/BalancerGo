@@ -1,7 +1,6 @@
 package links
 
 import (
-	"container/heap"
 	"math/rand"
 	"time"
 
@@ -11,6 +10,8 @@ import (
 // Egress means outgoing traffic: LB -> backends and LB -> clients.
 // It controls all LB outputs in one place.
 type Egress struct {
+	scheduler               txScheduler
+	policy                  TXPolicy
 	stats                   ForwardingStats
 	readyOutputs            readyOutputs
 	engine                  *engine.Engine
@@ -31,6 +32,7 @@ const egressWakeEvent engine.EventKind = 1
 // ForwardingStats counts packets when transmission starts, including later losses.
 // BudgetWait is virtual time with ready traffic held back by the shared limit.
 type ForwardingStats struct {
+	Policy                   TXPolicy
 	ForwardingBitsPerSecond  int64
 	ForwardedPackets         uint64
 	ForwardedBytes           uint64
@@ -54,13 +56,15 @@ type egressPacket struct {
 }
 
 // Output is one LB exit, e.g. the path to backend 1.
-// It holds that link and the queue of packets waiting to be sent through it.
+// Its waiting capacity is shared by every flow targeting that physical link.
 type Output struct {
 	stats      Stats
 	queue      []egressPacket
 	queueWait  queueWaitCounter
 	egress     *Egress
 	link       *Link
+	direction  TXDirection
+	flowQueued int
 	queueHead  int // Index of the first waiting packet.
 	readyIndex int
 	retired    bool
@@ -68,6 +72,11 @@ type Output struct {
 
 // NewEgress creates a dispatcher with a positive shared limit and no idle events.
 func NewEgress(e *engine.Engine, forwardingBitsPerSecond int64) *Egress {
+	return NewEgressWithPolicy(e, forwardingBitsPerSecond, TXFIFO)
+}
+
+// NewEgressWithPolicy sets one run-wide selector without adding another queue or link.
+func NewEgressWithPolicy(e *engine.Engine, forwardingBitsPerSecond int64, policy TXPolicy) *Egress {
 	if e == nil {
 		panic("network: egress engine must not be nil")
 	}
@@ -75,13 +84,27 @@ func NewEgress(e *engine.Engine, forwardingBitsPerSecond int64) *Egress {
 		panic("network: forwarding bandwidth must be positive bits per second")
 	}
 
-	return &Egress{
+	if policy == "" || policy == "default" {
+		policy = TXFIFO
+	}
+	if policy != TXFIFO && policy != TXDRR {
+		panic("network: TX policy must be fifo or drr")
+	}
+	dispatcher := &Egress{
+		policy:                  policy,
 		engine:                  e,
 		forwardingBitsPerSecond: forwardingBitsPerSecond,
 		stats: ForwardingStats{
+			Policy:                  policy,
 			ForwardingBitsPerSecond: forwardingBitsPerSecond,
 		},
 	}
+	if policy == TXDRR {
+		dispatcher.scheduler = &drrScheduler{}
+	} else {
+		dispatcher.scheduler = &fifoScheduler{egress: dispatcher}
+	}
+	return dispatcher
 }
 
 // PreparedForwardingConfig holds a checked shared-limit edit.
@@ -107,6 +130,14 @@ func (update PreparedForwardingConfig) Apply() {
 // AddOutput registers an existing link, e.g. LB -> backend, as an LB output.
 // The output starts waiting work when the link reports that transmission has finished.
 func (e *Egress) AddOutput(link *Link) *Output {
+	return e.AddDirectedOutput(link, TXToBackend)
+}
+
+// AddDirectedOutput identifies a TCP direction independently of its backend route.
+func (e *Egress) AddDirectedOutput(link *Link, direction TXDirection) *Output {
+	if direction != TXToBackend && direction != TXToClient {
+		panic("network: invalid TX direction")
+	}
 	if link == nil {
 		panic("network: output link must not be nil")
 	}
@@ -117,6 +148,7 @@ func (e *Egress) AddOutput(link *Link) *Output {
 
 	output := &Output{
 		egress:     e,
+		direction:  direction,
 		link:       link,
 		readyIndex: -1,
 	}
@@ -129,7 +161,7 @@ func (output *Output) linkReady() {
 	e := output.egress
 
 	// An empty output needs no heap update when the whole dispatcher is idle.
-	nothingWaiting := output.queued() == 0 && output.readyIndex < 0 && e.readyOutputs.Len() == 0
+	nothingWaiting := output.queued() == 0 && output.readyIndex < 0 && !e.scheduler.hasReady()
 	noBudgetWork := !e.budgetWaiting && e.wakeEvent == 0
 	if nothingWaiting && noBudgetWork {
 		return
@@ -144,7 +176,7 @@ func (output *Output) PrepareConfig(config Config, congestionRNG *rand.Rand) Pre
 	return output.link.PrepareConfig(config, congestionRNG)
 }
 
-// ConfigureRandomness updates this output's physical link without replacing its FIFO.
+// ConfigureRandomness updates the physical link without replacing waiting packets.
 func (output *Output) ConfigureRandomness(bindings RandomBindings) {
 	output.link.ConfigureRandomness(bindings)
 }
@@ -165,7 +197,7 @@ func (output *Output) TransmitECN(sizeBytes int, state ECNState, onArrival func(
 	return output.transmit(sizeBytes, state, &arrival, true)
 }
 
-// TransmitArrival shares this output's FIFO and LB budget with TCP traffic.
+// TransmitArrival shares the output capacity and LB budget with TCP traffic.
 func (output *Output) TransmitArrival(sizeBytes int, state ECNState, delivery ArrivalDelivery) bool {
 	var arrival packetArrival
 	arrival.setArrival(delivery)
@@ -195,8 +227,9 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival *packetArr
 	// An immediate transmission does not consume a waiting slot, even at zero.
 	linkFree := output.link.Ready() && output.queued() == 0
 	budgetFree := !output.egress.budgetUnavailable()
-	noOlderReadyHeads := output.egress.readyOutputs.Len() == 0
-	canStartNow := linkFree && budgetFree && noOlderReadyHeads && !output.egress.dispatching
+	noOlderReadyHeads := !output.egress.scheduler.hasReady()
+	canStartNow := linkFree && budgetFree && noOlderReadyHeads && !output.egress.dispatching &&
+		output.egress.scheduler.allowsImmediate(output, *arrival)
 	queueFull := output.queued() >= output.link.config.QueueCapacity
 	accepted := canStartNow || !queueFull
 	if accepted && output.egress.nextSequence == ^uint64(0) {
@@ -234,7 +267,7 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival *packetArr
 	output.stats.AcceptedBytes += uint64(sizeBytes)
 
 	// Travel samplers can inspect or refill the FIFO while transmission starts.
-	startDirectly := canStartNow && output.link.config.PacketTravelTimeProfile == 0
+	startDirectly := canStartNow && output.egress.policy == TXFIFO && output.link.config.PacketTravelTimeProfile == 0
 	if startDirectly && !output.link.random.configured {
 		// Keep missing-binding errors on the original path, including its queued state.
 		startDirectly = output.link.config.BandwidthProcess == (BandwidthProcessConfig{}) &&
@@ -249,7 +282,7 @@ func (output *Output) transmit(sizeBytes int, state ECNState, arrival *packetArr
 		// Skip the FIFO and ready heap when this packet already owns the next grant.
 		output.egress.dispatchImmediate(output, sizeBytes, *arrival)
 	} else {
-		output.queue = append(output.queue, egressPacket{
+		output.egress.scheduler.enqueue(output, egressPacket{
 			sizeBytes: sizeBytes,
 			arrival:   *arrival,
 			queuedAt:  output.egress.engine.Now(),
@@ -278,14 +311,14 @@ func (e *Egress) Stats() ForwardingStats {
 func (e *Egress) DiscardPending() {
 	e.stats.BudgetWait += e.currentBudgetWait()
 	e.stats.QueuedPackets = 0
-	e.readyOutputs = nil
+	e.scheduler.clear()
 	e.budgetWaiting = false
 	e.nextGrantAt = e.engine.Now()
 	e.grantBeyondEnd = false
 	e.wakeEvent = 0
 }
 
-// Stats combines this FIFO's admissions with the link's physical progress.
+// Stats combines output admissions with the link's physical progress.
 func (output *Output) Stats() Stats {
 	stats := output.link.Stats()
 	stats.OfferedPackets = output.stats.OfferedPackets
@@ -306,6 +339,7 @@ func (output *Output) Stats() Stats {
 // DiscardPending releases this output's queue after the whole engine queue is cleared.
 func (output *Output) DiscardPending() {
 	output.queueWait.account(output.egress.engine.Now(), output.queued())
+	output.egress.scheduler.discard(output)
 	output.queue = nil
 	output.queueHead = 0
 	output.readyIndex = -1
@@ -320,9 +354,6 @@ func (output *Output) Retire() {
 	e := output.egress
 	e.accountBudgetWait()
 	output.retired = true
-	if output.readyIndex >= 0 {
-		heap.Remove(&e.readyOutputs, output.readyIndex)
-	}
 	e.stats.QueuedPackets -= output.queued()
 	output.DiscardPending()
 	output.link.Retire()
@@ -332,18 +363,12 @@ func (output *Output) Retire() {
 
 // queued counts waiting packets without the consumed prefix of the slice.
 func (output *Output) queued() int {
-	return len(output.queue) - output.queueHead
+	return len(output.queue) - output.queueHead + output.flowQueued
 }
 
-// markReady keeps exactly one heap entry for a ready output with a waiting head.
+// markReady updates the selector after an output changes readiness.
 func (e *Egress) markReady(output *Output) {
-	eligible := !output.retired && output.queued() > 0 && output.link.Ready()
-	if eligible && output.readyIndex < 0 {
-		heap.Push(&e.readyOutputs, output)
-	}
-	if !eligible && output.readyIndex >= 0 {
-		heap.Remove(&e.readyOutputs, output.readyIndex)
-	}
+	e.scheduler.markReady(output)
 }
 
 // dispatchImmediate preserves dispatch bookkeeping without enqueueing an idle head.
@@ -365,7 +390,7 @@ func (e *Egress) dispatchImmediate(output *Output, sizeBytes int, arrival packet
 	e.reserveBudget(sizeBytes)
 }
 
-// dispatch starts the oldest ready heads without polling unrelated outputs.
+// dispatch selects eligible heads against the existing shared start-rate budget.
 func (e *Egress) dispatch() {
 	// A nested readiness notification is handled by the current dispatch loop.
 	if e.dispatching {
@@ -373,7 +398,7 @@ func (e *Egress) dispatch() {
 	}
 
 	// No ready packets, budget wait or wakeup need handling.
-	if e.readyOutputs.Len() == 0 && !e.budgetWaiting && e.wakeEvent == 0 {
+	if !e.scheduler.hasReady() && !e.budgetWaiting && e.wakeEvent == 0 {
 		return
 	}
 
@@ -386,12 +411,11 @@ func (e *Egress) dispatch() {
 		e.dispatching = false
 	}()
 
-	for e.readyOutputs.Len() > 0 && !e.budgetUnavailable() {
-		// Choose the ready output whose first waiting packet is the oldest.
-		output := heap.Pop(&e.readyOutputs).(*Output)
-		packet := output.queue[output.queueHead]
+	for e.scheduler.hasReady() && !e.budgetUnavailable() {
+		// The selector considers physical readiness before spending the budget.
+		output, packet := e.scheduler.selectHead()
 		if output.signalSojournCongestion(&packet) {
-			output.removeHead()
+			e.scheduler.removeSelected(output, false)
 			e.stats.QueuedPackets--
 			e.markReady(output)
 			continue
@@ -402,8 +426,8 @@ func (e *Egress) dispatch() {
 			panic("network: ready output could not start its transmission")
 		}
 
-		// Remove it from the FIFO; the link now handles its transmission and arrival.
-		output.removeHead()
+		// The link now owns transmission and arrival; release the waiting slot.
+		e.scheduler.removeSelected(output, true)
 
 		e.stats.QueuedPackets--
 		e.stats.ForwardedPackets++
@@ -420,7 +444,7 @@ func (e *Egress) budgetUnavailable() bool {
 
 // budgetBlocked requires a free output, so busy-link waiting is not budget wait.
 func (e *Egress) budgetBlocked() bool {
-	return e.readyOutputs.Len() > 0 && e.budgetUnavailable()
+	return e.scheduler.hasReady() && e.budgetUnavailable()
 }
 
 // reserveBudget runs alongside link serialization and never accumulates idle credit.
@@ -462,7 +486,7 @@ func (e *Egress) accountBudgetWait() {
 
 // scheduleBudgetWake keeps one useful grant event and removes obsolete wakeups.
 func (e *Egress) scheduleBudgetWake() {
-	needsWake := e.readyOutputs.Len() > 0 && !e.grantBeyondEnd
+	needsWake := e.scheduler.hasReady() && !e.grantBeyondEnd
 	wakeAt := max(e.nextGrantAt, e.engine.Now())
 	wakeAlreadyScheduled := e.wakeEvent != 0 && e.wakeAt == wakeAt
 	if needsWake && wakeAlreadyScheduled {

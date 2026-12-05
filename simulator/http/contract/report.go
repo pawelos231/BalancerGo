@@ -67,6 +67,7 @@ type IngressQueueResult struct {
 }
 
 type ForwardingStats struct {
+	Policy                   string
 	ForwardingBitsPerSecond  int64
 	ForwardedPackets         uint64
 	ForwardedBytes           uint64

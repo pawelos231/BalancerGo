@@ -1,6 +1,7 @@
 import type { ScenarioState } from '../scenarios/types.ts';
 import { backendFields, balancerFields, clientStreamFields, mutableClientFields } from './bindings.ts';
 import { FieldWriter } from './fields.ts';
+import { lowerEgress } from './egress.ts';
 import { clientAliasName, clientGroupName, endpointName } from './identity.ts';
 import { writeEndpointNetwork } from './network.ts';
 import { LanguageError } from './source.ts';
@@ -97,7 +98,7 @@ export function applyTimelineCommands(
       throw new LanguageError('Set requires at least one setting.', command.range);
     }
     if (command.target.text === 'balancer') {
-      writer.apply(command.properties, balancerFields, state.resources.loadBalancer, `${path}.resources.loadBalancer`);
+      writer.apply(lowerEgress(command.properties, writer), balancerFields, state.resources.loadBalancer, `${path}.resources.loadBalancer`);
       continue;
     }
 
