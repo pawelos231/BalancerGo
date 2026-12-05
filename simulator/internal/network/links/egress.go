@@ -87,8 +87,8 @@ func NewEgressWithPolicy(e *engine.Engine, forwardingBitsPerSecond int64, policy
 	if policy == "" || policy == "default" {
 		policy = TXFIFO
 	}
-	if policy != TXFIFO && policy != TXDRR {
-		panic("network: TX policy must be fifo or drr")
+	if policy != TXFIFO && policy != TXDRR && policy != TXWFQ {
+		panic("network: TX policy must be fifo, drr or wfq")
 	}
 	dispatcher := &Egress{
 		policy:                  policy,
@@ -99,9 +99,12 @@ func NewEgressWithPolicy(e *engine.Engine, forwardingBitsPerSecond int64, policy
 			ForwardingBitsPerSecond: forwardingBitsPerSecond,
 		},
 	}
-	if policy == TXDRR {
+	switch policy {
+	case TXDRR:
 		dispatcher.scheduler = &drrScheduler{}
-	} else {
+	case TXWFQ:
+		dispatcher.scheduler = &wfqScheduler{egress: dispatcher}
+	default:
 		dispatcher.scheduler = &fifoScheduler{egress: dispatcher}
 	}
 	return dispatcher
@@ -123,6 +126,9 @@ func (e *Egress) PrepareForwardingConfig(bitsPerSecond int64) PreparedForwarding
 
 // Apply preserves the current reservation, queues, ordering and historical counters.
 func (update PreparedForwardingConfig) Apply() {
+	if clock, ok := update.egress.scheduler.(interface{ advanceClock() }); ok {
+		clock.advanceClock()
+	}
 	update.egress.forwardingBitsPerSecond = update.forwardingBitsPerSecond
 	update.egress.stats.ForwardingBitsPerSecond = update.forwardingBitsPerSecond
 }

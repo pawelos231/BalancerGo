@@ -140,8 +140,12 @@ func TestDRRFlowIdentityDirectionsAndEmptyReentry(t *testing.T) {
 }
 
 func TestDRRCapacityAndECNRemainPerOutput(t *testing.T) {
+	checkFairTXCapacityAndECN(t, TXDRR)
+}
+
+func checkFairTXCapacityAndECN(t *testing.T, policy TXPolicy) {
 	e := engine.New(time.Second)
-	dispatcher := NewEgressWithPolicy(e, 8_000, TXDRR)
+	dispatcher := NewEgressWithPolicy(e, 8_000, policy)
 	output := dispatcher.AddOutput(NewLink(e, Config{
 		BandwidthBitsPerSecond: 8_000_000_000, QueueCapacity: 2,
 		QueuePolicy: QueueThreshold, CongestionThresholdPercent: 50, CongestionSignalProbability: 1,
@@ -191,8 +195,12 @@ func TestDRRZeroCapacityAndStableControlClass(t *testing.T) {
 }
 
 func TestDRRFlowOrderAcrossOutputsCannotBypassZeroCapacity(t *testing.T) {
+	checkFairTXFlowOrderAcrossOutputs(t, TXDRR)
+}
+
+func checkFairTXFlowOrderAcrossOutputs(t *testing.T, policy TXPolicy) {
 	e := engine.New(time.Second)
-	dispatcher := NewEgressWithPolicy(e, 8_000_000, TXDRR)
+	dispatcher := NewEgressWithPolicy(e, 8_000_000, policy)
 	busy := dispatcher.AddOutput(NewLink(e, Config{BandwidthBitsPerSecond: 8_000, QueueCapacity: 2}, nil))
 	unbuffered := dispatcher.AddOutput(egressLink(e, 0))
 	receiver := &txReceiver{}
@@ -222,5 +230,5 @@ func TestTXPolicyDefaultsAndValidation(t *testing.T) {
 			t.Fatalf("effective policy = %q", stats.Policy)
 		}
 	}
-	expectEgressPanic(t, func() { NewEgressWithPolicy(engine.New(time.Second), 1, "wfq") })
+	expectEgressPanic(t, func() { NewEgressWithPolicy(engine.New(time.Second), 1, "unknown") })
 }

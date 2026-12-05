@@ -8,7 +8,7 @@ import (
 )
 
 func TestReportsAndTopologyRecordEffectiveTXPolicy(t *testing.T) {
-	for _, policy := range []string{"", "default", "fifo", "drr"} {
+	for _, policy := range []string{"", "default", "fifo", "drr", "wfq"} {
 		definition := projectionScenario()
 		definition.Fixed.LoadBalancer.EgressPolicy = policy
 		world := projectionWorld(t, definition)
