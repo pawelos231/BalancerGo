@@ -3,6 +3,7 @@ import {
   balancerFields, controlPlaneFields, executionFields, healthCheckFields, linkFields, streamFields, tcpFields,
 } from './bindings.ts';
 import { LANGUAGE_VERSION, scenarioDefaults } from './defaults.ts';
+import { defaultInitialWindowSegments } from '../scenarios/tcp.ts';
 import { FieldWriter } from './fields.ts';
 import { lowerEgress } from './egress.ts';
 import { endpointName, prefixName } from './identity.ts';
@@ -78,6 +79,16 @@ export function compileScenario(source: string): Scenario {
   if (tcp) {
     writer.locations.set('fixed.tcp', tcp.range);
     writer.apply(tcp.properties, tcpFields, scenario.fixed.tcp, 'fixed.tcp');
+  }
+
+  // Defaults follow the selected MSS; explicitly written values (including null) stay intact.
+  const congestion = scenario.fixed.tcp.congestionControl;
+  const mssBytes = Number(scenario.fixed.tcp.mssBytes ?? 1024);
+  if (congestion && !writer.hasWritten('fixed.tcp.congestionControl.initialWindowSegments')) {
+    congestion.initialWindowSegments = defaultInitialWindowSegments(mssBytes);
+  }
+  if (congestion && !writer.hasWritten('fixed.tcp.congestionControl.initialSlowStartThresholdBytes')) {
+    congestion.initialSlowStartThresholdBytes = Math.max(65_535, 2 * mssBytes);
   }
   const fastRetransmitWasSet = writer.hasWritten('fixed.tcp.congestionControl.fastRetransmit');
   if (scenario.fixed.tcp.congestionControl?.mode === 'none' && !fastRetransmitWasSet) {

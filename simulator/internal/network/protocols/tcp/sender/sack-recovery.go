@@ -20,8 +20,9 @@ type sackSender struct {
 	enabled          bool
 	negotiated       bool
 
-	active      bool
-	dispatching bool
+	active               bool
+	dispatching          bool
+	initialRepairPending bool // ECN hold or BBR pacing can defer recovery's first hole.
 }
 
 // SetSACKEnabled offers selective acknowledgments during the next handshake.
@@ -110,6 +111,7 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 
 	// Freeze the old flight boundary before a retry can synchronously produce an ACK.
 	c.sack.active = true
+	c.sack.initialRepairPending = false
 	c.sack.recoveryEndSeq = c.nextSendSeq
 	c.sack.retransmittedEnd = c.oldestUnackedSeq
 	c.sack.pipeBytes = c.sack.board.Pipe(
@@ -124,11 +126,18 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 		c.oldestUnackedSeq, c.nextSendSeq, false, uint64(c.mssBytes),
 	)
 	if found {
+		if c.ecnHoldActive() {
+			c.sack.initialRepairPending = true
+			return
+		}
 		if c.prr.state.Active {
 			firstHole.End = firstHole.Start + min(firstHole.End-firstHole.Start, c.prr.state.BudgetBytes)
+			if firstHole.Start == firstHole.End {
+				return
+			}
 		}
 		if c.bbr != nil && c.deferBBRRetry(bbrSACKRetry, true) {
-			c.bbr.initialSACKRepair = true
+			c.sack.initialRepairPending = true
 			return
 		}
 		c.sack.rescueAfterSeq = firstHole.End
@@ -146,17 +155,27 @@ func (c *Sender) sendSACKRepairs() {
 	defer func() { c.sack.dispatching = false }()
 
 	for c.sack.active && !c.terminated && !c.connection.finSent {
+		if c.ecnHoldActive() {
+			return
+		}
 		if c.deferBBRRetry(bbrSACKRetry, true) {
 			return
 		}
-		if c.bbr != nil && c.bbr.initialSACKRepair {
-			c.bbr.initialSACKRepair = false
+		if c.sack.initialRepairPending {
 			hole, found := c.sack.board.NextHole(c.oldestUnackedSeq, c.nextSendSeq, false, uint64(c.mssBytes))
 			if found {
+				if c.prr.state.Active {
+					hole.End = hole.Start + min(hole.End-hole.Start, c.prr.state.BudgetBytes)
+					if hole.Start == hole.End {
+						return
+					}
+				}
+				c.sack.initialRepairPending = false
 				c.sack.rescueAfterSeq = hole.End
 				c.retransmitSACKHole(hole, false)
 				continue
 			}
+			c.sack.initialRepairPending = false
 		}
 		credit := c.availableCongestionWindowBytes()
 		if credit == 0 || !c.prr.state.Active && credit < uint64(c.mssBytes) {
@@ -236,12 +255,10 @@ func (c *Sender) retransmitSACKHole(hole packetmodel.SACKBlock, rescue bool) {
 // resetSACKAfterTimeout distrusts old reports: the receiver may have discarded them.
 // The old flight must be cumulatively ACKed before starting another fast recovery.
 func (c *Sender) resetSACKAfterTimeout() {
-	if c.bbr != nil {
-		c.bbr.initialSACKRepair = false
-	}
 	c.prr.finish()
 	c.sack.board.Reset()
 	c.sack.active = false
+	c.sack.initialRepairPending = false
 	c.sack.duplicateACKs = 0
 	c.sack.recoveryEndSeq = c.nextSendSeq
 	c.sack.retransmittedEnd = 0

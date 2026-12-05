@@ -47,9 +47,10 @@ func TestServerIdleTimeoutRefreshesOnlyAfterValidPeerTraffic(t *testing.T) {
 			h.runUntil(10 * time.Millisecond)
 			h.assertConnection(tcp.TCPEstablished, 1)
 
-			// This sequence is beyond the next expected byte and cannot refresh idle ACK activity.
+			// The right edge is excluded: an ACK outside the advertised window cannot refresh idle.
 			h.runUntil(17 * time.Millisecond)
-			h.receive(packetmodel.FlagACK, 999, 1, 0)
+			outsideWindow := uint64(1 + test.size + tcp.DefaultReceiveBufferBytes)
+			h.receive(packetmodel.FlagACK, outsideWindow, 1, 0)
 			h.assertConnection(tcp.TCPEstablished, 1)
 
 			h.runUntil(18 * time.Millisecond)

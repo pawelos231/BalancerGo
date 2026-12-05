@@ -36,15 +36,33 @@ type CongestionConfig struct {
 	CubicFastConvergence           bool // CUBIC can release capacity faster when competing flows arrive.
 }
 
-// DefaultCongestionConfig starts with four MSS-sized segments and a high threshold.
-// RFC 5681, section 3.1: https://www.rfc-editor.org/rfc/rfc5681.html#section-3.1
+// DefaultCongestionConfig supplies the profile for the default 1024-byte MSS.
 func DefaultCongestionConfig() CongestionConfig {
+	return DefaultCongestionConfigForMSS(DefaultMSSBytes)
+}
+
+// DefaultInitialWindowSegments selects RFC 5681's startup bound for a valid MSS.
+// For example, 1024-byte segments start at four; 1460-byte segments start at three.
+// https://www.rfc-editor.org/rfc/rfc5681.html#section-3.1
+func DefaultInitialWindowSegments(mssBytes int) int {
+	if mssBytes <= 1095 {
+		return 4
+	}
+	if mssBytes <= 2190 {
+		return 3
+	}
+	return 2
+}
+
+// DefaultCongestionConfigForMSS adapts omitted settings to the selected segment size.
+// Explicit startup windows remain available for experiments outside the default profile.
+func DefaultCongestionConfigForMSS(mssBytes int) CongestionConfig {
 	return CongestionConfig{
 		Mode:                           CongestionReno,
 		FastRetransmit:                 true,
 		CubicFastConvergence:           true,
-		InitialWindowSegments:          4,
-		InitialSlowStartThresholdBytes: DefaultReceiveBufferBytes,
+		InitialWindowSegments:          DefaultInitialWindowSegments(mssBytes),
+		InitialSlowStartThresholdBytes: max(DefaultReceiveBufferBytes, uint64(2*mssBytes)),
 	}
 }
 

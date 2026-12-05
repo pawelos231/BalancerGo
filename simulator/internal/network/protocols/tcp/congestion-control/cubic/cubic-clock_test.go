@@ -9,7 +9,7 @@ import (
 
 // Inserting a short workload pause must leave the same cubic window at the same active time.
 func TestCubicClockExcludesKnownGapAndReceiverPause(t *testing.T) {
-	for _, reason := range []string{"workload gap", "receive window"} {
+	for _, reason := range []string{"workload gap", "receive window", "unavailable data"} {
 		t.Run(reason, func(t *testing.T) {
 			baseline, paused := cubicTestPolicy(10), cubicTestPolicy(10)
 			baseline.OnACK(cubicTestACK(0, 1024))
@@ -18,6 +18,11 @@ func TestCubicClockExcludesKnownGapAndReceiverPause(t *testing.T) {
 				At: 100 * time.Millisecond, HasData: true, ReceiveWindowBytes: 65535,
 			}
 			if reason == "workload gap" {
+				sender.ReadyAt = 200 * time.Millisecond
+			} else if reason == "unavailable data" {
+				// An unavailable source can retain an old deadline. Only its wakeup
+				// ends this unknown-duration pause, even after that deadline passes.
+				sender.HasData = false
 				sender.ReadyAt = 200 * time.Millisecond
 			} else {
 				sender.ReceiveWindowBytes = 0
@@ -33,6 +38,8 @@ func TestCubicClockExcludesKnownGapAndReceiverPause(t *testing.T) {
 			activeAt := 200 * time.Millisecond
 			if reason == "receive window" {
 				resumeAt = 200 * time.Millisecond
+				activeAt = 100 * time.Millisecond
+			} else if reason == "unavailable data" {
 				activeAt = 100 * time.Millisecond
 			}
 			paused.OnSenderState(congestioncontrol.SenderState{

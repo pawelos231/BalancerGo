@@ -181,7 +181,7 @@ func TestTCPDataAcknowledgmentsMatchOutstandingByteRange(t *testing.T) {
 		{Flag: packetmodel.FlagACK, Seq: 1, Ack: 0},
 		{Flag: packetmodel.FlagACK, Seq: 1, Ack: 1},
 		{Flag: packetmodel.FlagACK, Seq: 1, Ack: 19},
-		{Flag: packetmodel.FlagACK, Seq: 2, Ack: 18},
+		{Flag: packetmodel.FlagACK, Seq: 1 + tcp.DefaultReceiveBufferBytes, Ack: 18},
 		{Seq: 1, Ack: 18},
 		{Flag: packetmodel.FlagACK, Seq: 1, Ack: 18, Size: 1},
 	}
@@ -241,7 +241,8 @@ func TestTCPDuplicateHandshakeDoesNotResetOutstandingData(t *testing.T) {
 	h.receive(packetmodel.FlagACK, 1025)
 	h.runUntil(h.engine.Now())
 	data = sentClientData(h.sent)
-	if len(data) != 3 || data[1].Seq != 1025 || data[1].Ack != 1 {
+	if len(data) != 4 || data[1].Seq != 1025 || data[1].Ack != 1 ||
+		!reflect.DeepEqual(data[3], data[1]) {
 		t.Fatalf("the already sent second range changed after the handshake retry: %+v", data)
 	}
 	if h.client.StreamCompleted() {

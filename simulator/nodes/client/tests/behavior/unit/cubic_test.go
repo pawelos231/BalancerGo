@@ -65,9 +65,17 @@ func TestTCPCubicTimeoutRetainsOriginalSegmentThreshold(t *testing.T) {
 
 	h.runUntil(1200 * time.Millisecond)
 	h.receive(packetmodel.FlagACK, 769)
+	data := sentClientData(h.sent)
+	if len(data) != 11 || data[10].Seq != 1025 || data[10].Size != 1024 {
+		t.Fatalf("partial ACK did not clock the next missing original: %+v", data)
+	}
 	h.runUntil(3200 * time.Millisecond)
+	data = sentClientData(h.sent)
+	if len(data) != 12 || data[11].Seq != 769 || data[11].Size != 256 {
+		t.Fatalf("repeated timeout lost the original segment's trimmed suffix: %+v", data)
+	}
 	if current := congestionState(t, h); current.SlowStartThresholdBytes != 5376 ||
-		current.CongestionWindowBytes != 1024 || h.transfer().DataRetransmissions != 3 {
+		current.CongestionWindowBytes != 1024 || h.transfer().DataRetransmissions != 4 {
 		t.Fatalf("a partial ACK made a repeated timeout cut the threshold again: %+v", current)
 	}
 }

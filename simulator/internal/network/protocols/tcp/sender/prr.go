@@ -68,7 +68,7 @@ func (c *Sender) updatePRR(delivered uint64, safeACK bool) {
 		return
 	}
 	state.DeliveredBytes += delivered
-	target := c.congestion.policy.State().WindowBytes
+	target := c.congestion.policy.State().ThresholdBytes
 	pipe := c.sack.pipeBytes
 	if pipe > target {
 		allowed := proportionalPRRBytes(state.DeliveredBytes, target, state.RecoverFlightBytes)
@@ -87,6 +87,13 @@ func (c *Sender) updatePRR(delivered uint64, safeACK bool) {
 	// A positive sub-MSS budget remains sub-MSS and can repair a partial range.
 	if state.SentBytes == 0 && state.BudgetBytes == 0 {
 		state.BudgetBytes = uint64(c.mssBytes)
+	}
+	// An explicitly configured ceiling also bounds PRR's separate send budget.
+	// The RFC equations above still use ssthresh, including its two-MSS floor.
+	if maximumSegments := c.congestion.config.MaximumWindowSegments; maximumSegments > 0 {
+		maximum := uint64(maximumSegments) * uint64(c.mssBytes)
+		space := maximum - min(maximum, pipe)
+		state.BudgetBytes = min(state.BudgetBytes, space)
 	}
 }
 

@@ -15,13 +15,14 @@ type Sender struct {
 	connection connectionClose
 	ecn        senderECN
 
-	rto      rtoEstimator
-	transfer transferMetrics
-	sack     sackSender
-	prr      prrSender
-	bbr      *bbrSenderState
-	waits    senderWaitDiagnostics
-	rttProbe roundTripProbe
+	rto             rtoEstimator
+	transfer        transferMetrics
+	sack            sackSender
+	prr             prrSender
+	bbr             *bbrSenderState
+	waits           senderWaitDiagnostics
+	rttProbe        roundTripProbe
+	timeoutRecovery timeoutRecovery
 
 	// Sent segments remain here until their bytes are cumulatively acknowledged.
 	pendingSegments sendBuffer
@@ -46,6 +47,7 @@ type Sender struct {
 	synSendEvent engine.EventID
 	synTimer     engine.EventID
 	dataTimer    engine.EventID
+	dataTimerAt  time.Duration
 	readTimer    engine.EventID
 	sendEvent    engine.EventID
 	sendEventAt  time.Duration
@@ -77,8 +79,9 @@ type Sender struct {
 	// Counts retries of the oldest pending fragment, resetting on ACK progress.
 	oldestSegmentRetransmissions uint8
 
-	streamCompleted       bool
-	sourceQueriesReadOnly bool
+	streamCompleted          bool
+	sourceQueriesReadOnly    bool
+	congestionConfigExplicit bool
 }
 
 func NewSender(
@@ -136,7 +139,13 @@ func (c *Sender) SetWindowScalingEnabled(enabled bool) {
 // SetMSSBytes selects a fixed payload limit before the connection starts.
 // For MSS 1460, sending 3000 bytes can produce 1460 + 1460 + 80 bytes.
 func (c *Sender) SetMSSBytes(bytes int) {
-	c.SetCongestionConfigWithMSS(c.congestion.config, bytes)
+	config := c.congestion.config
+	explicit := c.congestionConfigExplicit
+	if !explicit {
+		config = tcp.DefaultCongestionConfigForMSS(bytes)
+	}
+	c.SetCongestionConfigWithMSS(config, bytes)
+	c.congestionConfigExplicit = explicit
 }
 
 func (c *Sender) SetSender(sender func(packetmodel.Packet)) {
@@ -278,6 +287,7 @@ func (c *Sender) ShutdownWithReason(reason tcp.TransferFailureReason) {
 	c.pendingSegments.reset()
 	c.sack.board.Reset()
 	c.sack.active = false
+	c.timeoutRecovery = timeoutRecovery{}
 	c.prr.finish()
 	c.ecn.retryRanges = nil
 	c.oldestSegmentRetransmissions = 0

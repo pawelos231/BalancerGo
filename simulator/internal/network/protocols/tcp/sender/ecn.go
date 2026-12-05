@@ -17,6 +17,8 @@ type senderECN struct {
 	holdEvent     engine.EventID
 	holdRTO       time.Duration // Repeated one-MSS congestion backs off the sending rate.
 	holdBeyondRun bool          // A deadline beyond the horizon must not release data at the horizon.
+	fastRetryEnd  uint64        // A held fast retry cannot retarget after its original bytes are ACKed.
+	restartTimer  bool
 }
 
 // SetECNEnabled offers classic ECN on SYN; it takes effect only if the peer accepts.
@@ -72,9 +74,9 @@ func (c *Sender) observeECNFeedback(pkt packetmodel.Packet) {
 	}
 	alreadyReduced := control.reductionEndSeq != 0 && pkt.Ack <= control.reductionEndSeq
 	if minimumWindow {
-		c.holdNewDataForECN(!alreadyReduced)
+		c.holdPayloadForECN(!alreadyReduced)
 	}
-	// This boundary is separate from loss.untilSeq: ECN must not block fast repair.
+	// This boundary suppresses another reduction, while loss detection stays active.
 	if alreadyReduced {
 		return
 	}
@@ -85,9 +87,9 @@ func (c *Sender) observeECNFeedback(pkt packetmodel.Packet) {
 	c.ecn.state.ECNResponseCount++
 }
 
-// At one MSS a window cannot shrink further. Use the current RTO as a new-data
-// delay, even if this ACK removes the last pending segment; no loss is fabricated.
-func (c *Sender) holdNewDataForECN(newCongestion bool) {
+// At one MSS, wait before another payload segment, including ACK-clocked repairs.
+// An actual retransmission timer expiry can still repair loss; ECE fabricates none.
+func (c *Sender) holdPayloadForECN(newCongestion bool) {
 	if c.ecn.holdRTO == 0 {
 		c.ecn.holdRTO = c.rto.state.CurrentRTO
 	} else if newCongestion {
@@ -99,6 +101,8 @@ func (c *Sender) holdNewDataForECN(newCongestion bool) {
 			c.ecn.holdRTO *= 2
 		}
 	}
+	// A real timeout may have backed RTO off since the previous ECE hold.
+	c.ecn.holdRTO = max(c.ecn.holdRTO, c.rto.state.CurrentRTO)
 	c.ecn.holdBeyondRun = c.ecn.holdRTO > c.engine.EndTime()-c.engine.Now()
 	if !c.ecn.holdBeyondRun {
 		c.ecn.holdUntil = c.engine.Now() + c.ecn.holdRTO
@@ -108,8 +112,34 @@ func (c *Sender) holdNewDataForECN(newCongestion bool) {
 	if c.pendingSegments.hasPending() {
 		c.cancelEvent(&c.dataTimer)
 		c.dataTimer = c.engine.ScheduleAfter(c.ecn.holdRTO, c, retryDataEvent)
+		if c.dataTimer != 0 {
+			c.dataTimerAt = c.ecn.holdUntil
+		}
 	}
 	c.ecn.holdEvent = c.engine.ScheduleAfter(c.ecn.holdRTO, c, ecnHoldEvent)
+}
+
+func (c *Sender) ecnHoldActive() bool {
+	return c.ecn.holdBeyondRun || c.engine.Now() < c.ecn.holdUntil
+}
+
+// The wakeup belongs to the hold, rather than to new-source availability. Old
+// data must resume even when every application byte has already been sent.
+func (c *Sender) finishECNHold() {
+	if c.terminated || c.ecnHoldActive() {
+		return
+	}
+	// An ACK can reorder equal-time events by restarting RTO. Let a due timer
+	// send its one repair before this wakeup tries to use the same flight credit.
+	if c.dataTimer != 0 && c.dataTimerAt == c.engine.Now() {
+		return
+	}
+	end, restart := c.ecn.fastRetryEnd, c.ecn.restartTimer
+	c.ecn.fastRetryEnd = 0
+	if end > c.oldestUnackedSeq && c.pendingSegments.hasPending() {
+		c.fastRetransmitOldest(restart)
+	}
+	c.queueSegment()
 }
 
 // Keep buffered originals clean: retries must be Not-ECT and must never replay CWR.

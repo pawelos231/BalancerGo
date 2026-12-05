@@ -119,11 +119,20 @@ func (c *Sender) retransmitSyn() {
 // armDataTimer restarts the current RTO for the oldest unconfirmed fragment.
 // New tail segments and duplicate ACKs leave an existing timer untouched.
 func (c *Sender) armDataTimer() {
-	timer, pending := c.engine.RescheduleAfter(c.dataTimer, c.rto.state.CurrentRTO)
+	if c.ecn.holdBeyondRun {
+		c.cancelEvent(&c.dataTimer)
+		return
+	}
+	// An advancing ACK must not shorten the one-MSS ECE timer reset.
+	delay := max(c.rto.state.CurrentRTO, c.ecn.holdUntil-c.engine.Now())
+	timer, pending := c.engine.RescheduleAfter(c.dataTimer, delay)
 	if !pending {
-		timer = c.engine.ScheduleAfter(c.rto.state.CurrentRTO, c, retryDataEvent)
+		timer = c.engine.ScheduleAfter(delay, c, retryDataEvent)
 	}
 	c.dataTimer = timer
+	if timer != 0 {
+		c.dataTimerAt = c.engine.Now() + delay
+	}
 }
 
 // retransmitData retries the oldest fragment and lengthens the next wait.
@@ -135,23 +144,41 @@ func (c *Sender) retransmitData() {
 		return
 	}
 	c.dataTimer = 0
-	retryingRetransmission := c.oldestSegmentRetransmissions != 0 || c.wasECNRetransmitted(c.oldestUnackedSeq)
-	packet, retry := c.prepareDataRetry()
-	if !retry {
+	if c.terminated || c.connection.finSent || !c.pendingSegments.hasPending() {
 		return
 	}
-	if c.sack.negotiated {
-		c.resetSACKAfterTimeout()
-	}
+	retryingRetransmission := c.oldestSegmentRetransmissions != 0 || c.wasECNRetransmitted(c.oldestUnackedSeq)
+	head := c.pendingSegments.oldest()
+	packet := GeneratePacket(c.key, packetmodel.FlagPSH|packetmodel.FlagACK, head.Size, head.Seq, head.Ack)
+	c.beginTimeoutRecovery()
 	c.congestion.onDataTimeout(packet, c.bytesInFlight(), c.nextSendSeq, c.engine.Now(), retryingRetransmission)
 	c.rto.backOff()
+	c.emitTimeoutRetry()
+}
+
+// A closed receive window sends nothing, but keeps the timeout alive for reopening.
+func (c *Sender) emitTimeoutRetry() {
+	packet, retry := c.prepareDataRetry()
+	if c.terminated {
+		return
+	}
 	c.armDataTimer()
-	c.emit(packet)
+	if retry {
+		c.emit(packet)
+	}
 }
 
 // fastRetransmitOldest repairs the same pending fragment before RTO expires.
 // A duplicate-ACK retry restarts RTO; a NewReno partial ACK already chose its deadline.
 func (c *Sender) fastRetransmitOldest(restartTimer bool) {
+	if c.ecnHoldActive() {
+		if c.pendingSegments.hasPending() {
+			head := c.pendingSegments.oldest()
+			c.ecn.fastRetryEnd = head.Seq + uint64(head.Size)
+			c.ecn.restartTimer = restartTimer
+		}
+		return
+	}
 	if c.deferBBRRetry(bbrFastRetry, restartTimer) {
 		return
 	}
@@ -172,18 +199,34 @@ func (c *Sender) prepareDataRetry() (packetmodel.Packet, bool) {
 	if c.terminated || c.connection.finSent || !c.pendingSegments.hasPending() {
 		return packetmodel.Packet{}, false
 	}
-	if c.oldestSegmentRetransmissions >= tcp.MAX_RETRANSMISIONS {
+	segment := c.pendingSegments.oldest()
+	end := segment.Seq + uint64(segment.Size)
+	if c.timeoutRecovery.active {
+		end = min(end, c.peerWindowEnd)
+	}
+	return c.prepareDataRangeRetry(segment.Seq, end, segment.Ack)
+}
+
+func (c *Sender) prepareDataRangeRetry(start, end, ack uint64) (packetmodel.Packet, bool) {
+	if start >= end {
+		return packetmodel.Packet{}, false
+	}
+	if start == c.oldestUnackedSeq && c.oldestSegmentRetransmissions >= tcp.MAX_RETRANSMISIONS {
 		c.ShutdownWithReason(tcp.TransferDataRetryLimit)
 		return packetmodel.Packet{}, false
 	}
 
-	segment := c.pendingSegments.oldest()
 	packet := GeneratePacket(
 		c.key, packetmodel.FlagPSH|packetmodel.FlagACK,
-		segment.Size, segment.Seq, segment.Ack,
+		int(end-start), start, ack,
 	)
 	c.recordECNRetry(packet)
-	c.oldestSegmentRetransmissions++
+	if start == c.oldestUnackedSeq {
+		c.oldestSegmentRetransmissions++
+	}
+	if c.timeoutRecovery.active {
+		c.timeoutRecovery.nextSeq = max(c.timeoutRecovery.nextSeq, end)
+	}
 	c.transfer.dataRetransmissions++
 	c.invalidateRTTProbe()
 	c.congestion.recordDataSent(c.engine.Now(), packet.Size)

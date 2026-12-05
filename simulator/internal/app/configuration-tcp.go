@@ -63,7 +63,7 @@ func (c *configuration) registerTCPFlags() {
 		&c.congestion.InitialWindowSegments,
 		"tcp-initial-window",
 		c.congestion.InitialWindowSegments,
-		"initial TCP congestion window in MSS-sized segments",
+		"initial TCP congestion window in MSS-sized segments (default 4, 3 or 2 depending on MSS)",
 	)
 	flag.IntVar(
 		&c.congestion.MaximumWindowSegments,
@@ -193,19 +193,31 @@ func (c configuration) effectiveCloseConfig() tcp.CloseConfig {
 	return *c.closeConfig
 }
 
-// resolveCongestionFlagDefaults keeps -tcp-congestion-control none usable alone.
-// An explicit -tcp-fast-retransmit=true still fails validation with mode none.
+// resolveCongestionFlagDefaults adapts omitted values after all flags are parsed.
+// Explicit experimental windows and thresholds keep their supplied values.
 func (c *configuration) resolveCongestionFlagDefaults() {
-	if c.congestion.Mode != tcp.CongestionNone {
-		return
-	}
 	explicitFastRetransmit := false
+	explicitWindow := false
+	explicitThreshold := false
 	flag.Visit(func(option *flag.Flag) {
-		if option.Name == "tcp-fast-retransmit" {
+		switch option.Name {
+		case "tcp-fast-retransmit":
 			explicitFastRetransmit = true
+		case "tcp-initial-window":
+			explicitWindow = true
+		case "tcp-slow-start-threshold":
+			explicitThreshold = true
 		}
 	})
-	if !explicitFastRetransmit {
+
+	defaults := tcp.DefaultCongestionConfigForMSS(c.effectiveMSSBytes())
+	if !explicitWindow {
+		c.congestion.InitialWindowSegments = defaults.InitialWindowSegments
+	}
+	if !explicitThreshold {
+		c.congestion.InitialSlowStartThresholdBytes = defaults.InitialSlowStartThresholdBytes
+	}
+	if c.congestion.Mode == tcp.CongestionNone && !explicitFastRetransmit {
 		c.congestion.FastRetransmit = false
 	}
 }
@@ -223,7 +235,7 @@ func (c configuration) effectiveRTOConfig() tcp.RTOConfig {
 // The explicit mode none preserves the earlier receive-window-only sender limit.
 func (c configuration) effectiveCongestionConfig() tcp.CongestionConfig {
 	if c.congestion.Mode == "" {
-		return tcp.DefaultCongestionConfig()
+		return tcp.DefaultCongestionConfigForMSS(c.effectiveMSSBytes())
 	}
 	return c.congestion
 }

@@ -13,7 +13,7 @@ import (
 func TestTCPFastRetransmitRejectsUnrelatedACKs(t *testing.T) {
 	h := newFastRecoveryHarness(t, 8, 16*tcp.SEGMENT_SIZE)
 	packets := []packetmodel.Packet{
-		{Flag: packetmodel.FlagACK, Seq: 2, Ack: 1},
+		{Flag: packetmodel.FlagACK, Seq: 1 + tcp.DefaultReceiveBufferBytes, Ack: 1},
 		{Flag: packetmodel.FlagACK, Seq: 1, Ack: 0},
 		{Flag: packetmodel.FlagACK, Seq: 1, Ack: 8194},
 		{Flag: packetmodel.FlagPSH | packetmodel.FlagACK, Seq: 1, Ack: 1, Size: 1},

@@ -121,6 +121,10 @@ Tunnel backend addresses must be dotted IPv4 literals. This profile models a
 fixed 20-byte outer header without IP options; fragmentation, MTU discovery,
 TTL and IP checksums are outside this TCP metadata model. The envelope follows
 the outer/inner distinction in [RFC 2003](https://www.rfc-editor.org/rfc/rfc2003.html).
+One outer IPv4 datagram must still fit in 65,535 bytes: tunnel mode limits MSS to
+65,475 bytes, reserving 40 bytes for inner IPv4/TCP and 20 for the outer header.
+NAT and DSR retain the 65,495-byte bound. Both JSON and language validation reject
+an oversized tunnel configuration before Start; the runtime adapter also rejects it.
 Encapsulation and decapsulation have no additional CPU cost in this profile.
 
 Reports record the effective mode and current direct-route wire tuples; tunnel

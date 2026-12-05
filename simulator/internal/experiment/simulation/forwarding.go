@@ -1,8 +1,6 @@
 package simulation
 
 import (
-	"math"
-
 	network "load-balancer/internal/network/links"
 	packetmodel "load-balancer/internal/network/packet"
 	"load-balancer/nodes/balancer"
@@ -10,7 +8,7 @@ import (
 )
 
 // The IPIP profile uses IPv4 without options: one outer header costs 20 bytes.
-const TunnelHeaderBytes = 20
+const TunnelHeaderBytes = packetmodel.IPv4HeaderBytes
 
 // TunnelSourceIP is the LB's modeled backend-side IPv4 tunnel endpoint.
 const TunnelSourceIP packetmodel.IPv4 = 198<<24 | 18<<16 | 0<<8 | 2
@@ -67,8 +65,8 @@ type tunnelOutput struct {
 }
 
 func (tunnel *tunnelOutput) TransmitDelivery(size int, state network.ECNState, delivery network.PacketDelivery) bool {
-	if size < 0 || size > math.MaxInt-TunnelHeaderBytes {
-		panic("simulation: tunnel wire size is invalid or overflows")
+	if size < 0 || size > packetmodel.MaxIPv4DatagramBytes-TunnelHeaderBytes {
+		panic("simulation: tunnel wire size must fit an IPv4 datagram including its outer header")
 	}
 	if delivery.Receiver == nil {
 		panic("simulation: tunnel delivery requires an inner receiver")

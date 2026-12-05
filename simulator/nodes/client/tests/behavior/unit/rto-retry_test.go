@@ -77,10 +77,15 @@ func TestTCPRTOKarnSkipsRetransmissionRecovery(t *testing.T) {
 	h.receiveWindow(packetmodel.FlagSYN|packetmodel.FlagACK, 1, 2048)
 	h.runUntil(time.Second)
 
-	// ACK=513 confirms half of the retried head and permits 512 new bytes to leave.
+	// ACK=513 clocks the second original's repair, then permits 512 new bytes.
 	h.runUntil(1250 * time.Millisecond)
 	h.receiveWindow(packetmodel.FlagACK, 513, 2048)
 	h.runUntil(h.engine.Now())
+	data := sentClientData(h.sent)
+	if len(data) != 5 || data[3].Seq != 1025 || data[3].Size != 1024 ||
+		data[4].Seq != 2049 || data[4].Size != 512 {
+		t.Fatalf("partial recovery ACK did not separate old repair from new data: %+v", data)
+	}
 	assertRTOState(t, h, tcp.RTOState{
 		BaseRTO:    time.Second,
 		CurrentRTO: 2 * time.Second,
@@ -89,12 +94,12 @@ func TestTCPRTOKarnSkipsRetransmissionRecovery(t *testing.T) {
 
 	// ACK progress restarts the timer using 2 s, rather than collapsing it to 1 s.
 	h.runUntil(3250*time.Millisecond - time.Nanosecond)
-	if got := len(sentClientData(h.sent)); got != 4 {
+	if got := len(sentClientData(h.sent)); got != 5 {
 		t.Fatalf("ACK progress changed the backed-off retry deadline: %d transmissions", got)
 	}
 	h.runUntil(3250 * time.Millisecond)
-	data := sentClientData(h.sent)
-	if len(data) != 5 || data[4].Seq != 513 || data[4].Size != 512 {
+	data = sentClientData(h.sent)
+	if len(data) != 6 || data[5].Seq != 513 || data[5].Size != 512 {
 		t.Fatalf("second timeout did not retry the trimmed oldest range: %+v", data)
 	}
 
@@ -119,7 +124,7 @@ func TestTCPRTOKarnSkipsRetransmissionRecovery(t *testing.T) {
 		CurrentRTO:   time.Second,
 		Samples:      2,
 	})
-	if !h.client.StreamCompleted() || h.transfer().DataRetransmissions != 2 {
+	if !h.client.StreamCompleted() || h.transfer().DataRetransmissions != 3 {
 		t.Fatalf("recovery outcome = %+v", h.client.GetState())
 	}
 }

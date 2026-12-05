@@ -1086,6 +1086,10 @@ rescues when deciding safety, without invoking workload callbacks. It forces one
 initial MSS only for a zero calculated allowance; positive partial-byte credit is
 retained. Repeated reports add no credit. A full old-flight ACK ends recovery
 without contributing to PRR counters; RTO clears credit.
+The target in both PRR's equations and completion is `ssthresh`, subject to an
+explicit maximum-window cap. When ECN already reduced the same flight, loss
+retains that threshold; an ECN-retained or inflated `cwnd` cannot replace it.
+Without PRR, the uninflated recovery base is capped by the ECN window and threshold.
 Explicit selections appear in `TCP.recovery` and per-client `clientRecovery`
 reports, including requested/effective mode, `prr-rfc9937`, fallback reason, and
 the most recent flight's counters. See [language recovery settings](visualizer/docs/language/tcp.md#recovery)
@@ -1132,6 +1136,10 @@ dropped by the selected threshold queue policy. The receiver echoes the mark,
 and the sender's congestion controller reduces its sending window. Feedback
 takes time to return, so a full queue can still drop packets. Random packet
 loss is independent of this early congestion signaling.
+Matching repeated SYN-ACK without ECN setup disables ECT on future payload,
+implementing RFC 3168 section 6.1.1's SHOULD NOT recommendation. At one MSS,
+the minimum-rate timer holds ACK-clocked repairs as well as new data; an actual
+RTO expiry can still retransmit. All these deadlines use virtual time.
 
 ### Delayed ACK
 
@@ -1157,8 +1165,9 @@ Configure congestion control in the scenario JSON at `fixed.tcp.congestionContro
   window peak when a later loss suggests less capacity is available. Disable it
   for an isolated single-flow experiment. The field is retained but has no
   effect with another congestion-control mode;
-- `initialWindowSegments`: 4 by default, each with at most the configured MSS;
-- `initialSlowStartThresholdBytes`: 65535 by default, with a minimum of two MSS.
+- `initialWindowSegments`: defaults to 4 for MSS up to 1095 bytes, 3 through
+  2190 bytes, otherwise 2, following the selected RFC 5681 startup bounds;
+- `initialSlowStartThresholdBytes`: defaults to `max(65535, 2*MSS)` bytes.
 
 Legacy CLI flags are `-tcp-congestion-control`, `-tcp-fast-retransmit`,
 `-tcp-cubic-fast-convergence`,
@@ -1166,8 +1175,8 @@ Legacy CLI flags are `-tcp-congestion-control`, `-tcp-fast-retransmit`,
 these defaults. `-tcp-fast-retransmit=false` keeps timeout-only recovery while
 retaining the selected algorithm's window rules. An explicit enabled flag
 requires Reno, NewReno, Tahoe, CUBIC or BBRv1; selecting `none` alone disables it. Larger
-custom startup windows are experimental; four segments is the selected RFC 5681
-initial limit for this model's MSS. To reproduce older rwnd-only experiments,
+custom startup windows are experimental; omitted windows adapt to MSS in the
+language, JSON and CLI. To reproduce older rwnd-only experiments,
 select `none` explicitly; existing JSON files now inherit Reno.
 
 Reno, NewReno and Tahoe use the same selected startup and ACK-growth rules.
@@ -1251,6 +1260,7 @@ CUBIC uses the sender's smoothed RTT, not its RTO or a known link bandwidth.
 Workload pauses and receiver-window limitations stop growth and are excluded
 from the epoch clock, including pauses shorter than one RTO. Waiting for ACKs
 while the congestion window itself is full continues the epoch clock.
+An unavailable source with no known wakeup deadline also pauses growth and time.
 
 On fast loss, the byte threshold is `max(floor(0.7*FlightSize), 2*MSS)`.
 The selected classic recovery mechanism temporarily adds three MSS and leaves
@@ -1259,12 +1269,20 @@ a 5734-byte threshold and an 8806-byte recovery window. On timeout, cwnd falls
 to one MSS; repeated timeouts of the same original segment keep its threshold.
 The first congestion-avoidance epoch after RTO restarts at its current window
 with `K=0`, instead of reusing the earlier peak.
+On ECE, the selected RFC 9438 section 4.6 variant uses `floor(0.7*FlightSize)`
+for both reduction bases, then floors cwnd at one MSS and ssthresh at two.
 
 This CUBIC profile keeps Reno-style startup and the simulator's existing classic
 recovery. SACK and ECN have separate settings; selecting CUBIC does not enable
 them or select NewReno's classic recovery. HyStart++ and spurious-loss undo are
 not modeled. The profile is not a claim of reproducing Linux CUBIC's
-complete TCP stack or offload behavior. Its receiver window is still unscaled.
+complete TCP stack or offload behavior. Optional Window Scaling is independent
+of the selected congestion algorithm.
+
+The [RFC recommendations table](visualizer/docs/language/tcp.md#rfc-profile-and-recommendations)
+states which SHOULD rules are implemented and which are deliberately omitted.
+It also documents the experimental 200 ms RTO floor and the absence of pacing
+in the window-based PRR profiles.
 
 These are the selected [RFC 5681, sections 2, 3.1, 3.2 and 4.1](https://www.rfc-editor.org/rfc/rfc5681.html)
 rules for Reno. This is classic Reno: multiple gaps in one flight may still require RTO.

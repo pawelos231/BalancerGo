@@ -10,6 +10,7 @@ import (
 	"load-balancer/internal/experiment/scenario/models"
 	"load-balancer/internal/experiment/scenario/validators"
 	packetmodel "load-balancer/internal/network/packet"
+	tcpmodel "load-balancer/internal/network/protocols/tcp"
 	"load-balancer/internal/randomness/source"
 	"load-balancer/internal/randomness/summary"
 )
@@ -125,6 +126,15 @@ func normalizeFixed(input models.FixedConfig) (models.NormalizedFixedConfig, map
 	tcp, err := normalizeTCP(input.TCP)
 	if err != nil {
 		return models.NormalizedFixedConfig{}, nil, fmt.Errorf("fixed.%w", err)
+	}
+	// The nonfragmenting IPIP profile must also fit its outer IPv4 header.
+	if input.LoadBalancer.ForwardingMode == "tunnel" {
+		maxMSS := tcpmodel.MaxMSSBytes - packetmodel.IPv4HeaderBytes
+		if tcp.MSSBytes > maxMSS {
+			return models.NormalizedFixedConfig{}, nil, fmt.Errorf(
+				"fixed.tcp.mssBytes: must be in 1..%d with tunnel forwarding", maxMSS,
+			)
+		}
 	}
 	healthChecks, err := normalizeHealthChecks(input.HealthChecks)
 	if err != nil {

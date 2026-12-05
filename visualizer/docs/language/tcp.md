@@ -11,7 +11,8 @@ an `at` block. Scalar settings accept `null` to restore the model default.
 [Starting configuration](#starting-configuration) ·
 [Congestion control](#congestion-control) · [BBRv1](#bbrv1) · [MSS](#mss) ·
 [Receive window](#receive-window) · [Recovery](#recovery) · [SACK](#sack) · [ECN](#ecn) ·
-[RTO](#rto) · [Closing](#closing) · [Delayed ACK](#delayed-ack)
+[RTO](#rto) · [Closing](#closing) · [Delayed ACK](#delayed-ack) ·
+[RFC profile and recommendations](#rfc-profile-and-recommendations)
 
 ## Starting configuration
 
@@ -78,11 +79,19 @@ congestion-control {
 | `mode` | `reno` | Same choices as `congestion`; the two spellings cannot coexist |
 | `fast-retransmit` | `true` | Boolean; defaults to `false` in mode `none` |
 | `fast-convergence` | `true` | Boolean; controls CUBIC fast convergence |
-| `initial-window` | `4` | Positive count of MSS-sized segments |
+| `initial-window` | MSS-dependent | 4 segments up to 1095B, 3 up to 2190B, otherwise 2 |
 | `maximum-window` | `0` | Segment count; zero removes the explicit cap |
-| `ssthresh` | `65535B` | Bytes; at least twice MSS, at most 9,223,372,036,854,775,807B |
+| `ssthresh` | `max(65535B, 2 × MSS)` | Bytes; at least twice MSS, at most 9,223,372,036,854,775,807B |
 
 Window counts must not exceed `floor(9,223,372,036,854,775,807 / MSS)`.
+Omitting `initial-window` uses the startup limits from
+[RFC 5681 §3.1](https://www.rfc-editor.org/rfc/rfc5681.html#section-3.1):
+MSS 1024B starts with four segments, 1460B with three, and 8960B with two.
+An explicitly larger window is an experimental override; it is not silently
+clamped. These defaults also apply to imported JSON and the legacy CLI.
+
+CUBIC pauses growth and its epoch clock while the source cannot supply data,
+including a source waiting for a future wakeup without a known deadline.
 Mode `none` forbids enabled fast retransmit, SACK, ECN and a nonzero
 `maximum-window`. This valid fragment selects it without those features:
 
@@ -117,7 +126,7 @@ receive-buffer 262144B
 | `fast-retransmit` | Default `true`; SACK requires it; without SACK it may be disabled |
 | `recovery` | Omitted or `classic`; `prr` is rejected |
 | `ECN` | Must remain `false`; Reno's ECN response is not applied |
-| `initial-window` | Existing default of four MSS; initializes the startup window |
+| `initial-window` | MSS-dependent startup default; an explicit value selects an experimental window |
 | `maximum-window` | Existing default `0`; a positive cap still applies, including during probes |
 | `ssthresh`, `fast-convergence` | Remain validated; do not tune the BBR bandwidth model |
 
@@ -194,7 +203,14 @@ possible tail rescue. The check is deliberately conservative: it can withhold th
 extra MSS when new workload data might otherwise postpone rescue. It never queries
 the workload to classify an ACK. A zero first allowance forces one initial MSS;
 positive sub-MSS credit remains sub-MSS. Both retries and new payload consume the
-same byte budget. SACK chooses missing ranges, and CC chooses the target.
+same byte budget. SACK chooses missing ranges, and CC chooses the target
+`ssthresh`. PRR uses that threshold in its allowance equations and restores it
+on completion, subject to the explicitly configured maximum window.
+
+If ECN already reduced the same flight, loss recovery retains that threshold
+instead of halving it again. Without PRR, its uninflated recovery window cannot
+exceed either the ECN-reduced window or that threshold. PRR keeps its separate
+send budget; it does not substitute an inflated or ECN-retained `cwnd` for the target.
 
 Cumulative ACKs never recount already SACKed bytes, and repeated reports add no
 credit. Recovery ends when ACK covers the old flight; that concluding ACK does
@@ -217,14 +233,14 @@ the conservative SafeACK check above. Scientific comparison with ns-3 remains a 
 
 | Field | Default | Units and bounds |
 | --- | --- | --- |
-| `mss` | `1024B` | 1–65,495 bytes |
+| `mss` | `1024B` | 1–65,495 bytes; at most 65,475 in `forwarding-mode tunnel` |
 
 MSS is configured manually; `mss auto` and MSS negotiation are unsupported.
-Changing MSS changes the bytes represented by a segment-count window. Large
-MSS values can also require a larger `ssthresh`: the default 65,535B threshold
-is too small when twice MSS exceeds it.
+Changing MSS changes the bytes represented by a segment-count window. Omitted
+startup settings adapt to MSS; the default threshold is at least twice MSS.
+An explicitly supplied threshold must also satisfy that minimum.
 
-For example, these values satisfy the threshold requirement:
+For example, this explicitly selects the minimum threshold for 40,000-byte segments:
 
 ```lb-fragment context=tcp
 mss 40000B
@@ -294,6 +310,12 @@ congestion-control {
 
 [How SACK works](concept:sack).
 
+The block containing the newly received out-of-order segment comes first.
+Remaining slots repeat the most recently first-reported surviving blocks, as
+**SHOULD** recommends in [RFC 2018 §4](https://www.rfc-editor.org/rfc/rfc2018.html#section-4).
+Merging several recent blocks does not erase the order of the older survivors.
+Only the cumulative ACK releases sender payload; a SACK block remains advisory.
+
 ## ECN
 
 | Field | Default | Requirement |
@@ -312,6 +334,23 @@ Inside `tcp`, enable ECN with a compatible mode:
 congestion reno
 ECN true
 ```
+
+After ECN negotiation, a matching repeated SYN/ACK with any setup flags other
+than ECE=1/CWR=0 disables ECT on future data. This implements the **SHOULD NOT** rule in
+[RFC 3168 §6.1.1](https://www.rfc-editor.org/rfc/rfc3168.html#section-6.1.1),
+without resetting byte positions, SACK or the receive window.
+
+CUBIC uses the flight-based variant from
+[RFC 9438 §4.6](https://www.rfc-editor.org/rfc/rfc9438.html#section-4.6):
+retain `floor(0.7 × FlightSize)`, then independently floor `cwnd` at one MSS
+and `ssthresh` at two. For a 1024B flight this gives a 1024B window and a
+2048B threshold. The RFC's alternative guarded `cwnd`-based variant is not selected.
+
+At a one-MSS window, further ECN feedback delays the next ACK-clocked send until
+the virtual RTO deadline. This includes old data repaired after a timeout, even
+when the source has no new bytes. The actual RTO expiry may retransmit its missing
+segment. This is our conservative interpretation of the minimum-rate rule in
+[RFC 3168 §6.1.2](https://www.rfc-editor.org/rfc/rfc3168.html#section-6.1.2).
 
 [How ECN works](concept:ecn) · [How queues work](concept:queues).
 
@@ -348,6 +387,18 @@ it does not grow with retransmission backoff. It can therefore close an idle
 connection before a backed-off retry. Increase `client-idle` or set it to `0ns`
 when a long retry experiment needs that cleanup disabled.
 
+After a data timeout, TCP retries the oldest missing fragment. Its ACK then
+allows more pending fragments to be repaired within `cwnd` and the advertised
+receive window, even if the workload has already sent all its bytes. For example,
+after one retry is confirmed, a two-segment window can repair two more segments
+without waiting for another timeout. New SACK reports skip already buffered data.
+
+This timeout recovery is separate from fast recovery. A further timeout forgets
+old SACK reports and starts repair again. Backoff still applies, and retransmitted
+packets do not supply ambiguous RTT samples under Karn's rule. See
+[RFC 5681 section 3.1](https://www.rfc-editor.org/rfc/rfc5681.html#section-3.1) and
+[RFC 6675 section 5.1](https://www.rfc-editor.org/rfc/rfc6675.html#section-5.1).
+
 [How RTO works](concept:rto).
 
 ## Closing
@@ -377,6 +428,10 @@ close {
 
 LB mapping cleanup has separate [mapping timeouts](/docs/language/topology#mapping-timeouts).
 Reaching the run horizon does not imply every connection has left TIME_WAIT.
+An ordinary pure ACK is accepted anywhere inside the advertised receive window,
+not only at its left edge. For example, losing a peer's FIN must not invalidate
+its later ACK for our payload. FIN processing finishes before a recovery retry
+can synchronously produce another reply.
 [How closing works](concept:closing).
 
 ## Delayed ACK
@@ -399,3 +454,26 @@ delayed-ack {
 ```
 
 [How delayed ACK works](concept:delayed-ack).
+
+## RFC profile and recommendations
+
+RFC **MUST** rules and **SHOULD** recommendations have different strength.
+The table makes the selected recommendations explicit; referencing an RFC does
+not claim its entire protocol stack is implemented.
+
+| Recommendation | Selected behavior |
+| --- | --- |
+| [RFC 2018 §4](https://www.rfc-editor.org/rfc/rfc2018.html#section-4): SHOULD repeat recently reported SACK blocks | Implemented, including after buffered ranges merge; the triggering block remains first. |
+| [RFC 3168 §6.1.1](https://www.rfc-editor.org/rfc/rfc3168.html#section-6.1.1): SHOULD NOT use ECT after any matching non-ECN setup response | Implemented for every repeated SYN/ACK setup combination except ECE=1/CWR=0. Future payload becomes Not-ECT. |
+| [RFC 3168 §6.1.2](https://www.rfc-editor.org/rfc/rfc3168.html#section-6.1.2): SHOULD NOT grow cwnd on ECE | Ordinary ACK growth is suppressed. Declared exception: PRR completion restores `ssthresh`; its two-MSS target can exceed a one-MSS ECN window, even on an ECE ACK. |
+| [RFC 9438 §4.6](https://www.rfc-editor.org/rfc/rfc9438.html#section-4.6): beta SHOULD be 0.7 | Implemented with the flight-based reduction and separate one-/two-MSS floors. |
+| [RFC 5681 §4.2](https://www.rfc-editor.org/rfc/rfc5681.html#section-4.2): SHOULD use delayed ACK and ACK at least every second full-sized segment | Optional, default off for controlled comparisons. When enabled, one or two arrivals trigger ACK; the mandatory 500ms maximum is enforced. Gaps and out-of-order data get the recommended immediate ACK. |
+| [RFC 6298 §2.4](https://www.rfc-editor.org/rfc/rfc6298.html#section-2.4): RTO SHOULD be rounded up to 1s | Deliberate experiment setting: default minimum 200ms. Set `rto.minimum 1s` to select the recommended floor. |
+| [RFC 5681 §3.2](https://www.rfc-editor.org/rfc/rfc5681.html#section-3.2): SHOULD use Limited Transmit | Not modeled. Fast retransmit uses the declared duplicate-ACK/SACK evidence. |
+| [RFC 9937 §6.4](https://www.rfc-editor.org/rfc/rfc9937.html#section-6.4): pacing is RECOMMENDED | Not selected for Reno/NewReno/CUBIC, including PRR. Recovery completion can release a same-time burst; physical links still serialize packets. BBRv1 has its separate pacing model. |
+| [RFC 7323 §2.3](https://www.rfc-editor.org/rfc/rfc7323.html#section-2.3): oversized WS exponents SHOULD be logged | The mandatory clamp to 14 is implemented; per-packet protocol-warning logs are not modeled. |
+
+MSS negotiation, persist probes, on-wire sequence wrapping, timestamps/PAWS,
+DSACK, full receive-application behavior, and Linux offloads remain outside this
+profile. The receiver consumes contiguous payload immediately; these tests do
+not establish general interoperability with an application that retracts its window.

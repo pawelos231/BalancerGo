@@ -99,6 +99,8 @@ type ACK struct {
 	SACKRecovery bool
 	// The cumulative ACK has now covered the whole flight that entered recovery.
 	EndSACKRecovery bool
+	// PRR completes at ssthresh, even when ECN had reduced cwnd below that threshold.
+	PRRRecovery bool
 }
 
 // ACKResponse lets recovery request the shared TCP retry and timer paths.

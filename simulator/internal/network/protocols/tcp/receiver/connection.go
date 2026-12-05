@@ -96,7 +96,8 @@ func (r *Receiver) HandlePacket(pkt packetmodel.Packet) {
 
 	// Data can complete the handshake when the standalone third ACK was lost.
 	if !conn.established {
-		validSequence := pkt.Seq == conn.receiver.nextExpectedSeq
+		window := tcp.DecodeReceiveWindow(conn.wireReceiveWindow(), conn.localWindowScale)
+		validSequence := tcp.AcceptableACKSequence(pkt.Seq, conn.receiver.nextExpectedSeq, window)
 		if pkt.Size > 0 {
 			validSequence = conn.receiver.overlapsWindow(pkt.Seq, sequenceEnd)
 		}
@@ -106,7 +107,8 @@ func (r *Receiver) HandlePacket(pkt packetmodel.Packet) {
 	}
 
 	if pkt.Size == 0 {
-		if pkt.Seq == conn.receiver.nextExpectedSeq {
+		window := tcp.DecodeReceiveWindow(conn.wireReceiveWindow(), conn.localWindowScale)
+		if tcp.AcceptableACKSequence(pkt.Seq, conn.receiver.nextExpectedSeq, window) {
 			if r.acknowledgeFIN(conn, pkt.Ack) {
 				r.observeECN(conn, pkt)
 				r.recordConnectionActivity(conn)
