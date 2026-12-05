@@ -57,7 +57,11 @@ func (policy *cubicPolicy) OnACK(ack congestioncontrol.ACK) congestioncontrol.AC
 			return congestioncontrol.ACKResponse{}
 		}
 		policy.StopRecovery()
-		policy.setWindowBytes(policy.recoveryWindowBytes)
+		window := policy.recoveryWindowBytes
+		if ack.PRRRecovery {
+			window = policy.SlowStartThresholdBytes
+		}
+		policy.setWindowBytes(window)
 		return congestioncontrol.ACKResponse{}
 	}
 	if ack.ECN {
@@ -103,7 +107,7 @@ func (policy *cubicPolicy) OnLoss(loss congestioncontrol.Loss) congestioncontrol
 			policy.SlowStartThresholdBytes = cubicLossThreshold(loss.FlightBytes, policy.MSSBytes)
 			policy.recoveryWindowBytes = policy.SlowStartThresholdBytes
 		} else {
-			policy.recoveryWindowBytes = policy.CongestionWindowBytes
+			policy.recoveryWindowBytes = min(policy.CongestionWindowBytes, policy.SlowStartThresholdBytes)
 		}
 		policy.setWindowBytes(policy.recoveryWindowBytes)
 		policy.activeRecovery = true
@@ -143,10 +147,13 @@ func (policy *cubicPolicy) OnLoss(loss congestioncontrol.Loss) congestioncontrol
 // https://www.rfc-editor.org/rfc/rfc9438.html#section-4.6
 func (policy *cubicPolicy) OnECN(ecn congestioncontrol.ECN) {
 	policy.rememberCongestionWindow()
-	policy.SlowStartThresholdBytes = cubicLossThreshold(ecn.FlightBytes, policy.MSSBytes)
-	policy.setWindowBytes(max(cubicRetainedBytes(policy.CongestionWindowBytes), policy.MSSBytes))
+	// Figure 5 uses the same retained FlightSize before applying different floors:
+	// a two-MSS flight leaves cwnd=1433 bytes and ssthresh=2048 at MSS=1024.
+	retained := cubicRetainedBytes(ecn.FlightBytes)
+	policy.setWindowBytes(max(retained, policy.MSSBytes))
+	policy.SlowStartThresholdBytes = max(retained, 2*policy.MSSBytes)
 	if policy.activeRecovery {
-		policy.recoveryWindowBytes = policy.CongestionWindowBytes
+		policy.recoveryWindowBytes = min(policy.CongestionWindowBytes, policy.SlowStartThresholdBytes)
 	}
 	policy.epochStarted = false
 	policy.resetMaximumAtEpoch = false

@@ -44,6 +44,10 @@ test('MSS JSON rejects invalid values and accepts the supported integer boundari
 test('MSS validates the byte threshold and congestion-window arithmetic together', () => {
   const scenario = scenarioFixture();
   scenario.fixed.tcp = { mssBytes: 65495 };
+
+  // An omitted threshold adapts to MSS; an explicit undersized value is still rejected.
+  assert.doesNotThrow(() => validateScenario(scenario));
+  scenario.fixed.tcp.congestionControl = { initialSlowStartThresholdBytes: 65535 };
   assert.throws(() => validateScenario(scenario), /initialSlowStartThresholdBytes.*130990/);
 
   scenario.fixed.tcp.congestionControl = { initialSlowStartThresholdBytes: 130990 };

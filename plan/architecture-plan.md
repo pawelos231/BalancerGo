@@ -134,6 +134,60 @@ The final field-layout audit reduces `Output` from 296 to 288 B on amd64;
 `Packet` remains 48 B. The benchmark reader now supports separate RX ledgers
 without adding mirrored NIC TX/branch drops twice.
 
+**TCP timeout-recovery correction — 2026-12-05:** the later saturated-TX
+comparison exposed a missing TCP repair path. An isolated 16 KiB stream could
+confirm only 10 KiB in 15 s after one-time original losses, even when every retry
+arrived. Each missing segment waited for another backed-off RTO. The correction
+adds a separate old-data replay cursor and current repair-flight budget. Advancing
+ACKs can release further pending repairs within cwnd/rwnd before new source data.
+Fresh SACK skips buffered bytes; a new RTO distrusts those reports and restarts
+repair. Highest-sent sequence, cumulative payload ownership, fast-recovery guard,
+Karn/backoff and BBR pacing remain intact. No scenario field or switch was added.
+
+Correctness review, code-quality review and final independent review completed.
+All Go tests, `go vet` and the ten language-documentation tests passed. Regression
+coverage includes supported CC/SACK modes, consecutive tail loss, loss of a retry,
+fresh SACK and reneging, unsent tail data sharing cwnd, zero/reopened rwnd,
+synchronous partial ACKs and BBR pacing. Eight older public-client tests now
+explicitly account for ACK-clocked repairs while retaining their timer, RTT,
+threshold, sequence, transfer-progress and outcome assertions.
+
+The 42 frozen scenarios all finish: 37 remain exactly identical after excluding
+build identity and real wall time. Five existing timeout/retransmission cases
+change intentionally: TCP loss/SACK/ECN/delayed CUBIC, CPU availability, bursty
+loss, timeline burst/recovery and the health-check return link. For example,
+bursty-loss completion rises from 0 to 4, and timeline recovery from 23 to 24.
+The earlier parity and performance tables above/below remain historical evidence
+for their recorded pre-correction binary, not a new equivalence claim.
+
+The original 18 TX comparison inputs were rerun byte-for-byte unchanged. Each
+run lasts 15 virtual seconds: eight persistent 64 MiB streams and 100 short
+16 KiB streams arriving every 20 ms from 1 s; two identical backends; 20 Mbit/s
+shared NAT forwarding budget and otherwise 1 Gbit/s links. Reno/SACK uses scaled
+1 MiB rwnd and initial cwnd 64 MSS. CPU service, random loss, ECN and AQM are
+disabled; tail-drop capacity is per directed output. Idle cleanup is disabled,
+and hold-open retains every short transfer for report extraction.
+
+| Slots/output | TX policy | Confirmed MB/s | Short completion | Short p95 | Output drops |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 256 | FIFO | 2.324 | 100/100 | 470 ms | 71 |
+| 256 | DRR | 2.357 | 100/100 | 1135 ms | 973 |
+| 256 | WFQ | 2.340 | 100/100 | 673 ms | 842 |
+| 1024 | FIFO | 2.271 | 100/100 | 578 ms | 0 |
+| 1024 | DRR | 2.337 | 100/100 | 3073 ms | 3747 |
+| 1024 | WFQ | 2.354 | 100/100 | 1520 ms | 2836 |
+
+Rates use confirmed unique payload per virtual second. All policies consume
+almost 20 Mbit/s of wire service. Seeds 1–3 reproduce identical model outcomes;
+they do not provide independent statistical observations. FIFO still gives lower
+short-transfer p95 here; DRR/WFQ have more equal bulk progress, but their fair
+selection does not change shared tail-drop admission. More drops and different
+ACK feedback therefore remain relevant after repairing TCP. This synthetic
+experiment establishes neither general policy rankings nor scientific accuracy.
+Raw before/after inputs, reports, regression results and binary identities are in
+[the local comparison archive](../.repo-backups/tx-policy-comparison-2026-12-05/),
+with final measurements in `after-rto-final/`.
+
 **Short default-profile performance check — 2026-12-05:** Windows 10 Home,
 AMD Ryzen 9 9950X3D (32 logical CPUs), Go 1.23.2, `GOAMD64=v1`, `GOGC=100`.
 Each binary ran sequentially with one warmup and three measured repetitions per
@@ -10188,3 +10242,42 @@ test i przygotowuje katalog wyników. Nie wymaga kopiowania starego harnessu
 cykli ani żadnej datowanej kampanii. Wcześniejszy opis lokalnych helperów dotyczy
 zamrożonych pomiarów do 2026-12-02. Uporządkowanie narzędzi zachowuje ich zakres
 pomiaru i nie jest nowym przyspieszeniem modelu.
+
+### Poprawki po audycie referencji RFC — 2026-12-05
+
+Audyt 10 niezależnych agentów objął 21 cytowanych RFC. Raport i reprodukcje
+pozostają lokalnie w `.repo-backups/rfc-audit-2026-12-05/`. Wyniki scalamy po
+przyczynie: przypadek NewReno/FIN jest częścią rodziny akceptacji ACK, a przypadki
+SACK i PRR po ECN mają wspólną niespójność celu recovery.
+
+- Pure ACK jest akceptowany w całym dodatnim ogłoszonym oknie odbiorczym
+  (RFC 9293 §3.10.7.4); zgubiony FIN nie blokuje potwierdzeń naszych danych.
+  NewReno wykonuje akcję retransmisji dopiero po obsłudze FIN i przygotowaniu stanu.
+- Przy ECN i stracie w jednym flight zachowujemy dotychczasowy `ssthresh`, bez
+  ponownego dzielenia. Nieinflacyjna baza klasycznego recovery nie przekracza
+  ani tego progu, ani istniejącego okna ECN. PRR liczy budżet według `ssthresh`
+  i wraca do niego po recovery (RFC 9937 §6.2/6.4); jawny limit okna pozostaje
+  nadrzędnym ustawieniem eksperymentalnym.
+- CUBIC wybiera spójny wariant flight-based RFC 9438 §4.6: beta=0.7, osobne
+  minima jednego MSS dla `cwnd` i dwóch dla `ssthresh`. Wariant cwnd-based nie
+  jest wybrany. Niedostępne źródło bez terminu gotowości zatrzymuje wzrost i epokę.
+- Wdrażamy SHOULD NOT RFC 3168 §6.1.1: powtórny pasujący SYN-ACK bez uzgodnienia
+  ECN wyłącza ECT na nowych danych, bez resetu numerów bajtów lub pozostałych opcji.
+- Wdrażamy SHOULD selekcji SACK z RFC 2018 §4: po merge pamiętamy świeżość
+  nadal istniejących zakresów, nie tylko ostatni czteroblokowy raport.
+- Pominięte IW dobieramy do MSS według RFC 5681: 4/3/2 segmenty. Dotyczy to
+  JSON, DSL, CLI i transportu bez jawnej konfiguracji. Jawne większe IW nadal
+  służy eksperymentom. Pominięty próg to `max(65535, 2*MSS)`.
+- Konserwatywnie obejmujemy hold ECN przy jednym MSS także naprawy uruchamiane
+  przez ACK. Rzeczywiste wygaśnięcie RTO nadal może retransmitować; zbieżne
+  deadline'y nie mogą powodować podwójnego wysłania. Wszystkie czasy są wirtualne.
+- Tryb tunnel waliduje MSS do 65475 B, pozostałe do 65495 B. Pojedyncza koperta
+  IPv4 musi mieścić się w 65535 B także bez modelowania MTU i fragmentacji.
+- Dokumentacja jawnie rozróżnia wdrożone SHOULD, ograniczenia i eksperymenty:
+  minimum RTO 200 ms, opcjonalny delayed ACK, brak Limited Transmit/pacingu PRR
+  i brak logowania nadmiernego wykładnika WS nie są obietnicą pełnego stosu TCP.
+
+Regresje odtwarzają utratę FIN, synchroniczne odpowiedzi, różne cwnd/FlightSize,
+SACK+ECN+PRR, pauzy źródła, granice MSS, historię SACK po scaleniu i kolizję
+RTO/hold. Poprawki przechodzą code review → poprawki → code quality → poprawki
+→ końcowe review; to zmiana poprawności, nie deklaracja przyspieszenia modelu.

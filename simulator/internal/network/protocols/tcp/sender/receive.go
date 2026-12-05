@@ -42,6 +42,14 @@ func (c *Sender) HandlePacket(pkt packetmodel.Packet) {
 	}
 	isFIN := pkt.Flag&packetmodel.FlagFIN != 0
 	validSequence := pkt.Seq == c.nextReceiveSeq
+	if !isFIN {
+		shift := uint8(0)
+		if c.windowScaled {
+			shift = c.localWindowScale
+		}
+		window := tcp.DecodeReceiveWindow(tcp.EncodeReceiveWindow(uint64(c.receiveWindowBytes), shift), shift)
+		validSequence = tcp.AcceptableACKSequence(pkt.Seq, c.nextReceiveSeq, window)
+	}
 	duplicateFIN := isFIN && c.connection.peerFIN && end == c.nextReceiveSeq
 	if !validSequence && !duplicateFIN {
 		return
@@ -50,12 +58,13 @@ func (c *Sender) HandlePacket(pkt packetmodel.Packet) {
 	ackBeforePacket := c.oldestUnackedSeq
 	newSACKInformation := false
 	var delivered uint64
+	var retryOldest bool
 	// A repeated FIN can carry a newer ACK or SACK report without consuming FIN twice.
 	handledDataACK := !c.connection.finSent && (validSequence || duplicateFIN)
 	if c.connection.finSent {
 		c.acknowledgeFIN(pkt.Ack)
 	} else if handledDataACK {
-		newSACKInformation, waitsUpdated, delivered = c.handleDataAck(pkt)
+		newSACKInformation, waitsUpdated, delivered, retryOldest = c.handleDataAck(pkt)
 	}
 
 	if isFIN && !c.terminated {
@@ -65,11 +74,14 @@ func (c *Sender) HandlePacket(pkt packetmodel.Packet) {
 	// Report progress and consume FIN before a repair can synchronously get its reply.
 	// A callback may already have advanced ACK beyond this packet's position.
 	if handledDataACK && c.oldestUnackedSeq == max(ackBeforePacket, pkt.Ack) {
+		if retryOldest {
+			c.fastRetransmitOldest(false)
+		}
 		if c.sack.negotiated {
 			waitsUpdated = false
 			c.observeSACKFeedback(newSACKInformation, pkt.Ack > ackBeforePacket, delivered)
 		}
-		if c.sack.negotiated || duplicateFIN {
+		if c.sack.negotiated || duplicateFIN || isFIN {
 			c.queueSegment()
 			waitsUpdated = true
 		}
@@ -77,7 +89,7 @@ func (c *Sender) HandlePacket(pkt packetmodel.Packet) {
 }
 
 // handleSynAck confirms our SYN and remembers the peer's independent sequence.
-// A repeated SYN-ACK only repeats our ACK; it cannot reset a live data stream.
+// A repeated SYN-ACK cannot reset a live stream or upgrade negotiated options.
 func (c *Sender) handleSynAck(pkt packetmodel.Packet, end uint64) (waitsUpdated bool) {
 	expectedFlags := packetmodel.FlagSYN | packetmodel.FlagACK
 	if !c.handshakeStarted || pkt.Flag & ^(packetmodel.FlagECE|packetmodel.FlagCWR) != expectedFlags || pkt.Size != 0 || pkt.Ack != 1 {
@@ -86,6 +98,14 @@ func (c *Sender) handleSynAck(pkt packetmodel.Packet, end uint64) (waitsUpdated 
 	if c.handshakeCompleted {
 		if pkt.Seq != c.peerInitialSeq {
 			return
+		}
+		// RFC 3168 section 6.1.1: one non-ECN setup response disables future ECT.
+		// Later ECN offers still cannot upgrade the original agreement.
+		setupFlags := pkt.Flag & (packetmodel.FlagECE | packetmodel.FlagCWR)
+		if setupFlags != packetmodel.FlagECE {
+			c.ecn.state.Negotiated = false
+			c.congestion.ecnNegotiated = false
+			c.congestion.cwrPending = false
 		}
 	} else {
 		c.connection.state = tcp.TCPEstablished
@@ -129,7 +149,11 @@ func (c *Sender) handleSynAck(pkt packetmodel.Packet, end uint64) (waitsUpdated 
 
 // handleDataAck releases every confirmed segment and counts new bytes once.
 // ACK=2049 can release both [1,1025) and [1025,2049) at the same time.
-func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, waitsUpdated bool, delivered uint64) {
+func (c *Sender) handleDataAck(pkt packetmodel.Packet) (
+	newSACKInformation, waitsUpdated bool,
+	delivered uint64,
+	retryOldest bool,
+) {
 	var blocks []packetmodel.SACKBlock
 	if c.sack.negotiated {
 		blocks, _ = pkt.SACKRanges() // HandlePacket already validated the option shape.
@@ -192,6 +216,9 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 	acknowledgedBytes := int(pkt.Ack - c.oldestUnackedSeq)
 	c.observeRTTACK(pkt.Ack)
 	c.oldestUnackedSeq = pkt.Ack
+	if c.timeoutRecovery.active && pkt.Ack >= c.timeoutRecovery.endSeq {
+		c.timeoutRecovery.active = false
+	}
 	c.remainingPayloadBytesToConfirm -= acknowledgedBytes
 	c.acknowledgedPayloadBytes += uint64(acknowledgedBytes)
 
@@ -199,6 +226,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 	c.forgetECNRetries(pkt.Ack)
 	c.observeSender()
 	sackRecovery := c.sack.active
+	prrRecovery := c.prr.state.Active
 	completedSACKRecovery := sackRecovery && pkt.Ack >= c.sack.recoveryEndSeq
 	if completedSACKRecovery {
 		c.sack.active = false
@@ -211,6 +239,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 		FlightBytes:     c.bytesInFlight(),
 		SmoothedRTT:     c.rto.state.SmoothedRTT,
 		SACKRecovery:    sackRecovery,
+		PRRRecovery:     prrRecovery,
 		EndSACKRecovery: completedSACKRecovery,
 		ECN:             c.ecn.state.Negotiated && pkt.Flag&packetmodel.FlagECE != 0,
 	})
@@ -226,11 +255,9 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (newSACKInformation, wait
 	if c.OnPayloadAcknowledged != nil {
 		c.OnPayloadAcknowledged(acknowledgedBytes)
 	}
-	if response.RetransmitOldest && c.oldestUnackedSeq == pkt.Ack {
-		// Accounting and timers are ready before sending; its ACK may arrive synchronously.
-		// A payload callback may already have confirmed this gap, making the retry stale.
-		c.fastRetransmitOldest(false)
-	}
+	// HandlePacket consumes a combined FIN before a synchronous repair reply.
+	// Its ACK-position guard also discards retries made stale by payload callbacks.
+	retryOldest = response.RetransmitOldest
 	if !c.sack.negotiated && pkt.Flag&packetmodel.FlagFIN == 0 {
 		// A combined FIN/ACK must update the receive half before automatic local close.
 		c.queueSegment()

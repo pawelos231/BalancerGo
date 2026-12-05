@@ -53,6 +53,10 @@ func TestManualMSSAndWindowValidation(t *testing.T) {
 
 	input := exampleScenario()
 	input.Fixed.TCP.MSSBytes = pointer(tcp.MaxMSSBytes)
+	if _, err := scenario.Normalize(input); err != nil {
+		t.Fatalf("omitted threshold should adapt to large MSS: %v", err)
+	}
+	input.Fixed.TCP.CongestionControl.InitialSlowStartThresholdBytes = pointer(uint64(65535))
 	if _, err := scenario.Normalize(input); err == nil {
 		t.Fatal("large MSS accepted a slow-start threshold below two MSS")
 	}

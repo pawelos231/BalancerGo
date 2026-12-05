@@ -16,7 +16,7 @@ func New(config tcp.CongestionConfig, mssBytes int) congestioncontrol.Policy {
 type renoPolicy struct {
 	congestioncontrol.ClassicWindow
 	remainingInflations uint64 // How many further duplicate ACKs may add one MSS to cwnd.
-	recoveryWindowBytes uint64 // Uninflated window retained through a loss after ECN.
+	recoveryWindowBytes uint64 // Uninflated loss window, bounded by the existing threshold after ECN.
 	activeRecovery      bool   // Classic Reno waits for ACK progress; SACK waits for the old flight.
 }
 
@@ -29,7 +29,11 @@ func (policy *renoPolicy) OnACK(ack congestioncontrol.ACK) congestioncontrol.ACK
 			return congestioncontrol.ACKResponse{}
 		}
 		policy.StopRecovery()
-		policy.SetWindowBytes(policy.recoveryWindowBytes)
+		window := policy.recoveryWindowBytes
+		if ack.PRRRecovery {
+			window = policy.SlowStartThresholdBytes
+		}
+		policy.SetWindowBytes(window)
 		policy.AvoidanceAcknowledgedBytes = 0
 		return congestioncontrol.ACKResponse{}
 	}
@@ -56,7 +60,9 @@ func (policy *renoPolicy) OnLoss(loss congestioncontrol.Loss) congestioncontrol.
 			policy.SlowStartThresholdBytes = max(loss.FlightBytes/2, 2*policy.MSSBytes)
 			policy.recoveryWindowBytes = policy.SlowStartThresholdBytes
 		} else {
-			policy.recoveryWindowBytes = policy.CongestionWindowBytes
+			// ECN already chose the threshold. For example, cwnd=8 MSS and
+			// ssthresh=2 MSS use 2 MSS for loss recovery, without halving again.
+			policy.recoveryWindowBytes = min(policy.CongestionWindowBytes, policy.SlowStartThresholdBytes)
 		}
 		policy.SetWindowBytes(policy.recoveryWindowBytes)
 		policy.AvoidanceAcknowledgedBytes = 0
@@ -82,7 +88,7 @@ func (policy *renoPolicy) OnLoss(loss congestioncontrol.Loss) congestioncontrol.
 func (policy *renoPolicy) OnECN(ecn congestioncontrol.ECN) {
 	policy.ClassicWindow.OnECN(ecn)
 	if policy.activeRecovery {
-		policy.recoveryWindowBytes = policy.CongestionWindowBytes
+		policy.recoveryWindowBytes = min(policy.CongestionWindowBytes, policy.SlowStartThresholdBytes)
 	}
 }
 

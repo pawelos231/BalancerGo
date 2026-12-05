@@ -38,6 +38,11 @@ func (c *Sender) SetSource(source PayloadSource) bool {
 func (c *Sender) queueSegment() {
 	defer c.updateWaits()
 
+	c.sendTimeoutRepairs()
+	if c.timeoutRepairsPending() {
+		return
+	}
+
 	if c.sack.active {
 		c.sendSACKRepairs()
 	}
@@ -93,6 +98,10 @@ func (c *Sender) sendQueuedData() {
 	waitsUpdated := false
 	defer func() { c.updateWaitsUnlessCurrent(waitsUpdated) }()
 	if c.terminated || c.connection.finSent {
+		return
+	}
+	c.sendTimeoutRepairs()
+	if c.terminated || c.connection.finSent || c.timeoutRepairsPending() {
 		return
 	}
 

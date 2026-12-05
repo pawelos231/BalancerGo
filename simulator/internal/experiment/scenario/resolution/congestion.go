@@ -10,7 +10,7 @@ import (
 
 // normalizeCongestion fills omitted fields and keeps byte-window arithmetic in range.
 func normalizeCongestion(config models.CongestionConfig, mssBytes int) (models.NormalizedCongestionConfig, error) {
-	defaults := tcp.DefaultCongestionConfig()
+	defaults := tcp.DefaultCongestionConfigForMSS(mssBytes)
 	resolved := models.NormalizedCongestionConfig{
 		Mode:                           string(defaults.Mode),
 		CubicFastConvergence:           defaults.CubicFastConvergence,

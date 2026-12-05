@@ -39,7 +39,11 @@ func (policy *newRenoPolicy) OnACK(ack congestioncontrol.ACK) congestioncontrol.
 	if ack.SACKRecovery {
 		if ack.EndSACKRecovery {
 			policy.StopRecovery()
-			policy.SetWindowBytes(policy.recoveryWindowBytes)
+			window := policy.recoveryWindowBytes
+			if ack.PRRRecovery {
+				window = policy.SlowStartThresholdBytes
+			}
+			policy.SetWindowBytes(window)
 			policy.AvoidanceAcknowledgedBytes = 0
 		}
 		return congestioncontrol.ACKResponse{}
@@ -93,7 +97,7 @@ func (policy *newRenoPolicy) OnLoss(loss congestioncontrol.Loss) congestioncontr
 			policy.SlowStartThresholdBytes = max(loss.FlightBytes/2, 2*policy.MSSBytes)
 			policy.recoveryWindowBytes = policy.SlowStartThresholdBytes
 		} else {
-			policy.recoveryWindowBytes = policy.CongestionWindowBytes
+			policy.recoveryWindowBytes = min(policy.CongestionWindowBytes, policy.SlowStartThresholdBytes)
 		}
 		policy.SetWindowBytes(policy.recoveryWindowBytes)
 		policy.AvoidanceAcknowledgedBytes = 0
@@ -122,7 +126,7 @@ func (policy *newRenoPolicy) OnLoss(loss congestioncontrol.Loss) congestioncontr
 func (policy *newRenoPolicy) OnECN(ecn congestioncontrol.ECN) {
 	policy.ClassicWindow.OnECN(ecn)
 	if policy.activeRecovery {
-		policy.recoveryWindowBytes = policy.CongestionWindowBytes
+		policy.recoveryWindowBytes = min(policy.CongestionWindowBytes, policy.SlowStartThresholdBytes)
 	}
 }
 

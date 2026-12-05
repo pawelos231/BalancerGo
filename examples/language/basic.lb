@@ -8,6 +8,9 @@ defaults {
     queue 1024
 }
 tcp {
+    congestion-control {
+        initial-window 4
+    }
     congestion reno
     mss 1460B
     SACK false

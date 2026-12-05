@@ -99,10 +99,18 @@ func TestTCPTahoeTimeoutAfterFastLossKeepsOriginalSegmentIdentity(t *testing.T) 
 
 	h.runUntil(1200 * time.Millisecond)
 	h.receive(packetmodel.FlagACK, 769)
+	data := sentClientData(h.sent)
+	if len(data) != 11 || data[10].Seq != 1025 || data[10].Size != 1024 {
+		t.Fatalf("partial ACK did not clock the next missing original: %+v", data)
+	}
 	h.runUntil(3200 * time.Millisecond)
+	data = sentClientData(h.sent)
+	if len(data) != 12 || data[11].Seq != 769 || data[11].Size != 256 {
+		t.Fatalf("repeated timeout lost the original segment's trimmed suffix: %+v", data)
+	}
 	state := congestionState(t, h)
 	if state.SlowStartThresholdBytes != 3840 || state.CongestionWindowBytes != 1024 ||
-		h.transfer().DataRetransmissions != 3 {
+		h.transfer().DataRetransmissions != 4 {
 		t.Fatalf("repeated RTO cut the original segment's threshold again: %+v", state)
 	}
 }

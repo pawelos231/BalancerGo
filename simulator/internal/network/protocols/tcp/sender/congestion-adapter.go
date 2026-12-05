@@ -77,6 +77,7 @@ func (c *Sender) SetCongestionConfigWithMSS(config tcp.CongestionConfig, mssByte
 	control := newCongestionControlWithMSS(config, mssBytes)
 	c.mssBytes = mssBytes
 	c.congestion = control
+	c.congestionConfigExplicit = true
 	c.bbr = nil
 	if config.Mode == tcp.CongestionBBR {
 		c.bbr = &bbrSenderState{observer: control.policy.(congestioncontrol.DeliveryRateObserver)}
@@ -137,6 +138,8 @@ func (c *Sender) congestionWindowSpace(window congestioncontrol.SendState) uint6
 	flight := c.bytesInFlight()
 	if c.sack.active {
 		flight = c.sack.pipeBytes
+	} else if c.timeoutRecovery.active {
+		flight = c.timeoutFlightBytes()
 	}
 	if flight >= window.WindowBytes {
 		return 0
@@ -173,13 +176,17 @@ func (c *Sender) observeSender() {
 	}
 
 	var readyAt time.Duration
+	sourceReady := true
 	if c.source != nil {
-		readyAt, _ = c.source.NextSendAt()
+		readyAt, sourceReady = c.source.NextSendAt()
 	}
+	// Remaining bytes can be unavailable until SourceReady, with no known deadline.
+	// Keep reading demand even then: custom source queries can have callbacks.
+	hasData := c.unsentBytes() > 0
 	state := congestioncontrol.SenderState{
 		At:                 c.engine.Now(),
 		ReadyAt:            readyAt,
-		HasData:            c.unsentBytes() > 0,
+		HasData:            hasData && sourceReady,
 		FlightBytes:        c.bytesInFlight(),
 		ReceiveWindowBytes: c.peerReceiveWindow,
 	}

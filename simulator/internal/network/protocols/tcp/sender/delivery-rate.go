@@ -32,7 +32,6 @@ type bbrSenderState struct {
 	retryEnd          uint64
 	retryKind         uint8
 	restartRetryTimer bool
-	initialSACKRepair bool
 }
 
 func (c *Sender) observeDeliveryConstraints(state congestioncontrol.SenderState) {

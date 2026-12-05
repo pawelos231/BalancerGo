@@ -21,6 +21,12 @@ defaults {
 }
 
 tcp {
+
+    congestion-control {
+
+        initial-window 4
+
+    }
     congestion newreno
     mss 1460B
     receive-buffer 65535B

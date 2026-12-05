@@ -58,9 +58,7 @@ func (c *Sender) HandleEvent(id engine.EventID, kind engine.EventKind) {
 	case timeWaitEvent:
 		c.finishConnection(tcp.CloseGraceful, tcp.TransferClosedEarly)
 	case ecnHoldEvent:
-		if !c.terminated {
-			c.queueSegment()
-		}
+		c.finishECNHold()
 	case pacedRetryEvent:
 		c.runPacedRetry()
 	}

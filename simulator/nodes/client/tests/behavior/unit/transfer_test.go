@@ -198,7 +198,8 @@ func TestTransferAllowsZeroDurationSuccess(t *testing.T) {
 	}
 }
 
-// Two retries of the first range and one of the second remain three total retries.
+// Two timer retries of the first range, an ACK-clocked repair of the second,
+// and its next timer retry remain four total retries across ACK progress.
 func TestTransferRetriesAccumulateAcrossAcknowledgments(t *testing.T) {
 	h := newTransferHarness(t)
 	h.client.SendCompleteStream(tcp.SEGMENT_SIZE+7, 100*time.Millisecond)
@@ -214,21 +215,25 @@ func TestTransferRetriesAccumulateAcrossAcknowledgments(t *testing.T) {
 	}
 	h.receive(packetmodel.FlagACK, 1025)
 	h.receive(packetmodel.FlagACK, 1025)
-	if state := h.transfer(); state.DataRetransmissions != 2 || h.client.GetState().RetryData != 0 {
+	data := sentClientData(h.sent)
+	if len(data) != 5 || data[4].Seq != 1025 || data[4].Size != 7 {
+		t.Fatalf("first ACK did not clock the second range's repair: %+v", data)
+	}
+	if state := h.transfer(); state.DataRetransmissions != 3 || h.client.GetState().RetryData != 1 {
 		t.Fatalf("retries after first ACK = %+v, current = %d", state, h.client.GetState().RetryData)
 	}
 	h.runUntil(4300 * time.Millisecond)
-	if state := h.transfer(); state.DataRetransmissions != 3 || h.client.GetState().RetryData != 1 {
+	if state := h.transfer(); state.DataRetransmissions != 4 || h.client.GetState().RetryData != 2 {
 		t.Fatalf("second segment retries = %+v, current = %d", state, h.client.GetState().RetryData)
 	}
 	h.receive(packetmodel.FlagACK, 1032)
 	state := h.transfer()
 	if state.Status != tcp.TransferSucceeded || state.SynRetransmissions != 1 ||
-		state.DataRetransmissions != 3 ||
+		state.DataRetransmissions != 4 ||
 		h.client.GetState().RetrySyn != 0 || h.client.GetState().RetryData != 0 {
 		t.Fatalf("retries after completion = %+v, client = %+v", state, h.client.GetState())
 	}
-	if h.count(packetmodel.FlagSYN) != 2 || h.count(packetmodel.FlagPSH) != 5 {
+	if h.count(packetmodel.FlagSYN) != 2 || h.count(packetmodel.FlagPSH) != 6 {
 		t.Fatalf("transmissions do not match retries: %+v", h.sent)
 	}
 	assertTransferDuration(t, "payload including retries", state.PayloadDuration, 3100*time.Millisecond)
@@ -266,12 +271,17 @@ func TestTransferFailuresRetainPartialProgress(t *testing.T) {
 			h.receive(packetmodel.FlagSYN|packetmodel.FlagACK, 1)
 			h.runUntil(3250 * time.Millisecond)
 			h.receive(packetmodel.FlagACK, 1025)
+			data := sentClientData(h.sent)
+			if len(data) != 6 || data[4].Seq != 1025 || data[4].Size != 1024 ||
+				data[5].Seq != 2049 || data[5].Size != 11 {
+				t.Fatalf("partial ACK did not clock both remaining originals: %+v", data)
+			}
 			h.runUntil(3500 * time.Millisecond)
 			test.close(h)
 			state := h.transfer()
 			if state.Status != tcp.TransferFailed || state.FailureReason != test.reason ||
 				!state.HandshakeCompleted ||
-				state.DataRetransmissions != 1 || state.PayloadDuration != 0 {
+				state.DataRetransmissions != 3 || state.PayloadDuration != 0 {
 				t.Fatalf("failed partial transfer = %+v", state)
 			}
 			assertTransferDuration(t, "failed elapsed", state.Elapsed, 1500*time.Millisecond)

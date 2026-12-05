@@ -1,10 +1,22 @@
 import type { ScenarioTCPConfig } from './types.ts';
 import { INT64_MAX } from './values.ts';
 
+// RFC 5681 startup bounds: larger segments start with fewer packets.
+// Explicit initial-window values remain available for experimental profiles.
+export function defaultInitialWindowSegments(mssBytes: number): number {
+  if (mssBytes <= 1095) return 4;
+  if (mssBytes <= 2190) return 3;
+  return 2;
+}
+
 // Apply the backend's TCP defaults before checking dependencies such as SACK and fast retransmit.
-export function validateTCP(config: ScenarioTCPConfig, path = 'fixed.tcp'): void {
+export function validateTCP(
+  config: ScenarioTCPConfig,
+  path = 'fixed.tcp',
+  maximumMSSBytes = 65_495,
+): void {
   const mss = BigInt(config.mssBytes ?? 1024);
-  requireRange(mss, 1n, 65_495n, `${path}.mssBytes`);
+  requireRange(mss, 1n, BigInt(maximumMSSBytes), `${path}.mssBytes`);
   const maximumBuffer = config.windowScaling ? 1_073_725_440n : 65_535n;
   requireRange(BigInt(config.receiveBufferBytes ?? 65_535), 1n, maximumBuffer, `${path}.receiveBufferBytes`);
 
@@ -66,9 +78,10 @@ function validateCongestion(
     throw new Error(`${path}.maximumWindowSegments: requires congestion control`);
   }
 
-  requireRange(BigInt(config?.initialWindowSegments ?? 4), 1n, maximumSegments, `${path}.initialWindowSegments`);
+  const initialWindow = config?.initialWindowSegments ?? defaultInitialWindowSegments(Number(mss));
+  requireRange(BigInt(initialWindow), 1n, maximumSegments, `${path}.initialWindowSegments`);
   requireRange(
-    BigInt(config?.initialSlowStartThresholdBytes ?? 65_535),
+    BigInt(config?.initialSlowStartThresholdBytes ?? (mss * 2n > 65_535n ? mss * 2n : 65_535n)),
     2n * mss,
     INT64_MAX,
     `${path}.initialSlowStartThresholdBytes`,

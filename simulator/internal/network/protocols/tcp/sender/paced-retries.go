@@ -6,6 +6,7 @@ const (
 	bbrFastRetry uint8 = iota + 1
 	bbrTimeoutRetry
 	bbrSACKRetry
+	bbrTimeoutRepair
 )
 
 func (c *Sender) cancelPacedRetry() {
@@ -14,7 +15,7 @@ func (c *Sender) cancelPacedRetry() {
 	}
 	c.cancelEvent(&c.bbr.retryEvent)
 	c.bbr.retryKind = 0
-	c.bbr.initialSACKRepair = false
+	c.sack.initialRepairPending = false
 }
 
 // Only BBR defers repairs to its pacing deadline. Classic paths stay immediate.
@@ -71,12 +72,11 @@ func (c *Sender) runPacedRetry() {
 	case bbrFastRetry:
 		c.fastRetransmitOldest(restartTimer)
 	case bbrTimeoutRetry:
-		if packet, retry := c.prepareDataRetry(); retry {
-			c.armDataTimer()
-			c.emit(packet)
-		}
+		c.emitTimeoutRetry()
 	case bbrSACKRetry:
 		c.sendSACKRepairs()
+	case bbrTimeoutRepair:
+		c.sendTimeoutRepairs()
 	}
 	c.queueSegment()
 }
@@ -88,21 +88,14 @@ func (c *Sender) retransmitBBRData() {
 	if c.terminated || c.connection.finSent || !c.pendingSegments.hasPending() {
 		return
 	}
-	c.cancelPacedRetry()
-	c.cancelEvent(&c.sendEvent)
 	head := c.pendingSegments.oldest()
 	packet := GeneratePacket(c.key, packetmodel.FlagPSH|packetmodel.FlagACK, head.Size, head.Seq, head.Ack)
 	retrying := c.oldestSegmentRetransmissions != 0
-	if c.sack.negotiated {
-		c.resetSACKAfterTimeout()
-	}
+	c.beginTimeoutRecovery()
 	c.congestion.onDataTimeout(packet, c.bytesInFlight(), c.nextSendSeq, c.engine.Now(), retrying)
 	c.rto.backOff()
 	if c.deferBBRRetry(bbrTimeoutRetry, true) {
 		return
 	}
-	if packet, retry := c.prepareDataRetry(); retry {
-		c.armDataTimer()
-		c.emit(packet)
-	}
+	c.emitTimeoutRetry()
 }

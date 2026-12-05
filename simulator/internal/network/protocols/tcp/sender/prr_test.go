@@ -93,7 +93,8 @@ func TestPRRProportionalFlightAndDuplicateACKAccounting(t *testing.T) {
 func TestPRRLowPipeSafeACKLimitAndIntegerCeiling(t *testing.T) {
 	c := newTestSender(engine.New(time.Second))
 	config := tcp.DefaultCongestionConfig()
-	config.InitialWindowSegments = 10
+	config.InitialWindowSegments = 20
+	config.InitialSlowStartThresholdBytes = 10 * 1024
 	c.SetCongestionConfig(config)
 	c.prr.state = tcp.RecoveryState{Active: true, RecoverFlightBytes: 20 * 1024}
 	c.sack.pipeBytes = 5 * 1024
@@ -126,11 +127,50 @@ func TestPRRLowPipeSafeACKLimitAndIntegerCeiling(t *testing.T) {
 	}
 }
 
+// The proportional branch uses ssthresh even when cwnd is much larger.
+// A one-MSS explicit ceiling separately caps credit below the RFC target.
+func TestPRRUsesThresholdAndRespectsConfiguredCeiling(t *testing.T) {
+	c := newTestSender(engine.New(time.Second))
+	config := tcp.DefaultCongestionConfig()
+	config.InitialWindowSegments = 10
+	config.InitialSlowStartThresholdBytes = 3 * 1024
+	c.SetCongestionConfig(config)
+	c.prr.state = tcp.RecoveryState{Active: true, RecoverFlightBytes: 6 * 1024}
+	c.sack.pipeBytes = 4 * 1024
+	c.updatePRR(1024, false)
+	if got := c.prr.state.BudgetBytes; got != 512 {
+		t.Fatalf("proportional credit=%d, want ceil(1024*3072/6144)=512", got)
+	}
+
+	config.MaximumWindowSegments = 1
+	config.InitialSlowStartThresholdBytes = 2 * 1024
+	c.SetCongestionConfig(config)
+	// 896 old-flight bytes delivered and 512 repair/new bytes sent leave
+	// Pipe=640. Safe progress would grant 1408 bytes without the 1-MSS cap.
+	c.prr.state = tcp.RecoveryState{
+		Active: true, RecoverFlightBytes: 1024, DeliveredBytes: 768, SentBytes: 512,
+	}
+	c.sack.pipeBytes = 640
+	c.updatePRR(128, true)
+	if state := c.prr.state; state.BudgetBytes != 384 || c.congestion.policy.State().ThresholdBytes != 2048 {
+		t.Fatalf("one-MSS ceiling changed the target or overfilled Pipe: %+v", state)
+	}
+	c.prr.state = tcp.RecoveryState{Active: true, RecoverFlightBytes: 1024}
+	c.sack.pipeBytes = 1024
+	c.updatePRR(1, false)
+	if got := c.prr.state.BudgetBytes; got != 0 {
+		t.Fatalf("a full configured window forced another MSS: credit=%d", got)
+	}
+}
+
 // A zero calculated allowance starts one repair; positive byte credit is never
 // rounded to a whole MSS, and later ACKs cannot force a second initial repair.
 func TestPRRForcesInitialRepairOnlyForZeroAllowance(t *testing.T) {
 	c := newTestSender(engine.New(time.Second))
-	window := c.congestion.policy.State().WindowBytes
+	config := tcp.DefaultCongestionConfig()
+	config.InitialSlowStartThresholdBytes = 4 * 1024
+	c.SetCongestionConfig(config)
+	window := c.congestion.policy.State().ThresholdBytes
 	c.prr.state = tcp.RecoveryState{Active: true, RecoverFlightBytes: 20 * 1024}
 	c.sack.pipeBytes = window + 1
 	c.updatePRR(1, false)

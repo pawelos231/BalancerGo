@@ -188,7 +188,7 @@ func TestServerInvalidFINCannotAcknowledgeOurFIN(t *testing.T) {
 	before := len(h.replies)
 	h.receive(packetmodel.FlagFIN|packetmodel.FlagACK, 1, 2, 1)
 	h.receive(packetmodel.FlagFIN|packetmodel.FlagACK, 0, 2, 0)
-	h.receive(packetmodel.FlagACK, 2, 2, 0)
+	h.receive(packetmodel.FlagACK, 1+tcp.DefaultReceiveBufferBytes, 2, 0)
 	h.assertConnection(tcp.TCPFinWait1, 1)
 	if len(h.replies) != before || h.engine.Pending() != 1 {
 		t.Fatal("invalid closing controls changed replies or retry timer")

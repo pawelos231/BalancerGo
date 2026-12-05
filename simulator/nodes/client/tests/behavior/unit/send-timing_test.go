@@ -34,22 +34,25 @@ func TestTCPTimerFollowsOldestPendingData(t *testing.T) {
 		t.Fatalf("later sends or ACKs moved the original timeout: %+v", data)
 	}
 
-	// New progress at 1250 ms restarts the timer for the second pending segment.
+	// Progress restarts the second segment's timer and immediately repairs the
+	// three remaining originals. Its retry budget starts at one for that repair.
 	h.runUntil(1250 * time.Millisecond)
 	h.receiveWindow(packetmodel.FlagACK, 1025, 4096)
-	if h.client.GetState().RetryData != 0 {
-		t.Fatal("ACK progress did not reset the current retry budget")
+	data = sentClientData(h.sent)
+	if len(data) != 8 || !reflect.DeepEqual(data[5:8], data[1:4]) ||
+		h.client.GetState().RetryData != 1 || h.transfer().DataRetransmissions != 4 {
+		t.Fatalf("ACK progress did not clock the pending originals with fresh head accounting: %+v", data)
 	}
 	h.runUntil(2250*time.Millisecond - time.Nanosecond)
-	if len(sentClientData(h.sent)) != 5 {
+	if len(sentClientData(h.sent)) != 8 {
 		t.Fatal("the next pending range kept the previous timeout")
 	}
 	h.runUntil(2250 * time.Millisecond)
 	data = sentClientData(h.sent)
-	if len(data) != 6 || data[5].Seq != 1025 || data[5].Size != 1024 {
+	if len(data) != 9 || data[8].Seq != 1025 || data[8].Size != 1024 {
 		t.Fatalf("the new timer did not retry only the second range: %+v", data)
 	}
-	if state := h.transfer(); state.DataRetransmissions != 2 || h.client.GetState().RetryData != 1 {
+	if state := h.transfer(); state.DataRetransmissions != 5 || h.client.GetState().RetryData != 2 {
 		t.Fatalf("retry totals did not survive ACK progress: %+v", state)
 	}
 }

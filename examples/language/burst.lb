@@ -9,6 +9,9 @@ defaults {
     queue 128
 }
 tcp {
+    congestion-control {
+        initial-window 4
+    }
     congestion newreno
     mss 1460B
     SACK true

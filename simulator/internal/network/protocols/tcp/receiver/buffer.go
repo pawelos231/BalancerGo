@@ -7,6 +7,10 @@ import "math"
 type byteRange struct {
 	start uint64
 	end   uint64
+
+	// SACK recency belongs to each surviving range, including ranges omitted
+	// from the four-block report. Zero means this range has not been reported.
+	sackOrder uint64
 }
 
 type receiveBuffer struct {
@@ -14,6 +18,7 @@ type receiveBuffer struct {
 	nextExpectedSeq uint64
 	bufferedBytes   int
 	capacity        uint32
+	sackClock       uint64
 }
 
 // windowBytes limits the accepted sequence range without wrapping its right edge.

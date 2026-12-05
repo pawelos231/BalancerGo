@@ -54,7 +54,8 @@ export function checkScenario(input: Scenario): void {
   if (fixed.baseWeights != null && fixed.baseWeights.policy !== 'manual' && fixed.baseWeights.policy !== 'auto') {
     throw new Error('fixed.baseWeights.policy: must be manual or auto');
   }
-  validateTCP(fixed.tcp, 'fixed.tcp');
+  // IPIP's outer header also has to fit in one nonfragmented IPv4 datagram.
+  validateTCP(fixed.tcp, 'fixed.tcp', forwardingMode === 'tunnel' ? 65_475 : 65_495);
   validateHealthChecks(fixed.healthChecks);
   validateControlPlane(fixed.controlPlane);
   validateLink(fixed.network.defaults, 'fixed.network.defaults', fixed.randomProfiles);
