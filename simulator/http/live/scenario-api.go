@@ -148,6 +148,7 @@ func scenarioSummary(plan *compilation.Compiled) contract.SimulationConfig {
 		MSSBytes:                           fixed.TCP.MSSBytes,
 		ReceiveBufferBytes:                 fixed.TCP.ReceiveBufferBytes,
 		SACKEnabled:                        fixed.TCP.SACKEnabled,
+		WindowScaling:                      fixed.TCP.WindowScaling,
 		ECNEnabled:                         fixed.TCP.ECNEnabled,
 		DelayedACKEnabled:                  fixed.TCP.DelayedACK.Enabled,
 		DelayedACKSegments:                 fixed.TCP.DelayedACK.SegmentsPerACK,

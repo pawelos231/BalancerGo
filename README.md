@@ -1007,11 +1007,22 @@ bytes; those bytes may be counted before they are cumulatively acknowledged.
 
 Set `fixed.tcp.receiveBufferBytes` in the scenario JSON or pass
 `-tcp-receive-buffer` with the CLI.
-The default is 65535 bytes, and supported capacities are 1..65535 without window
-scaling. An omitted scenario setting inherits the default; explicit zero is
+The default is 65535 bytes. Enable `fixed.tcp.windowScaling: true` in JSON or
+`window-scaling true` inside the language's existing `tcp` block to allow
+capacities up to 1,073,725,440 bytes (`65535 << 14`). The CLI receive-buffer flag
+retains its unscaled 1..65535 range. Scaling defaults to off. An omitted scenario
+setting inherits the default; explicit zero is
 invalid. Received contiguous bytes are consumed immediately, so the advertised
 sequence window normally remains equal to the capacity. Out-of-order occupancy
 is tracked separately and does not shrink an already advertised right edge.
+
+Window Scaling follows [RFC 7323 section 2](https://www.rfc-editor.org/rfc/rfc7323.html#section-2):
+each endpoint chooses its own exponent in 0..14 from its buffer capacity, and
+both SYNs must offer scaling. SYN windows are always unscaled; later advertisements
+use the sending endpoint's exponent and round down to the 16-bit wire field.
+For example, a 128 KiB buffer uses exponent 2 and advertises 32768 on data ACKs.
+If the peer omits the offer, the connection falls back to at most 65535 bytes.
+Retransmitted SYNs retain the initial agreement, including SYN-cookie recovery.
 
 Several data segments may await acknowledgment at once. An ordered queue retains
 their metadata until cumulative ACKs release them. One ACK can confirm several

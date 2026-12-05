@@ -9,6 +9,7 @@ import (
 type NormalizedTCPConfig struct {
 	MSSBytes                      int                        `json:"mssBytes"`
 	ReceiveBufferBytes            int                        `json:"receiveBufferBytes"`
+	WindowScaling                 bool                       `json:"windowScaling,omitempty"`
 	SACKEnabled                   bool                       `json:"sackEnabled"`
 	ECNEnabled                    bool                       `json:"ECNenabled"`
 	DelayedACK                    NormalizedDelayedACKConfig `json:"delayedAck"`

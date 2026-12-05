@@ -120,7 +120,8 @@ congestion-control {
 
 | Field | Default | Units and bounds |
 | --- | --- | --- |
-| `receive-buffer` | `65535B` | 1–65,535 bytes |
+| `receive-buffer` | `65535B` | 1–65,535 bytes; up to 1,073,725,440 with Window Scaling |
+| `window-scaling` | `false` | Boolean; enables RFC 7323 SYN negotiation |
 
 The receive buffer sets the modeled receiver capacity. Its limit is independent
 of the congestion window; raising one does not remove the other's limit.
@@ -130,6 +131,28 @@ Inside `tcp`, a smaller receive buffer looks like this:
 ```lb-fragment context=tcp
 receive-buffer 16KB
 ```
+
+For a larger receive window, enable scaling in the same block:
+
+```lb-fragment context=tcp
+window-scaling true
+receive-buffer 131072B
+```
+
+Native JSON uses `fixed.tcp.windowScaling` and `fixed.tcp.receiveBufferBytes`.
+Each endpoint chooses the smallest exponent from 0 to 14 that can represent its
+buffer. Both SYNs must offer scaling; an exponent of zero is still a valid offer.
+The 16-bit window in SYN and SYN-ACK stays unscaled. Later windows use the
+advertising endpoint's exponent: 128 KiB uses exponent 2 and a wire value of
+32,768. Values round down so the sender never receives credit for unavailable
+space. If a peer omits the option, the connection uses an unscaled window of at
+most 65,535 bytes. SYN cookies preserve the negotiated exponents.
+
+Contiguous data is consumed immediately. Out-of-order bytes retain their sequence
+positions inside the bounded buffer; they leave room for the missing prefix.
+A zero advertised window stops new data, and a current window update reopens it.
+This profile does not model an application that stops reading or persist probes.
+See [RFC 7323, section 2](https://www.rfc-editor.org/rfc/rfc7323.html#section-2).
 
 [How the receive window works](concept:rwnd).
 

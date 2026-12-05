@@ -143,10 +143,10 @@ supported fields, so correct their spelling or value:
 | `link 10Mbps` | `Unsupported unit "Mbps" for this field.` | Rates use decimal bytes per second; use `link 1.25MB` for 10 megabits/s |
 | `travel 0.1ns` | `Value does not resolve to a whole native unit.` | Use a whole number of nanoseconds, such as `travel 1ns` |
 
-The receive-buffer limit is 65,535B. For example, the following TCP setting
-actually exceeds it:
+The receive-buffer limit is 65,535B while `window-scaling` is off. For example,
+the following TCP setting exceeds that limit:
 
-```lb-invalid context=tcp error="Value must be between 1 and 65535."
+```lb-invalid context=tcp error="fixed.tcp.receiveBufferBytes: must be in 1..65535"
 receive-buffer 66KB
 ```
 
@@ -155,6 +155,9 @@ Use a value within the limit:
 ```lb-fragment context=tcp
 receive-buffer 65535B
 ```
+
+Alternatively, enable `window-scaling true` to permit buffers up to
+1,073,725,440B. See [receive windows](/docs/language/tcp#receive-window).
 
 Duplicate resource identities are different from duplicate fields. Declaring
 `backend api-0` twice, including through `backends api { count 1 }`, produces

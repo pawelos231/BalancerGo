@@ -94,6 +94,10 @@ func (s *Server) SetReceiveBufferBytes(capacity int) {
 	s.transport.SetReceiveBufferBytes(capacity)
 }
 
+func (s *Server) SetWindowScalingEnabled(enabled bool) {
+	s.transport.SetWindowScalingEnabled(enabled)
+}
+
 func (s *Server) SetSACKEnabled(enabled bool) {
 	s.transport.SetSACKEnabled(enabled)
 }

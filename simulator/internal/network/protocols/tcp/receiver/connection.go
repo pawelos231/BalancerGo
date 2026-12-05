@@ -42,9 +42,12 @@ type receiveConnection struct {
 	synTimeUnknown         bool // Stateless recovery cannot recover the original SYN arrival time.
 
 	// Keep the first SYN's SACK agreement.
-	sackPermitted bool
-	ecnNegotiated bool
-	ecnEcho       bool // Repeat ECE until a valid CWR arrives, even after an ACK is lost.
+	sackPermitted    bool
+	ecnNegotiated    bool
+	ecnEcho          bool // Repeat ECE until a valid CWR arrives, even after an ACK is lost.
+	windowScaled     bool
+	localWindowScale uint8
+	peerWindowScale  uint8
 
 	closeStarted bool
 	finSent      bool
@@ -198,6 +201,13 @@ func (r *Receiver) handleSYN(pkt packetmodel.Packet, conn *receiveConnection, se
 				capacity:        r.receiveBufferBytes,
 			},
 		}
+		conn.windowScaled = r.windowScaling && pkt.WindowScalePermitted
+		if conn.windowScaled {
+			conn.localWindowScale = tcp.ReceiveWindowScale(r.receiveBufferBytes)
+			conn.peerWindowScale = min(pkt.WindowScale, tcp.MaxWindowScale)
+		} else {
+			conn.receiver.capacity = min(conn.receiver.capacity, tcp.DefaultReceiveBufferBytes)
+		}
 		r.registerConnection(conn)
 		r.halfOpenConnections++
 
@@ -214,12 +224,14 @@ func (r *Receiver) handleSYN(pkt packetmodel.Packet, conn *receiveConnection, se
 		return
 	}
 	r.emit(packetmodel.Packet{
-		Key:                conn.key,
-		Flag:               synAckFlags(conn),
-		Seq:                conn.serverInitialSeq,
-		Ack:                conn.peerInitialSeq + 1,
-		ReceiveWindowBytes: conn.receiver.windowBytes(),
-		SACKPermitted:      conn.sackPermitted,
+		Key:                  conn.key,
+		Flag:                 synAckFlags(conn),
+		Seq:                  conn.serverInitialSeq,
+		Ack:                  conn.peerInitialSeq + 1,
+		ReceiveWindowBytes:   tcp.EncodeReceiveWindow(uint64(conn.receiver.windowBytes()), 0),
+		SACKPermitted:        conn.sackPermitted,
+		WindowScalePermitted: conn.windowScaled,
+		WindowScale:          conn.localWindowScale,
 	})
 }
 

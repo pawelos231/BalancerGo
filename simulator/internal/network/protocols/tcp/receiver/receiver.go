@@ -3,7 +3,6 @@ package receiver
 import (
 	packetmodel "load-balancer/internal/network/packet"
 	"load-balancer/internal/network/protocols/tcp"
-	"math"
 	"time"
 
 	"load-balancer/engine"
@@ -46,7 +45,8 @@ type Receiver struct {
 
 	activeConnections   uint32
 	halfOpenConnections uint32
-	receiveBufferBytes  uint16
+	receiveBufferBytes  uint32
+	windowScaling       bool
 	stopped             bool
 	trafficStarted      bool
 	sackEnabled         bool
@@ -99,13 +99,28 @@ func (r *Receiver) removeConnection(conn *receiveConnection) {
 
 // SetReceiveBufferBytes sets each connection's capacity before any packet arrives.
 func (r *Receiver) SetReceiveBufferBytes(capacity int) {
-	if capacity < 1 || capacity > math.MaxUint16 {
-		panic("tcp: receive buffer capacity must be in 1..65535")
+	maximum := tcp.DefaultReceiveBufferBytes
+	if r.windowScaling {
+		maximum = tcp.MaxReceiveBufferBytes
+	}
+	if capacity < 1 || capacity > maximum {
+		panic("tcp: receive buffer exceeds the configured window scaling limit")
 	}
 	if r.trafficStarted || len(r.connections) != 0 {
 		panic("tcp: receive buffer capacity must be set before traffic")
 	}
-	r.receiveBufferBytes = uint16(capacity)
+	r.receiveBufferBytes = uint32(capacity)
+}
+
+// SetWindowScalingEnabled enables mutual SYN negotiation before traffic starts.
+func (r *Receiver) SetWindowScalingEnabled(enabled bool) {
+	if r.trafficStarted || len(r.connections) != 0 {
+		panic("tcp: window scaling must be configured before traffic")
+	}
+	if !enabled && r.receiveBufferBytes > tcp.DefaultReceiveBufferBytes {
+		panic("tcp: disabling window scaling requires a receive buffer at most 65535 bytes")
+	}
+	r.windowScaling = enabled
 }
 
 // Shutdown releases only this endpoint's state, without notifying remote peers.

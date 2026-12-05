@@ -22,7 +22,7 @@ type Packet struct {
 	Seq  uint64 // Logical byte position.
 	Ack  uint64 // Next byte position expected from the peer.
 
-	// How many bytes this endpoint is willing to receive starting at Ack.
+	// The 16-bit TCP wire window; negotiated scaling determines its byte value.
 	ReceiveWindowBytes uint16
 	Flag               Flag
 	ECN                ECN // The two IP ECN bits; separate from TCP's ECE and CWR flags.
@@ -30,6 +30,10 @@ type Packet struct {
 
 	// SYN offers SACK support.
 	SACKPermitted bool
+
+	// SYN offers Window Scaling, including the valid exponent zero.
+	WindowScalePermitted bool
+	WindowScale          uint8
 }
 
 // SequenceEnd is the next position after this packet's payload.
@@ -71,6 +75,9 @@ func PacketWireSize(p *Packet) int {
 	optionBytes := 0
 	if p.SACKPermitted {
 		optionBytes += 2
+	}
+	if p.WindowScalePermitted {
+		optionBytes += 3
 	}
 	if p.SACKBlockCount > 0 {
 		// Logical uint64 positions still model the eight-byte TCP SACK block.

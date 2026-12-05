@@ -253,6 +253,7 @@ type TCPConfig struct {
 	MSSBytes                             int `json:"mssBytes"`
 	ReceiveBufferBytes                   int
 	SACKEnabled                          bool
+	WindowScaling                        bool             `json:"windowScaling,omitempty"`
 	ECNEnabled                           bool             `json:"ECNenabled,omitempty"`
 	DelayedACK                           DelayedACKConfig `json:"delayedAck"`
 	CongestionControl                    CongestionConfig

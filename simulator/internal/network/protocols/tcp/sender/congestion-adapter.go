@@ -173,7 +173,7 @@ func (c *Sender) observeSender() {
 		ReadyAt:            readyAt,
 		HasData:            c.unsentBytes() > 0,
 		FlightBytes:        c.bytesInFlight(),
-		ReceiveWindowBytes: uint64(c.peerReceiveWindow),
+		ReceiveWindowBytes: c.peerReceiveWindow,
 	})
 }
 
