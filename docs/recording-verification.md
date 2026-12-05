@@ -15,7 +15,8 @@ npm run build
 ```
 
 For an already running Compose stack, the end-to-end check uses its real HTTP,
-WebSocket and PostgreSQL recording paths:
+WebSocket and PostgreSQL recording paths. The standalone script is tracked only
+on `every`; running it on `main` requires a retained local `scripts/` directory:
 
 ```powershell
 node scripts/check-recording.mjs http://localhost:8081

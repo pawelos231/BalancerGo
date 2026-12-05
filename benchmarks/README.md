@@ -71,8 +71,9 @@ Maintained scripts, scenario fixtures and these guides are tracked in Git.
 Generated outputs and the history archive are ignored. The Go benchmark and
 profiler test sources live in `simulator/`.
 
-The `every` branch versions the root `examples/` and `plan/` directories; `main`
-keeps them local-only. Tests and comparison tools that validate that example
-catalog need those files. The benchmark entry points documented here use their
-own inputs and work on either branch. Generated results and the history archive
-remain local on both branches.
+The `every` branch versions root `examples/`, `plan/`, `scripts/` and `benchmarks/`;
+`main` keeps those directories local-only. Use `every` for these maintained
+runners, fixtures and guides, or retain local copies when working on `main`.
+Go benchmark sources inside `simulator/` remain shared. Tests and comparison
+tools that validate the example catalog also need its files. Generated results
+and the history archive remain local on both branches.
