@@ -10,6 +10,7 @@ historical evidence, not separate benchmarks to maintain.
 | Where does CPU time go during that flow? | [Packet flow: CPU](packet-flow/README.md#cpu-profile) | The same world, with all sampled Go threads and GC/runtime. |
 | How much does an event lifecycle cost? | [Engine](engine/README.md) | Pop/dispatch one event and schedule its replacement; no network or TCP. |
 | What does the application add? | [Application](application/README.md) | Separate CLI and HTTP/WebSocket measurements; no browser rendering. |
+| Does transport agree with the reference? | [ns-3 reference](ns3-reference/README.md) | One TCP upload; packet ledgers and virtual completion, with an explicitly modified reference profile. |
 
 ## Start here
 

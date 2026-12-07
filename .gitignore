@@ -42,6 +42,12 @@ perf-results.md
 /benchmarks/application/fixtures/*
 !/benchmarks/application/fixtures/baseline.json
 !/benchmarks/application/fixtures/limits.json
+!/benchmarks/ns3-reference/
+/benchmarks/ns3-reference/*
+!/benchmarks/ns3-reference/README.md
+!/benchmarks/ns3-reference/build.py
+!/benchmarks/ns3-reference/*.h
+!/benchmarks/ns3-reference/*.cc
 !/benchmarks/results/
 /benchmarks/results/*
 !/benchmarks/results/README.md
