@@ -62,11 +62,11 @@ func TestTCPRTOBackoffIsIndependentOfEstimatorMode(t *testing.T) {
 	}
 }
 
-// A retry at 1 s invalidates RTT sampling; ACK=513 keeps the backed-off 2 s timer.
+// A retry at 1 s invalidates RTT sampling; ACK=513 restores the 1 s base timer.
 // After another retry, only new data sent after recovery may supply a fresh 250 ms RTT.
 func TestTCPRTOKarnSkipsRetransmissionRecovery(t *testing.T) {
 	h := newAdaptiveTransferHarness(t)
-	// Keep the 1, 2 and 4 s waits easy to follow while testing Karn recovery.
+	// Keep the 1 s base and 2 s backed-off waits easy to follow.
 	config := tcp.DefaultRTOConfig()
 	config.MinimumTimeout = time.Second
 	h.client.SetRTOConfig(config)
@@ -77,10 +77,11 @@ func TestTCPRTOKarnSkipsRetransmissionRecovery(t *testing.T) {
 	h.receiveWindow(packetmodel.FlagSYN|packetmodel.FlagACK, 1, 2048)
 	h.runUntil(time.Second)
 
-	// ACK=513 clocks the second original's repair, then permits 512 new bytes.
+	// ACK=513 clocks the second original's repair immediately. SWS waits 100 ms
+	// before using the 512 bytes left in rwnd for new data; RTO still starts at ACK.
 	h.runUntil(1250 * time.Millisecond)
 	h.receiveWindow(packetmodel.FlagACK, 513, 2048)
-	h.runUntil(h.engine.Now())
+	h.runUntil(1350 * time.Millisecond)
 	data := sentClientData(h.sent)
 	if len(data) != 5 || data[3].Seq != 1025 || data[3].Size != 1024 ||
 		data[4].Seq != 2049 || data[4].Size != 512 {
@@ -88,33 +89,33 @@ func TestTCPRTOKarnSkipsRetransmissionRecovery(t *testing.T) {
 	}
 	assertRTOState(t, h, tcp.RTOState{
 		BaseRTO:    time.Second,
-		CurrentRTO: 2 * time.Second,
+		CurrentRTO: time.Second,
 		Samples:    1,
 	})
 
-	// ACK progress restarts the timer using 2 s, rather than collapsing it to 1 s.
-	h.runUntil(3250*time.Millisecond - time.Nanosecond)
+	// ACK progress restores 1 s without measuring the retransmitted fragment.
+	h.runUntil(2250*time.Millisecond - time.Nanosecond)
 	if got := len(sentClientData(h.sent)); got != 5 {
-		t.Fatalf("ACK progress changed the backed-off retry deadline: %d transmissions", got)
+		t.Fatalf("retry fired before the restored base deadline: %d transmissions", got)
 	}
-	h.runUntil(3250 * time.Millisecond)
+	h.runUntil(2250 * time.Millisecond)
 	data = sentClientData(h.sent)
 	if len(data) != 6 || data[5].Seq != 513 || data[5].Size != 512 {
 		t.Fatalf("second timeout did not retry the trimmed oldest range: %+v", data)
 	}
 
 	// ACK=2561 covers the retried suffix and untouched later data; none is a safe sample.
-	h.runUntil(3500 * time.Millisecond)
+	h.runUntil(2500 * time.Millisecond)
 	h.receiveWindow(packetmodel.FlagACK, 2561, 2048)
 	assertRTOState(t, h, tcp.RTOState{
 		BaseRTO:    time.Second,
-		CurrentRTO: 4 * time.Second,
+		CurrentRTO: time.Second,
 		Samples:    1,
 	})
 	h.runUntil(h.engine.Now())
 
 	// The final 1536 bytes are original sends after that recovery boundary.
-	h.runUntil(3750 * time.Millisecond)
+	h.runUntil(2750 * time.Millisecond)
 	h.receive(packetmodel.FlagACK, 4097)
 	assertRTOState(t, h, tcp.RTOState{
 		LatestRTT:    250 * time.Millisecond,

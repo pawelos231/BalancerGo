@@ -103,6 +103,7 @@ func (c *Sender) startFINWhenDrained() {
 	c.cancelEvent(&c.dataTimer)
 	c.cancelEvent(&c.sendEvent)
 	c.cancelEvent(&c.ecn.holdEvent)
+	c.resetSWSWait()
 	c.congestion.clearLossTracking()
 
 	// Schedule FIN at the current virtual time.

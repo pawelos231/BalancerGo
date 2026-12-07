@@ -62,7 +62,7 @@ func (policy *cubicPolicy) OnACK(ack congestioncontrol.ACK) congestioncontrol.AC
 			window = policy.SlowStartThresholdBytes
 		}
 		policy.setWindowBytes(window)
-		return congestioncontrol.ACKResponse{}
+		return congestioncontrol.ACKResponse{ClassicRecoveryComplete: !ack.SACKRecovery}
 	}
 	if ack.ECN {
 		return congestioncontrol.ACKResponse{}

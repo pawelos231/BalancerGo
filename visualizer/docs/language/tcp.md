@@ -175,6 +175,19 @@ Omitting `recovery` retains the selected congestion algorithm's existing behavio
 It does not enable fast retransmit or SACK, and it does not change the congestion
 algorithm. For example, `tcp { congestion tahoe }` retains classic Tahoe recovery.
 
+Without SACK, Reno and CUBIC leave fast recovery on the first ACK that confirms
+new bytes. If another hole remains in that flight, three fresh duplicate ACKs
+can start another fast retransmit; without that evidence it still waits for RTO.
+NewReno instead retransmits the next hole on the partial ACK and retains the
+original recovery flight. SACK/PRR recovery waits for the full flight's cumulative ACK.
+
+NewReno uses RFC 6582's conservative window on a full ACK ending classic
+recovery: `min(ssthresh, max(remaining flight, MSS) + MSS)`. For example, if no
+data remains in flight, it resumes with at most two MSS instead of releasing a
+large burst. Later ACKs use congestion avoidance even when that window is below
+`ssthresh` (RFC 5681 section 4.3). A later RTO or idle restart can still return
+the connection to slow start.
+
 Enable optional PRR in the existing TCP block:
 
 ```lb-fragment context=tcp
@@ -260,6 +273,12 @@ congestion-control {
 
 The receive buffer sets the modeled receiver capacity. Its limit is independent
 of the congestion window; raising one does not remove the other's limit.
+
+New-data packetization is separate from receiver SWS avoidance. Classical
+senders wait when less than one MSS of congestion credit remains, data is
+pending, and the remaining source does not fit. A fitting final tail or empty
+flight can proceed. This is a model choice that leaves congestion-window
+arithmetic unchanged; PRR retains its byte budget and BBR its paced sending.
 
 Inside `tcp`, a smaller receive buffer looks like this:
 
@@ -399,6 +418,24 @@ packets do not supply ambiguous RTT samples under Karn's rule. See
 [RFC 5681 section 3.1](https://www.rfc-editor.org/rfc/rfc5681.html#section-3.1) and
 [RFC 6675 section 5.1](https://www.rfc-editor.org/rfc/rfc6675.html#section-5.1).
 
+The simulator times one original transmission at a time. An actual retry cancels
+that probe. Its cumulative ACK is skipped, including any later original data it
+also confirms. Once all retried ranges are acknowledged, a later new transmission
+can start another probe; it does not have to wait for every byte of the old flight.
+An ACK confirming new data clears timeout backoff, even when Karn prevents an
+RTT measurement. For example, a timeout can raise RTO from 200ms to 400ms; an
+ACK confirming the retry restores the 200ms base without adding an RTT sample.
+The base comes from the last safe measurement in adaptive mode, or `initial`
+in fixed mode; it is not always 200ms. Duplicate, stale and invalid ACKs, window
+updates without progress, and SACK reports alone do not clear backoff.
+
+This is the pinned ns-3 `TcpSocketBase::NewAck` policy, rather than the
+recommended current-RTO restart procedure described in RFC 6298 section 5.
+It is a deliberate model choice, not a change to Karn's sampling rule or a
+claim of an RFC correction. NewReno's later partial ACKs can retain an already
+running timer, and ECN holds can still postpone sending.
+See [RFC 6298 sections 3 and 5](https://www.rfc-editor.org/rfc/rfc6298.html#section-5).
+
 [How RTO works](concept:rto).
 
 ## Closing
@@ -463,6 +500,7 @@ not claim its entire protocol stack is implemented.
 
 | Recommendation | Selected behavior |
 | --- | --- |
+| [RFC 9293 §3.8.6.2.1](https://www.rfc-editor.org/rfc/rfc9293.html#section-3.8.6.2.1): sender SWS avoidance is mandatory; the exact algorithm and override interval are suggested | Implemented for new data with a fixed **100ms virtual** override, the low end of the suggested 100ms–1s range. A full MSS of receiver credit, the whole remaining pushed source, or at least half the largest advertised window can send immediately. ACKs can reopen the window sooner; retries bypass the wait. Congestion-credit packetization is a separate model choice described above. |
 | [RFC 2018 §4](https://www.rfc-editor.org/rfc/rfc2018.html#section-4): SHOULD repeat recently reported SACK blocks | Implemented, including after buffered ranges merge; the triggering block remains first. |
 | [RFC 3168 §6.1.1](https://www.rfc-editor.org/rfc/rfc3168.html#section-6.1.1): SHOULD NOT use ECT after any matching non-ECN setup response | Implemented for every repeated SYN/ACK setup combination except ECE=1/CWR=0. Future payload becomes Not-ECT. |
 | [RFC 3168 §6.1.2](https://www.rfc-editor.org/rfc/rfc3168.html#section-6.1.2): SHOULD NOT grow cwnd on ECE | Ordinary ACK growth is suppressed. Declared exception: PRR completion restores `ssthresh`; its two-MSS target can exceed a one-MSS ECN window, even on an ECE ACK. |

@@ -11,7 +11,10 @@ import (
 type lossDetection struct {
 	duplicateACKs       uint64
 	fastRetransmissions uint64 // Segments retried by duplicate or partial ACKs.
-	untilSeq            uint64 // ACK must reach this byte position before another fast loss is allowed.
+	untilSeq            uint64 // Protect this flight until its ACK boundary or an explicit classic exit.
+	// A duplicate-ACK loss created this guard; a classic exit may release it.
+	// RTO and SACK retain their full-flight boundaries.
+	guardFromDuplicateACKs bool
 }
 
 // duplicateACK detects an early loss, then asks the selected policy to change its window.
@@ -51,8 +54,9 @@ func (control *congestionControl) duplicateACK(
 		return false
 	}
 
-	// Protect this flight even after a partial ACK, so late duplicates cannot cut it again.
+	// NewReno retains this flight guard; classic policies can explicitly release it on exit.
 	control.loss.untilSeq = nextSendSeq
+	control.loss.guardFromDuplicateACKs = true
 	if !alreadyReduced {
 		control.recordReduction(nextSendSeq)
 	}

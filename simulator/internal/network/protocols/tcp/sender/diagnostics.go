@@ -44,7 +44,11 @@ func (c *Sender) updateWaits() {
 	waits := &c.waits
 	waits.account(c.engine.Now())
 	waits.active = c.handshakeCompleted && !c.terminated && !c.connection.finSent && !c.streamCompleted
-	waits.unsent = waits.active && c.unsentBytes() > 0
+	queuedBytes := 0
+	if waits.active {
+		queuedBytes = c.unsentBytes()
+	}
+	waits.unsent = queuedBytes > 0
 	waits.ackPending = waits.active && c.bytesInFlight() > 0
 	waits.readyAt, waits.withinRun = 0, false
 	waits.cwndBlocked, waits.rwndBlocked = false, false
@@ -53,8 +57,12 @@ func (c *Sender) updateWaits() {
 	}
 	waits.readyAt, waits.withinRun = c.source.NextSendAt()
 	space := c.availableCongestionWindowBytes()
-	waits.cwndBlocked = space == 0 || (c.sack.active && !c.prr.state.Active && space < uint64(c.mssBytes))
+	waits.cwndBlocked = c.congestionPayloadBlocked(space, queuedBytes)
 	waits.rwndBlocked = c.peerWindowEnd <= c.nextSendSeq
+	if !waits.rwndBlocked {
+		receiveCredit := c.peerWindowEnd - c.nextSendSeq
+		waits.rwndBlocked = !c.swsReceiverCreditAllows(receiveCredit, queuedBytes)
+	}
 }
 
 // A nested queue can finish this transition's refresh. The caller must clear

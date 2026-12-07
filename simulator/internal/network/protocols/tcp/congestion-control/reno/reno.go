@@ -35,7 +35,7 @@ func (policy *renoPolicy) OnACK(ack congestioncontrol.ACK) congestioncontrol.ACK
 		}
 		policy.SetWindowBytes(window)
 		policy.AvoidanceAcknowledgedBytes = 0
-		return congestioncontrol.ACKResponse{}
+		return congestioncontrol.ACKResponse{ClassicRecoveryComplete: !ack.SACKRecovery}
 	}
 	return policy.ClassicWindow.OnACK(ack)
 }

@@ -3,12 +3,14 @@ package client_test
 import (
 	"slices"
 	"testing"
+	"time"
 
 	packetmodel "load-balancer/internal/network/packet"
 	"load-balancer/internal/network/protocols/tcp"
 )
 
-// A 2500-byte window sends 1024 + 1024 + 452 bytes before waiting for ACK.
+// A 2500-byte window sends two full segments. SWS releases its last 452 bytes
+// after 100 ms; the second window is the whole remaining pushed tail.
 func TestTCPSlidingWindowFillsAvailableCredit(t *testing.T) {
 	h := newTransferHarness(t)
 	h.client.SendCompleteStream(5000, 0)
@@ -16,6 +18,10 @@ func TestTCPSlidingWindowFillsAvailableCredit(t *testing.T) {
 	h.runUntil(0)
 	h.receiveWindow(packetmodel.FlagSYN|packetmodel.FlagACK, 1, 2500)
 	h.runUntil(0)
+	if got := len(sentClientData(h.sent)); got != 2 {
+		t.Fatalf("initial full segments=%d, want 2 before the SWS override", got)
+	}
+	h.runUntil(100 * time.Millisecond)
 
 	firstWindow := sentClientData(h.sent)
 	if len(firstWindow) != 3 {
@@ -32,7 +38,7 @@ func TestTCPSlidingWindowFillsAvailableCredit(t *testing.T) {
 
 	// ACK=2501 frees the first window; the next 2500 bytes may leave immediately.
 	h.receiveWindow(packetmodel.FlagACK, 2501, 2500)
-	h.runUntil(0)
+	h.runUntil(h.engine.Now())
 	allData := sentClientData(h.sent)
 	if len(allData) != 6 || allData[3].Seq != 2501 {
 		t.Fatalf("ACK did not release the next window: %+v", allData)
@@ -53,7 +59,7 @@ func TestTCPSlidingWindowFillsAvailableCredit(t *testing.T) {
 
 	// Confirming the last byte completes exactly 5000 bytes and starts one FIN.
 	h.receiveWindow(packetmodel.FlagACK, 5001, 2500)
-	h.runUntil(0)
+	h.runUntil(h.engine.Now())
 	if !h.client.StreamCompleted() || h.client.GetState().AcknowledgedPayloadBytes != 5000 {
 		t.Fatalf("final window did not complete the stream: %+v", h.client.GetState())
 	}

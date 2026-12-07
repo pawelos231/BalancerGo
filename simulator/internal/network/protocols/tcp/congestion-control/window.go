@@ -14,6 +14,9 @@ type ClassicWindow struct {
 	MaximumWindowBytes         uint64
 	SlowStartThresholdBytes    uint64
 	AvoidanceAcknowledgedBytes uint64
+
+	// A completed recovery can require congestion avoidance below ssthresh.
+	avoidanceRequired bool
 }
 
 // NewClassicWindow builds shared state from settings already checked by the factory.
@@ -41,7 +44,7 @@ func (window *ClassicWindow) OnACK(ack ACK) ACKResponse {
 		return ACKResponse{}
 	}
 	newBytes := ack.NewBytes
-	if window.CongestionWindowBytes < window.SlowStartThresholdBytes {
+	if window.inSlowStart() {
 		increase := min(newBytes, window.MSSBytes)
 		window.SetWindowBytes(AddCongestionBytes(window.CongestionWindowBytes, increase))
 		return ACKResponse{}
@@ -53,6 +56,13 @@ func (window *ClassicWindow) OnACK(ack ACK) ACKResponse {
 		window.SetWindowBytes(AddCongestionBytes(window.CongestionWindowBytes, window.MSSBytes))
 	}
 	return ACKResponse{}
+}
+
+// EnterCongestionAvoidance starts fresh ACK counting after a completed loss recovery.
+// A smaller recovery window must not return to slow start until a later restart.
+func (window *ClassicWindow) EnterCongestionAvoidance() {
+	window.avoidanceRequired = true
+	window.AvoidanceAcknowledgedBytes = 0
 }
 
 // ECN halves the usable window without inventing a missing packet or fast recovery.
@@ -71,6 +81,7 @@ func (window *ClassicWindow) RestartAfterLoss(flight uint64, alreadyTimedOut boo
 	}
 	window.SetWindowBytes(window.MSSBytes)
 	window.AvoidanceAcknowledgedBytes = 0
+	window.avoidanceRequired = false
 }
 
 // RestartAfterHandshakeLoss also reduces the window used by future idle restarts.
@@ -78,12 +89,14 @@ func (window *ClassicWindow) RestartAfterHandshakeLoss() {
 	window.StartupWindowBytes = window.MSSBytes
 	window.SetWindowBytes(window.MSSBytes)
 	window.AvoidanceAcknowledgedBytes = 0
+	window.avoidanceRequired = false
 }
 
 // OnIdle uses the connection's effective initial window, including a prior SYN retry.
 func (window *ClassicWindow) OnIdle() {
 	window.SetWindowBytes(min(window.CongestionWindowBytes, window.StartupWindowBytes))
 	window.AvoidanceAcknowledgedBytes = 0
+	window.avoidanceRequired = false
 }
 
 // SetWindowBytes keeps the configured ceiling after growth, loss and recovery.
@@ -98,7 +111,7 @@ func (window *ClassicWindow) SetWindowBytes(bytes uint64) {
 
 func (window *ClassicWindow) State() State {
 	phase := "congestionAvoidance"
-	if window.CongestionWindowBytes < window.SlowStartThresholdBytes {
+	if window.inSlowStart() {
 		phase = "slowStart"
 	}
 
@@ -107,6 +120,10 @@ func (window *ClassicWindow) State() State {
 		ThresholdBytes: window.SlowStartThresholdBytes,
 		Phase:          phase, LimitsNewData: true,
 	}
+}
+
+func (window *ClassicWindow) inSlowStart() bool {
+	return !window.avoidanceRequired && window.CongestionWindowBytes < window.SlowStartThresholdBytes
 }
 
 // SendState reads the window without diagnostic details; these policies add no pacing.

@@ -65,7 +65,7 @@ func TestTCPNewRenoRetriesOnlyTheUnacknowledgedFragment(t *testing.T) {
 	}
 }
 
-// A fourth duplicate creates room for new bytes, but the old recovery still ends at 8193.
+// A fifth duplicate creates room for a full new segment; recovery still ends at 8193.
 // ACK=8193 completes that recovery even though a newer segment remains unconfirmed.
 func TestTCPNewRenoKeepsRecoveryBoundaryWhileNewDataIsSent(t *testing.T) {
 	h := newNewRenoHarness(t, 8, 32*tcp.SEGMENT_SIZE)
@@ -73,16 +73,21 @@ func TestTCPNewRenoKeepsRecoveryBoundaryWhileNewDataIsSent(t *testing.T) {
 	receiveThreeDuplicateACKs(h)
 	h.receive(packetmodel.FlagACK, 1025)
 	h.runUntil(h.engine.Now())
+	if got := len(sentClientData(h.sent)); got != 9 {
+		t.Fatalf("512 bytes of recovery credit sent a fragment: %d DATA packets", got)
+	}
+	h.receive(packetmodel.FlagACK, 1025)
+	h.runUntil(h.engine.Now())
 	data := sentClientData(h.sent)
 	newTail := data[len(data)-1]
-	if newTail.Seq != 8193 || newTail.Size != 512 {
+	if newTail.Seq != 8193 || newTail.Size != 1024 {
 		t.Fatalf("recovery did not send the expected new tail: %+v", newTail)
 	}
 
 	h.receive(packetmodel.FlagACK, 8193)
 	state := congestionState(t, h)
 	if state.Phase == "fastRecovery" || state.FastRetransmissions != 1 ||
-		state.BytesInFlight != 512 || state.CongestionWindowBytes != 2048 {
+		state.BytesInFlight != 1024 || state.CongestionWindowBytes != 2048 {
 		t.Fatalf("new data moved the fixed recovery boundary: %+v", state)
 	}
 
@@ -93,7 +98,7 @@ func TestTCPNewRenoKeepsRecoveryBoundaryWhileNewDataIsSent(t *testing.T) {
 	}
 
 	// Progress beyond the boundary permits an independent loss in a newer flight.
-	h.receive(packetmodel.FlagACK, 8705)
+	h.receive(packetmodel.FlagACK, 9217)
 	h.runUntil(h.engine.Now())
 	receiveThreeDuplicateACKs(h)
 	if state := congestionState(t, h); state.FastRetransmissions != 2 || state.Phase != "fastRecovery" {
@@ -135,7 +140,8 @@ func TestTCPNewRenoPayloadCallbackCannotRetryAnAlreadyConfirmedGap(t *testing.T)
 	h.receive(packetmodel.FlagACK, 1025)
 	receiveThreeDuplicateACKs(h)
 	h.receive(packetmodel.FlagACK, 1025)
-	h.runUntil(h.engine.Now()) // A new 512-byte tail follows the fixed recovery boundary.
+	h.receive(packetmodel.FlagACK, 1025)
+	h.runUntil(h.engine.Now()) // A full new segment follows the fixed recovery boundary.
 	sendsBeforeACK := len(sentClientData(h.sent))
 
 	advanced := false
@@ -147,7 +153,7 @@ func TestTCPNewRenoPayloadCallbackCannotRetryAnAlreadyConfirmedGap(t *testing.T)
 	}
 	h.receive(packetmodel.FlagACK, 3073)
 	state := congestionState(t, h)
-	if !advanced || state.FastRetransmissions != 1 || state.BytesInFlight != 512 ||
+	if !advanced || state.FastRetransmissions != 1 || state.BytesInFlight != 1024 ||
 		state.Phase == "fastRecovery" || len(sentClientData(h.sent)) != sendsBeforeACK {
 		t.Fatalf("a stale partial-ACK action retried newer data: %+v", h.client.GetState())
 	}

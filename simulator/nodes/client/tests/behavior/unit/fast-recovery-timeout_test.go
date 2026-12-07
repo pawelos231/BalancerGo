@@ -56,8 +56,8 @@ func TestTCPTimeoutUsesCurrentFlightAfterFastRecovery(t *testing.T) {
 }
 
 // ACK=1025 fills only the first hole; classic Reno exits recovery immediately.
-// Duplicate ACKs for the second hole cannot repeatedly cut this same flight's threshold.
-func TestTCPPartialACKLeavesSecondHoleForRTO(t *testing.T) {
+// Three subsequent duplicate ACKs repair the second hole in a fresh recovery episode.
+func TestTCPPartialACKAllowsSecondClassicFastRecovery(t *testing.T) {
 	h := newFastRecoveryHarness(t, 8, 8*tcp.SEGMENT_SIZE)
 	for count := 0; count < 3; count++ {
 		h.receive(packetmodel.FlagACK, 1)
@@ -70,20 +70,28 @@ func TestTCPPartialACKLeavesSecondHoleForRTO(t *testing.T) {
 		t.Fatalf("partial ACK did not exit classic Reno cleanly: %+v", state)
 	}
 
-	for count := 0; count < 3; count++ {
+	for count := 0; count < 2; count++ {
 		h.receive(packetmodel.FlagACK, 1025)
 	}
-	if state := congestionState(t, h); state.FastRetransmissions != 1 || state.SlowStartThresholdBytes != 4096 {
-		t.Fatalf("old flight entered recovery and reduced the threshold again: %+v", state)
+	if state := congestionState(t, h); state.FastRetransmissions != 1 {
+		t.Fatalf("fewer than three new duplicates retried the second hole: %+v", state)
 	}
-	h.runUntil(1100 * time.Millisecond)
+	h.receive(packetmodel.FlagACK, 1025)
+	if state := congestionState(t, h); state.FastRetransmissions != 2 ||
+		state.SlowStartThresholdBytes != 3584 || state.Phase != "fastRecovery" {
+		t.Fatalf("the third new duplicate did not start a fresh classic recovery: %+v", state)
+	}
 	data := sentClientData(h.sent)
 	if len(data) != 10 || data[9].Seq != 1025 {
-		t.Fatalf("RTO did not repair the remaining oldest hole: %+v", data)
+		t.Fatalf("fast retransmit did not repair the remaining oldest hole: %+v", data)
 	}
 	h.receive(packetmodel.FlagACK, 8193)
 	if !h.client.StreamCompleted() || h.client.GetState().AcknowledgedPayloadBytes != 8192 {
 		t.Fatal("repairing the second gap failed to confirm unique payload exactly once")
+	}
+	h.runUntil(1100 * time.Millisecond)
+	if h.transfer().DataRetransmissions != 2 {
+		t.Fatal("the repaired flight retained a retransmission timeout")
 	}
 }
 

@@ -33,7 +33,7 @@ before previewing or starting. The frontend exports native JSON for the Go CLI;
 the backend contract is unchanged. See the
 [language guide and experiment recipes](visualizer/docs/scenario-language.md).
 
-The [scenario comparison command](simulator/cmd/scenario-compare/README.md)
+The [scenario comparison command](simulator/cmd/scenario-compare/docs.md)
 runs matched experiments from the CLI. The archived
 [final E7 comparisons](examples/comparisons/e7-final/README.md) retain matched
 policy and SYN-defense inputs, scalar measurements and a native reproduction
@@ -1352,11 +1352,17 @@ Karn's rule excludes ambiguous samples after a retry. The model conservatively
 skips every ACK through the recovery boundary, including a cumulative ACK that
 also confirms untouched later data. Only a new original send after recovery
 can start another probe. Each timeout doubles the effective RTO up to its maximum.
-ACK progress alone keeps that backoff; a fresh safe RTT sample recalculates RTO
-and removes it. A clean SYN/SYN-ACK can supply the first sample. If SYN was
-retried, adaptive data starts with at least 3 s, capped by the configured maximum.
-These rules follow the selected [RFC 6298](https://www.rfc-editor.org/rfc/rfc6298.html)
-profile; fixed mode deliberately retains its configured base instead.
+An ACK confirming new data clears backoff and restores the base RTO, even when
+Karn skips its RTT sample. Duplicate, stale and invalid ACKs, window updates
+without progress, and SACK reports alone do not clear it. A safe sample still
+recalculates the adaptive base; fixed mode uses its configured initial value.
+This follows the pinned ns-3 `TcpSocketBase::NewAck` policy, rather than the
+recommended current-RTO restart procedure in
+[RFC 6298 section 5](https://www.rfc-editor.org/rfc/rfc6298.html#section-5).
+NewReno can preserve an existing timer on later partial ACKs, and ECN's separate
+hold can still delay sending. A clean SYN/SYN-ACK can supply the first sample.
+If SYN was retried, adaptive data starts with at least 3 s, capped by the maximum;
+later advancing data ACKs can clear that wait as part of this ACK-progress policy.
 
 Configure TCP timers in the scenario JSON at `fixed.tcp.rto.mode` (`adaptive` or `fixed`),
 `exponentialBackoff`, and `initialTimeoutNanoseconds`, `minimumTimeoutNanoseconds`,

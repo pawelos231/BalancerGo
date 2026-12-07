@@ -118,6 +118,7 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 		c.oldestUnackedSeq, c.nextSendSeq, c.oldestUnackedSeq, uint64(c.mssBytes),
 	)
 	c.congestion.loss.untilSeq = c.nextSendSeq
+	c.congestion.loss.guardFromDuplicateACKs = false
 	if !alreadyReduced {
 		c.congestion.recordReduction(c.nextSendSeq)
 	}
@@ -238,7 +239,7 @@ func (c *Sender) retransmitSACKHole(hole packetmodel.SACKBlock, rescue bool) {
 	c.congestion.loss.fastRetransmissions++
 	c.sack.pipeBytes += hole.End - hole.Start
 	c.prr.sent(hole.End - hole.Start)
-	c.invalidateRTTProbe()
+	c.invalidateRTTProbe(hole.End)
 	c.congestion.recordDataSent(c.engine.Now(), int(hole.End-hole.Start))
 	c.recordDeliverySend(hole.Start, int(hole.End-hole.Start), true)
 

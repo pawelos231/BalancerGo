@@ -67,18 +67,18 @@ func TestTCPRenoSYNRetryStartsWithOneSegment(t *testing.T) {
 	}
 }
 
-// A 2500-byte rwnd clips the third segment to 452 bytes; a large rwnd hits cwnd=4096.
-// ACKing 100 bytes grants only 100 rwnd bytes, or 200 cwnd bytes after slow-start growth.
-func TestTCPRenoUsesBothWindowsAndPartialCredit(t *testing.T) {
+// A 2500-byte rwnd sends two full segments, then SWS waits with 452 bytes free.
+// With ample rwnd, 200 bytes of cwnd credit wait until a full segment fits.
+func TestTCPRenoWaitsForUsefulCreditInBothWindows(t *testing.T) {
 	for _, test := range []struct {
 		name            string
 		receiveWindow   uint16
 		initialSizes    []int
-		nextSize        int
 		finalFlightSize uint64
+		cwndLimited     bool
 	}{
-		{"receive window limits", 2500, []int{1024, 1024, 452}, 100, 2500},
-		{"congestion window limits", 5000, []int{1024, 1024, 1024, 1024}, 200, 4196},
+		{"receive window limits", 2500, []int{1024, 1024}, 1948, false},
+		{"congestion window limits", 8192, []int{1024, 1024, 1024, 1024}, 3996, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			h := newRenoTransferHarness(t)
@@ -102,12 +102,28 @@ func TestTCPRenoUsesBothWindowsAndPartialCredit(t *testing.T) {
 			h.receiveWindow(packetmodel.FlagACK, 101, test.receiveWindow)
 			h.runUntil(0)
 			data = sentClientData(h.sent)
-			if len(data) != len(test.initialSizes)+1 || data[len(data)-1].Size != test.nextSize {
-				t.Fatalf("partial ACK released incorrect credit: %+v", data)
+			if len(data) != len(test.initialSizes) {
+				t.Fatalf("partial ACK sent a window fragment: %+v", data)
 			}
 			state := congestionState(t, h)
 			if state.CongestionWindowBytes != 4196 || state.BytesInFlight != test.finalFlightSize {
 				t.Fatalf("partial ACK window = %+v, want flight=%d", state, test.finalFlightSize)
+			}
+			if !test.cwndLimited {
+				return
+			}
+
+			h.runUntil(5 * time.Nanosecond)
+			if wait := h.client.GetState().SenderWaits.CwndBlockedNanoseconds; wait != 5 {
+				t.Fatalf("positive sub-MSS cwnd wait=%dns, want 5ns", wait)
+			}
+			// ACK=1025 frees and grows enough credit for two complete segments.
+			h.receiveWindow(packetmodel.FlagACK, 1025, test.receiveWindow)
+			h.runUntil(h.engine.Now())
+			data = sentClientData(h.sent)
+			if len(data) != 6 || data[4].Seq != 4097 || data[4].Size != 1024 ||
+				data[5].Seq != 5121 || data[5].Size != 1024 {
+				t.Fatalf("full congestion credit did not release whole segments: %+v", data)
 			}
 		})
 	}

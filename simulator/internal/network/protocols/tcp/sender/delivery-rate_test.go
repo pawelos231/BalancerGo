@@ -205,10 +205,15 @@ func TestBBRPacedRetryKeepsOriginalRepairBoundary(t *testing.T) {
 				deadlineOnACK: 3 * time.Millisecond,
 			}
 			c.congestion.policy = policy
+			probeBeforeRetry := c.rttProbe
+			samplesBeforeRetry := c.GetRTOState().Samples
 			c.fastRetransmitOldest(true)
 			originalEnd := c.bbr.retryEnd
 			if c.bbr.retryEvent == 0 || originalEnd != 1025 {
 				t.Fatal("first segment was not queued for paced repair")
+			}
+			if c.rttProbe != probeBeforeRetry {
+				t.Fatal("a retry that has only been scheduled invalidated the original RTT probe")
 			}
 			if test.acknowledgeRepair {
 				c.HandlePacket(packetmodel.Packet{
@@ -236,6 +241,15 @@ func TestBBRPacedRetryKeepsOriginalRepairBoundary(t *testing.T) {
 			if c.GetTransferState().DataRetransmissions != wantRetries || c.bbr.retryEvent != 0 {
 				t.Fatalf("retry count=%d, want %d; queued event=%d",
 					c.GetTransferState().DataRetransmissions, wantRetries, c.bbr.retryEvent)
+			}
+
+			if test.acknowledgeRepair {
+				// No retry left the sender: the original ACK is still a safe sample.
+				if c.rttProbe.recovering || c.GetRTOState().Samples != samplesBeforeRetry+1 {
+					t.Fatal("canceling a paced retry discarded the original packet's RTT sample")
+				}
+			} else if !c.rttProbe.recovering || c.rttProbe.recoveryUntilSeq != originalEnd {
+				t.Fatalf("the emitted retry guarded more than its selected range: %+v", c.rttProbe)
 			}
 		})
 	}

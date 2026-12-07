@@ -115,8 +115,8 @@ func TestTimeoutRecoveryRepairsConsecutiveTailLoss(t *testing.T) {
 						h.received, h.completedAt, c.GetState())
 				}
 				if c.nextSendSeq != 16385 || c.timeoutRecovery.active ||
-					c.GetRTOState().CurrentRTO != 400*time.Millisecond {
-					t.Fatalf("replay changed sent boundary or discarded Karn/backoff: next=%d rto=%+v",
+					c.GetRTOState().CurrentRTO != 200*time.Millisecond {
+					t.Fatalf("replay changed sent boundary or failed to clear backoff: next=%d rto=%+v",
 						c.nextSendSeq, c.GetRTOState())
 				}
 			})
@@ -124,20 +124,20 @@ func TestTimeoutRecoveryRepairsConsecutiveTailLoss(t *testing.T) {
 	}
 }
 
-func TestTimeoutRecoveryUsesFreshSACKAndRetainsBackoffAfterRetryLoss(t *testing.T) {
+func TestTimeoutRecoveryUsesFreshSACKAfterRetryLoss(t *testing.T) {
 	for _, loseRetry := range []bool{false, true} {
 		t.Run(map[bool]string{false: "fresh SACK", true: "lost retry"}[loseRetry], func(t *testing.T) {
 			h := newTimeoutTransfer(t, tcp.CongestionReno, true, func(seq uint64, attempt int) bool {
 				return seq >= 4097 && seq < 15361 && attempt == 1 || loseRetry && seq == 4097 && attempt == 2
 			})
 			h.run(t)
-			wantRetries, wantRTO := uint64(11), 400*time.Millisecond
+			wantRetries := uint64(11)
 			if loseRetry {
-				wantRetries, wantRTO = 12, 800*time.Millisecond
+				wantRetries = 12
 			}
 			if !h.sender.StreamCompleted() || h.received != 16*1024 || h.attempts[15361] != 1 ||
 				h.sender.GetTransferState().DataRetransmissions != wantRetries ||
-				h.sender.GetRTOState().CurrentRTO != wantRTO || h.completedAt > time.Second {
+				h.sender.GetRTOState().CurrentRTO != 200*time.Millisecond || h.completedAt > time.Second {
 				t.Fatalf("fresh SACK/retry loss: attempts=%v completeAt=%s state=%+v",
 					h.attempts, h.completedAt, h.sender.GetState())
 			}
