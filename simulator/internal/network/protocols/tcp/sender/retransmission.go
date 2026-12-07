@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// roundTripProbe measures one original segment; retransmission makes it ambiguous.
-// recoveryUntilSeq prevents a cumulative retry ACK from becoming a fresh sample.
+// roundTripProbe times one original send. A retry cancels that measurement;
+// its ACK must pass the retried ranges before a later original can be timed.
 type roundTripProbe struct {
 	sentAt           time.Duration
 	endSeq           uint64
@@ -66,6 +66,7 @@ func (c *Sender) observeRTTACK(ack uint64) {
 	if probe.recovering {
 		if ack >= probe.recoveryUntilSeq {
 			probe.recovering = false
+			probe.recoveryUntilSeq = 0
 		}
 		return
 	}
@@ -78,12 +79,14 @@ func (c *Sender) observeRTTACK(ack uint64) {
 	c.rto.observeRTT(sample)
 }
 
-// invalidateRTTProbe applies Karn's rule before any retransmission is emitted.
-// If data through Seq=3073 was sent, its recovery ACK cannot provide an RTT sample.
-func (c *Sender) invalidateRTTProbe() {
-	c.rttProbe.active = false
-	c.rttProbe.recovering = true
-	c.rttProbe.recoveryUntilSeq = c.nextSendSeq
+// invalidateRTTProbe excludes retry ACKs from RTT sampling before a retry is sent.
+// Retrying [1,1025) guards through 1025, even if originals were sent through 8193.
+// Another retry of an older range must not shorten the existing ambiguity.
+func (c *Sender) invalidateRTTProbe(retryEnd uint64) {
+	probe := &c.rttProbe
+	probe.active = false
+	probe.recovering = true
+	probe.recoveryUntilSeq = max(probe.recoveryUntilSeq, retryEnd)
 }
 
 // sendSyn starts the SYN timer before emitting, so an immediate reply can cancel it.
@@ -110,7 +113,7 @@ func (c *Sender) retransmitSyn() {
 
 	c.retrySyn++
 	c.transfer.synRetransmissions++
-	c.invalidateRTTProbe()
+	c.invalidateRTTProbe(1) // SYN uses Seq=0 and consumes one sequence position.
 	c.congestion.afterSYNRetry(c.engine.Now())
 	c.rto.backOff()
 	c.sendSyn()
@@ -228,7 +231,7 @@ func (c *Sender) prepareDataRangeRetry(start, end, ack uint64) (packetmodel.Pack
 		c.timeoutRecovery.nextSeq = max(c.timeoutRecovery.nextSeq, end)
 	}
 	c.transfer.dataRetransmissions++
-	c.invalidateRTTProbe()
+	c.invalidateRTTProbe(end)
 	c.congestion.recordDataSent(c.engine.Now(), packet.Size)
 	c.recordDeliverySend(packet.Seq, packet.Size, true)
 	return packet, true

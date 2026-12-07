@@ -44,7 +44,7 @@ func (policy *newRenoPolicy) OnACK(ack congestioncontrol.ACK) congestioncontrol.
 				window = policy.SlowStartThresholdBytes
 			}
 			policy.SetWindowBytes(window)
-			policy.AvoidanceAcknowledgedBytes = 0
+			policy.EnterCongestionAvoidance()
 		}
 		return congestioncontrol.ACKResponse{}
 	}
@@ -53,7 +53,7 @@ func (policy *newRenoPolicy) OnACK(ack congestioncontrol.ACK) congestioncontrol.
 		remainingFlight := max(ack.FlightBytes, policy.MSSBytes)
 		flightWindow := congestioncontrol.AddCongestionBytes(remainingFlight, policy.MSSBytes)
 		policy.SetWindowBytes(min(policy.recoveryWindowBytes, flightWindow))
-		policy.AvoidanceAcknowledgedBytes = 0
+		policy.EnterCongestionAvoidance()
 		return congestioncontrol.ACKResponse{}
 	}
 

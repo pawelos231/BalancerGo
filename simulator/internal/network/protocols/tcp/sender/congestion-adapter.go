@@ -165,8 +165,14 @@ func (control *congestionControl) acknowledge(ack congestioncontrol.ACK) congest
 	control.loss.duplicateACKs = 0
 	if control.loss.untilSeq != 0 && ack.CumulativeACK >= control.loss.untilSeq {
 		control.loss.untilSeq = 0
+		control.loss.guardFromDuplicateACKs = false
 	}
-	return control.policy.OnACK(ack)
+	response := control.policy.OnACK(ack)
+	if response.ClassicRecoveryComplete && control.loss.guardFromDuplicateACKs {
+		control.loss.untilSeq = 0
+		control.loss.guardFromDuplicateACKs = false
+	}
+	return response
 }
 
 // observeSender tells the policy about available payload and its next workload deadline.
@@ -204,6 +210,7 @@ func (control *congestionControl) onDataTimeout(
 ) {
 	control.loss.duplicateACKs = 0
 	control.loss.untilSeq = nextSendSeq
+	control.loss.guardFromDuplicateACKs = false
 	alreadyTimedOut := control.timedOutSegmentEnd != 0
 	if !alreadyTimedOut {
 		control.timedOutSegmentEnd = packet.Seq + uint64(packet.Size)
@@ -256,5 +263,6 @@ func (control *congestionControl) recordDataSent(now time.Duration, payloadBytes
 func (control *congestionControl) clearLossTracking() {
 	control.loss.duplicateACKs = 0
 	control.loss.untilSeq = 0
+	control.loss.guardFromDuplicateACKs = false
 	control.policy.StopRecovery()
 }

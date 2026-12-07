@@ -82,18 +82,111 @@ func TestNewRenoFullACKDeflationUsesRemainingFlight(t *testing.T) {
 		policy.OnLoss(newRenoTestLoss())
 		response := policy.OnACK(congestioncontrol.ACK{CumulativeACK: 9217, NewBytes: 8192, FlightBytes: test.flight})
 		state := policy.State()
-		if response != (congestioncontrol.ACKResponse{}) || state.Phase == "fastRecovery" || state.WindowBytes != test.window {
+		if response != (congestioncontrol.ACKResponse{}) ||
+			state.Phase != "congestionAvoidance" || state.WindowBytes != test.window {
 			t.Fatalf("full ACK with flight=%d: response=%+v, state=%+v", test.flight, response, state)
 		}
-		// The exit ACK must not also apply slow start or congestion avoidance.
+		// The first post-recovery ACK collects credit without growing cwnd yet.
 		policy.OnACK(congestioncontrol.ACK{CumulativeACK: 10241, NewBytes: 1024})
-		want := test.window
-		if want < 4096 {
-			want += 1024
+		if state := policy.State(); state.WindowBytes != test.window {
+			t.Fatalf("post-recovery ACK grew before a full window was ACKed: flight=%d, state=%+v", test.flight, state)
 		}
-		if state := policy.State(); state.WindowBytes != want {
-			t.Fatalf("full ACK contributed extra growth: flight=%d, state=%+v, want cwnd=%d", test.flight, state, want)
+		// Congestion avoidance grows only after a complete window is ACKed,
+		// including when the deflated window remains below ssthresh.
+		policy.OnACK(congestioncontrol.ACK{
+			CumulativeACK: 10241 + test.window - 1024,
+			NewBytes:      test.window - 1024,
+		})
+		if state := policy.State(); state.Phase != "congestionAvoidance" ||
+			state.WindowBytes != test.window+1024 || state.ThresholdBytes != 4096 {
+			t.Fatalf("post-recovery growth did not use congestion avoidance: flight=%d, state=%+v", test.flight, state)
 		}
+	}
+}
+
+func TestNewRenoSlowStartAtStartupAndAfterRestart(t *testing.T) {
+	for _, restart := range []string{"startup", "timeout", "handshake", "idle"} {
+		t.Run(restart, func(t *testing.T) {
+			policy := newRenoTestPolicy()
+			if restart != "startup" {
+				policy.OnLoss(newRenoTestLoss())
+				policy.OnACK(congestioncontrol.ACK{CumulativeACK: 9217, NewBytes: 8192})
+				if state := policy.State(); state.Phase != "congestionAvoidance" {
+					t.Fatalf("recovery did not establish congestion avoidance: %+v", state)
+				}
+			}
+
+			switch restart {
+			case "timeout":
+				policy.OnLoss(congestioncontrol.Loss{
+					Kind: congestioncontrol.TimeoutLoss, FlightBytes: 8192, NextSendSeq: 13313,
+				})
+			case "handshake":
+				policy.OnLoss(congestioncontrol.Loss{Kind: congestioncontrol.HandshakeLoss})
+			case "idle":
+				policy.OnIdle()
+			}
+
+			before := policy.State()
+			if before.Phase != "slowStart" {
+				t.Fatalf("restart did not allow slow start: %+v", before)
+			}
+			policy.OnACK(congestioncontrol.ACK{CumulativeACK: 14337, NewBytes: 1024})
+			if state := policy.State(); state.WindowBytes != before.WindowBytes+1024 {
+				t.Fatalf("slow-start ACK did not add one MSS: before=%+v, after=%+v", before, state)
+			}
+		})
+	}
+}
+
+// ECN can leave the recovery window below its threshold; PRR still exits at it.
+func TestNewRenoECNRecoveryResumesCongestionAvoidance(t *testing.T) {
+	for _, recovery := range []string{"classic", "sack", "prr"} {
+		t.Run(recovery, func(t *testing.T) {
+			policy := newRenoTestPolicy()
+			policy.OnECN(congestioncontrol.ECN{FlightBytes: 16384})
+			loss := newRenoTestLoss()
+			loss.AlreadyReduced = true
+			loss.SACKRecovery = recovery != "classic"
+			policy.OnLoss(loss)
+			policy.OnACK(congestioncontrol.ACK{
+				CumulativeACK: 9217, NewBytes: 8192, ECN: true,
+				SACKRecovery: loss.SACKRecovery, EndSACKRecovery: loss.SACKRecovery,
+				PRRRecovery: recovery == "prr",
+			})
+			want := uint64(2048)
+			if recovery == "sack" {
+				want = 4096
+			} else if recovery == "prr" {
+				want = 8192
+			}
+			finished := policy.State()
+			if finished.Phase != "congestionAvoidance" ||
+				finished.WindowBytes != want || finished.ThresholdBytes != 8192 {
+				t.Fatalf("ECN recovery exit changed the window or growth phase: %+v", finished)
+			}
+
+			policy.OnACK(congestioncontrol.ACK{CumulativeACK: 10241, NewBytes: 1024, ECN: true})
+			if state := policy.State(); state != finished {
+				t.Fatalf("ECE ACK grew the recovery window: %+v", state)
+			}
+			policy.OnACK(congestioncontrol.ACK{CumulativeACK: 11265, NewBytes: 1024})
+			if state := policy.State(); state.WindowBytes != want {
+				t.Fatalf("first ordinary ACK used slow start: %+v", state)
+			}
+			policy.OnACK(congestioncontrol.ACK{CumulativeACK: 11265 + want - 1024, NewBytes: want - 1024})
+			if state := policy.State(); state.WindowBytes != want+1024 {
+				t.Fatalf("a full window of ACKs did not add one MSS: %+v", state)
+			}
+
+			// A later ECN reduction preserves the completed recovery's growth rule.
+			policy.OnECN(congestioncontrol.ECN{FlightBytes: 16384})
+			reduced := policy.State()
+			policy.OnACK(congestioncontrol.ACK{NewBytes: 512})
+			if state := policy.State(); state.Phase != "congestionAvoidance" || state != reduced {
+				t.Fatalf("ECN after recovery returned to slow start: %+v", state)
+			}
+		})
 	}
 }
 

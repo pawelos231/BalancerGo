@@ -61,13 +61,14 @@ func TestScaledZeroWindowReopensAndAllowsMoreThan65535BytesInFlight(t *testing.T
 	if payload != 0 {
 		t.Fatal("zero SYN window allowed data")
 	}
-	update := packetmodel.Packet{Key: c.key, Flag: packetmodel.FlagACK, Seq: 1, Ack: 1, ReceiveWindowBytes: 20000,
+	// Exact MSS multiples keep this test focused on scaling rather than SWS delays.
+	update := packetmodel.Packet{Key: c.key, Flag: packetmodel.FlagACK, Seq: 1, Ack: 1, ReceiveWindowBytes: 19968,
 		WindowScalePermitted: true, WindowScale: 14} // A non-SYN option cannot alter shift 3.
 	c.HandlePacket(update)
 	if err := e.RunUntil(2 * time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	if payload != 160000 || c.bytesInFlight() != 160000 || c.peerReceiveWindow != 160000 {
+	if payload != 159744 || c.bytesInFlight() != 159744 || c.peerReceiveWindow != 159744 {
 		t.Fatalf("scaled flight: sent=%d flight=%d window=%d", payload, c.bytesInFlight(), c.peerReceiveWindow)
 	}
 	update.Ack, update.ReceiveWindowBytes = c.nextSendSeq, 0
@@ -75,16 +76,16 @@ func TestScaledZeroWindowReopensAndAllowsMoreThan65535BytesInFlight(t *testing.T
 	if err := e.RunUntil(3 * time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	if payload != 160000 {
+	if payload != 159744 {
 		t.Fatal("zero data window allowed new payload")
 	}
-	update.ReceiveWindowBytes = 10000
+	update.ReceiveWindowBytes = 9984
 	c.HandlePacket(update)
 	if err := e.RunUntil(4 * time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	if payload != 240000 {
-		t.Fatalf("reopened window sent %d bytes, want 240000", payload)
+	if payload != 239616 {
+		t.Fatalf("reopened window sent %d bytes, want 239616", payload)
 	}
 	if got := receiveWindowEnd(math.MaxUint64-2, tcp.MaxReceiveBufferBytes); got != math.MaxUint64 {
 		t.Fatalf("scaled right edge wrapped: %d", got)

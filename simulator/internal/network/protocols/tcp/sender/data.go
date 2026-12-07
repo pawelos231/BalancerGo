@@ -54,6 +54,7 @@ func (c *Sender) queueSegment() {
 
 	c.observeSender()
 	if c.remainingPayloadBytesToConfirm == 0 {
+		c.resetSWSWait()
 		c.finishStream()
 		return
 	}
@@ -70,6 +71,7 @@ func (c *Sender) queueSegment() {
 
 	nextPayloadAt, withinRun := c.source.NextSendAt()
 	if !withinRun {
+		c.resetSWSWait()
 		return
 	}
 
@@ -114,6 +116,7 @@ func (c *Sender) sendQueuedData() {
 	policyDeadline := window.NextSendAt
 	nextPayloadAt, withinRun := c.source.NextSendAt()
 	if !withinRun {
+		c.resetSWSWait()
 		return
 	}
 	if max(nextPayloadAt, policyDeadline, c.ecn.holdUntil) > c.engine.Now() {
@@ -155,6 +158,8 @@ func (c *Sender) sendQueuedData() {
 	}
 
 	c.recordPayloadStart()
+	// Consume the SWS allowance before source or packet callbacks can reenter.
+	c.resetSWSWait()
 	c.source.Sent(payloadBytes, c.engine.Now())
 	c.observeSender()
 	c.startRTTProbe(packet)

@@ -108,6 +108,10 @@ type ACK struct {
 type ACKResponse struct {
 	RetransmitOldest        bool
 	PreserveRetransmitTimer bool
+
+	// ClassicRecoveryComplete reports Reno/CUBIC's first-advancing-ACK exit.
+	// TCP may release its duplicate-ACK guard before the old flight ends.
+	ClassicRecoveryComplete bool
 }
 
 // SenderState describes why new data might have to wait.

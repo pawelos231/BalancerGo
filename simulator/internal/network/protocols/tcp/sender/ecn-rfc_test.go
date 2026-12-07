@@ -93,7 +93,7 @@ func TestECNTimeoutReplayWaitsForHoldAndAllowsTimerRepair(t *testing.T) {
 				t.Fatal(err)
 			}
 			if len(*packets) != before+1 || (*packets)[before].Seq != 1025 ||
-				c.GetRTOState().CurrentRTO != 4*time.Second {
+				c.GetRTOState().CurrentRTO != 2*time.Second {
 				t.Fatalf("hold/timer overlap lost or duplicated the timer repair: %+v", (*packets)[before:])
 			}
 		})
@@ -109,7 +109,8 @@ func TestECNHoldWakeResumesExhaustedSourceBeforeLaterRTO(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.HandlePacket(ecnTestACK(c, 1025, packetmodel.FlagECE))
-	if err := e.RunUntil(1500 * time.Millisecond); err != nil {
+	// With ACK-reset RTO, progress at 2.5 s puts its 1 s deadline after the hold.
+	if err := e.RunUntil(2500 * time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
 	c.HandlePacket(ecnTestACK(c, 1537, 0))
@@ -124,7 +125,7 @@ func TestECNHoldWakeResumesExhaustedSourceBeforeLaterRTO(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(*packets) <= before || (*packets)[before].Seq != 1537 ||
-		c.GetRTOState().CurrentRTO != 2*time.Second || c.unsentBytes() != 0 {
+		c.GetRTOState().CurrentRTO != time.Second || c.unsentBytes() != 0 {
 		t.Fatalf("hold wake failed to resume old bytes independently: %+v", c.GetState())
 	}
 }
@@ -172,10 +173,10 @@ func TestECNTimerRepairSynchronousECEReplacesExpiredHold(t *testing.T) {
 	if err := e.RunUntil(3 * time.Second); err != nil {
 		t.Fatal(err)
 	}
-	if len(*packets) != before+1 || c.ecn.holdUntil != 7*time.Second || c.ecn.holdEvent == 0 {
+	if len(*packets) != before+1 || c.ecn.holdUntil != 5*time.Second || c.ecn.holdEvent == 0 {
 		t.Fatalf("synchronous ECE lost its replacement hold: %+v", c.GetState())
 	}
-	if err := e.RunUntil(7*time.Second - time.Nanosecond); err != nil {
+	if err := e.RunUntil(5*time.Second - time.Nanosecond); err != nil {
 		t.Fatal(err)
 	}
 	if len(*packets) != before+1 {

@@ -18,6 +18,7 @@ const (
 	timeWaitEvent
 	ecnHoldEvent
 	pacedRetryEvent
+	swsOverrideEvent
 )
 
 // HandleEvent dispatches timers on the connection that owns their state.
@@ -61,6 +62,11 @@ func (c *Sender) HandleEvent(id engine.EventID, kind engine.EventKind) {
 		c.finishECNHold()
 	case pacedRetryEvent:
 		c.runPacedRetry()
+	case swsOverrideEvent:
+		if !c.terminated && !c.connection.finSent {
+			c.sws.overrideReady = true
+			c.queueSegment()
+		}
 	}
 }
 
@@ -98,6 +104,8 @@ func (c *Sender) eventSlot(kind engine.EventKind) *engine.EventID {
 			return &c.bbr.retryEvent
 		}
 		return nil
+	case swsOverrideEvent:
+		return &c.sws.overrideEvent
 	default:
 		return nil
 	}

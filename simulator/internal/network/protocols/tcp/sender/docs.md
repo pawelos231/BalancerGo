@@ -4,10 +4,35 @@ The sender owns active connection state, byte-sequence transmission, retransmiss
 ECN feedback, congestion integration and close handling. Payload sources supply
 bytes without owning transport state.
 
+`loss-detection.go` keeps duplicate-ACK loss evidence separate from policy
+recovery. Reno/CUBIC explicitly report their first-advancing-ACK classic exit,
+so three subsequent duplicate ACKs can repair a second hole without waiting
+for RTO. Only the guard created by classic fast loss is released this way;
+NewReno partial ACKs, SACK/PRR flight boundaries, post-timeout suppression and
+the independent ECN reduction boundary retain their existing rules.
+
 The sender offers optional Window Scaling in SYNs and requires a matching peer
 offer. Its initial SYN-ACK window remains unscaled, then ordinary ACKs update the
 wide byte window using the peer's fixed shift. Zero windows pause new payload;
 current updates can reopen them without acknowledging additional bytes.
+
+`sws.go` implements sender Silly Window Syndrome avoidance (RFC 9293
+section 3.8.6.2.1). For example, 100 B left in a previously 64 KiB receive
+window waits instead of immediately producing a tiny DATA packet. A full MSS
+of receiver credit, the whole remaining pushed transfer, or at least half the
+largest advertised window can proceed immediately. The fixed 100 ms virtual
+override is the low end of the RFC's suggested 100 ms to 1 s range; it permits
+one actual new send, still constrained by cwnd, pacing and workload readiness.
+ACKs can reopen the window sooner. Retransmissions never wait for SWS.
+This profile has no Nagle delay: each finite payload source is treated as
+pushed data, so its final short tail can leave without waiting for more bytes.
+
+New-data packetization separately avoids spending sub-MSS cwnd remainders while
+data is pending and the remaining source does not fit. ACKs can release enough
+credit for a full segment; a fitting final tail or empty flight can proceed.
+This leaves cwnd arithmetic unchanged. SACK retains its full-MSS send rule,
+PRR spends its explicit byte budget, and BBR keeps its paced sending rules.
+The pure eligibility check also drives cwnd wait diagnostics.
 
 `timeout-recovery.go` repairs the old flight through ACK-clocked slow start after
 an RTO. A separate cursor preserves the highest sequence already sent. Only
@@ -17,9 +42,28 @@ ACKing the first retry opens a two-MSS window for the next missing segments.
 Repairs precede new source bytes and respect the current receiver window.
 Fresh SACK reports skip buffered ranges, while another RTO clears those reports
 and restarts replay to tolerate reneging. Cumulative ACKs alone release payload.
-This slow-start replay does not reopen RFC 6675 fast recovery. Karn sampling and
-RTO backoff remain unchanged, and BBR paces these repairs through its existing
+This slow-start replay does not reopen RFC 6675 fast recovery. Retries retain
+Karn's RTT protection. Timeouts still back off until an ACK confirms new data.
+BBR paces these repairs through its existing
 typed retry events.
+
+`retransmission.go` times one original transmission at a time. An actual retry
+cancels that probe and guards through the highest end of the retried ranges,
+not every byte already sent. For example, retrying [1,1025) does not wait for
+the whole original flight through 8193. The ACK covering the retry is skipped,
+including any originals it confirms cumulatively. Only a later original send
+may start a new probe; a further retry cancels it again. A deferred BBR retry
+does not invalidate a measurement unless it is actually sent.
+
+A safe RTT sample recomputes the base RTO. An advancing cumulative data ACK also
+clears timeout backoff, even when Karn rejects its RTT sample: a 400 ms timeout
+can return to a 200 ms base without inventing a measurement. Duplicate, stale,
+invalid and SACK-only ACKs do not clear it. This matches the pinned ns-3
+`TcpSocketBase::NewAck` policy; it differs from preserving the current backoff
+until a fresh measurement in RFC 6298's recommended timer-management procedure.
+The one-probe RTT estimator, configured limits and congestion thresholds are
+unchanged. NewReno can preserve an existing timer on later partial ACKs; resetting
+the RTO value does not move that deadline. ECN's separate hold remains in force.
 
 At one MSS, ECN's virtual timer also holds ACK-clocked repairs of the old flight.
 An actual data-RTO expiry may retry; a simultaneous ECN wake cannot emit a second

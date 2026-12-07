@@ -23,6 +23,7 @@ type Sender struct {
 	waits           senderWaitDiagnostics
 	rttProbe        roundTripProbe
 	timeoutRecovery timeoutRecovery
+	sws             senderSWS
 
 	// Sent segments remain here until their bytes are cumulatively acknowledged.
 	pendingSegments sendBuffer
@@ -279,6 +280,7 @@ func (c *Sender) ShutdownWithReason(reason tcp.TransferFailureReason) {
 	c.cancelEvent(&c.sendEvent)
 	c.cancelEvent(&c.holdEvent)
 	c.cancelEvent(&c.ecn.holdEvent)
+	c.resetSWSWait()
 	if c.bbr != nil {
 		c.cancelPacedRetry()
 		c.bbr.records = nil

@@ -122,6 +122,7 @@ func (c *Sender) handleSynAck(pkt packetmodel.Packet, end uint64) (waitsUpdated 
 		// SYN windows are unscaled even when both peers offer the extension.
 		c.peerWindowEnd = receiveWindowEnd(pkt.Ack, uint64(pkt.ReceiveWindowBytes))
 		c.peerReceiveWindow = uint64(pkt.ReceiveWindowBytes)
+		c.observeSWSWindow(c.peerReceiveWindow)
 		c.windowScaled = c.windowScaling && pkt.WindowScalePermitted
 		if c.windowScaled {
 			c.peerWindowScale = min(pkt.WindowScale, tcp.MaxWindowScale)
@@ -176,6 +177,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (
 	windowUnchanged := windowBytes == c.peerReceiveWindow
 	c.peerReceiveWindow = windowBytes
 	c.peerWindowEnd = receiveWindowEnd(pkt.Ack, c.peerReceiveWindow)
+	c.observeSWSWindow(c.peerReceiveWindow)
 
 	// Reports describe buffered data, but only the cumulative ACK releases our payload.
 	if c.sack.negotiated {
@@ -215,6 +217,8 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (
 
 	acknowledgedBytes := int(pkt.Ack - c.oldestUnackedSeq)
 	c.observeRTTACK(pkt.Ack)
+	// New data was confirmed: clear timeout backoff even if Karn skipped its RTT sample.
+	c.rto.state.CurrentRTO = c.rto.state.BaseRTO
 	c.oldestUnackedSeq = pkt.Ack
 	if c.timeoutRecovery.active && pkt.Ack >= c.timeoutRecovery.endSeq {
 		c.timeoutRecovery.active = false
