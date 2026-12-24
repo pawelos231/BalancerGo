@@ -7,6 +7,101 @@ transportu i zasobów oraz możliwością porównywania wyników i kosztu uprosz
 Projekt ma realizować wymagania pracy inżynierskiej i stanowić bazę do
 późniejszych eksperymentów naukowych.
 
+## Pisanie pracy inżynierskiej — ustalenia 2026-12-08
+
+- Rozpoczynamy przygotowanie tekstowej części pracy w istniejącym szablonie LaTeX.
+- **Język pracy — 2026-12-10: angielski**, również tytuły rozdziałów i spis
+  treści. Angielski szkielet 12 rozdziałów zapisano w
+  `papers/enginering-thesis/output/thesis.tex` i skompilowano do `thesis.pdf`.
+- Orientacyjna objętość: **około 70 stron**, do doprecyzowania przy planowaniu rozdziałów.
+- Priorytetem jest bardzo wysoka jakość merytoryczna i redakcyjna: intuicyjne
+  wyjaśnienia, przejrzysta narracja oraz czytelne, spójne grafiki i tabele.
+  Punktem odniesienia dla czytelności prezentacji jest *Attention Is All You Need*.
+- **Styl autora — ustalenia 2026-12-09:** zachowujemy jego sposób rozumowania:
+  konkretne stanowisko, warunki, przebieg działania, przykład i wynikające
+  konsekwencje. Tekst ma być naturalny, intuicyjny i precyzyjny.
+  Szczegółowe zasady pisania i redakcji: [styl pracy](thesis-style.md).
+- **Review tekstu — ustalenie 2026-12-12:** każda nowa sekcja oraz istotne
+  rozszerzenie o nowe twierdzenia wymaga pięciu niezależnych review przed
+  finalizacją. Reviewerzy sprawdzają fakty względem kodu, źródeł pierwotnych,
+  wersji narzędzi i raportów pomiarowych, bez znajomości wzajemnych ocen.
+  Następnie synteza, poprawki, ponowna kontrola istotnych twierdzeń oraz
+  kompilacja i sprawdzenie PDF. Dokładny przebieg: [styl pracy](thesis-style.md#obowiązkowe-review-każdej-nowej-sekcji).
+- **Objętość Introduction — ustalenie 2026-12-12:** cały wstęp ma mieć
+  około 400–500 słów, łącznie z podsekcją o rezultacie i organizacji pracy.
+  Aktualny szkic obejmuje cztery podsekcje i około 470 słów z nagłówkami
+  oraz przypisem; warunki benchmarku zachowano w sekcji 1.4.
+- **Kontrola detektorem AI — ustalenie 2026-12-12:** po każdej zmianie
+  tekstu pracy sprawdzać końcową wersję zmienionego fragmentu publicznym
+  detektorem i raportować usługę, zakres oraz jej wynik. Zachować pięć
+  review merytorycznych; wynik detektora jest dodatkową obserwacją.
+  Szczegóły: [zasady kontroli](thesis-style.md#kontrola-w-publicznym-detektorze-ai).
+- **Lokalny zestaw kontroli tekstu — ustalenie 2026-12-12:** autor zlecił
+  uruchamianie Binoculars, Binoculars-CPU i Fast-DetectGPT oraz Copy Spotter
+  i text-matcher także po kolejnych zmianach tekstu, obok QuillBota.
+  Zachowywać surowe wyniki, wersje modeli, limit i pokrycie tokenów oraz
+  jawny korpus porównawczy dla podobieństw. Nie uśredniać różnych skal
+  i nie przedstawiać ograniczonego korpusu jako przeszukania internetu.
+  Artefakty obecnego sprawdzenia: `.repo-backups/thesis-detectors/`.
+- **Architecture — ustalenie 2026-12-13:** przed pisaniem dopracować kolejność
+  podsekcji i plan własnych grafik o jakości publikacyjnej, z czytelnością
+  inspirowaną *Attention Is All You Need*. Każda figura wyjaśnia konkretną
+  zależność; zachować spójną typografię, wektorowe źródła i kontrolę w PDF.
+  Po każdej mniejszej zmianie tekstu, grafiki lub podpisu wykonać pięć
+  niezależnych review. Po zamknięciu rozdziału sprawdzić cały jego tekst
+  wraz z podpisami w QuillBot i pięciu narzędziach lokalnych, z jawnym
+  korpusem źródeł Architecture. Dotychczasowe kontrole fragmentów pozostają.
+  Szczegóły: [plan rozdziału](thesis-outline.md#plan-opracowania-architecture--ustalenia-2026-12-13).
+  Na tym etapie zapisujemy wymagania; nie tworzymy jeszcze tekstu ani grafik.
+- **Uproszczenie opisu wykonania — 2026-12-13:** w Architecture przedstawiać
+  główny model jako sekwencyjną pracę na jednym rdzeniu w danej chwili,
+  bez rozwijania mapowania G:M:N. Jedna gorutyna właściciela świata może
+  przemieszczać się między rdzeniami; komunikacja, zapis i runtime mogą
+  działać równolegle. Uproszczenie nie oznacza przypięcia do rdzenia ani
+  jednordzeniowości całej aplikacji. Wirtualne rdzenie hostów są osobnymi
+  zasobami modelu realizowanymi zdarzeniami DES.
+- **Kolejność rozdziałów uzgodniona — 2026-12-10:** obowiązuje lista 12 części
+  w [planie pracy](thesis-outline.md). Następny krok to doprecyzowanie
+  podrozdziałów. Proponowany budżet to 66 stron rozdziałów wraz z grafikami
+  i tabelami, około 70–80 stron ze stronami wstępnymi i bibliografią;
+  objętość pozostaje szacunkiem do sprawdzenia w szablonie LaTeX.
+- **Planowanie spisu treści — 2026-12-09:** rozpoczęto zbieranie tematów w
+  [roboczym spisie treści](thesis-outline.md). Pierwszy blok wyjaśni wybór
+  DES, oddzielenie czasu modelu od harmonogramu Go oraz kontrolę przebiegu
+  i tempa wykonania eksperymentu.
+- Szkic obejmuje również osobny blok o modelu sieci i TCP: algorytmy
+  kontroli przeciążenia, abstrakcje niższych warstw, ingress oraz polityki
+  TX FIFO/DRR/WFQ. Końcowa część zarysuje badania i Future Work:
+  PDES, wiele niezależnych przebiegów i zewnętrzny control plane RL w Rust/IPC.
+- **Uzupełnienia zakresu — 2026-12-10:** osobne bloki obejmą load balancer,
+  algorytmy wyboru backendów i aktualizację wag przez control plane, język
+  scenariuszy i etapy transpilacji do JSON oraz krótszy opis frontendu,
+  kontraktu `fixed`/`states` i komunikacji HTTP/WebSocket. Zaplanować porównania
+  algorytmów na tych samych wejściach w kilku rodzinach obciążeń.
+- Część realizacyjną otworzy krótki opis architektury i uruchomienia usług
+  przez Docker Compose. Zapis rezultatów wyjaśni osobny blok: selekcja metryk,
+  ograniczony bufor, worker w gorutynie, zapis partiami do PostgreSQL,
+  przeciążenie i powody oddzielenia operacji SQL od wykonania modelu.
+- **Profilowanie i optymalizacje — ustalenie 2026-12-10:** osobny blok pracy
+  przedstawi wybrane zmiany z rejestru E9, flamegraphy CPU przed/po oraz wpływ
+  redukcji alokacji na GC i szybkość wykonania. Przytoczyć zmierzone około 8×
+  względem ns-3 z warunkami i wersjami konkretnego porównania. Korzyść dla
+  eksperymentów L4 powiązać z kosztem wykonania serii workloadów i zachowaniem
+  poprawności modelu; pomiar prostego transportu ma własny zakres odniesienia.
+- **Architektura i pokrycie funkcji — 2026-12-10:** rozwinąć opis X klientów,
+  jednego LB i Y backendów, granic odpowiedzialności oraz przyczyn takiego
+  podziału. Pokazać osobno NAT, DSR i IPIP tunnel, w tym bezpośrednie odpowiedzi
+  TCP w dwóch ostatnich trybach. W szkicu uwzględnić również model CPU hosta,
+  kontrolowaną losowość oraz ruch SYN-only i mechanizmy ochronne backendów.
+  Bloki robocze mogą stać się podrozdziałami; nie wymagają osobnego rozdziału
+  każdy przy docelowej objętości około 70 stron.
+- **Podział modeli — 2026-12-10:** model hosta otrzymuje osobną sekcję.
+  Model gotowości/dostępności backendów i kontrolowana losowość są osobnymi
+  podsekcjami architektury na początku pracy. Health checks opisujemy pod
+  modelem sieci: droga sond, współdzielone zasoby, interwały i timeouty.
+  Podsekcja gotowości wyjaśnia stany i dopuszczenie do ruchu, a control plane
+  wykorzystanie dostarczonych obserwacji, bez powtarzania transmisji sond.
+
 **Zmiana zakresu — 2026-11-19:** bieżące założenia pracy inżynierskiej obejmują
 wyłącznie model TCP. UDP nie jest obecnym wymaganiem ani warunkiem ukończenia
 projektu; pozostaje odłożonym rozszerzeniem bez terminu realizacji (sekcja 1.7).
@@ -10281,3 +10376,37 @@ Regresje odtwarzają utratę FIN, synchroniczne odpowiedzi, różne cwnd/FlightS
 SACK+ECN+PRR, pauzy źródła, granice MSS, historię SACK po scaleniu i kolizję
 RTO/hold. Poprawki przechodzą code review → poprawki → code quality → poprawki
 → końcowe review; to zmiana poprawności, nie deklaracja przyspieszenia modelu.
+
+## 2026-12-18 — Niezależne pomiary opóźnienia control plane
+
+- `control_plane.report-interval` ustala nominalny rytm pomiarów wymaganych przez
+  politykę: dedykowane sondy dla `latency-*`, raporty zasobów dla `load-*`.
+  Domyślnie jest to 1 s wirtualna. `static` nie dodaje tych pomiarów.
+- Health checks zachowują własny interwał, timeout i progi. Ich wyniki nie
+  uruchamiają decyzji latency; timeout sondy kontrolera nie zmienia zdrowia.
+- Cel sondy jest jawny (`HealthProbe` / `LatencyProbe`). Transport, sieciowe FIFO
+  i CPU pozostają wspólne; nie powstaje uprzywilejowana ścieżka pomiarowa.
+- World posiada osobny harmonogram, identyfikatory i obserwacje latency.
+  `Requirements.LatencyProbes` jawnie opisuje wymagane wejście polityki.
+  `Backend.Probe` pozostaje zdrowiem, `Backend.LatencyProbe` wynikiem pomiaru
+  kontrolera. Diagnostyka rozróżnia źródła `probe` oraz `latency-probe`.
+- Timeout pomiaru latency jest niezależną stałą `ControlProbeTimeout = 1s`.
+  Nie wyprowadzamy go z interwału health, raportowania ani świeżości.
+  Maksymalnie jedna nierozstrzygnięta próba na backend; zajęte tyknięcia są
+  pomijane. Timeout powstaje przed kolejnym tyknięciem, aby przy równych
+  terminach zwolnić poprzednią próbę przed rozpoczęciem nowej.
+- Spóźnione i powielone odpowiedzi nadal zużywają zasoby, ale nie rozstrzygają
+  starej próby ponownie. Monotoniczne identyfikatory przez cały World oraz
+  walidacja życia backendu chronią zastąpionego kontrolera i usunięty backend.
+  Awaria fizyczna nie zatrzymuje sondowania; usunięcie zasobu i Stop anulują
+  logiczne timery, bez dopisywania fałszywych timeoutów.
+- Interwał decyzji pozostaje osobny: zero oznacza reakcję na dostarczony wynik,
+  dodatni — decyzje okresowe na podstawie ostatnich dostarczonych danych.
+  Health/drain nadal ograniczają wagę zastosowaną bez przenoszenia mapowań.
+- Weryfikacja: 10 przebiegów przed/po, po dwa powtórzenia każdej strony.
+  Sześć przypadków static/load zachowuje wszystkie wyniki modelu; cztery
+  latency zachowują wynik transferów, bajty, przejścia zdrowia i deterministyczność.
+  Dodatkowy ruch sond latency jest zamierzoną zmianą, nie niezmiennikiem.
+  Pełne testy Go i 1106 testów frontendu przechodzą. Szczegóły, surowe JSON,
+  konfiguracje i hashe binariów:
+  `.repo-backups/control-latency-decouple-2026-12-18/report.md`.

@@ -33,7 +33,7 @@ The paper does not provide the packet-processing cost needed by our CPU model.
 | Packet travel time | 100 microseconds per endpoint link | Our assumption; shared ingress travel is zero |
 | Waiting queues | 1024 packets, tail drop | Our assumption; no random loss |
 | TCP | NewReno, SACK, MSS 1460 B, receive buffer 65535 B | Simulator profile, not inferred from the paper |
-| Initial / minimum / maximum RTO | 1 s / 200 ms / 60 s, adaptive | Existing language defaults |
+| Initial / minimum / maximum RTO | 1 s / 1 s / 60 s, adaptive | Current language defaults |
 | Delayed ACK / ECN | Both disabled | Existing language defaults / explicit ECN setting |
 | Transfer size | 1 MiB per client | Our bounded workload |
 | LB policy | Round robin for new TCP connections | Our selected routing policy |
@@ -70,10 +70,15 @@ every 100 real ms, with the final state published when execution ends. Set a
 positive speed manually for slower observation; virtual timing and rates stay
 the same. CLI execution always runs without pacing.
 
-The 500 ms horizon permits some timeout recovery, but the initial 1 s SYN RTO
-may fall beyond the window. The preset is intended for observing admission,
+With the current 1 s minimum RTO, the 500 ms horizon ends before either a
+normal DATA timeout or the initial SYN timeout. Fast retransmit can still
+repair gaps from ACK feedback. The preset is intended for observing admission,
 queues, flow affinity and additional backend capacity, not eventual completion
 or GridFTP throughput calibration.
+
+Earlier saved measurements used the former 200 ms DATA minimum and could
+include timeout recovery inside this horizon. Those measurements have not
+been rerun with the current 1 s default.
 
 ## More real scenarios
 

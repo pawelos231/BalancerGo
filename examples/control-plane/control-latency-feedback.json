@@ -22,7 +22,7 @@
         "mode": "adaptive",
         "exponentialBackoff": true,
         "initialTimeoutNanoseconds": 1000000000,
-        "minimumTimeoutNanoseconds": 200000000,
+        "minimumTimeoutNanoseconds": 1000000000,
         "maximumTimeoutNanoseconds": 60000000000
       },
       "close": {
@@ -50,6 +50,7 @@
     },
     "controlPlane": {
       "policy": "latency-feedback",
+      "reportIntervalNanoseconds": 1000000000,
       "latencyFeedback": {
         "referenceNanoseconds": 10000000,
         "smoothing": 0.2,

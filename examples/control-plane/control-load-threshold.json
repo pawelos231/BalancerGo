@@ -22,7 +22,7 @@
         "mode": "adaptive",
         "exponentialBackoff": true,
         "initialTimeoutNanoseconds": 1000000000,
-        "minimumTimeoutNanoseconds": 200000000,
+        "minimumTimeoutNanoseconds": 1000000000,
         "maximumTimeoutNanoseconds": 60000000000
       },
       "close": {

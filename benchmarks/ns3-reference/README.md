@@ -9,6 +9,13 @@ sockets stay open until the configured horizon so FIN does not change the result
 `3e18906af20532e2e0433c3522b3d7977aee9d2d`. It is not an unmodified ns-3 release.
 Earlier captures and their original executable remain historical baselines.
 
+The comparison profile explicitly sets minimum RTO to **200 ms**, matching the
+archived Go comparison inputs. Native ns-3 defaults to **1 s**; BalancerGo now
+uses that default too. Replaying the historical profile still requires an
+explicit 200 ms minimum on both sides. Changing only the adapter would leave
+the paired inputs mismatched; saved results have not been rerun with the new
+application default.
+
 ## Corrections
 
 - `reference-socket.h` adapts native NewReno socket machinery to classical

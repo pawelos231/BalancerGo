@@ -49,23 +49,18 @@ on each side, and reduced factor `0.25`. The 30-second run creates 300 regular
 robin uses the proposed magnitudes.
 
 Backend B's forward and return travel times rise from 1 ms to 25 ms at 5 seconds,
-then return to 1 ms at 15 seconds. Native probes run every second with a 500 ms
-deadline and health thresholds of two failures and two successes. The increased
-RTT stays below that deadline: both backends remain physically available and
-probe-healthy throughout. The controller, rather than health exclusion, reduces
+then return to 1 ms at 15 seconds. Dedicated latency attempts run every second
+at `control_plane report-interval`, with a fixed 1 s timeout. Separate health
+checks run every second with their own 500 ms timeout and thresholds of two
+failures and two successes. Their equal nominal cadences are independent.
+The increased RTT stays below both deadlines. The controller, rather than health exclusion, reduces
 B's proposed and applied weights to `0.25` after its third high result and restores
 them to one after three low results.
 
-| Checked arrival window | Proposed A / B | Verified new mappings A / B |
-| --- | --- | --- |
-| 0–4 s | 1 / 1 | 20 / 20 |
-| 8–14 s | 1 / 0.25 | 48 / 12 |
-| 18–24 s | 1 / 1 | 30 / 30 |
-
-All 300 streams complete in the checked-in run. Earlier B mappings stay pinned
+Both backends remain physically available. Earlier B mappings stay pinned
 during the restriction. The policy consumes native probe results without resource
 report traffic, and repeated decisions cannot manufacture extra high or low
-samples from a cached result. These mapping windows demonstrate steering; they
+samples from a cached result. These weight changes demonstrate steering; they
 do not promise a corresponding payload-byte or goodput ratio.
 
 ```sh
@@ -117,7 +112,9 @@ with `policy latency-feedback`, a 10 ms reference, `0.2` smoothing and minimum
 factor `0.1`. The default reference is 20 ms; this example explicitly uses 10 ms.
 The 30-second workload has 300 clients arriving every 100 ms with 64 KB each.
 B's forward and return travel rise from 1 ms to 25 ms at 5 seconds and recover
-at 15 seconds. Native probes run every second with a 500 ms health deadline.
+at 15 seconds. Dedicated latency attempts run every second with the fixed 1 s
+controller timeout. Independent health probes also run every second, with their
+own 500 ms deadline.
 
 The controller smooths from the accepted proposal toward
 `base * clamp(reference / RTT, minimumFactor, 1)`. Probe RTT is about 50 ms during
@@ -126,21 +123,17 @@ score instead of compounding a weight decrease toward the floor. After recovery
 the desired factor returns to one, and the proposal approaches it gradually.
 The reference is a scoring baseline; it does not guarantee a latency objective.
 
-| Checked virtual time | Approximate B proposal |
-| --- | --- |
-| 4 s | 1.000 |
-| 6 s | 0.840 |
-| 8 s | 0.610 |
-| 14 s | 0.307 |
-| 16 s | 0.429 |
-| 24 s | 0.904 |
-| 30 s | 0.975 |
+Both backends remain physically available. Exact proposal checkpoints and mapping
+totals depend on latency delivery and decision timing through shared queues.
+Finite smoothing can leave B below base at the horizon. Earlier B mappings remain
+pinned, and no resource reports are requested.
 
-Both backends remain physically available and probe-healthy, with no timeouts.
-All 300 streams complete. The verified new-mapping windows are 42 to A and 18 to
-B from 8 to 14 seconds, then 33 and 27 from 18 to 24 seconds; final totals are
-176 and 124. B's proposal has not reached exactly one at the horizon. Earlier B
-mappings remain pinned, and no resource reports are requested.
+For both latency examples, one pending attempt per backend is allowed. A report
+tick while that attempt is pending is skipped. Timeout or completion resolves
+one latency result; later replies retain physical costs without updating it.
+The independent `decision-interval` defaults to zero in virtual time, requesting
+decision work after a required result. A positive decision interval polls the
+delivered cache on its own schedule instead.
 
 ```sh
 go run . -scenario ../examples/control-plane/control-latency-feedback.json
