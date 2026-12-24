@@ -16,13 +16,12 @@ import { distributionPages } from '../../../src/docs/distributions.ts';
 import { buildDistributionPreview } from '../../../src/docs/distribution-preview.ts';
 import { familyBySource } from '../../../src/scenarios/randomness/registry.ts';
 import { sourceExamples } from '../../../src/scenarios/source-examples.ts';
-import { splitOverview } from '../../../src/docs/overview.ts';
+import { overviewContent as overview } from '../../../src/docs/overview.ts';
 import { realScenarioPages } from '../../../src/docs/real-scenarios.ts';
 import { compileScenario } from '../../../src/scenario-language/compile.ts';
 import { documentationExamples, wrapDocumentationExample } from '../../documentation-examples.ts';
 
 const parser = unified().use(remarkParse).use(remarkGfm);
-const overview = splitOverview(readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8'));
 const languagePages = await Promise.all(languageCatalog.map(async page => ({ ...page, markdown: await page.loadMarkdown() })));
 const realScenarioDocuments = await Promise.all(realScenarioPages.map(async page => ({
   ...page, markdown: await page.loadMarkdown(),

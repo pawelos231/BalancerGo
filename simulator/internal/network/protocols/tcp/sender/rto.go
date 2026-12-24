@@ -77,7 +77,7 @@ func smoothDuration(previous, sample time.Duration, weight int64) time.Duration 
 
 // measuredTimeout adds a variation margin, then applies the configured limits.
 // SRTT=400 ms and variation=200 ms give RTO=400+4*200=1200 ms.
-// With limits 200 ms..60 s, a computed 100 ms becomes 200 ms, and 70 s becomes 60 s.
+// With default limits 1 s..60 s, a computed 100 ms becomes 1 s, and 70 s becomes 60 s.
 func (estimator *rtoEstimator) measuredTimeout() time.Duration {
 	maximum := estimator.config.MaximumTimeout
 	variation := estimator.state.RTTVariation

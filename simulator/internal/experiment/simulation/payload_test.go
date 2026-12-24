@@ -67,7 +67,7 @@ func TestPayloadProgressAfterLostFinalACK(t *testing.T) {
 	}
 
 	// Retrying the two-byte suffix recovers its ACK without counting payload again.
-	runIngressUntil(t, s, 500*time.Millisecond)
+	runIngressUntil(t, s, 1500*time.Millisecond)
 	assertNativePayloadProgress(t, s, 2050, 2050)
 	if s.completedPayloadBytes != 2050 {
 		t.Fatal("the retry prevented completion or inflated the completed payload")

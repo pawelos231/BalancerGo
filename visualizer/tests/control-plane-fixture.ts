@@ -55,3 +55,23 @@ export function controlDiagnostics(): ControlPlaneDiagnostics {
     },
   };
 }
+
+// Health remains successful while a separately scheduled latency attempt times out.
+export function latencyDiagnostics(): ControlPlaneDiagnostics {
+  const diagnostics = controlDiagnostics();
+  diagnostics.summary.policy = 'latency-feedback';
+  diagnostics.history.records.forEach(record => { record.policy = 'latency-feedback'; });
+  const correction = diagnostics.history.records[1];
+  correction.reason = 'latency-feedback';
+  correction.source = {
+    kind: 'latency-probe', probeReplyCount: '0', probeTimeoutCount: '1',
+    measuredAtSeconds: 2, ageSeconds: 0.1, timedOut: true,
+  };
+  diagnostics.backend!.latencyProbe = {
+    attemptCount: '1', replyCount: '0', timeoutCount: '1', hasResult: true,
+    hasResponse: false, fresh: true, lastAttemptAtSeconds: 1,
+    lastResultAtSeconds: 2, ageSeconds: 0.1, lastResultSucceeded: false,
+  };
+  diagnostics.backend!.report = { hasReport: false, fresh: false };
+  return diagnostics;
+}

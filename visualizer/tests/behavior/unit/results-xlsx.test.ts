@@ -6,7 +6,7 @@ import { XLSX_HEADERS, XLSX_TABLES, type XlsxLimits } from '../../../src/results
 import type { RunResult } from '../../../src/results/types.ts';
 import { resultFixture } from '../../result-fixture.ts';
 import { capacityFixture } from '../../capacity-fixture.ts';
-import { controlHistory, controlSummary } from '../../control-plane-fixture.ts';
+import { controlHistory, controlSummary, latencyDiagnostics } from '../../control-plane-fixture.ts';
 
 type ExportRecord = Record<typeof XLSX_HEADERS[number], string | number | boolean | undefined>;
 
@@ -140,6 +140,21 @@ test('XLSX retains controller reasons, lifetimes, source values and weight stage
   assert.equal(field(records, `${prefix}/source/measuredAtSeconds`).unit, 's');
   assert.equal(field(records, `${prefix}/source/loadPressure`).value, 0.9);
   assert.equal(field(records, `${prefix}/source/reportSequence`).value, '9007199254740993');
+  assert.deepEqual(restoredSource(records), result);
+});
+
+test('XLSX preserves dedicated latency evidence and its source kind', async () => {
+  const result = mutableFixture();
+  const metadata = result.collection.samples[0].snapshot.simulation;
+  const diagnostics = latencyDiagnostics();
+  metadata.controlPlane = diagnostics.summary;
+  metadata.controlPlaneHistory = diagnostics.history;
+  const { records } = await exported(result);
+  const prefix = '/collection/samples/0/snapshot/simulation/controlPlaneHistory/records/1';
+  assert.equal(field(records, `${prefix}/weights/proposed`).sourceKind, 'latency-probe');
+  assert.equal(field(records, `${prefix}/source/kind`).value, 'latency-probe');
+  assert.equal(field(records, `${prefix}/source/probeTimeoutCount`).value, '1');
+  assert.equal(field(records, `${prefix}/source/timedOut`).value, true);
   assert.deepEqual(restoredSource(records), result);
 });
 

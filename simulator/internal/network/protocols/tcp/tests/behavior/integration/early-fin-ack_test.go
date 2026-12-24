@@ -20,6 +20,7 @@ func TestPayloadACKOvertakesLostEarlyFIN(t *testing.T) {
 	s.SetIdleTimeout(50 * time.Millisecond)
 	rto := tcp.DefaultRTOConfig()
 	rto.Mode, rto.InitialTimeout = tcp.RTOFixed, 500*time.Millisecond
+	rto.MinimumTimeout = 200 * time.Millisecond
 	s.SetRTOConfig(rto)
 	var r *tcpreceiver.Receiver
 	dropped := false

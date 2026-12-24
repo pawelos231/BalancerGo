@@ -2,8 +2,8 @@ package simulation
 
 import (
 	"load-balancer/engine"
-	"load-balancer/internal/host"
 	"load-balancer/internal/control-plane"
+	"load-balancer/internal/host"
 )
 
 const (
@@ -20,6 +20,8 @@ const (
 	resourceReportEvent
 	configurationCommitEvent
 	configurationResumeEvent
+	controlProbeTickEvent
+	controlProbeTimeoutEvent
 )
 
 func (group *runtimeClientGroup) HandleEvent(id engine.EventID, kind engine.EventKind) {

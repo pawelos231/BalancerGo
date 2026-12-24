@@ -110,6 +110,9 @@ health_checks {
 `interval` and `timeout` use virtual time. `failures` and `successes` count
 consecutive results, not totals across the whole simulation. These settings
 remain fixed during the run; they cannot be changed in an `at` block.
+They control availability checks only. Latency controllers use separate probes
+scheduled by `control_plane report-interval`, with a fixed 1 s latency timeout;
+changing health-check timing does not change that controller cadence.
 
 In native JSON, put these fields inside `fixed.healthChecks`. Durations are
 integer nanoseconds: one virtual second is `1000000000`.
@@ -174,10 +177,11 @@ average over successive observations. Late or duplicate replies still use
 physical resources but do not add another successful result.
 
 One attempt may still be pending when the run ends, so the attempt count can
-exceed the sum of completed replies and timeouts. The future control plane will
-consume these observations directly, without waiting for a UI refresh.
+exceed the sum of completed replies and timeouts. These counters describe health
+checks. Latency controllers consume their own delivered probe observations,
+without waiting for a UI refresh or changing the health-check streaks.
 
-Resource reports for later resource-based controllers use a separate requested
+Resource reports for resource-based controllers use a separate requested
 path; static runs keep it inactive. Their CPU queue measurements are time-weighted,
 while link queue depth is a point observation. See the
 [resource report semantics](https://github.com/pawelos231/BalancerGo/blob/main/docs/resource-reports.md)

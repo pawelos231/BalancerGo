@@ -46,6 +46,7 @@ type runtimeBackend struct {
 	returnLink             *network.Link
 	capacity               *scenariomodels.CapacityExplanation
 	resourceReports        *backendResourceReports
+	latencyProbes          *backendLatencyProbes
 	present                bool
 	configuredAvailable    bool
 	randomlyUnavailable    bool
@@ -159,12 +160,16 @@ func (s *World) addBackend(prepared preparedBackend) {
 	if s.resourceReports != nil {
 		s.startResourceReports(backend)
 	}
+	if s.controlPlane != nil && s.controlPlane.requirements.LatencyProbes {
+		s.startLatencyProbes(backend)
+	}
 }
 
 // removeBackend discards local work while independent clients and mappings age normally.
 func (s *World) removeBackend(id string) {
 	backend := s.backends[id]
 	s.stopResourceReports(backend)
+	s.stopLatencyProbes(backend)
 	if cycle := s.cpuAvailability[BackendNodeID(id)]; cycle != nil {
 		s.engine.Cancel(cycle.event)
 		delete(s.cpuAvailability, BackendNodeID(id))

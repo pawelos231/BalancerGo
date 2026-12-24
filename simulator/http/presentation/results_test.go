@@ -53,8 +53,8 @@ func TestResultRetainsClientTimingAfterRouteCleanupAndBackendStop(t *testing.T) 
 		t.Fatalf("retained client timing = %+v", timing)
 	}
 	if timing.RTO.LatestRTTSeconds <= 0 || timing.RTO.SmoothedRTTSeconds <= 0 ||
-		timing.RTO.RTTVariationSeconds <= 0 || timing.RTO.BaseRTOSeconds != 0.2 ||
-		timing.RTO.CurrentRTOSeconds != 0.2 {
+		timing.RTO.RTTVariationSeconds <= 0 || timing.RTO.BaseRTOSeconds != 1 ||
+		timing.RTO.CurrentRTOSeconds != 1 {
 		t.Fatalf("retained RTT estimates = %+v", timing.RTO)
 	}
 }
@@ -108,7 +108,7 @@ func TestResultReportsEffectiveTimerConfiguration(t *testing.T) {
 					Mode:                  "adaptive",
 					ExponentialBackoff:    true,
 					InitialTimeoutSeconds: 1,
-					MinimumTimeoutSeconds: 0.2,
+					MinimumTimeoutSeconds: 1,
 					MaximumTimeoutSeconds: 60,
 				},
 				ClientIdleTimeoutSeconds:          20,

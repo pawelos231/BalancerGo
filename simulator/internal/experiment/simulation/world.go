@@ -68,6 +68,7 @@ type World struct {
 	backendAvailability      map[string]*backendAvailabilityRuntime
 	resourceReports          *measurements.Config
 	controlPlane             *controlPlaneRuntime
+	nextControlProbeID       uint64 // Never reused across controller replacements or backend lifetimes.
 	controlBackends          map[string]*controlBackendState
 	stopped                  bool
 }

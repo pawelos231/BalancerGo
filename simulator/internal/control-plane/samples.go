@@ -16,8 +16,8 @@ type probeSample struct {
 
 // freshProbeSample excludes optimistic initial health and preserves valid zero RTT.
 func freshProbeSample(backend Backend) (probeSample, bool) {
-	probe := backend.Probe
-	if !backend.ProbeFresh || (probe.ReplyCount == 0 && probe.TimeoutCount == 0) {
+	probe := backend.LatencyProbe
+	if !backend.LatencyProbeFresh || (probe.ReplyCount == 0 && probe.TimeoutCount == 0) {
 		return probeSample{}, false
 	}
 	return probeSample{

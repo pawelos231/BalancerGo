@@ -6,6 +6,28 @@ import { checkScenario } from '../../../src/scenarios/timeline-validation.ts';
 
 const base = 'run 1s\nbalancer lb {}\n';
 
+// Match the native one-second floor while allowing smaller, explicitly configured experiments.
+test('language and imported JSON use a one-second RTO minimum unless explicitly overridden', () => {
+  const defaults = compileScenario(base);
+  assert.equal(defaults.fixed.tcp.rto?.minimumTimeoutNanoseconds, 1_000_000_000);
+  assert.equal(defaults.fixed.tcp.rto?.initialTimeoutNanoseconds, 1_000_000_000);
+
+  for (const minimum of [undefined, null]) {
+    const imported = structuredClone(defaults);
+    imported.fixed.tcp.rto = { initialTimeoutNanoseconds: 500_000_000 };
+    if (minimum === null) imported.fixed.tcp.rto.minimumTimeoutNanoseconds = null;
+    assert.throws(() => checkScenario(imported), /minimum <= initial <= maximum/);
+    assert.throws(
+      () => compileScenario(`${base}tcp { rto { initial 500ms${minimum === null ? ' minimum null' : ''} } }`),
+      /minimum <= initial <= maximum/,
+    );
+  }
+
+  const explicit = compileScenario(`${base}tcp { rto { initial 500ms minimum 200ms } }`);
+  assert.equal(explicit.fixed.tcp.rto?.minimumTimeoutNanoseconds, 200_000_000);
+  assert.doesNotThrow(() => checkScenario(explicit));
+});
+
 // A manual MSS change adapts omitted startup settings, without replacing an explicit experiment.
 test('language startup defaults follow MSS and preserve explicit values', () => {
   for (const [mss, segments] of [[1024, 4], [1096, 3], [1460, 3], [2191, 2], [8960, 2], [65495, 2]]) {

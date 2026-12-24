@@ -167,7 +167,7 @@ func TestTCPCongestionNonePreservesReceiveWindowBaseline(t *testing.T) {
 	h.client.EstablishConnection()
 	h.runUntil(0)
 	h.receive(packetmodel.FlagSYN|packetmodel.FlagACK, 1)
-	h.runUntil(200 * time.Millisecond)
+	h.runUntil(time.Second)
 
 	want := tcp.CongestionState{
 		Mode:          tcp.CongestionNone,

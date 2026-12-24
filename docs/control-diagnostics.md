@@ -58,6 +58,11 @@ retains report window start, measurement and delivery times, plus known raw CPU,
 queue and rejection ratios. Raw queue ratios can exceed one after a shrink;
 controller pressure remains clamped to `[0,1]`.
 
+New history records distinguish health evidence (`probe`) from dedicated controller
+latency evidence (`latency-probe`). Backend details retain health in `probe` and
+the optional controller summary in `latencyProbe`; a controller timeout cannot
+change `observedHealthy`. Older saved histories keep their original source labels.
+
 Diagnostics preserve the existing generic policy contract: a delivered report
 does not require a CPU-pressure metric unless the selected built-in policy uses
 that metric. Missing or unknown reason text does not reject valid weights.

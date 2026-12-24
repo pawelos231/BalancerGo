@@ -12,7 +12,7 @@ import (
 func TestLoadFeedbackLibraryExampleGraduallyCorrectsPressure(t *testing.T) {
 	world := newTimelineWorld(t, controlPlaneExample(t, "control-load-feedback"))
 	if world.resourceReports == nil || !world.controlPlane.requirements.ResourceReports ||
-		world.controlPlane.requirements.ProbeResults || world.fixed.ControlPlane.ReportInterval != 500*time.Millisecond {
+		world.controlPlane.requirements.LatencyProbes || world.fixed.ControlPlane.ReportInterval != 500*time.Millisecond {
 		t.Fatal("load feedback did not enable its report-only source at the configured cadence")
 	}
 	world.lb.SetProbeObserver(func(id string, probe measurements.ProbeObservation) {

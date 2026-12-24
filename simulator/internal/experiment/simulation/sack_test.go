@@ -47,7 +47,7 @@ func TestWorldSACKRepairsTwoHolesBeforeWaitingForTheFirstRepairACK(t *testing.T)
 				return false
 			})
 
-			// Finish before the 200 ms RTO floor, including a short, explicit TIME_WAIT.
+			// Finish before the 1 s RTO floor, including a short, explicit TIME_WAIT.
 			runIngressUntil(t, world, 100*time.Millisecond)
 			client := world.clients[0].Client
 			state := client.GetState()
@@ -121,7 +121,7 @@ func TestWorldSACKDisabledKeepsClassicRenoRecovery(t *testing.T) {
 	// Once its ordinary RTO fires, the second missing segment is also repaired.
 	runIngressUntil(t, world, world.EndTime())
 	state = world.clients[0].Client.GetState()
-	if secondRepairAt < 200*time.Millisecond || state.Transfer.Status != tcp.TransferSucceeded ||
+	if secondRepairAt < time.Second || state.Transfer.Status != tcp.TransferSucceeded ||
 		state.Transfer.DataRetransmissions != 2 || state.Congestion.FastRetransmissions != 1 {
 		t.Fatalf("SACK-off Reno did not complete through its original RTO path: %+v", state)
 	}

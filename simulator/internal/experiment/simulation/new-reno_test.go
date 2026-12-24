@@ -28,7 +28,7 @@ func TestWorldNewRenoRepairsTwoLossesWithoutTimeout(t *testing.T) {
 		return false
 	})
 
-	// This ends before the minimum 200 ms RTO, so every retry was driven by ACKs.
+	// This ends before the minimum 1 s RTO, so every retry was driven by ACKs.
 	runIngressUntil(t, world, 100*time.Millisecond)
 	state := runtime.Client.GetState()
 	if !dropped[1025] || !dropped[3073] || state.Transfer.Status != tcp.TransferSucceeded ||

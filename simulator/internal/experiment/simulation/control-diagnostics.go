@@ -2,6 +2,7 @@ package simulation
 
 import (
 	"load-balancer/internal/control-plane"
+	"load-balancer/internal/control-plane/measurements"
 	"load-balancer/nodes/balancer"
 )
 
@@ -70,6 +71,12 @@ func (s *World) fillControlFreshness(backend *controlplane.Backend) {
 	now, freshness := s.engine.Now(), s.fixed.ControlPlane.FreshnessWindow
 	hasProbe := backend.Probe.ReplyCount != 0 || backend.Probe.TimeoutCount != 0
 	backend.ProbeFresh = hasProbe && backend.Probe.LastResultAt <= now && now-backend.Probe.LastResultAt <= freshness
+	if runtime := s.backends[backend.ID]; runtime != nil && runtime.latencyProbes != nil {
+		backend.LatencyProbe = runtime.latencyProbes.observation
+	}
+	latency := backend.LatencyProbe
+	hasLatency := latency.ReplyCount != 0 || latency.TimeoutCount != 0
+	backend.LatencyProbeFresh = hasLatency && latency.LastResultAt <= now && now-latency.LastResultAt <= freshness
 	report := backend.ResourceReport
 	backend.ResourceReportFresh = report.HasReport && report.Report.MeasuredAt <= now && now-report.Report.MeasuredAt <= freshness
 }
@@ -170,9 +177,12 @@ func (s *World) recordControlHealth(id string) {
 }
 
 func (s *World) probeControlSource(backend controlplane.Backend) controlplane.Source {
-	probe := backend.Probe
+	return s.probeSource(backend.Probe, controlplane.SourceProbe)
+}
+
+func (s *World) probeSource(probe measurements.ProbeObservation, kind controlplane.SourceKind) controlplane.Source {
 	source := controlplane.Source{
-		Kind:       controlplane.SourceProbe,
+		Kind:       kind,
 		ProbeToken: controlplane.ProbeToken{ReplyCount: probe.ReplyCount, TimeoutCount: probe.TimeoutCount},
 	}
 	if probe.ReplyCount != 0 || probe.TimeoutCount != 0 {
@@ -211,11 +221,11 @@ func controlSourceHold(
 	requirements controlplane.Requirements,
 	needsPressure bool,
 ) controlplane.Reason {
-	if requirements.ProbeResults {
-		if backend.Probe.ReplyCount == 0 && backend.Probe.TimeoutCount == 0 {
+	if requirements.LatencyProbes {
+		if backend.LatencyProbe.ReplyCount == 0 && backend.LatencyProbe.TimeoutCount == 0 {
 			return controlplane.ReasonMissingProbe
 		}
-		if !backend.ProbeFresh {
+		if !backend.LatencyProbeFresh {
 			return controlplane.ReasonStaleProbe
 		}
 	}
@@ -236,8 +246,8 @@ func controlSourceHold(
 }
 
 func (s *World) policyControlSource(backend controlplane.Backend, requirements controlplane.Requirements) controlplane.Source {
-	if requirements.ProbeResults {
-		return s.probeControlSource(backend)
+	if requirements.LatencyProbes {
+		return s.probeSource(backend.LatencyProbe, controlplane.SourceLatencyProbe)
 	}
 	if requirements.ResourceReports {
 		return s.reportControlSource(backend)

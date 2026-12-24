@@ -13,7 +13,7 @@ func latencyFeedbackPolicy(t *testing.T, smoothing float64) controlplane.Policy 
 	config := controlplane.DefaultLatencyFeedbackConfig()
 	config.Smoothing = smoothing
 	policy, requirements, err := controlplane.New(controlplane.PolicyConfig{Name: "latency-feedback", LatencyFeedback: &config})
-	if err != nil || !requirements.ProbeResults || requirements.ResourceReports {
+	if err != nil || !requirements.LatencyProbes || requirements.ResourceReports {
 		t.Fatalf("latency feedback selected the wrong source: %+v, %v", requirements, err)
 	}
 	config.Smoothing = 1 // Factory settings are detached from the caller's mutable value.
@@ -44,8 +44,8 @@ func TestLatencyFeedbackSmoothsTheReferenceScoreAndRecoversFromTimeouts(t *testi
 			t.Fatal("an unchanged cached outcome performed another smoothing step")
 		}
 	}
-	backend.Probe.TimeoutCount++
-	backend.Probe.LastResultSucceeded = false
+	backend.LatencyProbe.TimeoutCount++
+	backend.LatencyProbe.LastResultSucceeded = false
 	backend.ProposedWeight = feedbackWeight(t, policy, backend)
 	if math.Abs(backend.ProposedWeight-0.175) > 1e-12 {
 		t.Fatal("timeout did not smooth toward base times the minimum factor")
@@ -69,12 +69,12 @@ func TestLatencyFeedbackUsesOnlyFreshSamplesAndTheAcceptedProposal(t *testing.T)
 	}
 	// Deliberately leave A.ProposedWeight at one, as if the owner's batch was rejected.
 	probeReply(&a, 100*time.Millisecond)
-	a.ProbeFresh = false
+	a.LatencyProbeFresh = false
 	probeReply(&b, 0)
 	if got := decidePolicy(policy, a, b); len(got) != 1 || got[0].BackendID != "b" {
 		t.Fatal("another backend's receipt advanced stale A")
 	}
-	a.ProbeFresh = true
+	a.LatencyProbeFresh = true
 	if got := feedbackWeight(t, policy, a); math.Abs(got-0.6) > 1e-12 {
 		t.Fatal("policy reused an unaccepted private EWMA or consumed a stale token")
 	}
@@ -87,9 +87,9 @@ func TestLatencyFeedbackRespectsBaseResetsAndBackendLifetimes(t *testing.T) {
 	probeReply(&backend, 100*time.Millisecond)
 	backend.ProposedWeight = feedbackWeight(t, policy, backend)
 	backend.BaseWeight, backend.ProposedWeight, backend.BaseRevision = 0.5, 0.5, 1
-	backend.ProbeFresh = false
+	backend.LatencyProbeFresh = false
 	decidePolicy(policy, backend)
-	backend.ProbeFresh = true
+	backend.LatencyProbeFresh = true
 	if got := decidePolicy(policy, backend); len(got) != 0 {
 		t.Fatal("numeric base reset replayed a previously consumed outcome")
 	}
@@ -98,7 +98,7 @@ func TestLatencyFeedbackRespectsBaseResetsAndBackendLifetimes(t *testing.T) {
 		t.Fatal("feedback did not start from the owner's reset base proposal")
 	}
 	backend.NodeLifetime++
-	backend.Probe.ReplyCount = 1
+	backend.LatencyProbe.ReplyCount = 1
 	if got := feedbackWeight(t, policy, backend); math.Abs(got-0.3) > 1e-12 {
 		t.Fatal("replacement lifetime retained its retired probe identity")
 	}
@@ -158,7 +158,7 @@ func TestLatencyFeedbackAlphaOnePreservesTinyPositiveFloor(t *testing.T) {
 		t.Fatal(err)
 	}
 	backend := policyBackend("a", 1)
-	backend.Probe.TimeoutCount = 1
+	backend.LatencyProbe.TimeoutCount = 1
 	if got := feedbackWeight(t, policy, backend); got != config.MinimumFactor || got <= 0 {
 		t.Fatalf("full smoothing lost its positive floor: %g, want %g", got, config.MinimumFactor)
 	}

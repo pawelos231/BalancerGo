@@ -51,10 +51,11 @@ export function controlSource(source: ControlSource): string {
   if (source.kind === 'configuration') return 'Configuration';
   if (source.kind === 'none') return 'No measurement';
   const parts: string[] = [];
-  if (source.kind === 'probe') {
-    parts.push(source.timedOut === true ? 'Probe timeout'
-      : source.responseTimeSeconds === undefined ? 'No delivered probe result'
-        : `Probe RTT ${controlNumber(source.responseTimeSeconds * 1_000)} ms`);
+  if (source.kind === 'probe' || source.kind === 'latency-probe') {
+    const label = source.kind === 'latency-probe' ? 'Latency probe' : 'Health probe';
+    parts.push(source.timedOut === true ? `${label} timeout`
+      : source.responseTimeSeconds === undefined ? `${label}: no delivered result`
+        : `${label} RTT ${controlNumber(source.responseTimeSeconds * 1_000)} ms`);
     parts.push(`replies ${source.probeReplyCount} / timeouts ${source.probeTimeoutCount}`);
   } else {
     parts.push(source.loadPressure === undefined ? 'Resource pressure unavailable'

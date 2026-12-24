@@ -27,7 +27,7 @@ comparison matrices. Loading or compiling it does not start the experiment.
 | CPU | Every host uses packet processing time `0ns`; CPU processing is disabled, with no hardware calibration. |
 | Links and queues | 1 ms endpoint travel, 256-packet waiting queues, tail drop, zero random loss; LB ingress has zero travel and 1024 waiting slots. Full queues can still drop packets. |
 | TCP | NewReno, SACK enabled, ECN disabled, 1460-byte MSS and 65535-byte receive buffer. |
-| Retry and idle timers | Adaptive RTO with a 60 s maximum; client idle, backend half-open/established idle and LB half-open/established mapping timeouts are 180 s. LB closing/reset retention is 120 s/10 s. |
+| Retry and idle timers | Adaptive RTO: initially 1 s, minimum 1 s, maximum 60 s; client idle, backend half-open/established idle and LB half-open/established mapping timeouts are 180 s. LB closing/reset retention is 120 s/10 s. |
 
 The source uses minutes for hour-scale timeline events. All times below are
 virtual elapsed time, starting at 00:00, rather than a date or local time zone.
@@ -101,7 +101,11 @@ by itself demonstrate a leak. Future E9 profiling should distinguish retained
 history from active queues/timers, heap after GC and heap after releasing the
 world. This preset adds no new profiling implementation.
 
-## Pilot observations
+## Historical pilot observations
+
+These pilots used the original **200 ms minimum RTO**. The current preset uses a
+**1 s minimum RTO**; the measurements below have not been repeated with that
+setting.
 
 The [pilot measurements](examples/reference/measurements/l4-endurance-day-pilot.json)
 record three independent 60-virtual-second CLI samples, each run once on

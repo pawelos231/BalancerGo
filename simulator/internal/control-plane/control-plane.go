@@ -25,6 +25,7 @@ type Observation struct {
 type Backend struct {
 	ResourceReport      measurements.Observation
 	Probe               measurements.ProbeObservation
+	LatencyProbe        measurements.ProbeObservation // Dedicated controller measurements; never changes health.
 	ID                  string
 	NodeLifetime        uint64
 	BaseRevision        uint64 // Numeric base changes, even when one decision coalesces them.
@@ -33,6 +34,7 @@ type Backend struct {
 	AppliedWeight       float64
 	Draining            bool
 	ProbeFresh          bool
+	LatencyProbeFresh   bool
 	ResourceReportFresh bool
 }
 
@@ -54,7 +56,7 @@ type PolicyConfig struct {
 
 // Requirements selects inputs needed by a policy, separately from decision clock settings.
 type Requirements struct {
-	ProbeResults    bool
+	LatencyProbes   bool
 	ResourceReports bool
 }
 
@@ -84,7 +86,7 @@ func New(config PolicyConfig) (Policy, Requirements, error) {
 			return nil, Requirements{}, err
 		}
 		policy := &latencyThresholdPolicy{config: parameters, backends: make(map[string]*latencyThresholdState)}
-		return policy, Requirements{ProbeResults: true}, nil
+		return policy, Requirements{LatencyProbes: true}, nil
 	case "load-threshold":
 		parameters := DefaultLoadThresholdConfig()
 		if config.LoadThreshold != nil {
@@ -107,7 +109,7 @@ func New(config PolicyConfig) (Policy, Requirements, error) {
 			config:   parameters,
 			backends: make(map[string]*latencyFeedbackState),
 		}
-		return policy, Requirements{ProbeResults: true}, nil
+		return policy, Requirements{LatencyProbes: true}, nil
 	case "load-feedback":
 		parameters := DefaultLoadFeedbackConfig()
 		if config.LoadFeedback != nil {

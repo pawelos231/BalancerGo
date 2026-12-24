@@ -23,6 +23,13 @@ concrete owners. Health checks use a small `ProbeOwner` interface to submit CPU
 work and announce resolved probes; it is called only on probe events. Other
 simulator packages use the facade at `load-balancer/nodes/balancer`.
 
+[control-probes.go](control-probes.go) lets the simulation submit latency probes
+through the same packet CPU, backend sender and forwarding impairments as health
+checks. Probe purpose selects the reply owner after CPU service and backend
+lifetime validation. Latency replies never resolve health attempts; their owner
+keeps its own cadence, deadline, pending identity and observations. Duplicate or
+late copies still incur packet CPU before the owner filters them.
+
 Tests beside the parent package cover routing, lifecycle, CPU work, probe
 transport and observer ordering. Packet observation tests live beside their
 connection state. Run all balancer tests from `simulator`:

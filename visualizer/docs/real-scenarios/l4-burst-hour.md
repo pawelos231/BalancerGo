@@ -23,7 +23,7 @@ controller.
 | Endpoint links | Independent 1 Gbit/s client links (`125MB`) and 10 Gbit/s backend links (`1.25GB`), with 100 microseconds of travel per endpoint link. Link rates use decimal bytes per second. |
 | Network queues | 4096 waiting packets, tail drop, no random loss. Backend CPU queues also use tail drop. |
 | TCP | NewReno, SACK enabled, ECN disabled, MSS 1460 B, receive window 65535 B and initial congestion window 4 segments. |
-| Timers | Adaptive RTO: initially 1 s, minimum 200 ms, maximum 60 s. Client idle, backend half-open/established idle and LB half-open/established mapping timeouts are 300 s. |
+| Timers | Adaptive RTO: initially 1 s, minimum 1 s, maximum 60 s. Client idle, backend half-open/established idle and LB half-open/established mapping timeouts are 300 s. |
 
 The large shared LB and network links leave backend CPU processing as the
 intended source of pressure. The 1 ms service cost applies to inbound TCP
@@ -80,13 +80,17 @@ that mean look low even when a backend saturates during bursts; inspect live
 queues and busy cores while a burst drains. The Results view currently provides
 no charts for the hourly CPU or queue history.
 
-## Verified default run
+## Historical validation
+
+The saved validation used the original **200 ms minimum RTO**. The current preset
+uses a **1 s minimum RTO**; the measurements below have not been rerun with that
+setting.
 
 The [validation record](examples/reference/measurements/l4-burst-hour-validation.json)
 records a full-hour NewReno/RR run in which all **2232 transfers completed and
 closed**, all **850,919,424 payload bytes were acknowledged**, and **55,248 CPU
 queue drops** occurred with **zero network queue drops or random packet loss**.
-In the recorded default run, each of the six waves added **9208 CPU queue drops**.
+In the recorded NewReno/RR run, each of the six waves added **9208 CPU queue drops**.
 The regression checks for overload and verifies that the CPU queues have drained
 by **181 s after each wave**.
 The same record also includes Reno/RR, CUBIC/RR and NewReno/WRR checks using the

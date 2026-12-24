@@ -20,13 +20,13 @@ type RTOConfig struct {
 	ExponentialBackoff bool
 }
 
-// DefaultRTOConfig starts at 1 s and bounds estimated/backed-off timeouts to 200 ms..60 s.
+// DefaultRTOConfig starts at 1 s and bounds estimated/backed-off timeouts to 1 s..60 s.
 func DefaultRTOConfig() RTOConfig {
 	return RTOConfig{
 		Mode:               RTOAdaptive,
 		ExponentialBackoff: true,
 		InitialTimeout:     time.Second,
-		MinimumTimeout:     200 * time.Millisecond,
+		MinimumTimeout:     time.Second,
 		MaximumTimeout:     time.Minute,
 	}
 }

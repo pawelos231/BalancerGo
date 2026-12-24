@@ -37,7 +37,7 @@ tcp {
         mode adaptive
         backoff true
         initial 1s
-        minimum 200ms
+        minimum 1s
         maximum 60s
     }
 }

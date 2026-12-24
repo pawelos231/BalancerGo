@@ -2,7 +2,7 @@
 
 ## Summary
 
-`latency-feedback` gradually adjusts proposed weights from delivered health-probe
+`latency-feedback` gradually adjusts proposed weights from delivered dedicated latency-probe
 response times. Each fresh result gives a desired fraction of the backend's base
 weight; the proposal moves partway toward it. It uses probes without extra
 resource reports. Healthy backends can receive different shares of new mappings.
@@ -24,6 +24,7 @@ and minimum factor are unitless fractions.
 run 30s
 control_plane {
     policy latency-feedback
+    report-interval 1s
     latency-feedback {
         reference 20ms
         smoothing 0.2
@@ -90,8 +91,12 @@ Changing a numeric base value or replacing a backend still resets configuration
 state even without fresh data. Already consumed results are not replayed.
 Metadata-only edits with the same base value preserve the proposal.
 
-`health_checks interval` sets the probe cadence. `report-interval` adds no
-resource-report traffic for this probe-only policy. With default event-driven
+`report-interval` sets the nominal virtual cadence for dedicated latency attempts;
+their timeout is fixed at `1s`. Each backend has at most one pending attempt,
+and ticks while it is pending are skipped. Late replies still use physical
+resources but cannot change a finished result. `health_checks` configures a
+separate stream that controls availability. This latency policy requests no
+resource-report traffic. With default event-driven
 decisions, delivered results request shared LB CPU work. Periodic decisions may
 coalesce results; they do not replay intermediate samples. See the
 [common controller settings](/docs/language/control-plane#controller-settings)
@@ -106,26 +111,16 @@ and a 5 microsecond packet CPU cost. From 5 s to 15 s, `api-1` has 25 ms travel
 time in both directions instead of 1 ms.
 
 The example uses reference `10ms`, smoothing `0.2` and minimum factor `0.1`.
-Health probes run every second with a 500 ms timeout. The backend remains healthy
+Dedicated latency attempts run every second with their fixed 1 s timeout.
+Separate health probes run every second with a 500 ms timeout. The backend can remain healthy
 while feedback gradually reduces its proposed share, then increases it after
 the path recovers. Existing mappings remain pinned.
 
-The verified run keeps both backends physically available and observed healthy,
-with no probe timeouts. Backend A stays at proposed `1`; B changes gradually:
-
-| Virtual checkpoint | B proposed weight | What happened |
-| --- | --- | --- |
-| 4 s | `1` | The path is still fast. |
-| 6 s | about `0.840` | One slow result starts the decline. |
-| 8 s | about `0.610` | More slow results move it toward about `0.200`. |
-| 14 s | about `0.307` | The slow path persists. |
-| 16 s | about `0.429` | A fast result starts recovery. |
-| 24 s | about `0.904` | Repeated fast replies keep raising it. |
-| 30 s | about `0.975` | It has approached base without exactly reaching `1`. |
-
-All 300 transfers complete, assigned 176 to A and 124 to B overall. New mappings
-during 8–14 s split `42 / 18`; during 18–24 s they split `33 / 27`. These finite
-intervals show gradual steering rather than an immediate jump to a fixed share.
+Both backends remain physically available. Backend A's fast path requests base
+weight, while B's roughly 50 ms RTT requests a factor near `0.2`. Successive
+fresh latency results move B's proposal toward that score. After recovery, the
+desired factor returns to `1` and smoothing raises its proposal gradually.
+Shared CPU and link queues determine the exact delivery and decision times.
 
 The preset runs unpaced (`speed 0`). Set `speed 1` to watch intermediate proposals
 in live topology. Planned topology shows the declared path changes, while live

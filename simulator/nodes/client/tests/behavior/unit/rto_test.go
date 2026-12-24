@@ -69,7 +69,7 @@ func TestTCPRTOEstimatesRoundTrips(t *testing.T) {
 }
 
 // SYN and three data segments acknowledged synchronously at t=0 give four zero RTTs.
-// A measured zero still uses the default minimum timeout of 200 ms.
+// A measured zero still uses the default minimum timeout of 1 s.
 func TestTCPRTOAcceptsSynchronousZeroRoundTrips(t *testing.T) {
 	h := newAdaptiveTransferHarness(t)
 	assertRTOState(t, h, tcp.RTOState{BaseRTO: time.Second, CurrentRTO: time.Second})
@@ -89,8 +89,8 @@ func TestTCPRTOAcceptsSynchronousZeroRoundTrips(t *testing.T) {
 	h.client.EstablishConnection()
 	h.runUntil(2 * time.Second)
 	assertRTOState(t, h, tcp.RTOState{
-		BaseRTO:    200 * time.Millisecond,
-		CurrentRTO: 200 * time.Millisecond,
+		BaseRTO:    time.Second,
+		CurrentRTO: time.Second,
 		Samples:    4,
 	})
 	if !h.client.StreamCompleted() || len(sentClientData(h.sent)) != 3 {

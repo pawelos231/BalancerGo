@@ -10,6 +10,16 @@ counters are separate from LB forwarding. Tunnel bindings serialize 20 additiona
 bytes, identify their backend endpoint outside Packet, and decapsulate before backend
 CPU. Probe/report transport remains on its original two-way LB path.
 
+The selected control policy enables either resource collection or dedicated
+latency attempts at `ControlPlane.ReportInterval`; static enables neither.
+Latency attempts have a fixed one-second virtual deadline, one pending attempt
+per backend, and skip ticks while pending. They use the existing probe transport
+while retaining separate observations from availability checks. Health settings
+govern only availability checks. Late replies cannot update resolved latency
+results, but still use physical CPU/link resources. Decision scheduling remains
+separate: zero virtual interval reacts to required delivered results and positive
+intervals schedule periodic decisions.
+
 `ClientForwardingPath` observes directional wire tuples without mutating the
 canonical TCP key or sampling randomness. Direct-mode labels retain stable access
 link IDs and configuration names. See the [forwarding mode reference](../../../../visualizer/docs/language/shared-lb-limits.md#forwarding-modes).

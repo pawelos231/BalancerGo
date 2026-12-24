@@ -53,7 +53,7 @@ func loadPolicy(t *testing.T) controlplane.Policy {
 	config := controlplane.DefaultLoadThresholdConfig()
 	config.HighSamples, config.LowSamples = 2, 2
 	policy, requirements, err := controlplane.New(controlplane.PolicyConfig{Name: "load-threshold", LoadThreshold: &config})
-	if err != nil || requirements.ProbeResults || !requirements.ResourceReports {
+	if err != nil || requirements.LatencyProbes || !requirements.ResourceReports {
 		t.Fatalf("load policy selected another source: %+v, %v", requirements, err)
 	}
 	config.HighSamples = 99 // The factory must retain a detached configuration value.

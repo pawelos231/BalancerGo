@@ -68,6 +68,7 @@ type ControlPlaneBackend struct {
 	ObservedHealthy bool                `json:"observedHealthy"`
 	Draining        bool                `json:"draining"`
 	Probe           ControlPlaneProbe   `json:"probe"`
+	LatencyProbe    *ControlPlaneProbe  `json:"latencyProbe,omitempty"`
 	Report          ControlPlaneReport  `json:"report"`
 }
 

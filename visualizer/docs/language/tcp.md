@@ -34,7 +34,7 @@ tcp {
         mode adaptive
         backoff true
         initial 1s
-        minimum 200ms
+        minimum 1s
         maximum 60s
     }
     delayed-ack {
@@ -376,15 +376,17 @@ segment. This is our conservative interpretation of the minimum-rate rule in
 ## RTO
 
 RTO settings live in `tcp.rto`. `mode` controls estimation; `backoff` separately
-controls exponential growth after a timeout. The default minimum is **200ms**.
-It is a default value, not a hard lower bound.
+controls exponential growth after a timeout. The default minimum is **1s**,
+matching ns-3's native default and the floor recommended by
+[RFC 6298 section 2, rule (2.4)](https://www.rfc-editor.org/rfc/rfc6298.html#section-2).
+Smaller explicit values remain available for experiments, such as `minimum 200ms`.
 
 | Field inside `rto` | Default | Units and requirements |
 | --- | --- | --- |
 | `mode` | `adaptive` | `adaptive` or `fixed` |
 | `backoff` | `true` | Boolean, independent of mode |
 | `initial` | `1s` | Positive time |
-| `minimum` | `200ms` | Positive time, no greater than `initial` |
+| `minimum` | `1s` | Positive time, no greater than `initial` |
 | `maximum` | `60s` | Positive time, no smaller than `initial` |
 
 All modes require `minimum <= initial <= maximum`. Times must fit signed
@@ -423,10 +425,10 @@ that probe. Its cumulative ACK is skipped, including any later original data it
 also confirms. Once all retried ranges are acknowledged, a later new transmission
 can start another probe; it does not have to wait for every byte of the old flight.
 An ACK confirming new data clears timeout backoff, even when Karn prevents an
-RTT measurement. For example, a timeout can raise RTO from 200ms to 400ms; an
-ACK confirming the retry restores the 200ms base without adding an RTT sample.
+RTT measurement. For example, a timeout can raise RTO from 1s to 2s; an
+ACK confirming the retry restores the 1s base without adding an RTT sample.
 The base comes from the last safe measurement in adaptive mode, or `initial`
-in fixed mode; it is not always 200ms. Duplicate, stale and invalid ACKs, window
+in fixed mode; it can exceed the minimum. Duplicate, stale and invalid ACKs, window
 updates without progress, and SACK reports alone do not clear backoff.
 
 This is the pinned ns-3 `TcpSocketBase::NewAck` policy, rather than the
@@ -506,7 +508,7 @@ not claim its entire protocol stack is implemented.
 | [RFC 3168 §6.1.2](https://www.rfc-editor.org/rfc/rfc3168.html#section-6.1.2): SHOULD NOT grow cwnd on ECE | Ordinary ACK growth is suppressed. Declared exception: PRR completion restores `ssthresh`; its two-MSS target can exceed a one-MSS ECN window, even on an ECE ACK. |
 | [RFC 9438 §4.6](https://www.rfc-editor.org/rfc/rfc9438.html#section-4.6): beta SHOULD be 0.7 | Implemented with the flight-based reduction and separate one-/two-MSS floors. |
 | [RFC 5681 §4.2](https://www.rfc-editor.org/rfc/rfc5681.html#section-4.2): SHOULD use delayed ACK and ACK at least every second full-sized segment | Optional, default off for controlled comparisons. When enabled, one or two arrivals trigger ACK; the mandatory 500ms maximum is enforced. Gaps and out-of-order data get the recommended immediate ACK. |
-| [RFC 6298 §2.4](https://www.rfc-editor.org/rfc/rfc6298.html#section-2.4): RTO SHOULD be rounded up to 1s | Deliberate experiment setting: default minimum 200ms. Set `rto.minimum 1s` to select the recommended floor. |
+| [RFC 6298 §2, rule (2.4)](https://www.rfc-editor.org/rfc/rfc6298.html#section-2): RTO SHOULD be rounded up to 1s | Default minimum 1s follows the recommendation and ns-3's native default. Smaller explicit minima remain available for experiments. |
 | [RFC 5681 §3.2](https://www.rfc-editor.org/rfc/rfc5681.html#section-3.2): SHOULD use Limited Transmit | Not modeled. Fast retransmit uses the declared duplicate-ACK/SACK evidence. |
 | [RFC 9937 §6.4](https://www.rfc-editor.org/rfc/rfc9937.html#section-6.4): pacing is RECOMMENDED | Not selected for Reno/NewReno/CUBIC, including PRR. Recovery completion can release a same-time burst; physical links still serialize packets. BBRv1 has its separate pacing model. |
 | [RFC 7323 §2.3](https://www.rfc-editor.org/rfc/rfc7323.html#section-2.3): oversized WS exponents SHOULD be logged | The mandatory clamp to 14 is implemented; per-packet protocol-warning logs are not modeled. |

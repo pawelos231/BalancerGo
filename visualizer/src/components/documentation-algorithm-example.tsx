@@ -38,6 +38,10 @@ export default function DocumentationAlgorithmExample({
         Simulator-verified run: {example.clientCount} clients send {formatBytes(example.payloadBytesPerClient)} each.
         {' '}Duration: {measurement.windowSeconds} virtual second · Seed: {example.seed}.
       </Typography>
+      <Typography variant="body2" color="text.secondary">
+        These saved measurements used a 200 ms minimum RTO. The current example configuration
+        {' '}uses the 1 s default; the measurements have not been rerun with that setting.
+      </Typography>
       <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden' }}>
         <TopologyCanvas
           graph={graph} mode="planned" staticView

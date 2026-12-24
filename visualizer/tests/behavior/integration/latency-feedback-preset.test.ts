@@ -6,7 +6,7 @@ import { scenarioPresets } from '../../../src/scenarios/presets.ts';
 import { parseScenario } from '../../../src/scenarios/validation.ts';
 import { filterLibraryEntries } from '../../../src/scenarios/library.ts';
 
-// Library and CLI share the same probe-only experiment with gradual weight changes.
+// Library and CLI share dedicated latency sampling and separate health settings.
 test('latency feedback preset mirrors its canonical source and reference-score settings', () => {
   const id = 'control-latency-feedback';
   const directory = new URL('../../../../examples/control-plane/', import.meta.url);
@@ -17,7 +17,7 @@ test('latency feedback preset mirrors its canonical source and reference-score s
   assert.equal(preset.source, source);
   assert.deepEqual(compileScenario(preset.source), native);
   assert.deepEqual(native.fixed.controlPlane, {
-    policy: 'latency-feedback',
+    policy: 'latency-feedback', reportIntervalNanoseconds: 1_000_000_000,
     latencyFeedback: { referenceNanoseconds: 10_000_000, smoothing: 0.2, minimumFactor: 0.1 },
   });
   assert.deepEqual(native.fixed.healthChecks, {

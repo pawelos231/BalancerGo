@@ -64,10 +64,10 @@ does not turn on adaptive control. See [manual base weights](/docs/language/manu
 
 | Policy | Observations | Effect |
 | --- | --- | --- |
-| [Static weights](/docs/language/static-controller) | No extra resource reports; health checks remain active. | Keep the configured base values. |
-| [Latency thresholds](/docs/language/latency-threshold) | Delivered probe results and response times. | Reduce or restore proposed weights after consecutive high or low results. |
+| [Static weights](/docs/language/static-controller) | No controller measurements; health checks remain active. | Keep the configured base values. |
+| [Latency thresholds](/docs/language/latency-threshold) | Delivered results from dedicated latency probes. | Reduce or restore proposed weights after consecutive high or low results. |
 | [Load thresholds](/docs/language/load-threshold) | Delivered backend CPU, queue and rejection measurements. | Reduce or restore proposed weights after consecutive high or low load reports. |
-| [Latency feedback](/docs/language/latency-feedback) | Delivered probe results and response times. | Move gradually toward a desired fraction based on a reference RTT. |
+| [Latency feedback](/docs/language/latency-feedback) | Delivered results from dedicated latency probes. | Move gradually toward a desired fraction based on a reference RTT. |
 | [Load feedback](/docs/language/load-feedback) | Delivered backend CPU, queue and rejection measurements. | Gradually correct the current proposal toward a target pressure. |
 
 Adaptive control requires `wrr`, `wlc`, `sed` or `nq` in every timeline state.
@@ -111,7 +111,7 @@ control_plane {
 | Language property | Native field under `fixed.controlPlane` | Default | Meaning |
 | --- | --- | --- | --- |
 | `policy` | `policy` | `static` | Choose the weight-control policy. |
-| `report-interval` | `reportIntervalNanoseconds` | `1s` | Virtual cadence for resource reports when required by a policy. |
+| `report-interval` | `reportIntervalNanoseconds` | `1s` | Nominal virtual cadence for dedicated latency attempts or resource reports, selected by policy. |
 | `decision-clock` | `decisionClock` | `virtual` | Use virtual time, or experimental real time, for decision scheduling. |
 | `decision-interval` | `decisionIntervalNanoseconds` | `0s` | Zero virtual cadence reacts to fresh delivery; a positive value requests periodic decisions. |
 | `freshness-window` | `freshnessWindowNanoseconds` | `5s` | Maximum virtual age of a measurement before it is considered stale. |
@@ -120,6 +120,14 @@ The report interval and freshness window must be positive. The decision interval
 must be nonnegative, and must be positive when the decision clock is `real`.
 These settings are independent of `run snapshots`, which refreshes the UI in
 real time.
+
+Latency policies start a dedicated probe attempt after each report interval,
+with a fixed `1s` virtual timeout. Each backend has at most one pending latency
+attempt; ticks while it is pending are skipped. The deadline starts before LB
+CPU admission. A locally rejected request can therefore time out. Queued or
+in-flight packets still consume physical resources after timeout; a late or
+duplicate reply cannot change the finished result. `health_checks` controls a
+separate stream with its own interval, timeout and availability thresholds.
 
 ## Decision clocks and CPU
 
@@ -139,8 +147,10 @@ Packet transmission, CPU service and TCP timers still use virtual time.
 
 ## Delivered measurements
 
-[Health probes](/docs/language/backend-availability#probe-traffic) always use the
-same CPU pools and physical links as client traffic. Resource-based policies
+[Health probes](/docs/language/backend-availability#probe-traffic) and dedicated
+latency probes use the same CPU pools and physical links as client traffic.
+Their counters and outcomes remain separate: only health checks change observed
+health. Resource-based policies
 such as [load thresholds](/docs/language/load-threshold) and
 [load feedback](/docs/language/load-feedback) also receive backend
 reports about CPU, queues, traffic and drops.
@@ -152,9 +162,10 @@ data is distinct from measured zero load; the current proposal is retained
 until usable data arrives. Health and drain restrictions apply independently.
 Repeated decisions on the same cached sample must not count as new evidence.
 
-`static`, `latency-threshold` and `latency-feedback` request no backend resource
-reports. Static weights come from configuration; latency policies use delivered probes.
-Load policies enable report collection and transport automatically.
+`static` requests neither dedicated latency probes nor backend resource reports.
+Latency policies enable dedicated probes at `report-interval` without resource
+reports. Load policies enable resource collection and transport at that interval
+without dedicated latency probes. Health checks run independently in all cases.
 
 ## Validation examples
 

@@ -149,6 +149,7 @@ export interface ScenarioBaseWeightConfig {
 // Omitted or null fields keep the defaults without changing the source document.
 export interface ScenarioControlPlaneConfig {
   policy?: ControlPlanePolicy | null;
+  // Nominal virtual cadence for dedicated latency attempts or delivered resource reports.
   reportIntervalNanoseconds?: ExactInteger | null;
   decisionClock?: 'virtual' | 'real' | null;
   decisionIntervalNanoseconds?: ExactInteger | null;

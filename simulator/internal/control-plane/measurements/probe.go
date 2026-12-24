@@ -2,8 +2,9 @@ package measurements
 
 import "time"
 
-// ProbeObservation is a detached summary of one backend's observed health.
+// ProbeObservation is a detached summary for one backend and one probe purpose.
 // Counts describe created attempts and resolved results, rather than physical packet copies.
+// ObservedHealthy belongs only to health checks; latency results never set health.
 type ProbeObservation struct {
 	AttemptCount        uint64
 	ReplyCount          uint64 // Timely replies that resolved a pending attempt.
