@@ -73,8 +73,16 @@ func (lb *LoadBalancer) HandleWork(token host.WorkToken, kind host.WorkKind) {
 		}
 	case balancerProbeReplyWork:
 		context, ok := lb.cpu.TakeProbe(token)
-		if ok && !lb.closed {
+		if !ok || lb.closed || lb.health.Get(context.server) != context.check {
+			return
+		}
+		switch context.probe.Purpose {
+		case measurements.HealthProbe:
 			lb.health.Resolve(context.server, context.check, context.probe.ID, true)
+		case measurements.LatencyProbe:
+			if observer := lb.controlProbeObserver; observer != nil {
+				observer(context.server, context.probe)
+			}
 		}
 	case balancerResourceReportWork:
 		context, ok := lb.cpu.TakeReport(token)

@@ -36,7 +36,7 @@ export interface ControlWeights {
 
 // Configuration events have no invented measurement time or zero-valued probe.
 export interface ControlSource {
-  kind: 'configuration' | 'probe' | 'resourceReport' | 'none';
+  kind: 'configuration' | 'probe' | 'latency-probe' | 'resourceReport' | 'none';
   probeReplyCount?: string;
   probeTimeoutCount?: string;
   reportSequence?: string;
@@ -105,7 +105,9 @@ export interface ControlBackendDetails {
   weights: ControlWeights;
   observedHealthy: boolean;
   draining: boolean;
+  // Availability checks remain independent of the optional controller measurement cache.
   probe: ControlProbeDetails;
+  latencyProbe?: ControlProbeDetails;
   report: ControlReportDetails;
 }
 
@@ -174,7 +176,7 @@ function source(value: unknown): value is ControlSource {
   if (!record(value) || !onlyKeys(value, ['kind', ...sourceCounters, ...sourceTimes, 'timedOut', 'loadPressure'])
     || !optionalFields(value, sourceCounters, counter) || !optionalFields(value, sourceTimes, nonnegative)) return false;
   if (value.kind === 'configuration' || value.kind === 'none') return onlyKeys(value, ['kind']);
-  if (value.kind === 'probe') {
+  if (value.kind === 'probe' || value.kind === 'latency-probe') {
     if (!counter(value.probeReplyCount) || !counter(value.probeTimeoutCount)
       || value.reportSequence !== undefined || value.loadPressure !== undefined) return false;
     if (value.measuredAtSeconds === undefined) {
@@ -259,11 +261,12 @@ export function isControlPlaneDiagnostics(value: unknown): value is ControlPlane
   const backend = value.backend;
   if (backend === undefined) return true;
   if (!record(backend) || !onlyKeys(backend, [
-    'backendId', 'nodeLifetime', 'baseRevision', 'weights', 'observedHealthy', 'draining', 'probe', 'report',
+    'backendId', 'nodeLifetime', 'baseRevision', 'weights', 'observedHealthy', 'draining', 'probe', 'latencyProbe', 'report',
   ]) || typeof backend.backendId !== 'string' || backend.backendId.length === 0
     || !counter(backend.nodeLifetime) || !counter(backend.baseRevision) || !weights(backend.weights)
     || typeof backend.observedHealthy !== 'boolean' || typeof backend.draining !== 'boolean'
-    || !probeDetails(backend.probe) || !reportDetails(backend.report)) return false;
+    || !probeDetails(backend.probe) || !reportDetails(backend.report)
+    || backend.latencyProbe !== undefined && !probeDetails(backend.latencyProbe)) return false;
   return value.history.records.every(item => item.backendId === backend.backendId
     && item.nodeLifetime === backend.nodeLifetime);
 }

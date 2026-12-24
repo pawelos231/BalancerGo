@@ -7,7 +7,7 @@ import { parseSnapshot } from '../../../src/telemetry/parse.ts';
 import { parseFinalSample } from '../../../src/telemetry/lifecycle-parse.ts';
 import { parseInspection } from '../../../src/telemetry/inspection.ts';
 import { controlSource, controlReason } from '../../../src/components/control-plane-presentation.ts';
-import { controlDiagnostics, controlHistory, controlSummary } from '../../control-plane-fixture.ts';
+import { controlDiagnostics, controlHistory, controlSummary, latencyDiagnostics } from '../../control-plane-fixture.ts';
 import { telemetryFrame, topologyDefinition } from '../../telemetry-fixture.ts';
 
 // Measured zero is usable; raw utilization/queue ratios can exceed one after a capacity change.
@@ -95,4 +95,34 @@ test('controller source labels distinguish absent measurements, zero RTT and tim
     measuredAtSeconds: 1, ageSeconds: 0.5, timedOut: true }), /timeout.*age 0.5 s/);
   assert.equal(controlSource({ kind: 'resourceReport' }), 'Resource pressure unavailable');
   assert.equal(controlReason('health-unhealthy'), 'Probe health excluded backend');
+});
+
+test('latency diagnostics keep health evidence separate and accept older inspections without a latency cache', () => {
+  const diagnostics = latencyDiagnostics();
+  assert.equal(isControlPlaneDiagnostics(diagnostics), true);
+  assert.equal(diagnostics.backend!.observedHealthy, true);
+  assert.equal(diagnostics.backend!.probe.timeoutCount, '0');
+  assert.equal(diagnostics.backend!.latencyProbe!.timeoutCount, '1');
+  assert.match(controlSource(diagnostics.history.records[1].source), /^Latency probe timeout/);
+  assert.match(controlSource({ kind: 'probe', probeReplyCount: '1', probeTimeoutCount: '0',
+    measuredAtSeconds: 0, ageSeconds: 0, responseTimeSeconds: 0, timedOut: false }), /^Health probe RTT 0 ms/);
+
+  delete diagnostics.backend!.latencyProbe;
+  assert.equal(isControlPlaneDiagnostics(diagnostics), true);
+  assert.equal(isControlPlaneDiagnostics(controlDiagnostics()), true);
+
+  for (const invalid of [null, {}, { ...latencyDiagnostics().backend!.latencyProbe!, timeoutCount: 1 }]) {
+    const malformed = structuredClone(diagnostics);
+    Object.assign(malformed.backend!, { latencyProbe: invalid });
+    assert.equal(isControlPlaneDiagnostics(malformed), false);
+  }
+  for (const source of [
+    { kind: 'latency-probe', probeReplyCount: '0' },
+    { ...latencyDiagnostics().history.records[1].source, reportSequence: '1' },
+    { ...latencyDiagnostics().history.records[1].source, responseTimeSeconds: 0 },
+  ]) {
+    const malformed = latencyDiagnostics();
+    Object.assign(malformed.history.records[1], { source });
+    assert.equal(isControlPlaneDiagnostics(malformed), false);
+  }
 });

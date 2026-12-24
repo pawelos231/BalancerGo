@@ -9,6 +9,7 @@ run 30s {
 base-weights manual
 control_plane {
     policy latency-threshold
+    report-interval 1s
     latency-threshold {
         high 20ms
         low 10ms

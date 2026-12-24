@@ -8,6 +8,10 @@ They measure this model's behavior; the synthetic 2ms packet cost is not a hardw
 calibration. Earlier real-scenario runs add equal initial backends, bursts and
 membership changes.
 
+The numerical results below were recorded with a **200 ms minimum RTO**. Current
+examples and presets use a **1 s minimum RTO**; the archived comparisons retain
+their original measurements and have not been rerun with that setting.
+
 ## On this page
 
 - [Unequal backends](#unequal-backends)

@@ -139,7 +139,7 @@ func TestWorldRTOMeasuresPhysicalTopologyAndUsesFixedConfiguration(t *testing.T)
 			input.Fixed.Network.Defaults.PacketTravelTime = 10 * time.Millisecond
 			input.Fixed.Workload.Defaults.Bytes = 1
 
-			wantTimeout := 200 * time.Millisecond
+			wantTimeout := time.Second
 			if mode == tcp.RTOFixed {
 				wantTimeout = 375 * time.Millisecond
 				input.Fixed.TCP.RTO = scenariomodels.RTOConfig{

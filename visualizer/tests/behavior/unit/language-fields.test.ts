@@ -45,7 +45,7 @@ test('language version one defaults validate and cannot leak changes between com
   first.fixed.tcp.rto!.minimumTimeoutNanoseconds = 1;
   first.fixed.network.defaults.queueCapacity = 0;
   const second = scenarioDefaults(180_000_000_000);
-  assert.equal(second.fixed.tcp.rto?.minimumTimeoutNanoseconds, 200_000_000);
+  assert.equal(second.fixed.tcp.rto?.minimumTimeoutNanoseconds, 1_000_000_000);
   assert.equal(second.fixed.network.defaults.queueCapacity, 1024);
   assert.equal(second.fixed.execution.maxEvents, 5_000_000_000);
 });

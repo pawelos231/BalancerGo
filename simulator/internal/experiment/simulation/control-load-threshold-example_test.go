@@ -13,7 +13,7 @@ import (
 func TestLoadThresholdLibraryExampleUsesDeliveredCPUReports(t *testing.T) {
 	world := newTimelineWorld(t, controlPlaneExample(t, "control-load-threshold"))
 	if world.resourceReports == nil || !world.controlPlane.requirements.ResourceReports ||
-		world.controlPlane.requirements.ProbeResults || world.fixed.ControlPlane.ReportInterval != 500*time.Millisecond {
+		world.controlPlane.requirements.LatencyProbes || world.fixed.ControlPlane.ReportInterval != 500*time.Millisecond {
 		t.Fatal("load policy did not enable only its requested native reporting path")
 	}
 	world.lb.SetProbeObserver(func(id string, probe measurements.ProbeObservation) {

@@ -25,10 +25,23 @@ func (config HealthCheckConfig) Valid() bool {
 		config.FailureThreshold > 0 && config.SuccessThreshold > 0
 }
 
-// Probe is a backend health control datagram, separate from TCP connections.
-// Its ID correlates the request and reply without creating a client mapping.
+// ProbePurpose keeps independent probe owners from resolving each other's attempts.
+type ProbePurpose uint8
+
+const (
+	HealthProbe ProbePurpose = iota
+	LatencyProbe
+)
+
+// ControlProbeTimeout bounds controller latency attempts independently of
+// health-check deadlines, reporting cadence and measurement freshness.
+const ControlProbeTimeout = time.Second
+
+// Probe is a backend control datagram, separate from TCP connections.
+// Purpose selects its owner; ID correlates that owner's request and reply.
 type Probe struct {
-	ID uint64
+	ID      uint64
+	Purpose ProbePurpose
 }
 
 // ProbeWireSizeBytes models 64 bytes on each request and each reply, including

@@ -79,6 +79,7 @@ function PlannedResourceDetails({ plan, selection, slotIndex }: PlannedResourceD
         <Fact label="Base weights" value={lb.weightPolicy} />
         <Fact label="TX scheduling" value={lb.egressPolicy} />
         <Fact label="Controller" value={lb.controlPlane.policy} />
+        <Fact label="Measurement interval" value={seconds(lb.controlPlane.reportIntervalNanoseconds)} />
         <Fact label="Decision clock" value={lb.controlPlane.decisionClock} />
         <Fact label="Decision interval" value={BigInt(lb.controlPlane.decisionIntervalNanoseconds) === 0n
           ? 'Fresh observations' : seconds(lb.controlPlane.decisionIntervalNanoseconds)} />

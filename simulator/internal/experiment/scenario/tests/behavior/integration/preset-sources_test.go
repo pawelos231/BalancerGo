@@ -28,7 +28,7 @@ type presetFingerprint struct {
 }
 
 // The fixture was frozen from the actual UI factories at 72ba400, before their
-// replacement with language sources. Compare its original fields and check newly added defaults.
+// replacement with language sources. Compare its original fields and check current defaults.
 func TestPresetSourcesPreserveNativeConfiguration(t *testing.T) {
 	fixturePath := filepath.Join("..", "..", "fixtures", "preset-normalized-baseline.json")
 	document, err := os.ReadFile(fixturePath)
@@ -104,7 +104,7 @@ func TestPresetSourcesPreserveNativeConfiguration(t *testing.T) {
 	}
 }
 
-// Check newly added defaults before comparing the frozen preset format.
+// Check current defaults before projecting documented migrations to the frozen format.
 func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) []byte {
 	t.Helper()
 	decoder := json.NewDecoder(bytes.NewReader(document))
@@ -115,13 +115,20 @@ func originalPresetShape(t *testing.T, document []byte, originalSpeed float64) [
 	}
 
 	fixed := object["fixed"].(map[string]any)
+	rto := fixed["tcp"].(map[string]any)["rto"].(map[string]any)
+	if rto["minimumTimeoutNanoseconds"] != json.Number("1000000000") {
+		t.Fatalf("preset minimum TCP RTO = %v, want 1 s", rto["minimumTimeoutNanoseconds"])
+	}
+	// The default minimum is now 1 s. Preserve the historical 200 ms value only
+	// for the frozen hash, after verifying the preset uses the migrated default.
+	rto["minimumTimeoutNanoseconds"] = json.Number("200000000")
 	balancer := fixed["loadBalancer"].(map[string]any)
 	if balancer["egressPolicy"] != "fifo" {
 		t.Fatal("a historical preset changed its default TX policy")
 	}
 	delete(balancer, "egressPolicy")
 	// Playback now defaults to zero. Keep the original speed only for the frozen hash.
-	// Every network, TCP and workload setting still has to match the old experiment.
+	// Other network, TCP and workload settings still have to match the old experiment.
 	fixed["execution"].(map[string]any)["speed"] = originalSpeed
 	baseWeights := fixed["baseWeights"].(map[string]any)
 	if len(baseWeights) != 1 || baseWeights["policy"] != "manual" {

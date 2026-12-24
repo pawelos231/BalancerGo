@@ -52,8 +52,17 @@ high native probe response times, then restores it after consecutive low results
 It requires an algorithm that uses weight magnitudes in every timeline state:
 weighted round robin, weighted least connections, shortest expected delay or
 Never Queue. Admission rejects incompatible future states before starting a run.
-The controller uses the existing health probe observations and requests no backend
-resource reports.
+The controller sends dedicated latency probes at `report-interval` and requests
+no backend resource reports. Health checks keep their own schedule and thresholds;
+their results do not advance the latency policy.
+
+Both latency probes and resource reports default to a one-second virtual interval.
+A latency attempt has a separate, fixed one-second deadline, including CPU and
+network waiting. Only one attempt per backend may be pending: intervening ticks
+are skipped, and the next free tick starts a new attempt. A timeout counts as a
+high-latency result without changing observed health. Late and duplicate replies
+still consume ordinary network/CPU resources but cannot resolve an attempt twice.
+The two probe purposes share the same physical transport, not their outcome state.
 
 Select it in native JSON with the optional, sparse parameter object:
 
@@ -337,7 +346,8 @@ configuration phase, for either cadence.
 The standalone `controlplane` package contains the policy interface, detached
 observations, proposals and policy implementations. It has no server, network, engine or
 queue references. Each backend observation contains its registration lifetime,
-the three weight stages, LB-owned probe results and the most recent delivered
+the three weight stages, LB-owned health results, World-owned controller latency
+results and the most recent delivered
 [resource report](resource-reports.md). Probe outcome counters identify new
 results, including distinct results at the same virtual timestamp.
 
@@ -353,8 +363,9 @@ overtake remaining configuration work at the same timestamp. CPU completion
 reads current committed configuration and delivered caches. Decision processing
 costs one ordinary LB packet-processing job; a full queue rejects it and releases
 the pending slot for a later request. No synthetic packet, client or TCP mapping
-is created. Static does not request resource collection; the common report
-interval is used only by policies that require reports.
+is created. Static does not request resource collection or controller latency
+probes; the common report interval schedules latency attempts or resource reports
+according to the selected policy.
 
 The entire returned proposal batch must name known, unique backend IDs with
 finite weights in `[0,1]`. Invalid batches change nothing. Accepted updates are

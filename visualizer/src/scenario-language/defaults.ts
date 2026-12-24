@@ -44,7 +44,7 @@ export function scenarioDefaults(duration: ExactInteger): Scenario {
         rto: {
           mode: 'adaptive', exponentialBackoff: true,
           initialTimeoutNanoseconds: 1_000_000_000,
-          minimumTimeoutNanoseconds: 200_000_000,
+          minimumTimeoutNanoseconds: 1_000_000_000,
           maximumTimeoutNanoseconds: 60_000_000_000,
         },
         close: {

@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"load-balancer/http/contract"
+	"load-balancer/http/presentation"
 	"load-balancer/internal/control-plane"
 	measurements "load-balancer/internal/control-plane/measurements"
-	"load-balancer/http/presentation"
 	"load-balancer/internal/test-support"
 )
 
@@ -117,6 +117,37 @@ func TestControlBackendOmitsUnknownRatiosAndMissingProbeTiming(t *testing.T) {
 	native.Backend.ResourceReport = measurements.Observation{}
 	if got := presentation.BuildControlDiagnostics(native, time.Second).Backend.Report; got != (contract.ControlPlaneReport{}) {
 		t.Fatalf("missing report retained optional measurements: %+v", got)
+	}
+}
+
+func TestControlDiagnosticsKeepLatencyEvidenceSeparateFromHealth(t *testing.T) {
+	native := controlplane.Diagnostics{Backend: &controlplane.Backend{
+		Probe:             measurements.ProbeObservation{ObservedHealthy: true, AttemptCount: 2, ReplyCount: 2},
+		LatencyProbe:      measurements.ProbeObservation{AttemptCount: 1, TimeoutCount: 1, LastResultAt: time.Second},
+		LatencyProbeFresh: true,
+	}}
+	view := presentation.BuildControlDiagnostics(native, time.Second).Backend
+	if !view.ObservedHealthy || view.Probe.TimeoutCount != "0" || view.LatencyProbe == nil ||
+		view.LatencyProbe.TimeoutCount != "1" || !view.LatencyProbe.Fresh {
+		t.Fatalf("latency timeout contaminated health or lost evidence: %+v", view)
+	}
+	*view.LatencyProbe.LastResultSucceeded = true
+	if native.Backend.LatencyProbe.LastResultSucceeded {
+		t.Fatal("public latency details retained a pointer into native observations")
+	}
+	native.Backend.LatencyProbe = measurements.ProbeObservation{}
+	view = presentation.BuildControlDiagnostics(native, time.Second).Backend
+	encoded, err := json.Marshal(view)
+	if err != nil || view.LatencyProbe != nil {
+		t.Fatalf("absent controller measurements acquired details: %s (%v)", encoded, err)
+	}
+	history := presentation.BuildControlHistory(controlplane.History{Records: []controlplane.Record{{
+		Source: controlplane.Source{Kind: controlplane.SourceLatencyProbe, HasMeasurement: true, HasRTT: true},
+	}}})
+	source := history.Records[0].Source
+	if source.Kind != "latency-probe" || source.ProbeReplyCount == nil || source.ResponseTimeSeconds == nil ||
+		*source.ResponseTimeSeconds != 0 {
+		t.Fatal("latency source lost its purpose or valid measured zero")
 	}
 }
 

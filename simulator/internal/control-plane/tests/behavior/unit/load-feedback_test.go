@@ -15,7 +15,7 @@ func loadFeedbackPolicy(t *testing.T, smoothing, minimum float64) controlplane.P
 	policy, requirements, err := controlplane.New(controlplane.PolicyConfig{
 		Name: "load-feedback", LoadFeedback: &config,
 	})
-	if err != nil || requirements.ProbeResults || !requirements.ResourceReports {
+	if err != nil || requirements.LatencyProbes || !requirements.ResourceReports {
 		t.Fatalf("load feedback selected the wrong source: %+v, %v", requirements, err)
 	}
 	config.Smoothing = 1 // The policy owns a detached value.

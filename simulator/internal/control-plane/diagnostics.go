@@ -55,6 +55,7 @@ type SourceKind string
 const (
 	SourceConfiguration  SourceKind = "configuration"
 	SourceProbe          SourceKind = "probe"
+	SourceLatencyProbe   SourceKind = "latency-probe"
 	SourceResourceReport SourceKind = "resourceReport"
 	SourceNone           SourceKind = "none"
 )

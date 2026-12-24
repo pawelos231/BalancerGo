@@ -27,6 +27,9 @@ func BuildControlDiagnostics(value controlplane.Diagnostics, now time.Duration) 
 			Probe:           controlProbe(backend.Probe, backend.ProbeFresh, now),
 			Report:          controlReport(backend.ResourceReport, backend.ResourceReportFresh, now),
 		}
+		if backend.LatencyProbe.AttemptCount > 0 {
+			result.Backend.LatencyProbe = controlValue(controlProbe(backend.LatencyProbe, backend.LatencyProbeFresh, now))
+		}
 	}
 	return result
 }
@@ -83,7 +86,7 @@ func controlSource(value controlplane.Source) contract.ControlPlaneSource {
 		result.Kind = "none"
 	}
 	switch value.Kind {
-	case controlplane.SourceProbe:
+	case controlplane.SourceProbe, controlplane.SourceLatencyProbe:
 		result.ProbeReplyCount = controlValue(controlCounter(value.ProbeToken.ReplyCount))
 		result.ProbeTimeoutCount = controlValue(controlCounter(value.ProbeToken.TimeoutCount))
 		if value.HasMeasurement {

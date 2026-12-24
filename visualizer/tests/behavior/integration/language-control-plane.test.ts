@@ -28,6 +28,31 @@ ${base}`);
   assert.equal(compileScenario(base).fixed.controlPlane, undefined);
 });
 
+test('latency sampling, health timing and decision clocks retain independent settings', () => {
+  for (const policy of ['latency-threshold', 'latency-feedback']) {
+    const scenario = compileScenario(`control_plane {
+      policy ${policy}
+      report-interval 250ms
+      decision-interval 100ms
+    }
+    health_checks { interval 3s timeout 2s failures 4 successes 2 }
+    run 30s
+    balancer lb { algo wrr }
+    backend api-0 {}`);
+    const control = resolveControlPlane(scenario.fixed.controlPlane);
+    assert.equal(control.reportIntervalNanoseconds, 250_000_000);
+    assert.equal(control.decisionIntervalNanoseconds, 100_000_000);
+    assert.equal(control.decisionClock, 'virtual');
+    assert.deepEqual(scenario.fixed.healthChecks, {
+      intervalNanoseconds: 3_000_000_000, timeoutNanoseconds: 2_000_000_000,
+      failureThreshold: 4, successThreshold: 2,
+    });
+    assert.equal(resolveControlPlane({ policy: policy as 'latency-threshold' | 'latency-feedback' })
+      .decisionIntervalNanoseconds, 0);
+    assert.deepEqual(parseScenario(JSON.stringify(scenario)), scenario);
+  }
+});
+
 // The diagnostic points at the invalid clock combination rather than accepting a zero real cadence.
 test('control_plane rejects duplicates, unknown policies and timeline edits', () => {
   for (const source of [

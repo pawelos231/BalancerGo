@@ -3,9 +3,9 @@
 ## Summary
 
 `latency-threshold` reduces a backend's proposed weight after consecutive slow
-health-probe results, then restores its base weight after consecutive fast
-results. It uses the same network probes as health checking, without extra backend
-resource reports. A backend can remain healthy while receiving a smaller share
+latency-probe results, then restores its base weight after consecutive fast
+results. It sends dedicated network probes independently of health checks,
+without backend resource reports. A backend can remain healthy while receiving a smaller share
 of new connections.
 
 ## On this page
@@ -25,6 +25,7 @@ that uses positive weight magnitudes: `wrr`, `wlc`, `sed` or `nq`.
 run 30s
 control_plane {
     policy latency-threshold
+    report-interval 1s
     latency-threshold {
         high 50ms
         low 20ms
@@ -72,8 +73,12 @@ Each new probe result counts once. A periodic decision reading the same cached
 sample does not advance a streak again. With the default event-driven decision
 cadence, delivered results request controller work on the shared LB CPU.
 Periodic decisions can coalesce intermediate results; they do not recreate
-samples that were never consumed. Adjust `health_checks interval` to change
-probe sampling frequency. `report-interval` and UI snapshots do not control it.
+samples that were never consumed. `report-interval` sets the nominal virtual
+cadence for dedicated latency attempts; their timeout is fixed at `1s`. At most
+one attempt per backend is pending, so ticks during an outstanding attempt are
+skipped. Late replies still consume physical resources but cannot change a
+finished result. `health_checks interval` controls separate availability checks;
+UI snapshots control neither stream.
 
 ## Slower path example
 
@@ -84,24 +89,19 @@ every 100 ms, with 64 KB per client. Both backends start with weight `1`, fast
 
 From 5 s to 15 s, `api-1` has 25 ms travel time in both directions. Its probe RTT
 becomes roughly 50 ms. The scenario uses `high 20ms`, `low 10ms`, three samples
-per streak and factor `0.25`. Probes run every second with a 500 ms timeout, so
-the slower backend remains healthy while its proposed weight can decrease.
+per streak and factor `0.25`. Dedicated latency attempts run every second with
+a fixed 1 s timeout. Separate health checks also run every second, with their
+own 500 ms timeout and availability thresholds. The slower backend can remain
+healthy while its proposed weight decreases.
 
 The preset runs unpaced (`speed 0`). Set `speed 1` in its run block to watch the
 intermediate changes in live topology.
 
-The verified run observes these checkpoints:
-
-| Checkpoint or interval | Proposed A / B | New mappings A / B |
-| --- | --- | --- |
-| Initial 0–4 s | `1 / 1` | `20 / 20` |
-| At 8 s, after three high results | `1 / 0.25` | `48 / 12` during 8–14 s |
-| At 18 s, after three low results | `1 / 1` | `30 / 30` during 18–24 s |
-
-Both backends remain physically available and observed healthy, with no probe
-timeouts. All 300 transfers complete; the run assigns 181 clients to A and 119
-to B overall. These checkpoints avoid implying that decisions happen exactly
-at a rounded second: probe travel, queues and CPU processing precede application.
+After three high results, B's proposal changes from `1` to `0.25`; after three
+low results it returns to `1`. Both backends remain physically available.
+Probe travel, shared CPU queues and decision processing determine when a result
+changes the applied weight. Exact new-mapping totals depend on those event times;
+the configured factors describe steering rather than a guaranteed byte split.
 
 The [canonical source](https://github.com/pawelos231/BalancerGo/blob/main/examples/control-plane/control-latency-threshold.lb)
 and [native JSON](https://github.com/pawelos231/BalancerGo/blob/main/examples/control-plane/control-latency-threshold.json)

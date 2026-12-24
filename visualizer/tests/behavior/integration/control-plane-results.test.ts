@@ -7,7 +7,7 @@ import { parseSimulationEnded } from '../../../src/telemetry/lifecycle-parse.ts'
 import { createResultJSONExport } from '../../../src/results/export.ts';
 import { parseRunResultJSON } from '../../../src/results/validation.ts';
 import { assembleRunResult } from '../../../src/results/assembly.ts';
-import { controlHistory, controlSummary } from '../../control-plane-fixture.ts';
+import { controlHistory, controlSummary, latencyDiagnostics } from '../../control-plane-fixture.ts';
 import { telemetryFrame, topologyDefinition } from '../../telemetry-fixture.ts';
 import type { SimulationEnded } from '../../../src/telemetry/types.ts';
 
@@ -107,4 +107,19 @@ test('old Results omit diagnostics while malformed or nonterminal history is rej
   malformed.collection.samples[0].snapshot.simulation.controlPlaneHistory = controlHistory();
   malformed.collection.terminalPublicationSequence = null;
   assert.throws(() => parseRunResultJSON(JSON.stringify(malformed)), /terminal control history/);
+});
+
+test('saved Results preserve a dedicated latency source without converting it to health evidence', async () => {
+  const collection = new ResultsCollection();
+  const frame = telemetryFrame();
+  const diagnostics = latencyDiagnostics();
+  frame.simulation.controlPlane = diagnostics.summary;
+  frame.simulation.controlPlaneHistory = diagnostics.history;
+  collection.snapshot(frame, 100, true);
+  const result = assembleRunResult(collection.get('run-1')!, {
+    id: 'latency-result', completion: { reason: 'finished', receivedAt: 200 },
+  });
+  const restored = parseRunResultJSON(await createResultJSONExport(result).blob.text());
+  assert.deepEqual(resultControlPlane(restored)?.history, diagnostics.history);
+  assert.equal(resultControlPlane(restored)?.history!.records[1].source.kind, 'latency-probe');
 });

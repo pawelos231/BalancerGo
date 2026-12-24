@@ -4,6 +4,7 @@ import type { Heading, Nodes } from 'mdast';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
+import overviewSource from '../../docs/overview.md?raw';
 
 export const overviewPages = [
   { id: 'introduction', title: 'Introduction', path: '/docs' },
@@ -64,7 +65,7 @@ export function splitOverview(source: string): {
   starts.unshift({ offset: 0, pageId: 'introduction' });
 
   // Slicing at parser offsets keeps every original character, including the
-  // whitespace between sections and the README's original line endings.
+  // whitespace between sections and the original line endings.
   const fragments: Partial<Record<OverviewPageId, string>> = {};
   for (const [index, start] of starts.entries()) {
     const end = starts[index + 1]?.offset ?? source.length;
@@ -93,3 +94,5 @@ export function splitOverview(source: string): {
 
   return { pages, anchorLinks };
 }
+
+export const overviewContent = splitOverview(overviewSource);

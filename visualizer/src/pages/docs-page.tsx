@@ -5,7 +5,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { lazy, memo, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
-import readme from '../../../README.md?raw';
 import DocumentationArticle from '../components/documentation-article';
 import {
   hasCapacityAlgorithmExample, languageNavigation, languageNavigationAncestors, languagePages, movedTopologySections,
@@ -13,7 +12,7 @@ import {
 import { distributionPages } from '../docs/distributions';
 import { currentReadingSection, documentationScrollTarget } from '../docs/reading-position';
 import type { LanguageDocument, LanguageNavigationGroupId, LanguagePageId } from '../docs/language';
-import { overviewPages, splitOverview } from '../docs/overview';
+import { overviewContent, overviewPages } from '../docs/overview';
 import type { OverviewDocument, OverviewPageId } from '../docs/overview';
 import { realScenarioPages } from '../docs/real-scenarios';
 import type { RealScenarioDocument, RealScenarioPageId } from '../docs/real-scenarios';
@@ -22,7 +21,6 @@ const UniformDensityPreview = lazy(() => import('../components/uniform-density-p
 const DistributionPreview = lazy(() => import('../components/distribution-preview'));
 const DocumentationAlgorithmExample = lazy(() => import('../components/documentation-algorithm-example'));
 const MetricsSamplerGuide = lazy(() => import('../components/metrics-sampler-guide'));
-const overviewContent = splitOverview(readme);
 const distributionPaths = new Set<string>([
   '/docs/language/uniform',
   ...distributionPages.map(page => page.path),

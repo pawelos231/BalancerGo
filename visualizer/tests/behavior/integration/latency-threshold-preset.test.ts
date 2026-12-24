@@ -6,7 +6,7 @@ import { scenarioPresets } from '../../../src/scenarios/presets.ts';
 import { parseScenario } from '../../../src/scenarios/validation.ts';
 import { filterLibraryEntries } from '../../../src/scenarios/library.ts';
 
-// Library source and native CLI input preserve one probe-only threshold experiment.
+// Dedicated latency cadence stays separate from availability-check settings.
 test('latency threshold preset mirrors its canonical source and selected parameter contract', () => {
   const id = 'control-latency-threshold';
   const directory = new URL('../../../../examples/control-plane/', import.meta.url);
@@ -17,7 +17,7 @@ test('latency threshold preset mirrors its canonical source and selected paramet
   assert.equal(preset.source, source);
   assert.deepEqual(compileScenario(preset.source), native);
   assert.deepEqual(native.fixed.controlPlane, {
-    policy: 'latency-threshold', latencyThreshold: {
+    policy: 'latency-threshold', reportIntervalNanoseconds: 1_000_000_000, latencyThreshold: {
       highNanoseconds: 20_000_000, lowNanoseconds: 10_000_000,
       highSamples: 3, lowSamples: 3, reducedFactor: 0.25,
     },

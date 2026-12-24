@@ -4,7 +4,7 @@ import {
   TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import type { ControlPlaneHistory, ControlPlaneView } from '../telemetry/control-plane';
+import type { ControlPlaneHistory, ControlPlaneView, ControlProbeDetails } from '../telemetry/control-plane';
 import { controlCounter, controlNumber, controlReason, controlSource, controlTime } from './control-plane-presentation';
 
 function History({ history }: { history: ControlPlaneHistory }) {
@@ -61,6 +61,18 @@ function History({ history }: { history: ControlPlaneHistory }) {
   );
 }
 
+function ProbeDetails({ label, probe }: { label: string; probe: ControlProbeDetails }) {
+  return <Typography variant="body2">
+    {label}: {probe.hasResult
+      ? `${probe.lastResultSucceeded ? 'reply' : 'timeout'} · ${probe.fresh ? 'fresh' : 'stale'}`
+      : 'no delivered result'}.
+    {' '}Replies {controlCounter(probe.replyCount)} / timeouts {controlCounter(probe.timeoutCount)}.
+    {probe.lastResponseTimeSeconds !== undefined
+      && ` Last RTT ${controlNumber(probe.lastResponseTimeSeconds * 1_000)} ms.`}
+    {probe.ageSeconds !== undefined && ` Result age ${controlTime(probe.ageSeconds)}.`}
+  </Typography>;
+}
+
 // The same compact view serves terminal Results and an on-demand resource inspection.
 export default function ControlPlaneDetails({ diagnostics }: { diagnostics?: ControlPlaneView }) {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -86,8 +98,9 @@ export default function ControlPlaneDetails({ diagnostics }: { diagnostics?: Con
     <Stack spacing={2}>
       <Typography variant="body2">
         Policy: <strong>{summary.policy}</strong> · {summary.decisionClock} decision clock.
-        {' '}Decision interval: {controlTime(summary.decisionIntervalSeconds)};
-        {' '}resource report interval: {controlTime(summary.reportIntervalSeconds)};
+        {' '}Decision interval: {summary.decisionIntervalSeconds === 0
+          ? 'Fresh observations' : controlTime(summary.decisionIntervalSeconds)};
+        {' '}measurement interval: {controlTime(summary.reportIntervalSeconds)};
         {' '}freshness window: {controlTime(summary.freshnessWindowSeconds)}.
       </Typography>
       <Box component="dl" sx={{
@@ -109,15 +122,8 @@ export default function ControlPlaneDetails({ diagnostics }: { diagnostics?: Con
           {' '}Base {controlNumber(backend.weights.base)} → proposed {controlNumber(backend.weights.proposed)}
           {' → '}applied {controlNumber(backend.weights.applied)}.
         </Typography>
-        <Typography variant="body2">
-          Probe: {backend.probe.hasResult
-            ? `${backend.probe.lastResultSucceeded ? 'reply' : 'timeout'} · ${backend.probe.fresh ? 'fresh' : 'stale'}`
-            : 'no delivered result'}.
-          {' '}Replies {controlCounter(backend.probe.replyCount)} / timeouts {controlCounter(backend.probe.timeoutCount)}.
-          {backend.probe.lastResponseTimeSeconds !== undefined
-            && ` Last RTT ${controlNumber(backend.probe.lastResponseTimeSeconds * 1_000)} ms.`}
-          {backend.probe.ageSeconds !== undefined && ` Result age ${controlTime(backend.probe.ageSeconds)}.`}
-        </Typography>
+        <ProbeDetails label="Health probe" probe={backend.probe} />
+        {backend.latencyProbe && <ProbeDetails label="Latency probe" probe={backend.latencyProbe} />}
         <Typography variant="body2">
           Resource report: {backend.report.hasReport
             ? `${backend.report.fresh ? 'fresh' : 'stale'} · sequence ${backend.report.sequence}` : 'not delivered'}.

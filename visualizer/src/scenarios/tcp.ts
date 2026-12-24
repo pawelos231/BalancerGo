@@ -96,7 +96,7 @@ function validateRTO(config: ScenarioTCPConfig['rto'], path: string): void {
     throw new Error(`${path}.mode: must be fixed or adaptive`);
   }
 
-  const minimum = BigInt(config?.minimumTimeoutNanoseconds ?? 200_000_000);
+  const minimum = BigInt(config?.minimumTimeoutNanoseconds ?? 1_000_000_000);
   const initial = BigInt(config?.initialTimeoutNanoseconds ?? 1_000_000_000);
   const maximum = BigInt(config?.maximumTimeoutNanoseconds ?? 60_000_000_000);
   if (minimum <= 0n || initial <= 0n || maximum <= 0n) {

@@ -15,13 +15,13 @@ Open `http://localhost:5173`. The default WebSocket URL is
 `ws://localhost:8080/ws`; set `VITE_WS_URL` before starting Vite to override it.
 HTTP uses the same backend address, replacing WS/WSS with HTTP/HTTPS and removing
 `/ws`. Set `VITE_API_URL` when the HTTP API has a separate base URL.
-For Docker Compose, ports and build instructions, see the [root README](../README.md).
+For Docker Compose startup instructions, see the [root README](../README.md).
 
 ## Pages
 
 **View Docs** opens `/docs` inside the app. It appears at the right of the main
 navigation and beside the source editor's fullscreen button. The page renders
-the root README with `react-markdown`, GitHub-style tables and heading anchors.
+the [Overview guide](docs/overview.md) with `react-markdown`, GitHub-style tables and heading anchors.
 The Markdown ships with the frontend; reading it does not require the backend.
 
 - **Simulation** (`/`): edit configuration, click **Start simulation**, monitor
@@ -43,7 +43,7 @@ The Markdown ships with the frontend; reading it does not require the backend.
 - **Results** (`/results`): browse saved observations without the backend, inspect
   summaries and coverage, retry unsaved candidates, recover records and delete
   history entries. Lists and resource tables are paginated.
-- **Documentation** (`/docs`): Overview divides the README into Introduction,
+- **Documentation** (`/docs`): Overview divides the guide into Introduction,
   Installation and running, Scenarios and configuration, Simulation model, TCP
   and connections, Metrics and interface, and Verification. Each page clearly
   displays **PLACEHOLDER DOCS GENERATED FULLY BY AI, WILL BE CHANGED**.

@@ -9,7 +9,7 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { overviewPages, splitOverview } from '../../../src/docs/overview.ts';
 
-const readme = readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8');
+const overviewSource = readFileSync(new URL('../../../docs/overview.md', import.meta.url), 'utf8');
 const parser = unified().use(remarkParse).use(remarkGfm);
 
 function serializedNodes(source: string) {
@@ -23,16 +23,16 @@ function headings(node: Nodes): Heading[] {
   return 'children' in node ? node.children.flatMap(headings) : [];
 }
 
-test('overview partitions the complete README without changing its Markdown content', () => {
-  const { pages } = splitOverview(readme);
+test('overview partitions the complete guide without changing its Markdown content', () => {
+  const { pages } = splitOverview(overviewSource);
   assert.deepEqual(pages.map(({ markdown, ...page }) => {
     assert.ok(markdown.trim(), `${page.id} has content`);
     return page;
   }), overviewPages);
-  assert.equal(pages.reduce((length, page) => length + page.markdown.length, 0), readme.length);
+  assert.equal(pages.reduce((length, page) => length + page.markdown.length, 0), overviewSource.length);
   assert.deepEqual(
     pages.flatMap(page => serializedNodes(page.markdown)).sort(),
-    serializedNodes(readme).sort(),
+    serializedNodes(overviewSource).sort(),
   );
 
   const expectedContent = {
@@ -52,10 +52,10 @@ test('overview partitions the complete README without changing its Markdown cont
   }
 });
 
-test('every original README heading routes to an existing heading on the correct page', () => {
-  const { pages, anchorLinks } = splitOverview(readme);
+test('every overview heading routes to an existing heading on the correct page', () => {
+  const { pages, anchorLinks } = splitOverview(overviewSource);
   const originalSlugs = new GithubSlugger();
-  const originalHeadings = headings(parser.parse(readme));
+  const originalHeadings = headings(parser.parse(overviewSource));
   assert.equal(anchorLinks.size, originalHeadings.length);
   const renderedHeadings = new Map(pages.map(page => {
     const slugger = new GithubSlugger();
@@ -73,7 +73,7 @@ test('every original README heading routes to an existing heading on the correct
   assert.equal(anchorLinks.get('run-the-visualizer'), '/docs/setup#run-the-visualizer');
   assert.equal(anchorLinks.get('tcp-connection-closing'), '/docs/tcp#tcp-connection-closing');
 
-  const duplicated = splitOverview(`### Shared heading\n\n${readme.replace(
+  const duplicated = splitOverview(`### Shared heading\n\n${overviewSource.replace(
     '## Run with Docker Compose', '## Run with Docker Compose\n\n### Shared heading',
   )}`);
   assert.equal(duplicated.anchorLinks.get('shared-heading'), '/docs#shared-heading');
@@ -83,19 +83,19 @@ test('every original README heading routes to an existing heading on the correct
 test('only real top-level markers split pages, and missing or duplicate markers fail clearly', () => {
   const fenced = '```markdown\n## Run with Docker Compose\nThe current **byte-based sliding-window model**\n```\n\n';
   const quoted = '> ## Run with Docker Compose\n\n';
-  const { pages } = splitOverview(fenced + quoted + readme);
+  const { pages } = splitOverview(fenced + quoted + overviewSource);
   assert.ok(pages[0].markdown.startsWith(fenced + quoted));
   assert.ok(pages.find(page => page.id === 'setup')?.markdown.startsWith('## Run with Docker Compose'));
   assert.throws(
-    () => splitOverview(readme.replace('## Run with Docker Compose', '## Renamed installation')),
+    () => splitOverview(overviewSource.replace('## Run with Docker Compose', '## Renamed installation')),
     /exactly one top-level heading marker "Run with Docker Compose"; found 0/,
   );
   assert.throws(
-    () => splitOverview(`${readme}\n## Run with Docker Compose\n`),
+    () => splitOverview(`${overviewSource}\n## Run with Docker Compose\n`),
     /exactly one top-level heading marker "Run with Docker Compose"; found 2/,
   );
   assert.throws(
-    () => splitOverview(readme.replace('The current **byte-based sliding-window model**', 'A renamed TCP model')),
+    () => splitOverview(overviewSource.replace('The current **byte-based sliding-window model**', 'A renamed TCP model')),
     /exactly one top-level paragraph marker "The current \*\*byte-based sliding-window model\*\*"; found 0/,
   );
 });

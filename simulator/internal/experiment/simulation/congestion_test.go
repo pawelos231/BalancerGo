@@ -63,7 +63,7 @@ func TestWorldCongestionModeLimitsInitialBurst(t *testing.T) {
 				return false
 			})
 
-			// This is before the 200 ms minimum RTO, so no retry has released the gap.
+			// This is before the 1 s minimum RTO, so no retry has released the gap.
 			runIngressUntil(t, world, 100*time.Millisecond)
 			wantSegments := 4
 			if mode == "none" {

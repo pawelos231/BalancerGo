@@ -10,6 +10,7 @@ import (
 	"load-balancer/internal/control-plane"
 	measurements "load-balancer/internal/control-plane/measurements"
 	"load-balancer/nodes/balancer"
+	"load-balancer/nodes/server"
 )
 
 // controlPlaneRuntime owns scheduling only; policies receive detached measurements.
@@ -79,10 +80,18 @@ func (s *World) installControlPlane(policy controlplane.Policy, requirements con
 	config := s.fixed.ControlPlane
 	s.lb.SetProbeObserver(func(id string, _ measurements.ProbeObservation) {
 		s.recordControlHealth(id)
-		if requirements.ProbeResults {
-			s.requestFreshControlDecision()
-		}
 	})
+	if requirements.LatencyProbes {
+		s.lb.SetControlProbeReplyObserver(func(srv *server.Server, probe measurements.Probe) {
+			backend := s.backends[srv.ID]
+			if backend != nil && backend.server == srv && backend.latencyProbes != nil {
+				backend.latencyProbes.resolve(probe.ID, true)
+			}
+		})
+		for _, srv := range s.lb.GetServers() {
+			s.startLatencyProbes(s.backends[srv.ID])
+		}
+	}
 	if requirements.ResourceReports {
 		s.lb.SetResourceReportObserver(func(string, measurements.Observation) { s.requestFreshControlDecision() })
 		if s.resourceReports == nil {
@@ -187,7 +196,7 @@ func checkedControlWeights(
 			return nil, fmt.Errorf("control plane: backend %s weight must be finite and in 0..1", proposal.BackendID)
 		}
 		seen[proposal.BackendID] = true
-		if (requirements.ProbeResults && !backend.ProbeFresh) || (requirements.ResourceReports && !backend.ResourceReportFresh) {
+		if (requirements.LatencyProbes && !backend.LatencyProbeFresh) || (requirements.ResourceReports && !backend.ResourceReportFresh) {
 			continue
 		}
 		weights = append(weights, balancer.ProposedWeight{
@@ -225,7 +234,11 @@ func (s *World) stopControlPlane() {
 		s.engine.Cancel(current.tick)
 		current.pending = false
 	}
+	for _, backend := range s.backends {
+		s.stopLatencyProbes(backend)
+	}
 	s.lb.SetProbeObserver(nil)
+	s.lb.SetControlProbeReplyObserver(nil)
 	s.lb.SetResourceReportObserver(nil)
 	s.controlPlane = nil
 }

@@ -8,7 +8,7 @@ import (
 // Native RTT smoothly reduces and restores a reference score without health exclusion.
 func TestLatencyFeedbackLibraryExampleGraduallyChangesProposals(t *testing.T) {
 	world := newTimelineWorld(t, controlPlaneExample(t, "control-latency-feedback"))
-	if world.resourceReports != nil || !world.controlPlane.requirements.ProbeResults ||
+	if world.resourceReports != nil || !world.controlPlane.requirements.LatencyProbes ||
 		world.controlPlane.requirements.ResourceReports {
 		t.Fatal("latency feedback selected resources other than native probe observations")
 	}
@@ -37,8 +37,10 @@ func TestLatencyFeedbackLibraryExampleGraduallyChangesProposals(t *testing.T) {
 				phase.at, previous, backend.ProposedWeight)
 		}
 		world.VisitBackends(func(backend BackendObservation) {
+			control, _ := world.controlBackend(backend.State.ID)
 			if backend.BaseWeight != 1 || backend.ProposedWeight != backend.AppliedWeight ||
 				!backend.State.Active || !backend.Probe.ObservedHealthy || backend.Probe.TimeoutCount != 0 ||
+				!control.LatencyProbe.LastResultSucceeded || control.LatencyProbe.TimeoutCount != 0 ||
 				backend.ResourceReport.HasReport || (backend.State.ID == "api-0" && backend.ProposedWeight != 1) {
 				t.Fatalf("feedback stages, source or health changed at %s: %+v", phase.at, backend)
 			}
@@ -46,7 +48,8 @@ func TestLatencyFeedbackLibraryExampleGraduallyChangesProposals(t *testing.T) {
 		if selected, err := world.lb.Route(world.clients[1].Client); err != nil || selected.ID != "api-1" {
 			t.Fatal("a gradual proposal change moved an earlier B mapping")
 		}
-		t.Logf("at=%s B-proposal=%.6f probeRTT=%s", phase.at, backend.ProposedWeight, backend.Probe.LastResponseTime)
+		control, _ := world.controlBackend(backend.State.ID)
+		t.Logf("at=%s B-proposal=%.6f probeRTT=%s", phase.at, backend.ProposedWeight, control.LatencyProbe.LastResponseTime)
 		previous = backend.ProposedWeight
 	}
 	if world.createdClients != 300 || world.completedStreams != 300 {

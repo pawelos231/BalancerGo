@@ -12,7 +12,7 @@ func TestLatencyThresholdLibraryExampleRespondsToPhysicalProbeLatency(t *testing
 	definition := controlPlaneExample(t, "control-latency-threshold")
 	world := newTimelineWorld(t, definition)
 	if world.fixed.ControlPlane.Policy != "latency-threshold" || world.resourceReports != nil ||
-		!world.controlPlane.requirements.ProbeResults || world.controlPlane.requirements.ResourceReports {
+		!world.controlPlane.requirements.LatencyProbes || world.controlPlane.requirements.ResourceReports {
 		t.Fatal("latency example selected another policy or paid for resource collection")
 	}
 	for _, phase := range []struct {
@@ -31,17 +31,18 @@ func TestLatencyThresholdLibraryExampleRespondsToPhysicalProbeLatency(t *testing
 	} {
 		advanceTimelinePolicy(t, world, phase.at)
 		world.VisitBackends(func(backend BackendObservation) {
+			control, _ := world.controlBackend(backend.State.ID)
 			proposed := 1.0
 			if backend.State.ID == "api-1" {
 				proposed = phase.proposedB
-				response := backend.Probe.LastResponseTime
+				response := control.LatencyProbe.LastResponseTime
 				if (phase.slow && response < 50*time.Millisecond) || (!phase.slow && response >= 10*time.Millisecond) {
 					t.Fatalf("physical probe RTT did not explain the proposal at %s: %s", phase.at, response)
 				}
 			}
 			if backend.BaseWeight != 1 || backend.ProposedWeight != proposed || backend.AppliedWeight != proposed ||
 				!backend.State.Active || !backend.Probe.ObservedHealthy || backend.Probe.TimeoutCount != 0 ||
-				!backend.Probe.LastResultSucceeded || backend.ResourceReport.HasReport {
+				!control.LatencyProbe.LastResultSucceeded || control.LatencyProbe.TimeoutCount != 0 || backend.ResourceReport.HasReport {
 				t.Fatalf("latency steering was hidden by health or used another source at %s: %+v", phase.at, backend)
 			}
 		})
@@ -68,6 +69,7 @@ func TestLatencyThresholdPeriodicDecisionsConsumeEachProbeOutcomeOnce(t *testing
 	definition := probeNetworkDefinition()
 	definition.Fixed.ControlPlane = &scenariomodels.ControlPlaneConfig{
 		Policy: scenarioRuntimeValue("latency-threshold"), DecisionInterval: scenarioRuntimeValue(time.Millisecond),
+		ReportInterval: scenarioRuntimeValue(30 * time.Millisecond),
 		LatencyThreshold: &scenariomodels.LatencyThresholdConfig{
 			High: scenarioRuntimeValue(time.Millisecond), Low: scenarioRuntimeValue(500 * time.Microsecond),
 		},
@@ -78,13 +80,15 @@ func TestLatencyThresholdPeriodicDecisionsConsumeEachProbeOutcomeOnce(t *testing
 	world := newTimelineWorld(t, definition)
 	advanceTimelinePolicy(t, world, 92*time.Millisecond)
 	backend := readWorld(world).Backends[0]
-	if backend.Probe.ReplyCount != 2 || backend.ProposedWeight != 1 || !backend.Probe.ObservedHealthy {
+	if world.controlObservation().Backends[0].LatencyProbe.ReplyCount != 2 || backend.ProposedWeight != 1 || !backend.Probe.ObservedHealthy {
 		t.Fatal("periodic decisions counted the same high RTT more than once")
 	}
-	advanceTimelinePolicy(t, world, 94*time.Millisecond)
+	// The independent health probe takes the first shared-link slot at 90 ms;
+	// the control reply arrives at 94 ms and the next periodic decision reads it.
+	advanceTimelinePolicy(t, world, 95*time.Millisecond)
 	backend = readWorld(world).Backends[0]
-	if backend.Probe.ReplyCount != 3 || backend.ProposedWeight != 0.25 || !backend.Probe.ObservedHealthy {
-		t.Fatal("three distinct high outcomes did not reduce the healthy backend's proposal")
+	if world.controlObservation().Backends[0].LatencyProbe.ReplyCount != 3 || backend.ProposedWeight != 0.25 || !backend.Probe.ObservedHealthy {
+		t.Fatalf("three distinct high outcomes did not reduce the healthy backend's proposal: %+v, proposed=%g", world.controlObservation().Backends[0].LatencyProbe, backend.ProposedWeight)
 	}
 }
 
@@ -92,7 +96,8 @@ func TestLatencyThresholdPeriodicDecisionsConsumeEachProbeOutcomeOnce(t *testing
 func TestLatencyThresholdTimelineDistinguishesBaseValuesFromDeclarationMetadata(t *testing.T) {
 	definition := probeNetworkDefinition()
 	definition.Fixed.ControlPlane = &scenariomodels.ControlPlaneConfig{
-		Policy: scenarioRuntimeValue("latency-threshold"),
+		Policy:         scenarioRuntimeValue("latency-threshold"),
+		ReportInterval: scenarioRuntimeValue(30 * time.Millisecond),
 		LatencyThreshold: &scenariomodels.LatencyThresholdConfig{
 			High: scenarioRuntimeValue(time.Millisecond), Low: scenarioRuntimeValue(500 * time.Microsecond),
 			HighSamples: scenarioRuntimeValue(1),
@@ -137,7 +142,8 @@ func TestLatencyThresholdCoalescedBaseRoundTripResetsTheConsumedRegime(t *testin
 	definition.Fixed.HealthChecks.Interval = scenarioRuntimeValue(100 * time.Millisecond)
 	definition.Fixed.HealthChecks.Timeout = scenarioRuntimeValue(80 * time.Millisecond)
 	definition.Fixed.ControlPlane = &scenariomodels.ControlPlaneConfig{
-		Policy: scenarioRuntimeValue("latency-threshold"),
+		Policy:         scenarioRuntimeValue("latency-threshold"),
+		ReportInterval: scenarioRuntimeValue(100 * time.Millisecond),
 		LatencyThreshold: &scenariomodels.LatencyThresholdConfig{
 			High: scenarioRuntimeValue(20 * time.Millisecond), Low: scenarioRuntimeValue(10 * time.Millisecond),
 			HighSamples: scenarioRuntimeValue(2),

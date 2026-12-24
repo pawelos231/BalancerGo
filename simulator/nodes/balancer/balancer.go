@@ -39,6 +39,7 @@ type LoadBalancer struct {
 	delayedPackets         map[engine.EventID]packetForwardContext
 	delayedProbes          map[engine.EventID]probeForwardContext
 	probeObserver          func(string, measurements.ProbeObservation)
+	controlProbeObserver   func(*server.Server, measurements.Probe)
 	resourceReportObserver func(string, measurements.Observation)
 	routeObserver          func(packetmodel.ClientKey, string)
 	nextBackendLifetime    uint64
@@ -439,6 +440,7 @@ func (lb *LoadBalancer) Shutdown() {
 	lb.closed = true
 	lb.health.BeginShutdown()
 	lb.probeObserver = nil
+	lb.controlProbeObserver = nil
 	lb.resourceReportObserver = nil
 	lb.cpu.Stop()
 	lb.engine.Cancel(lb.cleanup)

@@ -56,8 +56,8 @@ may start a new probe; a further retry cancels it again. A deferred BBR retry
 does not invalidate a measurement unless it is actually sent.
 
 A safe RTT sample recomputes the base RTO. An advancing cumulative data ACK also
-clears timeout backoff, even when Karn rejects its RTT sample: a 400 ms timeout
-can return to a 200 ms base without inventing a measurement. Duplicate, stale,
+clears timeout backoff, even when Karn rejects its RTT sample: a 2 s timeout
+can return to the default 1 s base without inventing a measurement. Duplicate, stale,
 invalid and SACK-only ACKs do not clear it. This matches the pinned ns-3
 `TcpSocketBase::NewAck` policy; it differs from preserving the current backoff
 until a fresh measurement in RFC 6298's recommended timer-management procedure.

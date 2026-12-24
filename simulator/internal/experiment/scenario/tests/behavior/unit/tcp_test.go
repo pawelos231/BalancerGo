@@ -44,18 +44,17 @@ func TestTCPReceiveBufferDefaultsAndLimits(t *testing.T) {
 }
 
 func TestTCPTimerDefaultsAndExplicitOverrides(t *testing.T) {
-	// Older scenarios inherit adaptive RTO: initially 1 s, bounded to 200 ms..60 s.
+	// Older scenarios inherit adaptive RTO: initially 1 s, bounded to 1 s..60 s.
 	input := exampleScenario()
 	resolved, err := scenario.Normalize(input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defaults := tcp.DefaultRTOConfig()
-	if resolved.Fixed.TCP.RTO.Mode != string(defaults.Mode) ||
+	if resolved.Fixed.TCP.RTO.Mode != string(tcp.RTOAdaptive) ||
 		!resolved.Fixed.TCP.RTO.ExponentialBackoff ||
-		resolved.Fixed.TCP.RTO.InitialTimeout != defaults.InitialTimeout ||
-		resolved.Fixed.TCP.RTO.MinimumTimeout != defaults.MinimumTimeout ||
-		resolved.Fixed.TCP.RTO.MaximumTimeout != defaults.MaximumTimeout {
+		resolved.Fixed.TCP.RTO.InitialTimeout != time.Second ||
+		resolved.Fixed.TCP.RTO.MinimumTimeout != time.Second ||
+		resolved.Fixed.TCP.RTO.MaximumTimeout != time.Minute {
 		t.Fatalf("unexpected RTO defaults: %+v", resolved.Fixed.TCP.RTO)
 	}
 	if resolved.Fixed.TCP.ClientIdleTimeout != 20*time.Second ||

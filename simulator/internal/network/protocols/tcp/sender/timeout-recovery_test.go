@@ -35,6 +35,10 @@ func newTimeoutTransfer(
 	c.SetIdleTimeout(0)
 	c.SetHoldOpen(5 * time.Second)
 	c.SetSACKEnabled(useSACK)
+	// Keep this recovery fixture's short deadlines independent of the default RTO floor.
+	rto := tcp.DefaultRTOConfig()
+	rto.MinimumTimeout = 200 * time.Millisecond
+	c.SetRTOConfig(rto)
 
 	config := tcp.DefaultCongestionConfig()
 	config.Mode, config.InitialWindowSegments = mode, 64

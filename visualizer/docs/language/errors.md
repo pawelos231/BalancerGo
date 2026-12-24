@@ -215,7 +215,7 @@ The omitted maximum remains 60s. Restore an ordered set:
 
 ```lb-fragment context=tcp
 rto {
-    minimum 200ms
+    minimum 1s
     initial 1s
     maximum 60s
 }
