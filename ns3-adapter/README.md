@@ -51,7 +51,7 @@ previously omitted configuration/counter fields initialized when copied.
 Linux/WSL, with an already built matching ns-3 prefix:
 
 ```sh
-python3 benchmarks/ns3-reference/build.py \
+python3 ns3-adapter/build.py \
   --ns3-prefix /path/to/ns3/output \
   --ns3-source /path/to/ns3-checkout \
   --output /path/to/build-output
