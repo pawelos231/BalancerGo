@@ -1,0 +1,561 @@
+/*
+ * Copyright (c) 2014 Natale Patriciello <natale.patriciello@gmail.com>
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
+ */
+
+// Local reference profile, copied from ns-3 tcp-cubic at commit
+// 3e18906af20532e2e0433c3522b3d7977aee9d2d (2026-12-01).
+// Changes are confined to ACK context, Reno startup and the post-timeout epoch.
+// Native integer CA arithmetic, minimum RTT and cwnd-based threshold remain.
+
+#include "reference-cubic.h"
+
+#include "ns3/log.h"
+
+NS_LOG_COMPONENT_DEFINE("ReferenceCubic");
+
+namespace ns3
+{
+
+NS_OBJECT_ENSURE_REGISTERED(ReferenceCubic);
+
+TypeId
+ReferenceCubic::GetTypeId()
+{
+    static TypeId tid =
+        TypeId("ns3::LbReferenceCubic")
+            .SetParent<TcpCongestionOps>()
+            .AddConstructor<ReferenceCubic>()
+            .SetGroupName("Internet")
+            .AddAttribute("FastConvergence",
+                          "Enable (true) or disable (false) fast convergence",
+                          BooleanValue(true),
+                          MakeBooleanAccessor(&ReferenceCubic::m_fastConvergence),
+                          MakeBooleanChecker())
+            .AddAttribute("TcpFriendliness",
+                          "Enable (true) or disable (false) TCP friendliness",
+                          BooleanValue(true),
+                          MakeBooleanAccessor(&ReferenceCubic::m_tcpFriendliness),
+                          MakeBooleanChecker())
+            .AddAttribute("Beta",
+                          "Beta for multiplicative decrease",
+                          DoubleValue(0.7),
+                          MakeDoubleAccessor(&ReferenceCubic::m_beta),
+                          MakeDoubleChecker<double>(0.0, 1.0))
+            .AddAttribute("BetaEcn",
+                          "Beta for multiplicative decrease for ABE",
+                          DoubleValue(0.85), // According to RFC 8511 (ABE)
+                          MakeDoubleAccessor(&ReferenceCubic::m_betaEcn),
+                          MakeDoubleChecker<double>(0.0, 1.0))
+            .AddAttribute("HyStart",
+                          "Enable (true) or disable (false) hybrid slow start algorithm",
+                          BooleanValue(true),
+                          MakeBooleanAccessor(&ReferenceCubic::m_hystart),
+                          MakeBooleanChecker())
+            .AddAttribute("HyStartLowWindow",
+                          "Lower bound cWnd for hybrid slow start (segments)",
+                          UintegerValue(16),
+                          MakeUintegerAccessor(&ReferenceCubic::m_hystartLowWindow),
+                          MakeUintegerChecker<uint32_t>())
+            .AddAttribute("HyStartDetect",
+                          "Hybrid Slow Start detection mechanisms:"
+                          "packet train, delay, both",
+                          EnumValue(HybridSSDetectionMode::BOTH),
+                          MakeEnumAccessor<HybridSSDetectionMode>(&ReferenceCubic::m_hystartDetect),
+                          MakeEnumChecker(HybridSSDetectionMode::PACKET_TRAIN,
+                                          "PACKET_TRAIN",
+                                          HybridSSDetectionMode::DELAY,
+                                          "DELAY",
+                                          HybridSSDetectionMode::BOTH,
+                                          "BOTH"))
+            .AddAttribute("HyStartMinSamples",
+                          "Number of delay samples for detecting the increase of delay",
+                          UintegerValue(8),
+                          MakeUintegerAccessor(&ReferenceCubic::m_hystartMinSamples),
+                          MakeUintegerChecker<uint8_t>())
+            .AddAttribute("HyStartAckDelta",
+                          "Spacing between ack's indicating train",
+                          TimeValue(MilliSeconds(2)),
+                          MakeTimeAccessor(&ReferenceCubic::m_hystartAckDelta),
+                          MakeTimeChecker())
+            .AddAttribute("HyStartDelayMin",
+                          "Minimum time for hystart algorithm",
+                          TimeValue(MilliSeconds(4)),
+                          MakeTimeAccessor(&ReferenceCubic::m_hystartDelayMin),
+                          MakeTimeChecker())
+            .AddAttribute("HyStartDelayMax",
+                          "Maximum time for hystart algorithm",
+                          TimeValue(MilliSeconds(1000)),
+                          MakeTimeAccessor(&ReferenceCubic::m_hystartDelayMax),
+                          MakeTimeChecker())
+            .AddAttribute("CubicDelta",
+                          "Delta Time to wait after fast recovery before adjusting param",
+                          TimeValue(MilliSeconds(10)),
+                          MakeTimeAccessor(&ReferenceCubic::m_cubicDelta),
+                          MakeTimeChecker())
+            .AddAttribute("CntClamp",
+                          "Counter value when no losses are detected (counter is used"
+                          " when incrementing cWnd in congestion avoidance, to avoid"
+                          " floating point arithmetic). It is the modulo of the (avoided)"
+                          " division",
+                          UintegerValue(20),
+                          MakeUintegerAccessor(&ReferenceCubic::m_cntClamp),
+                          MakeUintegerChecker<uint8_t>())
+            .AddAttribute("C",
+                          "Cubic Scaling factor",
+                          DoubleValue(0.4),
+                          MakeDoubleAccessor(&ReferenceCubic::m_c),
+                          MakeDoubleChecker<double>(0.0));
+    return tid;
+}
+
+ReferenceCubic::ReferenceCubic()
+    : TcpCongestionOps(),
+      m_cWndCnt(0),
+      m_lastMaxCwnd(0),
+      m_bicOriginPoint(0),
+      m_bicK(0.0),
+      m_delayMin(Time::Min()),
+      m_epochStart(Time::Min()),
+      m_found(false),
+      m_roundStart(Time::Min()),
+      m_endSeq(0),
+      m_lastAck(Time::Min()),
+      m_cubicDelta(Time::Min()),
+      m_currRtt(Time::Min()),
+      m_sampleCnt(0),
+      m_ackCnt(0),
+      m_tcpCwnd(0)
+{
+    NS_LOG_FUNCTION(this);
+}
+
+ReferenceCubic::ReferenceCubic(const ReferenceCubic& sock)
+    : TcpCongestionOps(sock),
+      m_fastConvergence(sock.m_fastConvergence),
+      m_tcpFriendliness(sock.m_tcpFriendliness),
+      m_beta(sock.m_beta),
+      m_betaEcn(sock.m_betaEcn),
+      m_hystart(sock.m_hystart),
+      m_hystartDetect(sock.m_hystartDetect),
+      m_hystartLowWindow(sock.m_hystartLowWindow),
+      m_hystartAckDelta(sock.m_hystartAckDelta),
+      m_hystartDelayMin(sock.m_hystartDelayMin),
+      m_hystartDelayMax(sock.m_hystartDelayMax),
+      m_hystartMinSamples(sock.m_hystartMinSamples),
+      m_cntClamp(sock.m_cntClamp),
+      m_c(sock.m_c),
+      m_cWndCnt(sock.m_cWndCnt),
+      m_lastMaxCwnd(sock.m_lastMaxCwnd),
+      m_bicOriginPoint(sock.m_bicOriginPoint),
+      m_bicK(sock.m_bicK),
+      m_delayMin(sock.m_delayMin),
+      m_epochStart(sock.m_epochStart),
+      m_found(sock.m_found),
+      m_roundStart(sock.m_roundStart),
+      m_endSeq(sock.m_endSeq),
+      m_lastAck(sock.m_lastAck),
+      m_cubicDelta(sock.m_cubicDelta),
+      m_currRtt(sock.m_currRtt),
+      m_sampleCnt(sock.m_sampleCnt),
+      m_ackCnt(sock.m_ackCnt),
+      m_tcpCwnd(sock.m_tcpCwnd)
+{
+    m_timeoutEpoch = sock.m_timeoutEpoch;
+    NS_LOG_FUNCTION(this);
+}
+
+ReferenceAckContext
+ReferenceCubic::SetAckContext(ReferenceAckContext context)
+{
+    auto previous = m_ackContext;
+    m_ackContext = context;
+    return previous;
+}
+
+std::string
+ReferenceCubic::GetName() const
+{
+    return "ReferenceCubic";
+}
+
+void
+ReferenceCubic::Init(Ptr<TcpSocketState> tcb)
+{
+    HystartReset(tcb);
+}
+
+void
+ReferenceCubic::HystartReset(Ptr<const TcpSocketState> tcb)
+{
+    NS_LOG_FUNCTION(this);
+
+    m_roundStart = m_lastAck = Simulator::Now();
+    m_endSeq = tcb->m_highTxMark;
+    m_currRtt = Time::Min();
+    m_sampleCnt = 0;
+}
+
+void
+ReferenceCubic::IncreaseWindow(Ptr<TcpSocketState> tcb, uint32_t segmentsAcked)
+{
+    NS_LOG_FUNCTION(this << tcb << segmentsAcked);
+
+    // The ACK that ends fast recovery only deflates the window. Its bytes do
+    // not also grow a fresh congestion-avoidance window (RFC 6582, section 6).
+    if (m_ackContext.skipWindowGrowth)
+    {
+        return;
+    }
+
+    if (!tcb->m_isCwndLimited)
+    {
+        NS_LOG_DEBUG("No increase because current cwnd " << tcb->m_cWnd
+                                                         << " is not limiting the flow");
+        return;
+    }
+
+    // RFC 9438, section 4.10 includes cwnd == ssthresh in slow start.
+    if (tcb->m_cWnd <= tcb->m_ssThresh)
+    {
+        if (m_hystart && tcb->m_lastAckedSeq > m_endSeq)
+        {
+            HystartReset(tcb);
+        }
+
+        // This profile uses Reno startup, not Linux QUICKACK approximation.
+        // One ACK adds at most one MSS (RFC 5681, section 3.1); after RTO
+        // RFC 3465, section 2.3 also requires the ABC limit L=1 MSS.
+        uint32_t acknowledgedBytes = std::min(segmentsAcked, 1U) * tcb->m_segmentSize;
+        // The socket may deliberately pass zero at the timeout-recovery
+        // boundary. Retain that native choice even when this ACK moves forward.
+        if (segmentsAcked > 0 && m_ackContext.advancingACK)
+        {
+            acknowledgedBytes = m_ackContext.newlyAckedBytes;
+        }
+        tcb->m_cWnd += std::min(acknowledgedBytes, tcb->m_segmentSize);
+        segmentsAcked = 0;
+
+        NS_LOG_INFO("In SlowStart, updated to cwnd " << tcb->m_cWnd << " ssthresh "
+                                                     << tcb->m_ssThresh);
+    }
+
+    if (tcb->m_cWnd > tcb->m_ssThresh && segmentsAcked > 0)
+    {
+        m_cWndCnt += segmentsAcked;
+        uint32_t cnt = Update(tcb, segmentsAcked);
+
+        /* According to RFC 6356 even once the new cwnd is
+         * calculated you must compare this to the number of ACKs received since
+         * the last cwnd update. If not enough ACKs have been received then cwnd
+         * cannot be updated.
+         */
+        if (m_cWndCnt >= cnt)
+        {
+            tcb->m_cWnd += tcb->m_segmentSize;
+            m_cWndCnt -= cnt;
+            NS_LOG_INFO("In CongAvoid, updated to cwnd " << tcb->m_cWnd);
+        }
+        else
+        {
+            NS_LOG_INFO("Not enough segments have been ACKed to increment cwnd."
+                        "Until now "
+                        << m_cWndCnt << " cnd " << cnt);
+        }
+    }
+}
+
+uint32_t
+ReferenceCubic::Update(Ptr<TcpSocketState> tcb, uint32_t segmentsAcked)
+{
+    NS_LOG_FUNCTION(this);
+    Time t;
+    uint32_t delta;
+    uint32_t bicTarget;
+    uint32_t cnt = 0;
+    uint32_t maxCnt;
+    double offs;
+    uint32_t segCwnd = tcb->GetCwndInSegments();
+
+    m_ackCnt += segmentsAcked;
+
+    if (m_epochStart == Time::Min())
+    {
+        m_epochStart = Simulator::Now(); // record the beginning of an epoch
+        m_ackCnt = segmentsAcked;
+        m_tcpCwnd = segCwnd;
+
+        // After RTO, the first CA epoch starts at the current window rather
+        // than aiming at the stale pre-timeout maximum (RFC 9438, section 4.8).
+        if (m_timeoutEpoch)
+        {
+            m_lastMaxCwnd = segCwnd;
+            m_timeoutEpoch = false;
+        }
+
+        if (m_lastMaxCwnd <= segCwnd)
+        {
+            NS_LOG_DEBUG("lastMaxCwnd <= m_cWnd. K=0 and origin=" << segCwnd);
+            m_bicK = 0.0;
+            m_bicOriginPoint = segCwnd;
+        }
+        else
+        {
+            m_bicK = std::pow((m_lastMaxCwnd - segCwnd) / m_c, 1 / 3.);
+            m_bicOriginPoint = m_lastMaxCwnd;
+            NS_LOG_DEBUG("lastMaxCwnd > m_cWnd. K=" << m_bicK << " and origin=" << m_lastMaxCwnd);
+        }
+    }
+
+    t = Simulator::Now() + m_delayMin - m_epochStart;
+
+    if (t.GetSeconds() < m_bicK) /* t - K */
+    {
+        offs = m_bicK - t.GetSeconds();
+        NS_LOG_DEBUG("t=" << t.GetSeconds() << " <k: offs=" << offs);
+    }
+    else
+    {
+        offs = t.GetSeconds() - m_bicK;
+        NS_LOG_DEBUG("t=" << t.GetSeconds() << " >= k: offs=" << offs);
+    }
+
+    /* Constant value taken from Experimental Evaluation of Cubic Tcp, available at
+     * eprints.nuim.ie/1716/1/Hamiltonpfldnet2007_cubic_final.pdf */
+    delta = m_c * std::pow(offs, 3);
+
+    NS_LOG_DEBUG("delta: " << delta);
+
+    if (t.GetSeconds() < m_bicK)
+    {
+        // below origin
+        bicTarget = m_bicOriginPoint - delta;
+        NS_LOG_DEBUG("t < k: Bic Target: " << bicTarget);
+    }
+    else
+    {
+        // above origin
+        bicTarget = m_bicOriginPoint + delta;
+        NS_LOG_DEBUG("t >= k: Bic Target: " << bicTarget);
+    }
+
+    // Next the window target is converted into a cnt or count value. CUBIC will
+    // wait until enough new ACKs have arrived that a counter meets or exceeds
+    // this cnt value. This is how the CUBIC implementation simulates growing
+    // cwnd by values other than 1 segment size.
+    if (bicTarget > segCwnd)
+    {
+        cnt = segCwnd / (bicTarget - segCwnd);
+        NS_LOG_DEBUG("target>cwnd. cnt=" << cnt);
+    }
+    else
+    {
+        cnt = 100 * segCwnd;
+    }
+
+    if (m_lastMaxCwnd == 0 && cnt > m_cntClamp)
+    {
+        cnt = m_cntClamp;
+    }
+
+    if (m_tcpFriendliness)
+    {
+        auto scale = static_cast<uint32_t>(8 * (1024 + m_beta * 1024) / 3 / (1024 - m_beta * 1024));
+        delta = (segCwnd * scale) >> 3;
+        while (m_ackCnt > delta)
+        {
+            m_ackCnt -= delta;
+            m_tcpCwnd++;
+        }
+        if (m_tcpCwnd > segCwnd)
+        {
+            delta = m_tcpCwnd - segCwnd;
+            maxCnt = segCwnd / delta;
+            if (cnt > maxCnt)
+            {
+                cnt = maxCnt;
+            }
+        }
+    }
+
+    // The maximum rate of cwnd increase CUBIC allows is 1 packet per
+    // 2 packets ACKed, meaning cwnd grows at 1.5x per RTT.
+    return std::max(cnt, 2U);
+}
+
+void
+ReferenceCubic::PktsAcked(Ptr<TcpSocketState> tcb, uint32_t segmentsAcked, const Time& rtt)
+{
+    NS_LOG_FUNCTION(this << tcb << segmentsAcked << rtt);
+
+    /* Discard delay samples right after fast recovery */
+    if (m_epochStart != Time::Min() && (Simulator::Now() - m_epochStart) < m_cubicDelta)
+    {
+        return;
+    }
+
+    /* first time call or link delay decreases */
+    if (m_delayMin == Time::Min() || m_delayMin > rtt)
+    {
+        m_delayMin = rtt;
+    }
+
+    /* hystart triggers when cwnd is larger than some threshold */
+    if (m_hystart && tcb->m_cWnd <= tcb->m_ssThresh &&
+        tcb->m_cWnd >= m_hystartLowWindow * tcb->m_segmentSize)
+    {
+        HystartUpdate(tcb, rtt);
+    }
+}
+
+void
+ReferenceCubic::HystartUpdate(Ptr<TcpSocketState> tcb, const Time& delay)
+{
+    NS_LOG_FUNCTION(this << delay);
+
+    if (!m_found)
+    {
+        Time now = Simulator::Now();
+
+        /* first detection parameter - ack-train detection */
+        if ((now - m_lastAck) <= m_hystartAckDelta)
+        {
+            m_lastAck = now;
+
+            if ((now - m_roundStart) > m_delayMin)
+            {
+                if (m_hystartDetect == HybridSSDetectionMode::PACKET_TRAIN ||
+                    m_hystartDetect == HybridSSDetectionMode::BOTH)
+                {
+                    m_found = true;
+                }
+            }
+        }
+
+        /* obtain the minimum delay of more than sampling packets */
+        if (m_sampleCnt < m_hystartMinSamples)
+        {
+            if (m_currRtt == Time::Min() || m_currRtt > delay)
+            {
+                m_currRtt = delay;
+            }
+
+            ++m_sampleCnt;
+        }
+        else if (m_currRtt > m_delayMin + HystartDelayThresh(m_delayMin))
+        {
+            if (m_hystartDetect == HybridSSDetectionMode::DELAY ||
+                m_hystartDetect == HybridSSDetectionMode::BOTH)
+            {
+                m_found = true;
+            }
+        }
+
+        /*
+         * Either one of two conditions are met,
+         * we exit from slow start immediately.
+         */
+        if (m_found)
+        {
+            NS_LOG_DEBUG("Exit from SS, immediately :-)");
+            tcb->m_ssThresh = tcb->m_cWnd;
+        }
+    }
+}
+
+Time
+ReferenceCubic::HystartDelayThresh(const Time& t) const
+{
+    NS_LOG_FUNCTION(this << t);
+
+    Time ret = t;
+    if (t > m_hystartDelayMax)
+    {
+        ret = m_hystartDelayMax;
+    }
+    else if (t < m_hystartDelayMin)
+    {
+        ret = m_hystartDelayMin;
+    }
+
+    return ret;
+}
+
+uint32_t
+ReferenceCubic::GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight)
+{
+    NS_LOG_FUNCTION(this << tcb << bytesInFlight);
+
+    // A newer fast-recovery loss supersedes a pending post-RTO epoch.
+    // For an RTO, CongestionStateSet(CA_LOSS) sets the flag again afterwards.
+    m_timeoutEpoch = false;
+
+    uint32_t segCwnd = tcb->GetCwndInSegments();
+    NS_LOG_DEBUG("Loss at cWnd=" << segCwnd
+                                 << " segments in flight=" << bytesInFlight / tcb->m_segmentSize);
+
+    /* Wmax and fast convergence */
+    if (segCwnd < m_lastMaxCwnd && m_fastConvergence)
+    {
+        m_lastMaxCwnd = (segCwnd * (1 + m_beta)) / 2; // Section 4.6 in RFC 8312
+    }
+    else
+    {
+        m_lastMaxCwnd = segCwnd;
+    }
+
+    m_epochStart = Time::Min(); // end of epoch
+
+    uint32_t ssThresh;
+    if (tcb->m_abeEnabled && tcb->m_ecnState == TcpSocketState::ECN_ECE_RCVD)
+    {
+        ssThresh = std::max(static_cast<uint32_t>(segCwnd * m_betaEcn), 2U) *
+                   tcb->m_segmentSize; // According to RFC 8511 (ABE)
+    }
+    else
+    { /* Formula taken from the Linux kernel */
+        ssThresh = std::max(static_cast<uint32_t>(segCwnd * m_beta), 2U) * tcb->m_segmentSize;
+    }
+
+    NS_LOG_DEBUG("SsThresh = " << ssThresh);
+
+    return ssThresh;
+}
+
+void
+ReferenceCubic::CongestionStateSet(Ptr<TcpSocketState> tcb, const TcpSocketState::TcpCongState_t newState)
+{
+    NS_LOG_FUNCTION(this << tcb << newState);
+
+    if (newState == TcpSocketState::CA_LOSS)
+    {
+        m_timeoutEpoch = true;
+        CubicReset(tcb);
+        HystartReset(tcb);
+    }
+}
+
+void
+ReferenceCubic::CubicReset(Ptr<const TcpSocketState> tcb)
+{
+    NS_LOG_FUNCTION(this << tcb);
+
+    m_epochStart = Time::Min();
+    m_bicOriginPoint = 0;
+    m_bicK = 0;
+    m_ackCnt = 0;
+    m_tcpCwnd = 0;
+    m_delayMin = Time::Min();
+    m_found = false;
+}
+
+Ptr<TcpCongestionOps>
+ReferenceCubic::Fork()
+{
+    NS_LOG_FUNCTION(this);
+    return CopyObject<ReferenceCubic>(this);
+}
+
+} // namespace ns3

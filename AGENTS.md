@@ -11,3 +11,4 @@
 - Transfer shared changes as separate commits; do not merge `every` wholesale into
   `main`. Before pushing, verify that shared files match and excluded folders are
   absent from `main`.
+- Keep the standalone `ns3-adapter/` sources, tests, build script and README on both branches.

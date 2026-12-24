@@ -1,0 +1,6 @@
+/build/
+/ns3-reference
+/reference-socket-tests
+/reference-cubic-tests
+/profile.json
+__pycache__/
