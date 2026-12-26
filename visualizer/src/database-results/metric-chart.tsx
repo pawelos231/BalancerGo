@@ -3,7 +3,7 @@ import {
   Alert, Box, Button, Card, CardContent, Skeleton, Stack, Typography,
 } from '@mui/material';
 import { databaseResultsApi } from './runtime';
-import { count, virtualSeconds } from './format';
+import { count, historyCoverage, virtualSeconds } from './format';
 import type { MetricHistory, MetricQuery } from './types';
 
 interface MetricChartProps {
@@ -47,10 +47,21 @@ export default function MetricChart({ runId, title, query, onLoaded }: MetricCha
     return () => controller.abort();
   }, [runId, serializedQuery, attempt, onLoaded]);
 
+  const coverage = historyCoverage(current.history?.historyManifest);
+  const skipped = query.endpointKind === 'client' && coverage.clientsSkipped;
   return (
     <Card variant="outlined" sx={{ minWidth: 0 }}>
       <CardContent>
         <Typography variant="subtitle1" component="h3">{title}</Typography>
+        {current.history && (coverage.possiblyIncomplete || coverage.unknown || skipped || coverage.intervalIncreased) && (
+          <Typography variant="body2" color="warning.main">
+            {coverage.possiblyIncomplete && 'History may be incomplete.'}
+            {coverage.unknown && 'Recording coverage unknown.'}
+            {coverage.intervalIncreased && ' Periodic sampling slowed down.'}
+            {skipped && ' Some client sampling slots were skipped.'}
+            {' '}Gaps have no recorded value. They do not imply zero.
+          </Typography>
+        )}
         {current.loading ? (
           <Box role="status" aria-label={`Loading ${title}`}>
             <Skeleton variant="rectangular" height={170} sx={{ mt: 1 }} />
