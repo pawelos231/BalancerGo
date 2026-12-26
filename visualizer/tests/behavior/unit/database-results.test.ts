@@ -2,10 +2,46 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseResultsApi, DatabaseResultsError } from '../../../src/database-results/api.ts';
 import { createSelectedJSON, createSelectedXLSX } from '../../../src/database-results/export.ts';
-import { count, validateWindow, virtualSeconds } from '../../../src/database-results/format.ts';
+import { count, historyCoverage, validateWindow, virtualSeconds } from '../../../src/database-results/format.ts';
 import type {
   DatabaseRun, MetricHistory, MetricQuery, SelectedReport,
 } from '../../../src/database-results/types.ts';
+
+const recorded = { cutoff: false, droppedRecords: '0', uncertainRecords: '0' };
+
+test('recording limits and write losses qualify stored results even if saving succeeded', () => {
+  for (const change of [
+    { cutoff: true }, { droppedRecords: '1' }, { uncertainRecords: '18446744073709551615' },
+    { finalizationUncertain: true },
+  ]) {
+    const coverage = historyCoverage({ recording: { ...recorded, status: 'success', ...change } });
+    assert.equal(coverage.possiblyIncomplete, true);
+    assert.equal(coverage.thinned, false);
+  }
+});
+
+test('a slower sampling clock is distinct from skipping clients and neither affects phase measurements', () => {
+  for (const sampling of [
+    { skippedClientSlots: '10', finalIntervalMultiplier: 1 },
+    { skippedClientSlots: '0', finalIntervalMultiplier: 2 },
+    { skippedClientSlots: '10', finalIntervalMultiplier: 4 },
+  ]) {
+    const coverage = historyCoverage({ recording: recorded, sampling });
+    assert.equal(coverage.possiblyIncomplete, false);
+    assert.equal(coverage.intervalIncreased, sampling.finalIntervalMultiplier > 1);
+    assert.equal(coverage.clientsSkipped, sampling.skippedClientSlots !== '0');
+    assert.equal(coverage.thinned, true);
+    assert.equal(coverage.unknown, false);
+  }
+});
+
+test('unavailable or malformed recording counters cannot certify coverage', () => {
+  for (const manifest of [undefined, {}, { recording: { ...recorded, uncertainRecords: '?' } }]) {
+    assert.equal(historyCoverage(manifest).unknown, true);
+  }
+  const normal = historyCoverage({ recording: recorded, sampling: { skippedClientSlots: '0', finalIntervalMultiplier: 1 } });
+  assert.equal(normal.possiblyIncomplete || normal.thinned || normal.unknown, false);
+});
 
 function run(): DatabaseRun {
   return {

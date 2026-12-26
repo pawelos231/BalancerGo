@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { Link as RouterLink } from 'react-router';
-import { count, date, nested, virtualSeconds } from './format';
+import { count, date, historyCoverage, nested, virtualSeconds } from './format';
 import MetricChart from './metric-chart';
 import MetricExplorer from './metric-explorer';
 import { defaultQuery } from './queries';
@@ -33,18 +33,14 @@ export default function RunDetails({ run }: { run: DatabaseRun }) {
   };
   const saving = ['writing', 'saving'].includes(run.persistenceStatus);
   const summary = run.summary;
-  const recording = nested(run.historyManifest, 'recording');
-  const droppedRecords = nested(recording, 'droppedRecords');
-  const uncertainRecords = nested(recording, 'uncertainRecords');
-  const cutoff = nested(recording, 'cutoff') === true;
+  const {
+    recording, droppedRecords, uncertainRecords, cutoff, skippedClientSlots, multiplier,
+    thinned, clientsSkipped, intervalIncreased, possiblyIncomplete, unknown,
+  } = historyCoverage(run.historyManifest);
   const cutoffAt = nested(recording, 'cutoffAtNanoseconds');
   const cutoffReason = nested(recording, 'cutoffReason');
   const cutoffLabel = cutoffReason === 'sampleLimit' ? 'record limit'
     : cutoffReason === 'payloadLimit' ? 'payload byte limit' : String(cutoffReason ?? 'budget limit');
-  const skippedClientSlots = nested(run.historyManifest, 'sampling.skippedClientSlots');
-  const multiplier = nested(run.historyManifest, 'sampling.finalIntervalMultiplier');
-  const thinned = nonzero(skippedClientSlots) || (typeof multiplier === 'number' && multiplier > 1);
-  const partial = cutoff || nonzero(droppedRecords) || nonzero(uncertainRecords);
 
   return (
     <Stack spacing={2}>
@@ -53,8 +49,11 @@ export default function RunDetails({ run }: { run: DatabaseRun }) {
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ my: 1 }}>
           <Chip size="small" label={run.executionStatus} />
           <Chip size="small" label={`Recording: ${run.persistenceStatus}`}
-            color={run.persistenceStatus === 'success' ? 'success' : saving ? 'default' : 'warning'} />
-          {(partial || thinned) && <Chip size="small" color="warning" label="Partial history" />}
+            color={saving ? 'default' : run.persistenceStatus === 'success' && !possiblyIncomplete && !thinned && !unknown
+              ? 'success' : 'warning'} />
+          {possiblyIncomplete && <Chip size="small" color="warning" label="History may be incomplete" />}
+          {thinned && <Chip size="small" color="warning" label="Reduced sampling" />}
+          {!saving && unknown && <Chip size="small" color="warning" label="Recording coverage unknown" />}
         </Stack>
         <Typography variant="body2" color="text.secondary">
           {virtualSeconds(run.observedUntilNanoseconds)} observed · seed {run.seed}
@@ -71,9 +70,9 @@ export default function RunDetails({ run }: { run: DatabaseRun }) {
       {run.persistenceStatus === 'error' && (
         <Alert severity="error">Recording failed. Available database records may cover only part of this run.</Alert>
       )}
-      {partial && (
+      {possiblyIncomplete && (
         <Alert severity="warning">
-          History is partial: {count(droppedRecords)} records dropped, {count(uncertainRecords)} records uncertain.
+          {count(droppedRecords)} records dropped, {count(uncertainRecords)} records uncertain.
           {cutoff && ` Recording stopped at the ${cutoffLabel}`}
           {cutoff && typeof cutoffAt === 'string' && ` at ${virtualSeconds(cutoffAt)}`}
           {cutoff && '.'}
@@ -82,9 +81,8 @@ export default function RunDetails({ run }: { run: DatabaseRun }) {
         </Alert>
       )}
       {thinned && <Alert severity="warning">
-        Client history sampling was thinned: {count(skippedClientSlots)} client slots skipped.
-        {typeof multiplier === 'number' && multiplier > 1
-          ? ` The final sampling interval was ${multiplier} times the configured interval.` : ''}
+        {clientsSkipped && `${count(skippedClientSlots)} client sampling slots skipped. `}
+        {intervalIncreased && `All periodic sampling intervals ended at ${multiplier} times their configured values.`}
         {' '}Available samples retain their actual timestamps.
       </Alert>}
 
@@ -189,8 +187,4 @@ function DropTile({ label, dropped, offered }: { label: string; dropped: unknown
     ratio = `${hundredths / 100n}.${(hundredths % 100n).toString().padStart(2, '0')}%`;
   }
   return <SummaryTile label={label} value={dropped} detail={`${ratio} · ${count(offered)} offered attempts`} />;
-}
-
-function nonzero(value: unknown): boolean {
-  return typeof value === 'string' && /^\d+$/.test(value) && BigInt(value) > 0n;
 }

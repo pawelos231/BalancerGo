@@ -27,6 +27,36 @@ export function nested(value: unknown, path: string): unknown {
   return current;
 }
 
+function counter(value: unknown): bigint | undefined {
+  if (typeof value === 'string' && /^\d+$/.test(value)) return BigInt(value);
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
+  return undefined;
+}
+
+// The budget covers both samples and completed phases. Hitting it can coincide
+// with the last record. A longer interval affects every periodic series, while
+// the per-turn visit limit only skips client slots.
+export function historyCoverage(manifest: unknown) {
+  const recording = nested(manifest, 'recording');
+  const cutoff = nested(recording, 'cutoff');
+  const droppedRecords = counter(nested(recording, 'droppedRecords'));
+  const uncertainRecords = counter(nested(recording, 'uncertainRecords'));
+  const skippedClientSlots = counter(nested(manifest, 'sampling.skippedClientSlots'));
+  const multiplier = counter(nested(manifest, 'sampling.finalIntervalMultiplier'));
+  const possiblyIncomplete = cutoff === true || !!droppedRecords || !!uncertainRecords
+    || nested(recording, 'finalizationUncertain') === true || nested(manifest, 'partial') === true;
+  const unknown = !possiblyIncomplete && (typeof cutoff !== 'boolean'
+    || droppedRecords === undefined || uncertainRecords === undefined);
+  const intervalIncreased = (multiplier ?? 1n) > 1n;
+  const clientsSkipped = !!skippedClientSlots;
+  return {
+    possiblyIncomplete, unknown, recording, cutoff: cutoff === true,
+    droppedRecords: droppedRecords?.toString(), uncertainRecords: uncertainRecords?.toString(),
+    clientsSkipped, intervalIncreased, thinned: clientsSkipped || intervalIncreased,
+    skippedClientSlots: skippedClientSlots?.toString(), multiplier,
+  };
+}
+
 export function validateWindow(from: string, to: string): void {
   const maximum = 9_223_372_036_854_775_807n;
   if (!/^\d+$/.test(from) || !/^\d+$/.test(to)) {

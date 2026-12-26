@@ -4,7 +4,7 @@ import {
   TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { databaseResultsApi } from './runtime';
-import { count, validateWindow } from './format';
+import { count, historyCoverage, validateWindow } from './format';
 import type { PercentileQuery, PercentileSummary, TransferPhase } from './types';
 
 const phases: Record<TransferPhase, string> = {
@@ -74,6 +74,7 @@ export default function Percentiles({ runId, onLoaded }: PercentilesProps) {
     }
   }
 
+  const coverage = historyCoverage(current.data?.historyManifest);
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
@@ -100,6 +101,15 @@ export default function Percentiles({ runId, onLoaded }: PercentilesProps) {
       </Stack>
       <Button variant="outlined" onClick={apply} sx={{ alignSelf: 'flex-start' }}>Load selected percentiles</Button>
       {inputError && <Alert severity="error">{inputError}</Alert>}
+      {current.data && (coverage.possiblyIncomplete || coverage.unknown) && (
+        <Alert severity="warning">
+          <strong>{coverage.possiblyIncomplete ? 'History may be incomplete.' : 'Recording coverage unknown.'}</strong>
+          {' '}Stored measurements for this phase and selection: {count(current.data.count)}.
+          {current.data.count === '0'
+            ? ' A phase may have completed without being recorded.'
+            : ' Missing measurements can change the mean, p95 and p99.'}
+        </Alert>
+      )}
       {current.loading ? (
         <Skeleton variant="rectangular" height={100} role="status" aria-label="Loading percentiles" />
       ) : current.error ? (
@@ -120,7 +130,7 @@ export default function Percentiles({ runId, onLoaded }: PercentilesProps) {
           <Table size="small" aria-label="Recorded phase percentiles">
             <TableHead>
               <TableRow>
-                {['Phase', 'Count', 'Minimum ns', 'Mean ns', 'p95 ns', 'p99 ns', 'Maximum ns'].map(label => (
+                {['Phase', 'Recorded count', 'Minimum ns', 'Mean ns', 'p95 ns', 'p99 ns', 'Maximum ns'].map(label => (
                   <TableCell key={label}>{label}</TableCell>
                 ))}
               </TableRow>
