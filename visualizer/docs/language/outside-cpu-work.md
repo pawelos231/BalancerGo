@@ -29,8 +29,9 @@ host {
             min 5ms
             max 10ms
         }
-        limited-for 5ms
-        cores 0
+        limited-for 5ms {
+            cores 0
+        }
     }
 }
 ```
@@ -42,10 +43,12 @@ configured base core count and alternates normal and limited phases.
 | --- | --- |
 | `available-for` | Positive normal-phase duration, as a scalar time, named time distribution or inline time distribution |
 | `limited-for` | Positive limited-phase duration, as a scalar time, named time distribution or inline time distribution |
-| `cores` | Cores available during the limited phase, from zero through the host's base core count |
+| `cores` inside `limited-for` | Cores available during the limited phase, from zero through the host's base core count |
 
-Both phase durations must be positive. The example's limited core count is
-zero; use `cores 1` to keep one worker available during outside work instead.
+Both phase durations must be positive. The example pauses new work for 5ms.
+Use `limited-for 5ms { cores 1 }` to keep one of the two cores available.
+If `busy-time` is a named time distribution, write
+`limited-for use busy-time { cores 1 }` to sample the duration.
 
 ## While capacity is limited
 

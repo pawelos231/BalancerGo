@@ -113,8 +113,24 @@ class Parser {
       } else {
         properties.push({ key, value });
       }
+      if (key.text === 'limited-for' && this.peek().kind === '{') {
+        properties.push(this.limitedPhaseCores());
+      }
     }
     return properties;
+  }
+
+  // Keep the duration and core count as sibling fields in the scenario document.
+  private limitedPhaseCores(): Property {
+    const opening = this.peek();
+    const [cores, extra] = this.block();
+    if (!cores || cores.key.text !== 'cores' || extra) {
+      throw new LanguageError(
+        'Expected exactly one "cores" setting inside "limited-for".',
+        extra?.key.range ?? cores?.key.range ?? opening.range,
+      );
+    }
+    return cores;
   }
 
   // A scope owns either one complete bucket block or an explicit `off` value.
