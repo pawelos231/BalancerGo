@@ -151,8 +151,8 @@ test('degenerate Poisson class selection uses its actual single-point support', 
 test('CPU availability and shared backend incidents retain durations and group identity', () => {
   const scenario = compileScenario(source('', `
     availability { group rack up-for use periods down-for 2ms }
-    host { availability { available-for 3ms limited-for use periods cores 0 } }
-  `, 'host { cores 2 availability { available-for use periods limited-for 1ms cores 1 } }'));
+    host { availability { available-for 3ms limited-for use periods { cores 0 } } }
+  `, 'host { cores 2 availability { available-for use periods limited-for 1ms { cores 1 } } }'));
   const resources = scenario.states['0'].resources;
 
   assert.equal(resources.backends[0].availability?.group, 'rack');
@@ -232,7 +232,7 @@ test('empty availability or class blocks do not keep the previous valid declarat
 at 1s { set backend api-0 availability {} }
 `)), /upFor.*at least 1/);
   assert.throws(() => compileScenario(source('', '',
-    'host { availability { available-for 1ms limited-for 1ms cores 0 } }', `
+    'host { availability { available-for 1ms limited-for 1ms { cores 0 } } }', `
 at 1s { set balancer host { availability {} } }
 `)), /availableFor.*at least 1/);
   assert.throws(() => compileScenario(source(
@@ -351,7 +351,7 @@ test('runtime profile validation checks units, support, references and every tim
 // Period zero would create a same-time infinite loop; impossible core counts also fail admission.
 test('availability and network periods reject zero time and inconsistent shared incident settings', () => {
   assert.throws(() => compileScenario(source('', 'availability { up-for 0ms down-for 1ms }')), /between 1/);
-  assert.throws(() => compileScenario(source('', 'host { cores 1 availability { available-for 1ms limited-for 1ms cores 2 } }')),
+  assert.throws(() => compileScenario(source('', 'host { cores 1 availability { available-for 1ms limited-for 1ms { cores 2 } } }')),
     /limitedCores/);
   assert.throws(() => compileScenario(source('', '', '', `at 1s {
     set backend api-0 availability { group rack up-for 1ms down-for 1ms }
@@ -365,7 +365,7 @@ test('zero-cost CPU availability includes queued work in duration validation', (
     cores 1
     packet-time 0ns
     queue 1000000
-    availability { available-for 1ms limited-for 1ms cores 0 }
+    availability { available-for 1ms limited-for 1ms { cores 0 } }
   }`));
   scenario.fixed.execution.durationNanoseconds = '10000000000000';
 

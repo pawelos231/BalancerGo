@@ -34,8 +34,9 @@ balancer lb {
         queue 32
         availability {
             available-for use available-time
-            limited-for 5ms
-            cores 0
+            limited-for 5ms {
+                cores 0
+            }
         }
     }
 }
@@ -47,8 +48,9 @@ backend api-0 {
         queue 64
         availability {
             available-for 8ms
-            limited-for 4ms
-            cores 1
+            limited-for 4ms {
+                cores 1
+            }
         }
     }
 }
