@@ -12,11 +12,13 @@ import (
 // Range starts are inclusive; ends are exclusive, like Packet.SequenceEnd().
 type sackSender struct {
 	board            sack.Scoreboard
-	recoveryEndSeq   uint64 // A cumulative ACK must reach this point to finish recovery.
-	retransmittedEnd uint64 // Ordinary recovery retries proceed forwards from this point.
-	rescueAfterSeq   uint64 // ACK must pass this point before one rescue retry is allowed.
+	limitedRanges    []packetmodel.SACKBlock // Sequence ranges sent beyond cwnd, still awaiting ACK.
+	recoveryEndSeq   uint64                  // A cumulative ACK must reach this point to finish recovery.
+	retransmittedEnd uint64                  // Ordinary recovery retries proceed forwards from this point.
+	rescueAfterSeq   uint64                  // ACK must pass this point before one rescue retry is allowed.
 	duplicateACKs    uint64
 	pipeBytes        uint64 // Refreshed on ACK; each new transmission adds its bytes.
+	limitedEnd       uint64 // Exclusive send limit granted by a new SACK before recovery.
 	enabled          bool
 	negotiated       bool
 
@@ -79,9 +81,6 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 	if !c.sack.negotiated || c.terminated || !c.pendingSegments.hasPending() {
 		return
 	}
-	if advancingACK {
-		c.sack.duplicateACKs = 0
-	}
 	if c.sack.active || !newInformation {
 		return
 	}
@@ -90,15 +89,22 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 	canRecover := c.oldestUnackedSeq >= c.sack.recoveryEndSeq
 	enoughEvidence := c.sack.duplicateACKs >= 3 ||
 		c.sack.board.IsLost(c.oldestUnackedSeq, uint64(c.mssBytes))
-	if !canRecover || !enoughEvidence {
+	if !canRecover {
+		return
+	}
+	if !enoughEvidence {
+		c.allowLimitedTransmit()
 		return
 	}
 
+	// RFC 6675 section 5 (4.2): the extra segments must not raise ssthresh.
+	// Keep them in the actual flight, the recovery boundary and PRR accounting.
+	c.sack.limitedEnd = 0
 	alreadyReduced := c.congestion.ecnNegotiated && c.oldestUnackedSeq < c.congestion.reductionEndSeq
 	response := c.congestion.policy.OnLoss(congestioncontrol.Loss{
 		At:              c.engine.Now(),
 		Kind:            congestioncontrol.FastRetransmitLoss,
-		FlightBytes:     c.bytesInFlight(),
+		FlightBytes:     c.bytesInFlight() - c.sack.limitedBytes(),
 		CumulativeACK:   c.oldestUnackedSeq,
 		NextSendSeq:     c.nextSendSeq,
 		PendingSegments: len(c.pendingSegments.segments) - c.pendingSegments.firstPendingIndex,
@@ -111,6 +117,7 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 
 	// Freeze the old flight boundary before a retry can synchronously produce an ACK.
 	c.sack.active = true
+	c.sack.limitedRanges = c.sack.limitedRanges[:0]
 	c.sack.initialRepairPending = false
 	c.sack.recoveryEndSeq = c.nextSendSeq
 	c.sack.retransmittedEnd = c.oldestUnackedSeq
@@ -144,6 +151,87 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 		c.sack.rescueAfterSeq = firstHole.End
 		c.retransmitSACKHole(firstHole, false)
 	}
+}
+
+// A new SACK can free enough space for new data before a loss is certain.
+// For example, with four segments outstanding and one reported beyond a gap,
+// pipe is three MSS. Sending one more segment can elicit the next ACK.
+// RFC 6675 section 5 (3) starts this estimate with HighRxt at HighACK.
+func (c *Sender) allowLimitedTransmit() {
+	c.sack.limitedEnd = 0
+	if c.timeoutRecovery.active || c.peerWindowEnd <= c.nextSendSeq || c.source == nil {
+		return
+	}
+	mss := uint64(c.mssBytes)
+	ack := c.oldestUnackedSeq
+	pipe := c.sack.board.Pipe(ack, c.nextSendSeq, ack, mss)
+	window := c.congestion.sendState()
+	if !window.LimitsNewData || pipe >= window.WindowBytes || window.WindowBytes-pipe < mss {
+		return
+	}
+
+	// The normal send event enforces pacing, source timing and receiver limits.
+	// An unrelated ACK cannot extend this grant by reopening the receive window.
+	c.sack.pipeBytes = pipe
+	end := receiveWindowEnd(c.nextSendSeq, window.WindowBytes-pipe)
+	c.sack.limitedEnd = min(end, c.peerWindowEnd)
+	c.checkLimitedEnd(window.WindowBytes)
+}
+
+// Keep a grant only when it permits bytes outside the ordinary window.
+// Otherwise it could stall an ordinary send when a small rwnd later reopens.
+func (c *Sender) checkLimitedEnd(cwnd uint64) {
+	end := c.sack.limitedEnd
+	if end <= c.nextSendSeq || end-c.oldestUnackedSeq <= cwnd {
+		c.sack.limitedEnd = 0
+	}
+}
+
+// An unrelated window update may allow an ordinary send, but cannot extend
+// the additional space granted by the last SACK report.
+func (c *Sender) receiveSpace() uint64 {
+	end := c.peerWindowEnd
+	if c.sack.limitedEnd > c.nextSendSeq {
+		end = min(end, c.sack.limitedEnd)
+	}
+	if end <= c.nextSendSeq {
+		return 0
+	}
+	return end - c.nextSendSeq
+}
+
+// Keep ranges because a partial ACK can expose another hole while the extra
+// segments are still outstanding. Ordinary sends may separate two such ranges.
+func (s *sackSender) recordLimitedSend(start, end uint64) {
+	n := len(s.limitedRanges)
+	if n > 0 && s.limitedRanges[n-1].End == start {
+		s.limitedRanges[n-1].End = end
+		return
+	}
+	s.limitedRanges = append(s.limitedRanges, packetmodel.SACKBlock{Start: start, End: end})
+}
+
+func (s *sackSender) advanceACK(ack uint64) {
+	s.duplicateACKs = 0
+	s.limitedEnd = 0
+	first := 0
+	for first < len(s.limitedRanges) && s.limitedRanges[first].End <= ack {
+		first++
+	}
+	if first > 0 {
+		remaining := copy(s.limitedRanges, s.limitedRanges[first:])
+		s.limitedRanges = s.limitedRanges[:remaining]
+	}
+	if len(s.limitedRanges) > 0 {
+		s.limitedRanges[0].Start = max(s.limitedRanges[0].Start, ack)
+	}
+}
+
+func (s *sackSender) limitedBytes() (total uint64) {
+	for _, block := range s.limitedRanges {
+		total += block.End - block.Start
+	}
+	return total
 }
 
 // sendSACKRepairs follows RFC 6675 NextSeg: lost data, new data, then fallback retries.
@@ -261,6 +349,8 @@ func (c *Sender) resetSACKAfterTimeout() {
 	c.sack.active = false
 	c.sack.initialRepairPending = false
 	c.sack.duplicateACKs = 0
+	c.sack.limitedEnd = 0
+	c.sack.limitedRanges = c.sack.limitedRanges[:0]
 	c.sack.recoveryEndSeq = c.nextSendSeq
 	c.sack.retransmittedEnd = 0
 	c.sack.rescueAfterSeq = 0

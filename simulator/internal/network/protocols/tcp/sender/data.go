@@ -45,6 +45,9 @@ func (c *Sender) queueSegment() {
 
 	if c.sack.active {
 		c.sendSACKRepairs()
+		if c.sack.initialRepairPending {
+			return
+		}
 	}
 
 	canSend := c.handshakeCompleted && c.source != nil
@@ -107,6 +110,11 @@ func (c *Sender) sendQueuedData() {
 		return
 	}
 
+	// A queued Limited Transmit send must yield the first pacing slot to a repair.
+	if c.sack.active && c.sack.initialRepairPending {
+		return
+	}
+
 	// An ACK may move the policy deadline after this event was scheduled.
 	// Requeue instead of sending early, without restarting the workload's gap.
 	idleRestartPending := c.congestion.hasSentData &&
@@ -129,13 +137,10 @@ func (c *Sender) sendQueuedData() {
 	c.observeSender()
 
 	// Recheck credit: an ACK may have changed the window during the gap.
-	var payloadBytes int
-	if reuseWindow {
-		// No idle restart, source callback or policy observation changed this view.
-		payloadBytes = c.payloadSizeWithCongestionSpace(c.congestionWindowSpace(window))
-	} else {
-		payloadBytes = c.nextPayloadSize()
+	if !reuseWindow && c.peerWindowEnd > c.nextSendSeq {
+		window = c.congestion.sendState()
 	}
+	payloadBytes := c.payloadSizeWithCongestionSpace(c.congestionWindowSpace(window))
 	if payloadBytes == 0 {
 		return
 	}
@@ -150,6 +155,14 @@ func (c *Sender) sendQueuedData() {
 	)
 
 	c.recordDeliverySend(packet.Seq, payloadBytes, false)
+	if c.sack.limitedEnd > c.nextSendSeq {
+		// Only a segment that needed the extra space counts as Limited Transmit.
+		// Account for it before source or packet callbacks can deliver another ACK.
+		if c.bytesInFlight()+uint64(payloadBytes) > window.WindowBytes {
+			c.sack.recordLimitedSend(c.nextSendSeq, c.nextSendSeq+uint64(payloadBytes))
+		}
+		c.sack.pipeBytes += uint64(payloadBytes)
+	}
 	c.nextSendSeq += uint64(payloadBytes)
 	c.pendingSegments.append(pendingSegment{Seq: packet.Seq, Ack: packet.Ack, Size: packet.Size})
 	if c.sack.active {

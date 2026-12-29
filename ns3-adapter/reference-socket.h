@@ -1,5 +1,5 @@
 // Comparison adapter for ns-3 commit 3e18906af20532e2e0433c3522b3d7977aee9d2d.
-// This profile supplies classical non-SACK recovery; it is not upstream ns-3 Reno.
+// The classical first-ACK exit applies only to sockets without negotiated SACK.
 #ifndef LB_REFERENCE_SOCKET_H
 #define LB_REFERENCE_SOCKET_H
 
@@ -37,19 +37,25 @@ class ReferenceReno : public TcpNewReno
     {
         auto copy = CopyObject<ReferenceReno>(this);
         copy->m_ackContext = {};
+        copy->m_skippedGrowth = 0;
         return copy;
     }
 
+    uint64_t SkippedGrowth() const { return m_skippedGrowth; }
+
     void IncreaseWindow(Ptr<TcpSocketState> state, uint32_t segmentsAcked) override
     {
-        if (!m_ackContext.skipWindowGrowth)
+        if (m_ackContext.skipWindowGrowth)
         {
-            TcpNewReno::IncreaseWindow(state, segmentsAcked);
+            ++m_skippedGrowth;
+            return;
         }
+        TcpNewReno::IncreaseWindow(state, segmentsAcked);
     }
 
   private:
     ReferenceAckContext m_ackContext;
+    uint64_t m_skippedGrowth = 0;
 };
 
 class ReferenceSocket : public TcpSocketBase
@@ -72,6 +78,12 @@ class ReferenceSocket : public TcpSocketBase
     void SetClassicalRecovery(bool enabled) { m_classical = enabled; }
     uint64_t GetPartialAckExits() const { return m_exits.size(); }
     const std::vector<Exit>& GetExits() const { return m_exits; }
+    uint64_t SackPartialAcks() const { return m_sackPartialAcks; }
+    uint64_t SkippedGrowth() const
+    {
+        auto cubic = DynamicCast<ReferenceCubic>(m_congestionControl);
+        return cubic ? cubic->SkippedGrowth() : DynamicCast<ReferenceReno>(m_congestionControl)->SkippedGrowth();
+    }
 
     void SetExitCallback(Callback<void, uint32_t, uint32_t, uint32_t> callback)
     {
@@ -83,13 +95,20 @@ class ReferenceSocket : public TcpSocketBase
     {
         auto copy = CopyObject<ReferenceSocket>(this);
         copy->m_exits.clear();
+        copy->m_sackPartialAcks = 0;
         return copy;
+    }
+
+    // A partial cumulative ACK can leave several SACK holes in one flight.
+    // In that case ns-3 keeps its recovery boundary and its own Pipe estimate.
+    bool UsesClassicalExit() const
+    {
+        return m_classical && !m_sackEnabled;
     }
 
     uint32_t AvailableWindow() const override
     {
-        if (!m_classical || m_sackEnabled ||
-            m_tcb->m_congState != TcpSocketState::CA_RECOVERY)
+        if (!UsesClassicalExit() || m_tcb->m_congState != TcpSocketState::CA_RECOVERY)
         {
             return TcpSocketBase::AvailableWindow();
         }
@@ -113,9 +132,13 @@ class ReferenceSocket : public TcpSocketBase
         context.advancingACK = advances;
         context.newlyAckedBytes = advances ? static_cast<uint32_t>(ack - head) : 0;
         context.skipWindowGrowth = advances && inRecovery &&
-                                   (m_classical || ack >= m_recover);
+                                   (UsesClassicalExit() || ack >= m_recover);
 
-        if (m_classical && advances && inRecovery && ack < m_recover)
+        if (m_sackEnabled && advances && inRecovery && ack < m_recover)
+        {
+            ++m_sackPartialAcks;
+        }
+        if (UsesClassicalExit() && advances && inRecovery && ack < m_recover)
         {
             // Classical Reno exits on the first advancing ACK. NewReno keeps
             // its original boundary and repairs subsequent partial ACKs.
@@ -150,6 +173,7 @@ class ReferenceSocket : public TcpSocketBase
 
   private:
     std::vector<Exit> m_exits;
+    uint64_t m_sackPartialAcks = 0;
     Callback<void, uint32_t, uint32_t, uint32_t> m_onExit;
     bool m_classical = true;
 };

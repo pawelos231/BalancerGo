@@ -140,6 +140,12 @@ func (c *Sender) congestionWindowSpace(window congestioncontrol.SendState) uint6
 		flight = c.sack.pipeBytes
 	} else if c.timeoutRecovery.active {
 		flight = c.timeoutFlightBytes()
+	} else if c.sack.limitedEnd > c.nextSendSeq {
+		// Recheck cwnd at dispatch. A paced send may see a smaller window.
+		pipe := c.sack.pipeBytes
+		if pipe < window.WindowBytes && window.WindowBytes-pipe >= uint64(c.mssBytes) {
+			return window.WindowBytes - pipe
+		}
 	}
 	if flight >= window.WindowBytes {
 		return 0

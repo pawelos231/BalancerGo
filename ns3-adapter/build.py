@@ -62,14 +62,15 @@ def main():
         if entrypoint.endswith('-tests'):
             subprocess.run([str(binary)], check=True)
 
+    subprocess.run(['python3', str(HERE / 'check-runs.py'), str(output / 'ns3-reference')], check=True)
     metadata = {
-        'profile': 'lb-reference-v1',
+        'profiles': ['stock', 'lb-reference-v1', 'lb-reference-sack-v2'],
         'expectedUpstreamCommit': PIN,
         'verifiedSourceRevision': revision,
         'installedHeadersMatchPinnedSource': True,
         'libraryBuildProvenance': 'Existing prefix; source revision and headers checked. '
                                   'Binary libraries are hashed, not rebuilt by this tool.',
-        'modifiedReference': True,
+        'defaultProfile': 'lb-reference-v1',
         'compiler': subprocess.check_output(['g++', '--version'], text=True).splitlines()[0],
         'commands': commands,
         'sources': {file.name: sha(file) for file in sorted(HERE.iterdir())

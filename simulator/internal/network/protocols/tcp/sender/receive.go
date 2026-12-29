@@ -177,6 +177,10 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (
 	windowUnchanged := windowBytes == c.peerReceiveWindow
 	c.peerReceiveWindow = windowBytes
 	c.peerWindowEnd = receiveWindowEnd(pkt.Ack, c.peerReceiveWindow)
+	if c.sack.limitedEnd > c.peerWindowEnd {
+		c.sack.limitedEnd = c.peerWindowEnd
+		c.checkLimitedEnd(c.congestion.sendState().WindowBytes)
+	}
 	c.observeSWSWindow(c.peerReceiveWindow)
 
 	// Reports describe buffered data, but only the cumulative ACK releases our payload.
@@ -220,6 +224,10 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (
 	// New data was confirmed: clear timeout backoff even if Karn skipped its RTT sample.
 	c.rto.state.CurrentRTO = c.rto.state.BaseRTO
 	c.oldestUnackedSeq = pkt.Ack
+	if c.sack.negotiated {
+		// Reset even when this ACK drains the entire flight, before callbacks.
+		c.sack.advanceACK(pkt.Ack)
+	}
 	if c.timeoutRecovery.active && pkt.Ack >= c.timeoutRecovery.endSeq {
 		c.timeoutRecovery.active = false
 	}

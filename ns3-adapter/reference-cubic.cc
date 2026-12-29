@@ -207,6 +207,7 @@ ReferenceCubic::IncreaseWindow(Ptr<TcpSocketState> tcb, uint32_t segmentsAcked)
     // not also grow a fresh congestion-avoidance window (RFC 6582, section 6).
     if (m_ackContext.skipWindowGrowth)
     {
+        ++m_skippedGrowth;
         return;
     }
 

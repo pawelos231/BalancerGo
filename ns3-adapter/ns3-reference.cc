@@ -1,4 +1,4 @@
-// Correctness-only ns-3 reference for a finite, one-way TCP upload.
+// ns-3 reference for finite, one-way TCP uploads over two point-to-point links.
 // Build against this checkout's core/network/internet/point-to-point/traffic-control modules.
 // Example: ./ns3-reference --bytes=46720 --bitrate=10Mbps --dropSeq=14601
 // Optional temporal JSONL: --tracePackets=true --traceFile=packets.jsonl
@@ -22,6 +22,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <unordered_set>
@@ -37,6 +38,20 @@ namespace
 uint32_t MSS = 1460;
 constexpr uint32_t BUFFER_BYTES = 2 * 1024 * 1024;
 constexpr uint16_t PORT = 8080;
+bool stock = false;
+bool sack = false;
+
+const char* Profile()
+{
+    if (stock) { return "stock"; }
+    return sack ? "lb-reference-sack-v2" : "lb-reference-v1";
+}
+
+TypeId CongestionType(const std::string& algorithm)
+{
+    if (stock) { return algorithm == "cubic" ? TcpCubic::GetTypeId() : TcpNewReno::GetTypeId(); }
+    return algorithm == "cubic" ? ReferenceCubic::GetTypeId() : ReferenceReno::GetTypeId();
+}
 
 std::vector<uint64_t> ParseTargets(const std::string& value)
 {
@@ -185,6 +200,8 @@ struct TcpCounters
     uint64_t pureAckPackets = 0; // No DATA, SYN, FIN or RST; includes the third handshake packet.
     uint64_t finPackets = 0;
     uint64_t rstPackets = 0;
+    uint64_t sackReports = 0, sackBlocks = 0;
+    bool sackOffered = false;
     uint64_t ipv4Bytes = 0; // IPv4 + TCP + payload; excludes point-to-point PPP.
 
     void Add(Ptr<const Packet> packet, const TcpHeader& header)
@@ -193,6 +210,15 @@ struct TcpCounters
         const uint32_t size = packet->GetSize(); // TCP trace Packet excludes its TCP header.
         const uint8_t flags = header.GetFlags();
         ipv4Bytes += 20 + header.GetSerializedSize() + size;
+        if (flags & TcpHeader::SYN)
+        {
+            sackOffered |= header.GetOption(TcpOption::SACKPERMITTED) != nullptr;
+        }
+        if (auto option = DynamicCast<const TcpOptionSack>(header.GetOption(TcpOption::SACK)))
+        {
+            ++sackReports;
+            sackBlocks += option->GetNumSackBlocks();
+        }
         if (size != 0)
         {
             ++dataPackets;
@@ -238,12 +264,17 @@ class ReferenceRun
 
     void SetDropModel(Ptr<OneShotDataErrorModel> model) { dropModel = model; }
     void TraceDrop(Ptr<const Packet> p, const TcpHeader& h)
-    { TracePacket("drop", "server", "rx", p, h, false); }
+    {
+        const auto start = h.GetSequenceNumber().GetValue();
+        forcedRanges.emplace_back(start, start + p->GetSize());
+        TracePacket("drop", "server", "rx", p, h, false);
+    }
 
-    void PrepareSockets(Ptr<Node> client, Ptr<Node> server, Ipv4Address destination)
+    void PrepareSockets(Ptr<Node> client, Ptr<Node> server, Ipv4Address destination,
+                        uint16_t port = PORT, Time start = Seconds(1))
     {
         listener = Socket::CreateSocket(server, TcpSocketFactory::GetTypeId());
-        NS_ABORT_MSG_IF(listener->Bind(InetSocketAddress(Ipv4Address::GetAny(), PORT)) != 0,
+        NS_ABORT_MSG_IF(listener->Bind(InetSocketAddress(Ipv4Address::GetAny(), port)) != 0,
                         "server Bind failed");
         listener->SetAcceptCallback(MakeCallback(&ReferenceRun::Accept, this),
                                     MakeCallback(&ReferenceRun::Accepted, this));
@@ -251,23 +282,30 @@ class ReferenceRun
         AttachTcpTrace(listener, false);
         NS_ABORT_MSG_IF(listener->Listen() != 0, "server Listen failed");
 
-        auto socket = CreateObject<ReferenceSocket>();
-        socket->SetNode(client);
-        socket->SetTcp(client->GetObject<TcpL4Protocol>());
-        socket->SetRtt(CreateObject<RttMeanDeviation>());
-        socket->SetClassicalRecovery(algorithm != "newReno");
-        if (algorithm == "cubic")
+        if (stock)
         {
-            socket->SetCongestionControlAlgorithm(CreateObject<ReferenceCubic>());
+            sender = Socket::CreateSocket(client, TcpSocketFactory::GetTypeId());
         }
         else
         {
-            socket->SetCongestionControlAlgorithm(CreateObject<ReferenceReno>());
+            auto socket = CreateObject<ReferenceSocket>();
+            socket->SetNode(client);
+            socket->SetTcp(client->GetObject<TcpL4Protocol>());
+            socket->SetRtt(CreateObject<RttMeanDeviation>());
+            socket->SetClassicalRecovery(algorithm != "newReno");
+            if (algorithm == "cubic")
+            {
+                socket->SetCongestionControlAlgorithm(CreateObject<ReferenceCubic>());
+            }
+            else
+            {
+                socket->SetCongestionControlAlgorithm(CreateObject<ReferenceReno>());
+            }
+            socket->SetRecoveryAlgorithm(CreateObject<TcpClassicRecovery>());
+            socket->SetExitCallback(MakeCallback(&ReferenceRun::ClassicRecoveryExit, this));
+            // Bind below registers the sender exactly as for native sockets.
+            sender = socket;
         }
-        socket->SetRecoveryAlgorithm(CreateObject<TcpClassicRecovery>());
-        socket->SetExitCallback(MakeCallback(&ReferenceRun::ClassicRecoveryExit, this));
-        // Bind below registers the sender exactly as for native sockets.
-        sender = socket;
         AttachTcpTrace(sender, true);
         if (trace.is_open() && traceStateEnabled)
         {
@@ -292,8 +330,8 @@ class ReferenceRun
                                    MakeCallback(&ReferenceRun::ConnectFailed, this));
         sender->SetSendCallback(MakeCallback(&ReferenceRun::SendAvailable, this));
         NS_ABORT_MSG_IF(sender->Bind() != 0, "client Bind failed");
-        peer = InetSocketAddress(destination, PORT);
-        Simulator::Schedule(Seconds(1), &ReferenceRun::Start, this);
+        peer = InetSocketAddress(destination, port);
+        Simulator::Schedule(start, &ReferenceRun::Start, this);
     }
 
     void AttachNetwork(const NodeContainer& nodes, const NetDeviceContainer& devices)
@@ -346,13 +384,14 @@ class ReferenceRun
                   << ",\"bitrateBitsPerSecond\":" << bitrate
                   << ",\"clientBitrateBitsPerSecond\":" << clientBitrate
                   << ",\"backendBitrateBitsPerSecond\":" << backendBitrate
-                  << ",\"referenceProfile\":\"lb-reference-v1\""
+                  << ",\"referenceProfile\":\"" << Profile() << "\""
                   << ",\"upstreamCommit\":\"3e18906af20532e2e0433c3522b3d7977aee9d2d\""
                   << ",\"algorithm\":\"" << algorithm << "\""
-                  << ",\"congestionOps\":\"" << (algorithm == "cubic" ? "ns3::LbReferenceCubic" : "ns3::LbReferenceReno") << "\""
-                  << ",\"socketRecovery\":\"" << (algorithm != "newReno" ? "corrected-classical-first-advancing-ack" : "native-newreno-exit-ack-growth-gated") << "\""
+                  << ",\"congestionOps\":\"" << CongestionType(algorithm).GetName() << "\""
+                  << ",\"socketRecovery\":\"" << (stock ? "native" : sack ? "native-sack-exit-ack-growth-gated" :
+                    algorithm != "newReno" ? "corrected-classical-first-advancing-ack" : "native-newreno-exit-ack-growth-gated") << "\""
                   << ",\"recoveryOps\":\"ns3::TcpClassicRecovery\""
-                  << ",\"classicPartialAckExits\":" << (algorithm != "newReno" ? DynamicCast<ReferenceSocket>(sender)->GetPartialAckExits() : 0)
+                  << ",\"classicPartialAckExits\":" << (!stock && algorithm != "newReno" ? DynamicCast<ReferenceSocket>(sender)->GetPartialAckExits() : 0)
                   << ",\"cubicHyStart\":false,\"cubicBeta\":0.7,\"cubicC\":0.4"
                   << ",\"cubicFastConvergence\":true,\"cubicTcpFriendliness\":true"
                   << ",\"durationSeconds\":" << duration
@@ -385,8 +424,16 @@ class ReferenceRun
             firstTarget = false;
         }
         std::cout << ']';
+        std::cout << ",\"forcedRanges\":[";
+        for (size_t i = 0; i < forcedRanges.size(); ++i)
+        {
+            if (i) { std::cout << ','; }
+            std::cout << '[' << forcedRanges[i].first << ',' << forcedRanges[i].second << ']';
+        }
+        std::cout << ']';
+        PrintSackStats();
         std::cout << ",\"classicRecoveryExits\":[";
-        if (algorithm != "newReno")
+        if (!stock && algorithm != "newReno")
         {
             bool firstExit = true;
             for (const auto& event : DynamicCast<ReferenceSocket>(sender)->GetExits())
@@ -457,6 +504,24 @@ class ReferenceRun
         std::cout << "}\n";
     }
 
+    void PrintSackStats() const
+    {
+        std::cout << ",\"sack\":" << sack
+                  << ",\"synSack\":" << clientTx.sackOffered
+                  << ",\"synAckSack\":" << clientSocketRx.sackOffered
+                  << ",\"sackReports\":" << clientRx.sackReports
+                  << ",\"sackBlocks\":" << clientRx.sackBlocks
+                  << ",\"dataRetransmissions\":" << dataRetransmissions;
+        if (auto modified = DynamicCast<ReferenceSocket>(sender))
+        {
+            std::cout << ",\"sackPartialAcksInRecovery\":" << modified->SackPartialAcks()
+                      << ",\"skippedGrowthCalls\":" << modified->SkippedGrowth();
+        }
+    }
+
+    // One flow per client, identified at the backend by its listener port.
+    friend class SharedNetwork;
+
   private:
     void ClassicRecoveryExit(uint32_t ack, uint32_t priorRecover, uint32_t priorHead)
     {
@@ -503,6 +568,18 @@ class ReferenceRun
               << ",\"payloadBytes\":" << p->GetSize()
               << ",\"rwndBytes\":" << h.GetWindowSize()
               << ",\"flags\":" << static_cast<uint32_t>(h.GetFlags());
+        if (auto option = DynamicCast<const TcpOptionSack>(h.GetOption(TcpOption::SACK)))
+        {
+            trace << ",\"sackRanges\":[";
+            bool first = true;
+            for (const auto& range : option->GetSackList())
+            {
+                if (!first) { trace << ','; }
+                trace << '[' << range.first.GetValue() << ',' << range.second.GetValue() << ']';
+                first = false;
+            }
+            trace << ']';
+        }
         if (traceStateEnabled) { TraceClientState(client); }
         trace << "}\n";
     }
@@ -608,6 +685,7 @@ class ReferenceRun
         {
             if (firstDataNs < 0) { firstDataNs = NowNs(); }
             const SequenceNumber32 end = h.GetSequenceNumber() + SequenceNumber32(p->GetSize());
+            if (h.GetSequenceNumber() < highestPayloadEnd) { ++dataRetransmissions; }
             if (end > highestPayloadEnd) { highestPayloadEnd = end; }
         }
     }
@@ -705,6 +783,7 @@ class ReferenceRun
     uint32_t cwndBytes = 0, inflatedCwndBytes = 0, ssthreshBytes = 0, bytesInFlight = 0;
     TcpSocketState::TcpCongState_t congestionState = TcpSocketState::CA_OPEN;
     Ptr<OneShotDataErrorModel> dropModel;
+    std::vector<std::pair<uint32_t, uint32_t>> forcedRanges;
     Ptr<Socket> sender, listener, accepted;
     Address peer;
     TcpCounters clientTx, clientRx, serverTx, serverRx, clientSocketRx, serverSocketRx;
@@ -714,7 +793,7 @@ class ReferenceRun
     uint64_t physicalTxBeginPackets = 0, physicalTxBeginBytes = 0;
     uint64_t physicalTxEndPackets = 0, physicalTxEndBytes = 0;
     uint64_t macTxDrops = 0, phyTxDrops = 0, phyRxDrops = 0, ipv4Drops = 0;
-    uint64_t nativeQueueDropPackets = 0;
+    uint64_t nativeQueueDropPackets = 0, dataRetransmissions = 0;
     int64_t firstSynNs = -1, synAckRxNs = -1, connectedNs = -1, firstDataNs = -1;
     int64_t serverFinalReceiveNs = -1, finalAckRxNs = -1, finalAckNs = -1;
     bool filling = false, connectionFailed = false;
@@ -723,13 +802,13 @@ class ReferenceRun
 void ConfigureTcp(const std::string& algorithm, uint32_t receiveWindow, uint32_t ssthresh,
                   uint32_t initialWindow)
 {
-    Config::SetDefault("ns3::TcpL4Protocol::SocketType", TypeIdValue(
-        algorithm == "cubic" ? ReferenceCubic::GetTypeId() : ReferenceReno::GetTypeId()));
-    Config::SetDefault("ns3::LbReferenceCubic::HyStart", BooleanValue(false));
-    Config::SetDefault("ns3::LbReferenceCubic::Beta", DoubleValue(0.7));
-    Config::SetDefault("ns3::LbReferenceCubic::C", DoubleValue(0.4));
-    Config::SetDefault("ns3::LbReferenceCubic::FastConvergence", BooleanValue(true));
-    Config::SetDefault("ns3::LbReferenceCubic::TcpFriendliness", BooleanValue(true));
+    Config::SetDefault("ns3::TcpL4Protocol::SocketType", TypeIdValue(CongestionType(algorithm)));
+    const std::string cubic = stock ? "ns3::TcpCubic::" : "ns3::LbReferenceCubic::";
+    Config::SetDefault(cubic + "HyStart", BooleanValue(false));
+    Config::SetDefault(cubic + "Beta", DoubleValue(0.7));
+    Config::SetDefault(cubic + "C", DoubleValue(0.4));
+    Config::SetDefault(cubic + "FastConvergence", BooleanValue(true));
+    Config::SetDefault(cubic + "TcpFriendliness", BooleanValue(true));
     Config::SetDefault("ns3::TcpL4Protocol::RecoveryType", TypeIdValue(TcpClassicRecovery::GetTypeId()));
     Config::SetDefault("ns3::TcpSocket::SegmentSize", UintegerValue(MSS));
     Config::SetDefault("ns3::TcpSocket::InitialCwnd", UintegerValue(initialWindow));
@@ -742,7 +821,7 @@ void ConfigureTcp(const std::string& algorithm, uint32_t receiveWindow, uint32_t
     Config::SetDefault("ns3::TcpSocket::ConnCount", UintegerValue(30));
     Config::SetDefault("ns3::TcpSocket::DataRetries", UintegerValue(30));
     Config::SetDefault("ns3::TcpSocketBase::WindowScaling", BooleanValue(false));
-    Config::SetDefault("ns3::TcpSocketBase::Sack", BooleanValue(false));
+    Config::SetDefault("ns3::TcpSocketBase::Sack", BooleanValue(sack));
     Config::SetDefault("ns3::TcpSocketBase::Timestamp", BooleanValue(false));
     Config::SetDefault("ns3::TcpSocketBase::Fack", BooleanValue(false));
     Config::SetDefault("ns3::TcpSocketBase::LimitedTransmit", BooleanValue(false));
@@ -750,6 +829,8 @@ void ConfigureTcp(const std::string& algorithm, uint32_t receiveWindow, uint32_t
     Config::SetDefault("ns3::TcpSocketBase::MinRto", TimeValue(MilliSeconds(200)));
     Config::SetDefault("ns3::TcpSocketState::EnablePacing", BooleanValue(false));
 }
+
+#include "shared-network.h"
 } // namespace
 
 int main(int argc, char** argv)
@@ -767,12 +848,20 @@ int main(int argc, char** argv)
     uint32_t dropSeq = 0;
     uint32_t dropEvery = 0;
     uint32_t receiveWindow = 65535, ssthresh = 65535;
+    std::string flowsFile, rateChangesFile;
+    uint32_t seed = 1, accessQueue = 1024;
     CommandLine command(__FILE__);
+    command.AddValue("stock", "Use native TcpNewReno or TcpCubic and TcpSocketBase", stock);
+    command.AddValue("sack", "Offer SACK on both endpoints", sack);
+    command.AddValue("seed", "ns-3 RNG seed", seed);
+    command.AddValue("flowsFile", "Sorted start_ns and bytes per line, one client per row", flowsFile);
+    command.AddValue("rateChangesFile", "Sorted time_ns and new shared bitrate per line", rateChangesFile);
+    command.AddValue("accessQueue", "Per-client waiting slots in multi-client mode", accessQueue);
     command.AddValue("bytes", "Finite payload bytes (1 to 2^31-1, no sequence wrapping)", bytes);
     command.AddValue("bitrate", "Both full-duplex P2P link bitrates, e.g. 10Mbps or 100Mbps", bitrate);
     command.AddValue("clientBitrate", "Client-router link rate; empty uses bitrate", clientBitrate);
     command.AddValue("backendBitrate", "Router-backend link rate; empty uses bitrate", backendBitrate);
-    command.AddValue("algorithm", "reno/newReno/cubic; corrected lb-reference-v1 profile, HyStart off", algorithm);
+    command.AddValue("algorithm", "reno (adapted only), newReno or cubic, HyStart off", algorithm);
     command.AddValue("queuePackets", "Waiting packet capacity of each device DropTail queue", queuePackets);
     command.AddValue("mss", "TCP MSS bytes (1 to 65495; fixed IPv4 MTU 65535)", MSS);
     command.AddValue("initialWindow", "Initial congestion window in MSS segments", initialWindow);
@@ -787,6 +876,10 @@ int main(int argc, char** argv)
     command.AddValue("receiveWindow", "Receive buffer/window bytes; window scaling remains off", receiveWindow);
     command.AddValue("ssthresh", "Initial slow-start threshold bytes", ssthresh);
     command.Parse(argc, argv);
+    NS_ABORT_MSG_IF(stock && algorithm == "reno", "stock ns-3 has no dedicated classical Reno class");
+    NS_ABORT_MSG_IF(!rateChangesFile.empty() && flowsFile.empty(), "rate changes require flowsFile");
+    NS_ABORT_MSG_IF(seed == 0 || seed >= 4294944443U, "invalid ns-3 RNG seed");
+    RngSeedManager::SetSeed(seed);
     NS_ABORT_MSG_IF(bytes == 0 || bytes >= (uint64_t{1} << 31), "bytes must be in [1, 2^31-1]");
     NS_ABORT_MSG_IF(!std::isfinite(duration) || duration <= 1, "duration must be finite and >1s");
     NS_ABORT_MSG_IF(!std::isfinite(delayMs) || delayMs < 0, "delayMs must be finite and nonnegative");
@@ -794,7 +887,7 @@ int main(int argc, char** argv)
     NS_ABORT_MSG_IF(ssthresh == 0, "ssthresh must be positive");
     NS_ABORT_MSG_IF(algorithm != "reno" && algorithm != "newReno" && algorithm != "cubic", "unknown algorithm");
     NS_ABORT_MSG_IF(queuePackets == 0, "queuePackets must be positive");
-    NS_ABORT_MSG_IF(MSS == 0 || MSS > 65495, "mss must be in [1,65495]");
+    NS_ABORT_MSG_IF(MSS == 0 || MSS > (sack ? 65455u : 65495u), "mss must be in [1,65495]");
     NS_ABORT_MSG_IF(initialWindow == 0 || initialWindow > std::numeric_limits<uint32_t>::max() / MSS,
                     "initialWindow must be positive and fit uint32 byte window");
     const auto dropTargets = ParseTargets(dropTargetsText);
@@ -806,6 +899,15 @@ int main(int argc, char** argv)
     Time::SetResolution(Time::NS);
     NS_ABORT_MSG_IF(clientRate.GetBitRate() == 0 || backendRate.GetBitRate() == 0, "link rates must be positive");
     ConfigureTcp(algorithm, receiveWindow, ssthresh, initialWindow);
+    if (!flowsFile.empty())
+    {
+        NS_ABORT_MSG_IF(tracePackets || dropSeq || dropEvery || !dropTargets.empty() || !accessQueue,
+                        "multi-client mode uses natural queue loss, positive accessQueue and per-flow counters");
+        SharedNetwork shared;
+        shared.Run(flowsFile, rateChangesFile, algorithm, clientRate, backendRate, accessQueue,
+                   queuePackets, Seconds(delayMs / 1000.0), Seconds(duration));
+        return 0;
+    }
 
     NodeContainer nodes;
     nodes.Create(3); // client, router, backend
