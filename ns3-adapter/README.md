@@ -1,25 +1,38 @@
 # ns-3 transport reference
 
-This tool compares one finite TCP upload through a three-node, two-hop path.
-It measures packet accounting and virtual completion time, not load-balancing
-policies, NAT, host CPU costs or simulator throughput. The upload starts at 1 s;
-sockets stay open until the configured horizon so FIN does not change the result.
+The adapter measures finite TCP uploads through a router and a shared
+router-to-server link. Each client has its own full-duplex access link.
+It can compare TCP, queue sharing and elapsed execution time. The router
+implements IP forwarding. NAT, endpoint CPU limits, backend selection and
+weight adjustments are outside the comparison.
 
-`lb-reference-v1` is a **modified comparison profile**, built against ns-3 commit
-`3e18906af20532e2e0433c3522b3d7977aee9d2d`. It is not an unmodified ns-3 release.
-Earlier captures and their original executable remain historical baselines.
+All profiles use ns-3 commit `3e18906af20532e2e0433c3522b3d7977aee9d2d`.
+Options select the TCP implementation for the same experiment.
 
-The comparison profile explicitly sets minimum RTO to **200 ms**, matching the
-archived Go comparison inputs. Native ns-3 defaults to **1 s**; BalancerGo now
-uses that default too. Replaying the historical profile still requires an
-explicit 200 ms minimum on both sides. Changing only the adapter would leave
-the paired inputs mismatched; saved results have not been rerun with the new
-application default.
+| Flags | TCP behavior |
+| --- | --- |
+| `--stock=true` | Native `TcpSocketBase` with `TcpNewReno` or `TcpCubic`. |
+| Default | The adapted `lb-reference-v1` profile without SACK, also supporting classical Reno. |
+| `--sack=true` | Both endpoints offer SACK. This works with native TCP and the adapted `lb-reference-sack-v2` profile. |
 
-## Corrections
+The minimum RTO is explicitly set to 200 ms on both sides of the comparison.
+The application and ns-3 normally use 1 s. The receiver acknowledges immediately.
+The tests disable HyStart, timestamps, FACK, ECN, window scaling and pacing.
+All profiles use `TcpClassicRecovery`. The ns-3 `LimitedTransmit` switch is
+off for the cumulative-ACK path. With SACK, ns-3 can still send new data
+when reported bytes leave its estimate of bytes in flight. The Go sender
+also uses fresh SACK information to allow new data before recovery.
+
+## How the adapted profile differs
+
+With SACK, every adapted sender retains the native Pipe estimate and recovery
+boundary on partial ACKs. Both adapted Reno labels then use the same path.
+The adapter records partial ACKs during SACK recovery and counts actual calls
+to `IncreaseWindow` skipped on recovery exit. These counters describe control
+flow, so a skipped call alone cannot establish its effect on transfer time.
 
 - `reference-socket.h` adapts native NewReno socket machinery to classical
-  Reno/CUBIC: the first advancing ACK ends recovery, and only classical non-SACK
+  Reno/CUBIC without negotiated SACK. The first advancing ACK ends recovery, and only classical non-SACK
   recovery uses `min(rwnd, inflated cwnd) - cumulatively outstanding bytes` as
   send credit. Duplicate ACK inflation then actually controls sending, as in
   [RFC 5681 section 3.2](https://www.rfc-editor.org/rfc/rfc5681.html#section-3.2).
@@ -67,12 +80,36 @@ optional packet/state JSONL records make timing and byte accounting auditable.
 The existing binary libraries are hashed rather than rebuilt; the profile records
 that limit on what the source checks establish about their build provenance.
 
-The paired 20-scenario campaign and full before/after Markdown/JSON reports live
-locally under `research/comparisson/2026-12-07-reference-adapter-fixes/`.
-It reuses the previous exact 60 JSON configurations and Go executable, executes
-both models again, checks ledger invariants, and verifies all Go model results
-against the unchanged baseline. Packet totals can change when recovery changes
-the later sequence of queue admissions and drops.
+## Reproduce a network experiment
 
-Maintained sources in root `benchmarks/` belong to `every`; `main` keeps this
-folder local. Research captures and generated executables remain ignored.
+In single-upload mode the SYN is sent at 1 s. Select original byte positions
+with `--dropTargets=4381,7301,11681` or use `--dropEvery=20`. Only the first
+delivery covering each chosen byte is discarded, after both link delays.
+Use `--tracePackets=true --traceFile=packets.jsonl` for SACK ranges and TCP state.
+
+Multi-client mode reads a sorted file of whitespace-separated start times
+in nanoseconds and byte counts, one row per client. Ties follow file order.
+Each row gets its own client IP address and listener port (8080 plus the row
+index, starting at zero) on the same server. A second optional file supplies
+strictly positive rates in bit/s at nondecreasing virtual times. A rate
+change affects both directions as each next transmission starts.
+
+```sh
+printf '1000000000 32768\n%.0s' 1 2 3 4 > flows.txt
+printf '1005000000 50000000\n1010000000 100000000\n' > rates.txt
+/path/to/build-output/ns3-reference --algorithm=newReno --stock=true \
+  --sack=true --flowsFile=flows.txt --rateChangesFile=rates.txt --seed=85 --duration=30 \
+  --clientBitrate=1Gbps --backendBitrate=10Mbps --delayMs=0.1 \
+  --accessQueue=1024 --queuePackets=3 --receiveWindow=64240 --ssthresh=64240
+```
+
+All packets on a given transmitter share its FIFO. Both queue limits count
+waiting packets, excluding the packet in service. No random loss or injected
+loss is used for multiple clients. The outputs count incoming TCP packets
+at IPv4 local delivery and completions when the sender processes the final
+cumulative ACK. A negative final time denotes an unfinished upload. Sockets
+stay open through the horizon. Each device adds two bytes of PPP framing.
+
+The build runs the focused tests and `check-runs.py` against the binary.
+The latter exercises both profiles, SACK on and off, a loss-free queue,
+overflow and changes of rate. Detailed experiments and raw captures stay local.

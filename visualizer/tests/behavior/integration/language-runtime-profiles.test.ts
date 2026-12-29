@@ -163,6 +163,36 @@ test('CPU availability and shared backend incidents retain durations and group i
   assert.equal(plan.loadBalancer.host.availability?.limitedCores, 1);
 });
 
+test('a nested core limit applies only to the limited phase and preserves the JSON contract', () => {
+  const hostFor = (phase: string) => compileScenario(source('', `host {
+    cores 4
+    packet-time 10us
+    availability {
+      available-for 10s
+      ${phase}
+    }
+  }`)).states['0'].resources.backends[0].host;
+  const host = hostFor(`limited-for 2s {
+    cores 1
+  }`);
+
+  assert.equal(host?.cores, 4);
+  assert.equal(host?.availability?.availableForNanoseconds, 10_000_000_000);
+  assert.equal(host?.availability?.limitedForNanoseconds, 2_000_000_000);
+  assert.equal(host?.availability?.limitedCores, 1);
+  assert.deepEqual(host, hostFor('limited-for 2s cores 1'));
+  const sampled = hostFor('limited-for uniform { min 1ms max 2ms } { cores 0 }');
+  assert.ok(sampled?.availability?.limitedForProfile);
+  assert.equal(sampled?.availability?.limitedCores, 0);
+});
+
+test('limited-for accepts only a single core count inside the phase block', () => {
+  for (const fields of ['', 'queue 12', 'cores 0 cores 1', 'cores 1 available-for 1s']) {
+    const backend = `host { availability { available-for 1s limited-for 2s { ${fields} } } }`;
+    assert.throws(() => compileScenario(source('', backend)), /exactly one "cores" setting/);
+  }
+});
+
 // Scalar edits clear inherited references; null clears an optional process block.
 test('timeline edits can replace sampled settings with fixed values and disable processes', () => {
   const scenario = compileScenario(source(`

@@ -20,7 +20,7 @@ func (c *Sender) observeSWSWindow(windowBytes uint64) {
 	c.sws.maximumWindowBytes = max(c.sws.maximumWindowBytes, windowBytes)
 	if c.peerWindowEnd <= c.nextSendSeq {
 		c.resetSWSWait()
-	} else if c.peerWindowEnd-c.nextSendSeq >= uint64(c.mssBytes) {
+	} else if c.receiveSpace() >= uint64(c.mssBytes) {
 		c.cancelEvent(&c.sws.overrideEvent)
 	}
 }

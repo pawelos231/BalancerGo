@@ -101,10 +101,12 @@ class ReferenceCubic : public TcpCongestionOps
 
     // The socket saves and restores this context around one cumulative ACK.
     ReferenceAckContext SetAckContext(ReferenceAckContext context);
+    uint64_t SkippedGrowth() const { return m_skippedGrowth; }
 
   private:
     friend class ReferenceCubicTest;
     ReferenceAckContext m_ackContext;
+    uint64_t m_skippedGrowth = 0;
     bool m_timeoutEpoch = false; // First CA epoch after RTO starts at K=0.
 
     bool m_fastConvergence;                //!< Enable or disable fast convergence algorithm

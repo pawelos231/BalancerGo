@@ -234,7 +234,10 @@ If the peer declines SACK during the handshake, PRR falls back to the selected C
 classic cumulative-ACK recovery. Reports name both the requested and actual mode,
 the `prr-rfc9937` variant when used, the fallback reason, and delivery/send counters
 for the most recent recovery. Implicit classic defaults keep the historical
-report shape. No-SACK PRR estimation and Limited Transmit are outside this profile.
+report shape. PRR requires SACK. Before recovery, a fresh SACK report
+can allow another segment while the cumulative ACK still points to a gap.
+This Limited Transmit behavior applies to both recovery modes when SACK is
+negotiated. A repeated report of the same bytes grants no further space.
 
 Reference: [RFC 9937](https://www.rfc-editor.org/rfc/rfc9937.html#section-6),
 which supersedes experimental RFC 6937.
@@ -509,7 +512,7 @@ not claim its entire protocol stack is implemented.
 | [RFC 9438 §4.6](https://www.rfc-editor.org/rfc/rfc9438.html#section-4.6): beta SHOULD be 0.7 | Implemented with the flight-based reduction and separate one-/two-MSS floors. |
 | [RFC 5681 §4.2](https://www.rfc-editor.org/rfc/rfc5681.html#section-4.2): SHOULD use delayed ACK and ACK at least every second full-sized segment | Optional, default off for controlled comparisons. When enabled, one or two arrivals trigger ACK; the mandatory 500ms maximum is enforced. Gaps and out-of-order data get the recommended immediate ACK. |
 | [RFC 6298 §2, rule (2.4)](https://www.rfc-editor.org/rfc/rfc6298.html#section-2): RTO SHOULD be rounded up to 1s | Default minimum 1s follows the recommendation and ns-3's native default. Smaller explicit minima remain available for experiments. |
-| [RFC 5681 §3.2](https://www.rfc-editor.org/rfc/rfc5681.html#section-3.2): SHOULD use Limited Transmit | Not modeled. Fast retransmit uses the declared duplicate-ACK/SACK evidence. |
+| [RFC 5681 §3.2](https://www.rfc-editor.org/rfc/rfc5681.html#section-3.2): SHOULD use Limited Transmit | With SACK, fresh reports can release new data before recovery under [RFC 6675 §5](https://www.rfc-editor.org/rfc/rfc6675.html#section-5). This requires at least one MSS of space above the estimated bytes in the network. The cumulative-ACK-only profile omits Limited Transmit. |
 | [RFC 9937 §6.4](https://www.rfc-editor.org/rfc/rfc9937.html#section-6.4): pacing is RECOMMENDED | Not selected for Reno/NewReno/CUBIC, including PRR. Recovery completion can release a same-time burst; physical links still serialize packets. BBRv1 has its separate pacing model. |
 | [RFC 7323 §2.3](https://www.rfc-editor.org/rfc/rfc7323.html#section-2.3): oversized WS exponents SHOULD be logged | The mandatory clamp to 14 is implemented; per-packet protocol-warning logs are not modeled. |
 

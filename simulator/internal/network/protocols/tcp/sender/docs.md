@@ -34,6 +34,25 @@ This leaves cwnd arithmetic unchanged. SACK retains its full-MSS send rule,
 PRR spends its explicit byte budget, and BBR keeps its paced sending rules.
 The pure eligibility check also drives cwnd wait diagnostics.
 
+With negotiated SACK, a fresh report of bytes beyond a gap can allow new
+DATA before fast recovery starts. For example, four segments may fill a
+four-MSS window. If one later segment has arrived, the sender estimates that
+three MSS remain in the network and can send another segment. A second report
+can free more space. A repeated block grants no extra space. The new segment
+may elicit the ACK needed to detect loss before the retransmission timer expires.
+
+This is Limited Transmit under [RFC 6675 section 5, step 3](https://www.rfc-editor.org/rfc/rfc6675.html#section-5).
+Each send requires at least one MSS of space between the congestion window
+and the estimated bytes in the network. A report covering two segments can
+allow two sends. The receiver window, source timing and pacing still apply.
+The sender keeps the extra DATA pending until a cumulative ACK covers it.
+The extra segments count toward the recovery boundary and PRR flight. They
+are excluded from the fast loss threshold calculation (step 4.2). We use the
+same basis if ECN has already signaled congestion in this flight. An advancing
+ACK clears any unused allowance. A partial ACK leaves the unconfirmed part of
+each extra send out of the reduction. Timeout recovery has its own send rules.
+Without SACK the sender retains its classic duplicate ACK behavior.
+
 `timeout-recovery.go` repairs the old flight through ACK-clocked slow start after
 an RTO. A separate cursor preserves the highest sequence already sent. Only
 copies replayed since that timeout, plus new tail data, consume the recovery send

@@ -1114,7 +1114,10 @@ new-data priority over speculative retries, and a single eligible rescue retry.
 Reno/NewReno halve the outstanding flight; CUBIC keeps its selected 70% loss
 reduction. Recovery uses the reduced window without Reno's duplicate-ACK inflation.
 SACK replaces the classic retry selection while enabled; it does not run a
-second NewReno recovery loop. Optional Limited Transmit is not implemented.
+second NewReno recovery loop. Before recovery, Limited Transmit can send
+new data when a fresh SACK frees at least one MSS of space in the estimated
+flight. This leaves the congestion window unchanged. A repeated report
+grants no extra space. The fast loss reduction excludes the extra segments.
 
 SACK reports do not release the retransmission buffer, complete the transfer,
 or increment ACK-confirmed payload. Only cumulative ACKs do that. After RTO,

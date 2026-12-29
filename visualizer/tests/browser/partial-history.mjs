@@ -1,4 +1,4 @@
-// Run against an isolated Compose instance with PostgreSQL on the default ports.
+// Run against isolated Compose services with the same FRONTEND_PORT and BACKEND_PORT.
 // Use Node 24, Chrome and Playwright installed locally or supplied via PW_DIR.
 // From visualizer run "node tests/browser/partial-history.mjs". Only runs started
 // by this test are deleted. No API responses are mocked.
@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PW_DIR || 'playwright');
-const api = 'http://localhost:8081';
+const site = `http://localhost:${process.env.FRONTEND_PORT || 5173}`;
+const api = `http://localhost:${process.env.BACKEND_PORT || 8081}`;
 const source = `language 1
 run 5s {
     seed 85
@@ -47,7 +48,7 @@ async function check(browser, limit, recorded) {
     return (await response.json()).runs.map(run => run.runId);
   };
   const existing = await listIds();
-  await page.goto('http://localhost:5173');
+  await page.goto(site);
   const editor = page.locator('.cm-content[aria-label="Scenario language source"]');
   await editor.focus();
   await page.keyboard.press('ControlOrMeta+a');

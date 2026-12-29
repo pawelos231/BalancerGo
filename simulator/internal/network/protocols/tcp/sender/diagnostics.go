@@ -60,7 +60,7 @@ func (c *Sender) updateWaits() {
 	waits.cwndBlocked = c.congestionPayloadBlocked(space, queuedBytes)
 	waits.rwndBlocked = c.peerWindowEnd <= c.nextSendSeq
 	if !waits.rwndBlocked {
-		receiveCredit := c.peerWindowEnd - c.nextSendSeq
+		receiveCredit := c.receiveSpace()
 		waits.rwndBlocked = !c.swsReceiverCreditAllows(receiveCredit, queuedBytes)
 	}
 }

@@ -9,7 +9,7 @@ func (c *Sender) nextPayloadSize() int {
 		c.resetSWSWait()
 		return 0
 	}
-	availableBytes := c.peerWindowEnd - c.nextSendSeq
+	availableBytes := c.receiveSpace()
 	return c.payloadSizeWithinWindows(availableBytes, c.availableCongestionWindowBytes())
 }
 
@@ -37,7 +37,7 @@ func (c *Sender) payloadSizeWithCongestionSpace(congestionSpace uint64) int {
 		c.resetSWSWait()
 		return 0
 	}
-	return c.payloadSizeWithinWindows(c.peerWindowEnd-c.nextSendSeq, congestionSpace)
+	return c.payloadSizeWithinWindows(c.receiveSpace(), congestionSpace)
 }
 
 func (c *Sender) payloadSizeWithinWindows(availableBytes, congestionSpace uint64) int {
