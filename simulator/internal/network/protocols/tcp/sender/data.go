@@ -45,7 +45,7 @@ func (c *Sender) queueSegment() {
 
 	if c.sack.active {
 		c.sendSACKRepairs()
-		if c.sack.initialRepairPending {
+		if c.sack.repairPending() {
 			return
 		}
 	}
@@ -110,8 +110,8 @@ func (c *Sender) sendQueuedData() {
 		return
 	}
 
-	// A queued Limited Transmit send must yield the first pacing slot to a repair.
-	if c.sack.active && c.sack.initialRepairPending {
+	// Even a send queued before a SACK must yield its pacing slot to a repair.
+	if c.sack.active && c.sack.repairPending() {
 		return
 	}
 
@@ -155,6 +155,9 @@ func (c *Sender) sendQueuedData() {
 	)
 
 	c.recordDeliverySend(packet.Seq, payloadBytes, false)
+	if c.sack.negotiated {
+		c.sack.rack.SentData(packet.Seq, packet.Seq+uint64(payloadBytes), c.engine.Now())
+	}
 	if c.sack.limitedEnd > c.nextSendSeq {
 		// Only a segment that needed the extra space counts as Limited Transmit.
 		// Account for it before source or packet callbacks can deliver another ACK.

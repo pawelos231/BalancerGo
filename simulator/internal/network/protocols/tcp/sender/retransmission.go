@@ -229,6 +229,9 @@ func (c *Sender) prepareDataRangeRetry(start, end, ack uint64) (packetmodel.Pack
 	}
 	if c.timeoutRecovery.active {
 		c.timeoutRecovery.nextSeq = max(c.timeoutRecovery.nextSeq, end)
+		if c.sack.negotiated {
+			c.sack.rack.SentRetry(packetmodel.SACKBlock{Start: start, End: end}, c.engine.Now())
+		}
 	}
 	c.transfer.dataRetransmissions++
 	c.invalidateRTTProbe(end)

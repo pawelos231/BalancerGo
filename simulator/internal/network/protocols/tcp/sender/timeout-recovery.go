@@ -26,18 +26,27 @@ func (c *Sender) beginTimeoutRecovery() {
 // Only copies sent after the timeout consume its send budget. Fresh SACK reports
 // release that space, but payload stays in pendingSegments until a cumulative ACK.
 func (c *Sender) timeoutFlightBytes() uint64 {
+	return c.timeoutFlightAt(c.oldestUnackedSeq)
+}
+
+// The delivery sampler sees the new ACK before the pending buffer advances.
+func (c *Sender) timeoutFlightAt(ack uint64) uint64 {
 	recovery := &c.timeoutRecovery
-	start, end := c.oldestUnackedSeq, max(c.oldestUnackedSeq, recovery.nextSeq)
+	start, end := ack, max(ack, recovery.nextSeq)
 	flight := end - start - c.sack.board.CoveredBytes(start, end)
-	start = max(c.oldestUnackedSeq, recovery.endSeq)
+	start = max(ack, recovery.endSeq)
 	if start < c.nextSendSeq {
 		flight += c.nextSendSeq - start - c.sack.board.CoveredBytes(start, c.nextSendSeq)
 	}
-	return flight
+	return flight - c.sack.rack.LostBytes()
 }
 
 func (c *Sender) timeoutRepairsPending() bool {
-	return c.timeoutRecovery.active && c.timeoutRecovery.nextSeq < c.timeoutRecovery.endSeq
+	if !c.timeoutRecovery.active {
+		return false
+	}
+	_, lost := c.sack.rack.NextLost()
+	return lost || c.timeoutRecovery.nextSeq < c.timeoutRecovery.endSeq
 }
 
 // Post-timeout slow start is separate from RFC 6675 fast recovery. Its reentry
@@ -54,11 +63,15 @@ func (c *Sender) sendTimeoutRepairs() {
 		if c.ecnHoldActive() {
 			return
 		}
-		start := max(c.oldestUnackedSeq, recovery.nextSeq)
-		hole, found := c.sack.board.NextHole(start, recovery.endSeq, false, uint64(c.mssBytes))
-		if !found {
-			recovery.nextSeq = recovery.endSeq
-			return
+		hole, lost := c.sack.rack.NextLost()
+		if !lost {
+			start := max(c.oldestUnackedSeq, recovery.nextSeq)
+			var found bool
+			hole, found = c.sack.board.NextHole(start, recovery.endSeq, false, uint64(c.mssBytes))
+			if !found {
+				recovery.nextSeq = recovery.endSeq
+				return
+			}
 		}
 		credit := c.availableCongestionWindowBytes()
 		if credit == 0 || hole.Start >= c.peerWindowEnd {

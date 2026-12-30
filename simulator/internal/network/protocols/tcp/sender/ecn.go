@@ -83,7 +83,7 @@ func (c *Sender) observeECNFeedback(pkt packetmodel.Packet) {
 	// ECE may arrive with loss evidence. Both paths use the same reduction
 	// basis so extra Limited Transmit sends cannot inflate this threshold.
 	control.policy.OnECN(congestioncontrol.ECN{
-		At: c.engine.Now(), FlightBytes: c.bytesInFlight() - c.sack.limitedBytes(),
+		At: c.engine.Now(), FlightBytes: c.reductionFlight(),
 	})
 	control.recordReduction(c.nextSendSeq)
 	c.ecn.state.ECNResponseCount++

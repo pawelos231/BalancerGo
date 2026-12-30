@@ -230,6 +230,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (
 	}
 	if c.timeoutRecovery.active && pkt.Ack >= c.timeoutRecovery.endSeq {
 		c.timeoutRecovery.active = false
+		c.sack.rack.Reset()
 	}
 	c.remainingPayloadBytesToConfirm -= acknowledgedBytes
 	c.acknowledgedPayloadBytes += uint64(acknowledgedBytes)
@@ -242,6 +243,7 @@ func (c *Sender) handleDataAck(pkt packetmodel.Packet) (
 	completedSACKRecovery := sackRecovery && pkt.Ack >= c.sack.recoveryEndSeq
 	if completedSACKRecovery {
 		c.sack.active = false
+		c.sack.rack.Reset()
 		c.prr.finish()
 	}
 	response := c.congestion.acknowledge(congestioncontrol.ACK{

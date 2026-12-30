@@ -103,6 +103,9 @@ func (c *Sender) safePRRACK(ack uint64, advancingACK bool) bool {
 	if !advancingACK {
 		return false
 	}
+	if _, lost := c.sack.rack.NextLost(); lost {
+		return false
+	}
 	mss := uint64(c.mssBytes)
 	if _, lost := c.sack.board.NextHole(ack, c.nextSendSeq, true, mss); lost {
 		return false

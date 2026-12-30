@@ -42,6 +42,8 @@ func (c *Sender) observeDeliveryConstraints(state congestioncontrol.SenderState)
 	flight := state.FlightBytes - c.sack.board.ReceivedBytes()
 	if c.sack.active {
 		flight = c.sack.pipeBytes
+	} else if c.sack.negotiated && c.timeoutRecovery.active {
+		flight = c.timeoutFlightBytes()
 	}
 	spare := flight < window
 	limited := !state.HasData || state.ReadyAt > state.At || state.ReceiveWindowBytes < window
@@ -135,7 +137,11 @@ func (c *Sender) observeDelivery(ack uint64, blocks ...packetmodel.SACKBlock) {
 	interval := max(now-selected.deliveredAt, selected.sentAt-selected.firstSentAt)
 	sampler.firstSentAt = selected.sentAt
 	flight := c.nextSendSeq - ack - c.sack.board.ReceivedBytes()
-	if c.sack.negotiated {
+	if c.sack.active {
+		flight = c.sack.pipeBytes
+	} else if c.sack.negotiated && c.timeoutRecovery.active {
+		flight = c.timeoutFlightAt(ack)
+	} else if c.sack.negotiated {
 		flight = c.sack.board.Pipe(ack, c.nextSendSeq, max(ack, c.sack.retransmittedEnd), uint64(c.mssBytes))
 	}
 	sampler.observer.OnRateSample(congestioncontrol.RateSample{

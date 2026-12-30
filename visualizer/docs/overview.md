@@ -1111,13 +1111,25 @@ The sender merges these reports in a scoreboard and follows a bounded
 [RFC 6675](https://www.rfc-editor.org/rfc/rfc6675.html) recovery procedure:
 loss inference, a fixed recovery boundary, Pipe accounting, selective retries,
 new-data priority over speculative retries, and a single eligible rescue retry.
-Reno/NewReno halve the outstanding flight; CUBIC keeps its selected 70% loss
-reduction. Recovery uses the reduced window without Reno's duplicate-ACK inflation.
+For fast loss and ECN, Reno and NewReno use half the outstanding payload
+and CUBIC uses 70%, subject to a two-MSS minimum. With SACK, the sender
+caps the reduction basis at the current congestion window. A gap can
+otherwise hold back the cumulative ACK long enough for a second loss
+to increase the window. Recovery uses the reduced window without
+Reno's duplicate-ACK inflation.
 SACK replaces the classic retry selection while enabled; it does not run a
 second NewReno recovery loop. Before recovery, Limited Transmit can send
 new data when a fresh SACK frees at least one MSS of space in the estimated
 flight. This leaves the congestion window unchanged. A repeated report
 grants no extra space. The fast loss reduction excludes the extra segments.
+
+During recovery, a retry can itself be lost. The sender tracks the latest
+send time for each outstanding range. If a new SACK covers a later send
+while an earlier retry below the highest reported byte is still missing,
+the sender treats that retry as lost. It removes that copy from the
+flight estimate and prioritizes the missing bytes. This simplified RACK
+rule also applies after a timeout. It assumes zero reordering tolerance,
+so delayed packets can trigger unnecessary retries.
 
 SACK reports do not release the retransmission buffer, complete the transfer,
 or increment ACK-confirmed payload. Only cumulative ACKs do that. After RTO,
