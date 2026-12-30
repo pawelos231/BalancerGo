@@ -1,11 +1,12 @@
 package sender
 
 import (
-	packetmodel "load-balancer/internal/network/packet"
-	"load-balancer/internal/network/protocols/tcp"
 	"time"
 
 	"load-balancer/engine"
+	packetmodel "load-balancer/internal/network/packet"
+	"load-balancer/internal/network/protocols/tcp"
+	"load-balancer/internal/network/protocols/tcp/sack"
 )
 
 // Sender owns one TCP connection, including windows, retries and orderly shutdown.
@@ -288,6 +289,7 @@ func (c *Sender) ShutdownWithReason(reason tcp.TransferFailureReason) {
 	}
 	c.pendingSegments.reset()
 	c.sack.board.Reset()
+	c.sack.rack = sack.RACK{}
 	c.sack.active = false
 	c.timeoutRecovery = timeoutRecovery{}
 	c.prr.finish()

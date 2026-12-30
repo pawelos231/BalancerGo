@@ -12,6 +12,7 @@ import (
 // Range starts are inclusive; ends are exclusive, like Packet.SequenceEnd().
 type sackSender struct {
 	board            sack.Scoreboard
+	rack             sack.RACK
 	limitedRanges    []packetmodel.SACKBlock // Sequence ranges sent beyond cwnd, still awaiting ACK.
 	recoveryEndSeq   uint64                  // A cumulative ACK must reach this point to finish recovery.
 	retransmittedEnd uint64                  // Ordinary recovery retries proceed forwards from this point.
@@ -57,10 +58,9 @@ func (c *Sender) recordSACKReports(ack uint64, blocks []packetmodel.SACKBlock) (
 		previouslySACKed = c.sack.board.ReceivedBytes()
 	}
 	changed = c.sack.board.Update(ack, c.nextSendSeq, blocks)
+	c.sack.rack.Observe(ack, &c.sack.board, changed)
 	if c.sack.active {
-		c.sack.pipeBytes = c.sack.board.Pipe(
-			ack, c.nextSendSeq, c.sack.retransmittedEnd, uint64(c.mssBytes),
-		)
+		c.sack.pipeBytes = c.sack.rack.Pipe(&c.sack.board, ack, c.nextSendSeq, uint64(c.mssBytes))
 	}
 	if c.prr.requested == tcp.RecoveryPRR {
 		// Cumulative ACKs remove SACKed ranges. Subtract their prior byte count
@@ -104,7 +104,7 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 	response := c.congestion.policy.OnLoss(congestioncontrol.Loss{
 		At:              c.engine.Now(),
 		Kind:            congestioncontrol.FastRetransmitLoss,
-		FlightBytes:     c.bytesInFlight() - c.sack.limitedBytes(),
+		FlightBytes:     c.reductionFlight(),
 		CumulativeACK:   c.oldestUnackedSeq,
 		NextSendSeq:     c.nextSendSeq,
 		PendingSegments: len(c.pendingSegments.segments) - c.pendingSegments.firstPendingIndex,
@@ -151,6 +151,18 @@ func (c *Sender) observeSACKFeedback(newInformation, advancingACK bool, delivere
 		c.sack.rescueAfterSeq = firstHole.End
 		c.retransmitSACKHole(firstHole, false)
 	}
+}
+
+// A hole can hold the cumulative ACK back while later SACKs free send space.
+// After several repairs the unacknowledged span can exceed cwnd. Using that
+// span uncapped at the next loss could increase cwnd (RFC 9438, section 4.6).
+// Only the reduction basis is capped. PRR and the send buffer keep actual bytes.
+func (c *Sender) reductionFlight() uint64 {
+	flight := c.bytesInFlight() - c.sack.limitedBytes()
+	if c.sack.negotiated && c.bbr == nil {
+		return min(flight, c.congestion.sendState().WindowBytes)
+	}
+	return flight
 }
 
 // A new SACK can free enough space for new data before a loss is certain.
@@ -234,6 +246,12 @@ func (s *sackSender) limitedBytes() (total uint64) {
 	return total
 }
 
+// A deferred repair keeps priority over new DATA at the same pacing deadline.
+func (s *sackSender) repairPending() bool {
+	_, lost := s.rack.NextLost()
+	return s.initialRepairPending || lost
+}
+
 // sendSACKRepairs follows RFC 6675 NextSeg: lost data, new data, then fallback retries.
 // The existing send event handles new data, including workload gaps and pacing.
 func (c *Sender) sendSACKRepairs() {
@@ -269,6 +287,16 @@ func (c *Sender) sendSACKRepairs() {
 		credit := c.availableCongestionWindowBytes()
 		if credit == 0 || !c.prr.state.Active && credit < uint64(c.mssBytes) {
 			return
+		}
+		// A later SACK can expose an earlier repair that was itself lost.
+		// Revisit only that range, leaving the forward search cursor intact.
+		if hole, lost := c.sack.rack.NextLost(); lost {
+			if hole.Start >= c.peerWindowEnd {
+				return
+			}
+			hole.End = hole.Start + min(hole.End-hole.Start, credit, c.peerWindowEnd-hole.Start)
+			c.retransmitSACKHole(hole, true)
+			continue
 		}
 		start := max(c.oldestUnackedSeq, c.sack.retransmittedEnd)
 		highestReported := max(c.oldestUnackedSeq, c.sack.board.HighestReportedEnd())
@@ -312,7 +340,7 @@ func (c *Sender) sendSACKRepairs() {
 
 // retransmitSACKHole sends only the selected missing bytes, retaining the original buffer.
 // For example, a report covering [1537,2049) leaves only [1025,1537) to retry.
-func (c *Sender) retransmitSACKHole(hole packetmodel.SACKBlock, rescue bool) {
+func (c *Sender) retransmitSACKHole(hole packetmodel.SACKBlock, keepCursor bool) {
 	if hole.Start == c.oldestUnackedSeq {
 		if c.oldestSegmentRetransmissions >= tcp.MAX_RETRANSMISIONS {
 			c.ShutdownWithReason(tcp.TransferDataRetryLimit)
@@ -320,9 +348,10 @@ func (c *Sender) retransmitSACKHole(hole packetmodel.SACKBlock, rescue bool) {
 		}
 		c.oldestSegmentRetransmissions++
 	}
-	if !rescue {
+	if !keepCursor {
 		c.sack.retransmittedEnd = hole.End
 	}
+	c.sack.rack.SentRetry(hole, c.engine.Now())
 	c.transfer.dataRetransmissions++
 	c.congestion.loss.fastRetransmissions++
 	c.sack.pipeBytes += hole.End - hole.Start
@@ -346,6 +375,7 @@ func (c *Sender) retransmitSACKHole(hole packetmodel.SACKBlock, rescue bool) {
 func (c *Sender) resetSACKAfterTimeout() {
 	c.prr.finish()
 	c.sack.board.Reset()
+	c.sack.rack.Reset()
 	c.sack.active = false
 	c.sack.initialRepairPending = false
 	c.sack.duplicateACKs = 0

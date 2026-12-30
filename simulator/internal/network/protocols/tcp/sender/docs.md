@@ -53,6 +53,19 @@ ACK clears any unused allowance. A partial ACK leaves the unconfirmed part of
 each extra send out of the reduction. Timeout recovery has its own send rules.
 Without SACK the sender retains its classic duplicate ACK behavior.
 
+A fresh SACK can also reveal that a retransmission was lost. The
+[RACK tracker](../sack/docs.md) compares virtual send times. Confirming
+later data can put an earlier repair back at the front of the queue.
+This works during fast recovery and after a timeout. It preserves the
+forward search position, pacing, PRR limits and the ECN hold.
+
+Several rounds of recovery can leave many delivered bytes above a gap.
+For SACK with Reno, NewReno or CUBIC, the basis for a fast-loss or ECN
+reduction excludes Limited Transmit bytes and is capped at the current
+congestion window. Otherwise a long unacknowledged span could make the
+window grow on loss. The cap is local to this calculation. Outstanding
+payload and PRR's recovery flight keep their own accounting.
+
 `timeout-recovery.go` repairs the old flight through ACK-clocked slow start after
 an RTO. A separate cursor preserves the highest sequence already sent. Only
 copies replayed since that timeout, plus new tail data, consume the recovery send

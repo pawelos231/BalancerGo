@@ -23,6 +23,13 @@ off for the cumulative-ACK path. With SACK, ns-3 can still send new data
 when reported bytes leave its estimate of bytes in flight. The Go sender
 also uses fresh SACK information to allow new data before recovery.
 
+Both ns-3 profiles retain the native simplified RACK check for a lost
+retransmission in [`TcpTxBuffer`](https://gitlab.com/nsnam/ns-3-dev/-/blob/3e18906af20532e2e0433c3522b3d7977aee9d2d/src/internet/model/tcp-tx-buffer.cc#L934).
+The [Go sender](../simulator/internal/network/protocols/tcp/sack/docs.md)
+also compares send times when a SACK covers new bytes. The two models
+can still differ in how they split ranges, estimate flight and reduce
+the congestion window.
+
 ## How the adapted profile differs
 
 With SACK, every adapted sender retains the native Pipe estimate and recovery

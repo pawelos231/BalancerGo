@@ -243,7 +243,16 @@ Reference: [RFC 9937](https://www.rfc-editor.org/rfc/rfc9937.html#section-6),
 which supersedes experimental RFC 6937.
 The [ns-3 3.44 recovery documentation](https://www.nsnam.org/docs/release/3.44/models/html/tcp.html#loss-recovery-algorithms)
 is an additional versioned reference; this profile uses RFC 9937's equations and
-the conservative SafeACK check above. Scientific comparison with ns-3 remains a later stage.
+the conservative SafeACK check above.
+
+With SACK, both recovery modes use the simplified RACK rule from
+[ns-3](https://github.com/nsnam/ns-3-dev-git/blob/3e18906af20532e2e0433c3522b3d7977aee9d2d/src/internet/model/tcp-tx-buffer.cc#L869-L959).
+Suppose a retry sent at 8 ms is still missing, but a new SACK covers data
+sent at 10 ms beyond that gap. The sender can retry the missing bytes again
+before the timeout, subject to the usual sending limits. Equal send times
+do not qualify. There is no separate setting. This profile covers lost
+retransmissions only and omits the adaptive reordering allowance and tail
+loss probe in [RFC 8985](https://www.rfc-editor.org/rfc/rfc8985.html).
 
 ## MSS
 
